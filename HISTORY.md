@@ -1,0 +1,23 @@
+# HISTORY — decisions, completed milestones, change log
+
+Archive. Not loaded by default. Append only; newest entries at the bottom of each section.
+
+## Decisions log
+- **2026-09-17 · Unity over Godot.** The PC (i5-9400, Intel UHD 630, 12 GB) would build to Quest much faster with Godot, but Unity was chosen for XR Interaction Toolkit, Yarn Spinner, ProBuilder and the asset store. Revisit only if build times block iteration.
+- **2026-09-17 · Lua (MoonSharp) over visual scripting or C# for content.** SCUMM's one-coroutine-per-script model maps directly onto Lua coroutines. Text files are what Claude writes best. MoonSharp is pure C#, MIT, and runs under IL2CPP with type registration and `link.xml`.
+- **2026-09-17 · JSON manifest per room for static data, Lua for behaviour.** Validation tools need declarative data; behaviour needs a language.
+- **2026-09-17 · Yarn Spinner for dialogue.** Free, line IDs map 1:1 to voice files, works with Unity 6.
+- **2026-09-17 · Engine as an embedded Unity package** (`Packages/com.bagnall.vradventure`). Reusable by copying or git-referencing into the next game.
+- **2026-09-17 · Additive scene per room, not open world.** Matches the design doc's call for graphical quality over open-world scale.
+- **2026-09-17 · Desktop-first testing.** No Quest Link on an iGPU, so every room is played flat with the XRI Device Simulator first, and headset builds are batched.
+- **2026-09-17 · Unity Editor on D:, repo root on C: as the Unity project root.** If the Android build ever fails on the space in the folder name, rename to `MysteryCraterLake`.
+- **2026-09-17 · Three-file context strategy.** `CLAUDE.md` (lean, active), `ROADMAP.md` (future), `HISTORY.md` (archive).
+
+## Completed milestones
+(none yet; first entry expected after Day 5)
+
+## Change log
+- 2026-09-17 · Repo initialized. Design docs, CLAUDE.md, ROADMAP.md, HISTORY.md, docs/ENGINE_SPEC.md, docs/MILESTONES.md, Tools/README.md added.
+
+## Measurements
+(record headset build times, frame rates, and playtest results here with dates)

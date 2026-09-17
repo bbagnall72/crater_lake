@@ -1,0 +1,41 @@
+﻿My Design Rules
+1. Identify Puzzles Clearly
+If there is a puzzle to be solved, game must make it obvious that there is one there. E.g. The white house in Zork has a carpet on the floor. This works because when you say look, it says carpet. In a visual adventure game, it will not be obvious at all there is something to solve. Ditto for mat in Maniac Mansion.
+To do it right, you come across a beautiful swamp area and a shack that’s locked up. Looking thru windows you see the corner of something exotic and unknown. Teasing!
+2. If world is huge, keep list (with map) of puzzles to solve
+Not all games need this. But in some games it became tedious to recall what to do next or what was unsolved.
+3. Use every opportunity to create suspension
+Damon Lindelof does this well, it’s the incoherency of his works that suffers. Damon Slye: “It sounds obvious, but how do you actually create suspense? Of course the trick is simple: create a situation that threatens the player with an outcome they don't want, and then delay the resolution of the situation. Literally, you are leaving the resolution suspended. A game has advantages over film or books because you can have the resolution dependent on the player's performance. This makes the player nervous, which stirs up emotions.”
+Buildup is also a type of suspense. Hearing news reports first. Hints at something big before you actually see it. Jaws did this great. Cloverfield. Independence Day.
+4. Set Design
+Use Hollywood films for guide. E.g. The house in Roman Polanski movie with Ewan McGregor. Glass walls, sand outside. View of beach. That was so cool.
+5. Define Success
+Success in video games is ALWAYS measured by player reaction. That’s the only thing that matters with any videogame. When you have playtesters trying the game, need to know in advance what you consider successful. If game is horror, having them scream could be success. In my style of game, it is trying to have players exploring, being extremely curious what is behind the next door. Bonding with the characters, feeling like you have friends in the game, and enemies--non physical ones that either help you or root against you, trying to foil you. Having objects in the game that you know you can manipulate to solve puzzles that behave realistically, forcing you to be creative and use intelligence. Contrary to Jonathan Blow, addictive is okay in my books as long as you are giving them a rich intellectual and emotional journey. 
+So how do you define and measure that success when people play the game? They don’t want to stop playing. They want just one more room. They stay up until 3 in the morning because they can’t stop. They are expressing some emotion every x minutes, be it laughter, sadness, whatever. Skyrim hits this pretty good. You make a difference in the world, to people in the world. Maniac Mansion did this excellently. When they're done, I want them talking about the ideas long afterwards and the fate of the characters. Because of small team size, I can’t try to hit it all. Goals need to be doable with small team like Maniac Mansion scope.
+
+
+Appealing Qualities
+Both Zork and Bioshock start with a plain, ordinary scene in the modern world. A building of some kind or landmark. Looks normal, but when you enter it and discover a hidden door it leads you to a fantastical other world that has been hiding just below the surface of our own normal world. There is a literal empire. (Zork I: The Great Underground Empire)
+My old game idea Mystery of Crater Lake or whatever has this a bit. Start in a campground that has been mysteriously abandoned. Or active campground where you are an outcast. Or an abandoned farm house. Hints that something bad might have happened. Read about articles of disappearances. Mystery is what happened to all the campers. Maybe solution is they moved underground. Or Alien abduction. Or Murderer. Or tribe living underground.
+
+
+Metric used by Russo brothers : what would I want to see? Can’t go wrong.
+Element people like:
+Isolated tropical islands
+Exploring ancient civs.
+Underground caves
+Fabulous hidden worlds in caves (Zork)
+Bioshock with the lighthouse and hidden underneath it reminds me a lot of Zork with the white house covering huge world to explore. Similar concept? Derelict mansion. Old base. Old School. Old Church. Abandoned campground.
+(keep going…)
+Every story (game, including Maniac Mansion) needs a memorable protagonist, a memorable antagonist, and a memorable scenario, and a memorable location(s). Maniac Mansion and Monkey Island had all of that! So did Zak for that matter. If I do something in VR, it needs a well thought out story. Gilbert is great at that.
+1. Aesthetics
+I really have liked a few artistic looks thru the years that have yet to be implemented in games:
+Mystery Intro on PBS - Edward Gorey (several versions). People would say this is Tim Burton.
+Zork poster/Infocom 70’s aesthetic. 
+Maniac Mansion on cover of Nintendo magazine
+Mexican string puppet show aesthetic
+Ventriloquist dolls are off putting but unique aesthetic
+2. Story
+Try to create suspense. Don’t go overboard in terms of violence, but there are things happening you don’t understand yet. Damon Slye: “It sounds obvious, but how do you actually create suspense? Of course the trick is simple: create a situation that threatens the player with an outcome they don't want, and then delay the resolution of the situation. Literally, you are leaving the resolution suspended. A game has advantages over film or books because you can have the resolution dependent on the player's performance. This makes the player nervous, which stirs up emotions.”
+3. Creativity and Originality
+Maniac Mansion, Zak McKracken, Monkey Island all have the same level of storytelling and creativity as Gravity Falls. Also the same level of humor roughly. You need to hit that same level if you are making an adventure game that aims to entertain.

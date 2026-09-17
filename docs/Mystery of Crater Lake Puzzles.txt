@@ -1,0 +1,66 @@
+﻿Puzzles
+Different families of puzzles. Can combine families to create more sophisticated puzzles. At least 5 different puzzles per family, increasing difficulty. Can adapt puzzles by watching escape rooms on YouTube.
+Need left hand free to solve puzzles too, so special button to bring up inventory (trigger likely). Left joystick changes which object pokes out of sack. Grab it with right. One item at a time. (can drop it on floor)
+Backtracking at times? Might make for more interesting puzzles that intersect 2 or more floors.
+Decoding Puzzles
+Use a sheet of paper found on skeleton that translates glyphs into words.
+Puzzle 1: Glyphs on wall hints where object is hidden. (on tall shelf) “Look on top to find the treasure”
+Puzzle 2: Glyphs on wall hints where object is hidden. (under table)
+Puzzle 3: Place 3 totems in correct order. Decode: Frog, Fish, Deer. Releases object or opens door.
+Bow and Arrow Puzzles
+Need to figure out how to lower a bridge by hitting a lever that causes bridge to fall and allow player to cross.
+Pressure Pad Puzzles
+Place (supposedly weighted) objects on pressure pads. 
+Puzzle 1: Place any old object on pad.
+Puzzle 2: Place specific object on pad.
+Puzzle 3: Place multiple rocks on pads spread around room.
+Puzzle 4: Place three objects in order on pads. Use logic to figure out order.
+Puzzle 5: Place four objects in order on pads. Use logic to figure out order.
+Puzzle 6: Place five objects in order on pads. Decode order from wall painting.
+Flashlight Puzzle
+Dark room. Use flashlight to solve puzzle, such as finding torch to light, or burning away covering to bring in light from ceiling.
+Torch Puzzles
+Burn things to solve puzzle. Burn covering to allow light from the ceiling.
+Poking Ball Puzzles
+Use a staff to poke into unreachable areas to make ball roll all the way out to the final place, which causes the pendulum to lift and allow access to an item.
+Puzzle 1: Angled trough on wall. At top is a ball with ramp next to it. Pull ramp away, ball rolls into bucket pendulum which raises door or reveals something.
+Puzzle 2: Ball with ramp next to it. Pull ramp away, ball rolls into bucket pendulum which raises door or reveals something.
+Crawling Mazes
+Not exactly a puzzle, but occasionally requires you to make your way through a small maze to find exit. Smart person can drop bread crumbs to find a way out.
+Puzzle 1: Crawl in simple non-branching tunnel
+Puzzle 2: Crawl in branching tunnel. Get to exit.
+Puzzle 3: 3D maze. Crawl in branching tunnel with multiple ladders. Get to exit.
+Puzzle 4: Non-euclidian 3D maze. Crawl in branching tunnel with multiple ladders. Requires use of bread crumbs. Get to exit.
+Destroy the Wall Puzzles
+A huge object (stone ball, hanging log/stone beam, statue) is in the room. Need to figure out how to trigger the object to roll down and destroy a wall so you can get to next room:
+https://assetstore.unity.com/packages/3d/environments/destructible-wall-generator-18143 
+
+
+Puzzles are the core of the game. Make sure they are worthy
+Use old back issues of Games magazine, Puzzle magazines to inspire puzzles.
+Puzzles should not require a large amount of programming with rule sets to implement. For example, a poker challenge. Too much rule code. Want more like physical, physics based puzzles.
+Wikipedia has list of puzzle types:
+https://en.wikipedia.org/wiki/Puzzle
+For example:
+Math puzzles
+Logic puzzles
+Construction puzzles
+Mechanical puzzle
+
+
+Try to work the puzzles into the game so they seem natural and not abstract and arbitrary. For example, sliding brick puzzle could be in crumbled building to get through passage into room below.
+Puzzles
+Right now, throw any old idea here. Might need to be modified to get it to work in game.
+Trick smart vain person into killing self
+Very smart person who you need to kill. To kill him, use the trick vessel (something you solved earlier) which requires sucking water to get it out. Poison liquid and then smart person can’t resist showing how smart he is and kills himself.
+Physics Puzzles
+Stack Puzzle #1:
+Problem: A light is shining through hole/bulb onto solar array, which is powering electric lock.
+Items in room: Boxes
+Solution: Stack boxes up until they cover the hole/light and lock turns off, opens up.
+
+
+Trap Puzzle  #2: 
+Problem: Someone or something is patrolling around the area you want to get through. 
+Items in room: Large box or container. Stick. String.
+Solution: Set up a trap and catch him in trap, or perhaps make large object fall on him.
