@@ -18,7 +18,7 @@ export default async function play(t: Tester) {
   await t.walkTo(1.3, -4.6);
   await t.move('hood_latch', 1);
   await t.move('hood', 1);
-  await t.work('wrench', 'plug_nut');
+  await t.unscrew('plug_thread', 'wrench');
   await t.carry('old_plug', [0.6, 1.4, -3.6], [1.4, 1, -3.8]);
   await t.quiet();
 
@@ -41,7 +41,7 @@ export default async function play(t: Tester) {
   await t.walkTo(16.6, -7.6);
   await t.walkTo(17, -8.3);
   await t.unpack('wrench');
-  await t.work('wrench', 'generator_nut');
+  await t.unscrew('generator_thread', 'wrench');
   await t.stow('wrench');
   await t.hold('good_plug');
   await t.quiet();
@@ -49,11 +49,13 @@ export default async function play(t: Tester) {
   // Back in the dark, with the plug in one hand.
   for (const [x, z] of [[16.6, -7.6], [14.6, -7.6], [12.9, -8.2], [10.4, -8.2], [10, -5.6], [1.8, -5.2], [1.3, -4.6]]) await t.walkTo(x, z);
   await t.fill('good_plug', 'plug_socket');
+  await t.unpack('wrench');
+  await t.screw('plug_thread', 'wrench');
   await t.quiet();
   await t.move('hood', 0);
   await t.walkTo(2, -3.6);
   await t.walkTo(2, -1.6);
-  await t.select('ignition');
+  await t.crank('ignition_key');
   await t.flag('truck.fixed', 90);
   await t.until('driving off', () => t.leftFor === 'lake-road');
 }

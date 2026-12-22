@@ -30,7 +30,8 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - 2026-12-22 · Added `web/` (WebXR test room, simulated Quest 3 test) and the GitHub Pages workflow.
 - 2026-12-22 · Test room: real physics, a button that drops boxes and a button that resets.
 - 2026-12-22 · Shared systems for areas in `web/src/engine`, with a debug menu, a test that every area reuses and a guide.
-- 2026-12-22 · Area 1, roadside and abandoned house, is playable with stand-in voices. Not yet tried on the headset.
+- 2026-12-22 · Area 1, roadside and abandoned house, is playable with stand-in voices. Brian played it on 2026-12-22: "gameplay is VERY compelling".
+- 2026-12-22 · Area 1 reworked by hand movement: wrench strokes, plugs spun out and in, planks that creak loose, a key to turn.
 
 ## Measurements
 (record headset build times, frame rates, and playtest results here with dates)

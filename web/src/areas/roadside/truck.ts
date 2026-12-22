@@ -1,22 +1,24 @@
-import type { Mesh } from 'three';
 import type { Area, V3 } from '../../engine/area';
-import type { Hinge, Socket } from '../../engine/parts';
+import type { Prop } from '../../engine/physics';
+import type { Hinge, Screw, Socket } from '../../engine/parts';
 
 const RED = 0x9c4a35;
 const DARK = 0x3a3a3c;
 const ENGINE_TOP = 0.86;
 /** Which of the four plug holes is the bad one. */
 const BAD = 2;
+/** An old short plug has 9.5 mm of thread, 1.25 mm a turn. The first turns need the wrench, the rest goes by hand. */
+export const PLUG_THREAD = { turns: 7.5, stiff: 1.5, tighten: 0.5, tool: 'wrench', rise: 0.02 };
 
 export interface Truck {
   hood: Hinge;
   plugHole: Socket;
-  door: Mesh;
+  thread: Screw;
   shake(on: boolean): void;
 }
 
 /** Wally's old pickup. It looks north; the hood is at the north end and the bed at the south end. */
-export function buildTruck(area: Area, at: V3): Truck {
+export function buildTruck(area: Area, at: V3, oldPlug: Prop): Truck {
   const truck = area.group(at);
   const solid = (box: V3, place: V3, color = RED) => area.solid({ parent: truck, box, at: place, color });
   const decor = (box: V3, place: V3, color: number, glow = 0) => area.decor({ parent: truck, box, at: place, color, glow });
@@ -36,12 +38,12 @@ export function buildTruck(area: Area, at: V3): Truck {
   for (const side of [-0.81, 0.81]) solid([0.08, 0.4, 2], [side, 0.9, 1.5]);
   solid([1.7, 0.4, 0.08], [0, 0.9, 2.46]);
   for (const side of [-0.85, 0.85]) for (const end of [-1.7, 1.6]) area.decor({ parent: truck, cylinder: [0.36, 0.24], at: [side, 0.36, end], turn: [0, 0, 90], color: 0x26272a });
-  const door = decor([0.03, 0.5, 1.1], [0.87, 0.72, -0.2], 0xb0553d);
+  decor([0.03, 0.5, 1.1], [0.87, 0.72, -0.2], 0xb0553d);
   decor([0.03, 0.04, 0.14], [0.9, 0.85, 0.2], 0xd9d9d9);
 
   let seen = false;
   const hood = area.hinge({
-    name: 'hood', parent: truck, at: [0, 1.03, -1.02], axis: 'x', degrees: 62, locked: true,
+    name: 'hood', parent: truck, at: [0, 1.03, -1.02], axis: 'x', degrees: 62, locked: true, heavy: 0.35,
     onLocked: () => area.remark('hood_latched'),
     onOpen: () => {
       if (seen) return;
@@ -67,21 +69,26 @@ export function buildTruck(area: Area, at: V3): Truck {
   }
   const hole: V3 = [0.18, ENGINE_TOP + 0.05, -2.3 + BAD * 0.2];
   const plugHole = area.socket({
-    name: 'plug_socket', parent: truck, at: hole, accepts: 'plug', reach: 0.11,
-    onLocked: () => area.remark('plug_tight'),
+    name: 'plug_socket', parent: truck, at: hole, accepts: 'plug', reach: 0.11, holds: oldPlug,
     onEmpty: (prop) => {
-      if (prop.name !== 'old_plug') return;
+      if (prop !== oldPlug) return;
       prop.tag = 'dead_plug';
       area.check('loosen_plug');
       void area.say('plug_out');
       area.note('find_plug', 'Find another spark plug. Try the house?');
     },
-    onFill: () => { area.check('find_plug'); area.remark('plug_in'); },
+    onFill: () => area.remark('plug_seated'),
     onWrong: (prop) => { if (prop.tag === 'long_plug') area.remark('wrong_plug'); },
   });
-  area.toolSpot({
-    name: 'plug_nut', parent: truck, at: [hole[0], hole[1] + 0.03, hole[2]], tool: 'wrench', reach: 0.09,
-    onDone: () => { plugHole.locked = false; area.remark('plug_loose'); },
+  const thread = area.screw({
+    name: 'plug_thread', socket: plugHole, ...PLUG_THREAD,
+    onStiff: () => area.remark('plug_tight'),
+    onLoose: () => area.remark('plug_loose'),
+    onTight: () => {
+      if (plugHole.prop === oldPlug) return;
+      area.check('find_plug');
+      void area.say('plug_in');
+    },
   });
 
   addToolbox(area, at);
@@ -99,7 +106,7 @@ export function buildTruck(area: Area, at: V3): Truck {
     });
     truck.rotation.z = shaking ? Math.sin(area.time * 60) * 0.004 : 0;
   });
-  return { hood, plugHole, door, shake: (on) => { shaking = on; } };
+  return { hood, plugHole, thread, shake: (on) => { shaking = on; } };
 }
 
 /** In the truck bed, with the wrench in it. */

@@ -250,6 +250,7 @@ export class Screw implements WorkSpot, Handle {
       if (Math.abs(this.spin) < 0.4 || this.stiff || !this.turnBy(this.spin * dt, null)) this.coasting = false;
     }
     if (!this.auto) this.followTool();
+    else this.marker.visible = false;
     this.show();
   }
 
@@ -265,7 +266,7 @@ export class Screw implements WorkSpot, Handle {
       return;
     }
     const tool = physics.props.find((p) => p.held && !p.fitted && this.takes(p));
-    this.marker.visible = !!tool;
+    this.marker.visible = !!tool && (this.stiff || this.in >= this.byHand - 0.01); // loose, the fingers are quicker
     if (!tool) return;
     const tip = tool.mesh.localToWorld((tool.tip ?? new Vector3()).clone());
     const far = tip.distanceTo(this.position());

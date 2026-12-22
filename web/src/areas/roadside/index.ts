@@ -12,24 +12,25 @@ export default function build(area: Area) {
   area.outdoors({ sky: 0x5a6a86, ground: 0x565e4c, fog: 80, light: 0.62 });
   area.start = { at: [2.6, 0, -4.6], turn: 125 };
   buildSurroundings(area);
-  const truck = buildTruck(area, [0.2, 0, -1.5]);
-  buildHouse(area, [15, 0, -9]);
-
   // The truck's own plugs. The third one is cracked.
   const old = plug(area, 'old_plug', 'plug', 0x2b2622);
-  truck.plugHole.insert(old, true);
-  truck.plugHole.locked = true;
+  const truck = buildTruck(area, [0.2, 0, -1.5], old);
+  buildHouse(area, [15, 0, -9]);
 
-  const starts = () => !truck.hood.open && truck.plugHole.prop !== null && truck.plugHole.prop !== old;
-  area.selectable({
-    name: 'ignition', object: truck.door, label: 'Start the truck', range: 2.6,
-    enabled: () => !area.has('truck.fixed') && !area.game.player.locked,
-    action: () => {
-      if (truck.plugHole.prop === old || !truck.plugHole.prop) area.remark('not_yet');
-      else if (truck.hood.open) area.remark('hood_open');
-      else if (starts()) void leave(area, truck.shake);
+  // The key, on the steering column. Turn it clockwise; it springs back.
+  area.decor({ box: [0.07, 0.2, 0.05], at: [0.86, 1.1, -2.15], color: 0x3a3a3c });
+  const key = area.crank({
+    name: 'ignition_key', at: [0.86, 1.14, -2.1], axis: 'z', turns: -0.25, returns: true,
+    onOpen: () => {
+      if (area.has('truck.fixed') || area.game.player.locked) return;
+      if (!truck.plugHole.prop || truck.plugHole.prop === old) return area.remark('not_yet');
+      if (!truck.thread.tight) return area.remark('not_tight');
+      if (truck.hood.open) return area.remark('hood_open');
+      key.locked = true;
+      void leave(area, truck.shake);
     },
   });
+  area.solid({ parent: key.part, box: [0.02, 0.07, 0.05], at: [0, 0, 0.03], color: 0xd9b26a });
   void opening(area);
 }
 
