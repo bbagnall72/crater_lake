@@ -194,6 +194,13 @@ const p = await page.evaluate(async () => {
   out.sack = [...game.progress.sack];
   game.sack.toggle(null);
   out.takenOut = player.held.some((h) => h.item === 'bow');
+  await t.stow('bow');
+  for (const item of ['wrench', 'torch', 'glyph_sheet']) game.progress.putInSack(item);
+  out.unpacked = [];
+  for (const item of ['torch', 'glyph_sheet', 'bow', 'wrench']) {
+    await t.unpack(item);
+    out.unpacked.push(player.held[0].item);
+  }
   const leaving = game.jump('test-room');
   await t.run(1.5);
   await leaving;
@@ -206,4 +213,5 @@ check('the boulder breaks the wall only at speed', !p.gently && p.wall);
 check('the ladder leads to the platform', p.climbed > 2.9);
 check('the bow shoots, and the arrow comes back', p.arrow === 1 && p.arrowFlew > 4 && p.arrowBack);
 check('the sack holds the bow and gives it back', p.sack.includes('bow') && p.takenOut);
+check('Q reaches every item in a full sack', p.unpacked.join() === 'torch,glyph_sheet,bow,wrench', p.unpacked.join());
 await finish();

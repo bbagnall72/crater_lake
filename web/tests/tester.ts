@@ -144,6 +144,7 @@ export class Tester {
     const { sack, player, progress } = this.game;
     if (!progress.sack.includes(item)) throw new Error(`${item} is not in the sack`);
     for (let i = 0; i <= progress.sack.length + 1 && !player.held.some((p) => p.item === item); i++) sack.next(player.held[0] ?? null);
+    if (!player.held.some((p) => p.item === item)) throw new Error(`${item} did not come out of the sack`);
     await this.run(0.2);
   }
 

@@ -49,6 +49,7 @@ export class Sack {
       return false;
     }
     this.game.progress.putInSack(prop.item);
+    this.index = this.items.length - 1; // what went in last comes out first
     this.game.area.remove(prop);
     this.game.sound.play('thud');
     this.game.toast(`${itemName(prop.item)} is in the sack`);
@@ -65,7 +66,7 @@ export class Sack {
   /** Normal screen, Q: swaps what is held for the next item. */
   next(held: Prop | null) {
     if (held && !this.stow(held)) return;
-    this.index++;
+    this.index = 0; // things go in at the end, so taking the first one works through them all
     this.takeOut();
   }
 
