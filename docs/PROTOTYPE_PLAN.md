@@ -176,10 +176,11 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 ## Act IV: the choice
 
 ### 16. Inner sanctuary · `sanctuary`
-**Status: not started**
+**Status: playable**
 - **Story:** The old beings: tall, slow, kind reptiles. **The Elder** and **the Keeper**. They were here before us and saw what happens to what we find. The town was their fence. They explain the pulse (the ship wakes) and count Wally's tall and straight answers.
 - **Puzzle:** One small one: to be heard, he has to put something true on the scale. He can put down the camera, the photo or the notepad. Only when he puts down the camera, so that nobody will ever see proof, do they answer him.
 - **Choice:** two levers, always both open: **send the video** or **keep the secret**. **Sets** `choice.made`, and `choice.expose` for the first.
+- **As built†:** He walks in and they speak. His tall or straight is "why did you come?", then two piles of stones and a board show the count (a total of one or none has its own line). The Keeper has seen the Moose Man video, and cried. His camera, notepad and photo lie on a stone table. A thing put on the scale clicks into place and pulls off again, and only the camera makes them answer; it then stays there. The two choice levers are heavy and pulled toward you, squeak and buzz as they move, and stay locked until the offer is made. A third, warm seat is not explained.
 
 ### 17. Two endings · `endings`
 **Status: not started**

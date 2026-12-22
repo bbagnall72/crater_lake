@@ -1,0 +1,88 @@
+{
+  "arrive": [
+    { "who": "elder", "text": "Come in, Wally Finch. Mind the step. There is no step. We are old, and we say it anyway." },
+    { "who": "wally", "text": "Okay. Very tall. Very scaly. I'm completely calm." },
+    { "who": "elder", "text": "We were here before you. We saw what your kind does with the things it finds." },
+    { "who": "elder", "text": "So we built a town with nice people in it, to stand around us like a fence." },
+    { "who": "keeper", "text": "The light in your sky was our ship, turning over in its sleep. It does that once in a lifetime. You were lucky." },
+    { "who": "wally", "text": "My truck didn't think so." },
+    { "who": "elder", "text": "You broke our fence. Now tell me. Why did you come here?" }
+  ],
+  "why_tall": [
+    { "who": "wally", "text": "I came to save humanity. Single-handed. Against overwhelming odds." },
+    { "who": "keeper", "text": "Oh, that is a good one. Say it again slower." }
+  ],
+  "why_straight": [
+    { "who": "wally", "text": "I needed one video, or I'd be reviewing blenders." },
+    { "who": "elder", "text": "A small reason. A real one." }
+  ],
+  "counting": [
+    { "who": "elder", "text": "We have been listening since your truck stopped. Each time you told it tall, a stone. Each time you told it straight, a stone." }
+  ],
+  "count_none": [
+    { "who": "elder", "text": "Very few stones. You have hardly said anything. For you, that must have been difficult." }
+  ],
+  "count_tall": [
+    { "who": "elder", "text": "The tall pile is the bigger one. You tell things larger than they are." },
+    { "who": "wally", "text": "That pile is maybe a thousand feet high." },
+    { "who": "elder", "text": "Yes. Like that." }
+  ],
+  "count_straight": [
+    { "who": "elder", "text": "The straight pile is the bigger one. You have been telling it as it was." },
+    { "who": "wally", "text": "Don't tell my subscribers." }
+  ],
+  "count_even": [
+    { "who": "elder", "text": "The piles are level. You have not yet decided what kind of man you are." }
+  ],
+  "moose": [
+    { "who": "keeper", "text": "We have seen your work. The Moose Man. Was it real?" },
+    { "who": "wally", "text": "It was my cousin Gary in a rug." },
+    { "who": "keeper", "text": "Oh. I cried." }
+  ],
+  "the_scale": [
+    { "who": "elder", "text": "You want us to answer you. First put something true on the scale." },
+    { "who": "elder", "text": "Your things are on the stone table. Choose with care. Your eyes are not as old as ours." }
+  ],
+  "scale_photo": [
+    { "who": "keeper", "text": "A true picture. But you carried it here to show people." },
+    { "who": "elder", "text": "It is true about them. What is true about you?" }
+  ],
+  "scale_notepad": [
+    { "who": "keeper", "text": "Your notes. Mostly true. You have drawn a very large bat." },
+    { "who": "wally", "text": "That bat was to scale." },
+    { "who": "elder", "text": "Notes are for telling later. Try again." }
+  ],
+  "scale_camera": [
+    { "who": "wally", "text": "The camera. If it stays here, nobody ever sees any of this. Not Dot. Not anybody." },
+    { "who": "elder", "text": "No proof. No viewers. Only you, knowing." },
+    { "who": "wally", "text": "Yeah. That's the true part. I saw it." },
+    { "who": "elder", "text": "Now we hear you." }
+  ],
+  "offer": [
+    { "who": "elder", "text": "You were willing to lose it, so we will trust you with it. Two levers. Both are open, and we will stop neither." },
+    { "who": "keeper", "text": "Red sends your video to your whole world. Blue keeps the secret, and us, asleep." },
+    { "who": "wally", "text": "No pressure, then." }
+  ],
+  "chose_send": [
+    { "who": "wally", "text": "They have to know. And, okay, I'd like to be there when they do." },
+    { "who": "elder", "text": "Then take your camera, Wally Finch. We hope they are kind to you." }
+  ],
+  "chose_keep": [
+    { "who": "wally", "text": "Nice people. Nothing to see. Let them sleep." },
+    { "who": "keeper", "text": "That is the smallest story you have ever told." },
+    { "who": "elder", "text": "Come. There is one more thing to see." }
+  ],
+  "lever_locked": [
+    { "who": "wally", "text": "It won't budge. I don't think we're at that part yet." }
+  ],
+  "remind_scale": [
+    { "who": "elder", "text": "Something true, on the scale. We have waited a very long time. We can wait." }
+  ],
+  "remind_choice": [
+    { "who": "elder", "text": "We will not choose for you. Red to tell. Blue to keep." }
+  ],
+  "third_seat": [
+    { "who": "wally", "text": "There's a third seat. It's enormous. And it's still warm." },
+    { "who": "keeper", "text": "We do not talk about the third seat." }
+  ]
+}
