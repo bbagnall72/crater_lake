@@ -173,7 +173,7 @@ function buildFarBank(area: Area) {
   flame.mesh.scale.setScalar(0.35);
   area.lamp([1.5, 1.5, -6], { color: 0xffa050, strength: 3, reach: 5 });
   const valve = area.crank({
-    name: 'valve', at: [1.5, 0.9, -5.9], axis: 'z', turns: 1.25, heavy: 0.5,
+    name: 'valve', at: [1.5, 0.9, -5.9], axis: 'z', turns: 0.75, heavy: 0.5,
     onTurn: (value) => {
       flame.mesh.scale.setScalar(0.35 + 0.65 * value);
       flame.tag = value > 0.9 ? 'fire' : '';

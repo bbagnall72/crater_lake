@@ -21,6 +21,7 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-22 · Kokoro for stand-in voices.** Free (Apache-2.0), runs on the computer that builds the game, no account. `npm run voices`.
 - **2026-12-22 · Own walking code instead of Rapier's character controller for steps.** The controller got stuck on low edges. The body now floats above step height and rays find the floor.
 - **2026-12-22 · Hands-on puzzles.** Brian played area 1 ("gameplay is VERY compelling") and wants every puzzle worked with the real movement of the hand, with parts that snap on and sound and buzz as they move. Shared parts: screw, crank, pry, tie, rub, strike.
+- **2026-12-22 · Less turning than in real life.** Brian played the hands-on version: "WAY too many turns by hand", clumsy and fiddly. Threads now take two pulls and about two twists and then run by themselves, tools snap from further away, and hands reach further and light up near things.
 
 ## Completed milestones
 - 2026-12-22 · Browser playtesting works. Brian entered the test room on the Quest 3: "It works and seems good." Frame rate not recorded.
@@ -32,6 +33,7 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - 2026-12-22 · Shared systems for areas in `web/src/engine`, with a debug menu, a test that every area reuses and a guide.
 - 2026-12-22 · Area 1, roadside and abandoned house, is playable with stand-in voices. Brian played it on 2026-12-22: "gameplay is VERY compelling".
 - 2026-12-22 · Area 1 reworked by hand movement: wrench strokes, plugs spun out and in, planks that creak loose, a key to turn.
+- 2026-12-22 · "Quit the game" in the Y menu leaves VR.
 
 ## Measurements
 (record headset build times, frame rates, and playtest results here with dates)

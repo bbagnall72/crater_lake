@@ -123,7 +123,7 @@ export default function build(area: Area) {
 
   // --- The dome -----------------------------------------------------------------------------------------------------
   const wheel = area.crank({
-    name: 'dome_wheel', at: [-3.4, 1.25, -10.3], axis: 'z', turns: -2.5, heavy: 0.5, start: solved ? 1 : 0, locked: !state.evidence,
+    name: 'dome_wheel', at: [-3.4, 1.25, -10.3], axis: 'z', turns: -1.25, heavy: 0.5, start: solved ? 1 : 0, locked: !state.evidence,
     onLocked: () => area.remark('locked_wheel'),
     onTurn: (value) => { dome.shutter.rotation.z = -value * 1.35; },
     onOpen: () => void opened(),
@@ -144,7 +144,7 @@ export default function build(area: Area) {
   }
 
   // --- The telescope ------------------------------------------------------------------------------------------------
-  const focus = area.crank({ name: 'focus', at: [-3.05, 1.1, -5.45], axis: 'x', turns: -1.5, start: solved ? SHARP : 0, locked: !state.dome, onLocked: () => area.remark('no_sky') });
+  const focus = area.crank({ name: 'focus', at: [-3.05, 1.1, -5.45], axis: 'x', turns: -1, start: solved ? SHARP : 0, locked: !state.dome, onLocked: () => area.remark('no_sky') });
   buildKnob(area, focus.part);
   area.sign({ at: [-3.04, 0.82, -5.45], turn: 90, width: 0.3, height: 0.1, paper: '#d8cdb0', ink: '#2d2a26', line: 0.07, centred: true }, 'FOCUS');
   // The view through the eyepiece, shown large above it. Three copies that come together when it is sharp.

@@ -92,7 +92,7 @@ export default function build(area: Area) {
 
   // --- The winch, which puts everything back ------------------------------------------------------------------------
   const winch = area.crank({
-    name: 'winch', at: [-2.77, 0.85, 4.5], axis: 'x', turns: 4, heavy: 0.5, start: 1, locked: true, onTurn: haul,
+    name: 'winch', at: [-2.77, 0.85, 4.5], axis: 'x', turns: 2, heavy: 0.5, start: 1, locked: true, onTurn: haul,
     onLocked: () => { if (state.home) area.remark('winch_idle'); },
   });
   area.solid({ parent: winch.part, cylinder: [0.26, 0.06], at: [0, 0, 0], turn: [0, 0, 90], color: IRON });

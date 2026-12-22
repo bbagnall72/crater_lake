@@ -214,7 +214,7 @@ function buildWindowPuzzle(
   // A bracket pins the shutter down, held by one rusty bolt in the wall beside it.
   const bracket = area.decor({ box: [0.2, 0.04, 0.015], at: [WINDOW_X + 0.68, 1.2, 2.14], color: 0x8a5a3a });
   area.screw({
-    name: 'bolt', at: [WINDOW_X + 0.75, 1.2, 2.16], turn: [90, 0, 0], turns: 3, stiff: 1.5, tool: 'wrench',
+    name: 'bolt', at: [WINDOW_X + 0.75, 1.2, 2.16], turn: [90, 0, 0], turns: 1.5, stiff: 0.4, tool: 'wrench',
     onStiff: () => area.remark('bolt_stiff'),
     onOut: () => {
       bracket.visible = false;

@@ -234,10 +234,10 @@ function buildDarkness(area: Area) {
   });
 }
 
-/** A small wheel that clamps the searchlight. A turn and a half anticlockwise lets it swing; screwed back, it holds again. */
+/** A small wheel that clamps the searchlight. Most of a turn anticlockwise lets it swing; screwed back, it holds again. */
 function buildBrake(area: Area, lamp: { locked: boolean }, seen: boolean) {
   const brake = area.crank({
-    name: 'brake', at: [0, DECK + 0.62, -1.57], axis: 'z', turns: 1.5, heavy: 0.5, start: seen ? 1 : 0,
+    name: 'brake', at: [0, DECK + 0.62, -1.57], axis: 'z', turns: 0.75, heavy: 0.5, start: seen ? 1 : 0,
     onOpen: () => {
       lamp.locked = false;
       area.sound.play('click', brake.part);

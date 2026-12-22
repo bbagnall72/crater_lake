@@ -11,7 +11,7 @@ const WALK_SPEED = 2;
 const SNAP_TURN = Math.PI / 6;
 const DEAD_ZONE = 0.15;
 /** From the middle of the hand to the object's surface. */
-const GRAB_REACH = 0.1;
+const GRAB_REACH = 0.15;
 /** How far a click reaches on a normal screen. */
 const CLICK_REACH = 2.6;
 const STANDING = 1.65;
@@ -33,6 +33,9 @@ export class Hand {
   source: XRInputSource | null = null;
   target: Selectable | null = null;
   strain = 0;
+  /** What it would take hold of now. The hand lights up when there is something. */
+  near: Prop | Handle | null = null;
+  private skin = new MeshLambertMaterial({ color: 0xe9c9a0 });
   label = new Panel({ width: 0.3, height: 0.05, paper: '#16242b', centred: true, onTop: true, line: 0.03 });
   pointer = new Line(new BufferGeometry().setFromPoints([new Vector3(), new Vector3(0, 0, -1)]), new LineBasicMaterial({ color: 0xffd27a }));
 
@@ -40,7 +43,14 @@ export class Hand {
     this.label.position.set(0, 0.09, -0.06);
     this.label.visible = this.pointer.visible = false;
     this.pointer.frustumCulled = false;
-    this.hold.add(this.label, this.pointer);
+    this.hold.add(this.label, this.pointer, new Mesh(new SphereGeometry(0.035, 16, 12), this.skin));
+  }
+
+  /** Shows, and lets the hand feel, that there is something to take hold of. */
+  notice(near: Prop | Handle | null) {
+    if (near && near !== this.near) this.pulse(0.12, 12);
+    this.near = near;
+    this.skin.emissive.setHex(near ? 0x7a5200 : 0);
   }
 
   get left() { return this.source?.handedness === 'left'; }
@@ -71,11 +81,11 @@ export class Player {
   private vehicle: { object: Object3D; at: Vector3; yaw: number } | null = null;
   private lastSafe = new Vector3();
   private standAgain = 0;
+  private frame = 0;
 
   constructor(private renderer: WebGLRenderer, private game: Game) {
     this.rig.add(this.camera, ...this.hands.map((h) => h.hold));
     this.hands.forEach((hand, i) => {
-      hand.hold.add(new Mesh(new SphereGeometry(0.035, 16, 12), new MeshLambertMaterial({ color: 0xe9c9a0 })));
       const grip = renderer.xr.getControllerGrip(i);
       const aim = renderer.xr.getController(i);
       this.rig.add(grip, aim);
@@ -326,6 +336,8 @@ export class Player {
     const released = now.map((down, i) => !down && !!hand.buttons[i]);
     hand.buttons = now;
     this.point(hand);
+    // One hand each frame: looking round costs a little time.
+    if (this.frame++ % 4 === this.hands.indexOf(hand) * 3) hand.notice(hand.carrying || hand.grip ? null : this.inReach(hand));
 
     const { prop } = hand.carrying ?? {};
     if (prop?.use) {
@@ -354,16 +366,25 @@ export class Player {
 
   /** Takes hold of whatever is nearest: a loose object, or a door, lever or ladder. */
   private close(hand: Hand) {
+    const near = this.inReach(hand);
+    hand.notice(null);
+    if (!near) return;
+    hand.pulse();
+    if ('grab' in near) hand.grip = near.grab(hand.hold, this);
+    else if (near.worked) hand.grip = near.worked.grab(hand.hold, this);
+    else hand.carrying = this.physics.carry(near, hand.hold);
+  }
+
+  private inReach(hand: Hand): Prop | Handle | null {
     const at = hand.hold.getWorldPosition(new Vector3());
     const prop = this.physics.nearest(at, GRAB_REACH);
-    const reach = prop ? at.distanceTo(prop.collider.projectPoint(at, true)!.point as Vector3) : GRAB_REACH;
-    const handles = this.game.area.handles.map((handle) => ({ handle, far: handle.distance(at) }));
-    const { handle } = handles.filter((h) => h.far < reach).sort((a, b) => a.far - b.far)[0] ?? {};
-    if (!handle && !prop) return;
-    hand.pulse();
-    if (handle) hand.grip = handle.grab(hand.hold, this);
-    else if (prop!.worked) hand.grip = prop!.worked.grab(hand.hold, this);
-    else hand.carrying = this.physics.carry(prop!, hand.hold);
+    let reach = prop ? at.distanceTo(prop.collider.projectPoint(at, true)!.point as Vector3) : GRAB_REACH;
+    let best: Prop | Handle | null = prop;
+    for (const handle of this.game.area.handles) {
+      const far = handle.distance(at);
+      if (far < reach) [best, reach] = [handle, far];
+    }
+    return best;
   }
 
   private open(hand: Hand) {

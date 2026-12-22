@@ -88,6 +88,12 @@ async function boot() {
     start.style.display = 'flex';
     hint.textContent = '';
   };
+  // Everything is saved as it happens, so the next visit goes on from here.
+  game.quit = () => {
+    const session = renderer.xr.getSession();
+    if (session) void session.end();
+    else stop();
+  };
   const vr = new VrStart(renderer, {
     begun: () => {
       player.switchView();

@@ -52,7 +52,7 @@ export default function build(area: Area) {
     const stake = new Vector3(at[0], 0.15, at[2]).addScaledVector(out, 2.2);
     area.decor({ parent: world, cylinder: [0.05, 0.4], at: stake.toArray(), color: 0x5f4a30 });
     const end = area.prop({ name: `rope_${i + 1}`, tag: 'mooring', cylinder: [0.025, 0.16], at, color: 0xe6d6a8 });
-    area.tie({ name: `mooring_${i + 1}`, at, radius: 0.045, rope: 'mooring', turns: 2, tied: end, onTied: () => { ropes++; }, onUntied: () => { ropes--; checkReady(); } });
+    area.tie({ name: `mooring_${i + 1}`, at, radius: 0.045, rope: 'mooring', turns: 1, tied: end, onTied: () => { ropes++; }, onUntied: () => { ropes--; checkReady(); } });
     moorings.push({ end, line: rope(area), stake });
   });
 
@@ -97,7 +97,7 @@ export default function build(area: Area) {
   const anchorLine = rope(area);
   const reel = new Vector3(-0.4, 0.8, HALF + 0.1);
   const winch = area.crank({
-    name: 'winch', at: [-0.4, 0.92, HALF - 0.12], axis: 'z', turns: -5, heavy: 0.4, locked: true,
+    name: 'winch', at: [-0.4, 0.92, HALF - 0.12], axis: 'z', turns: -2.5, heavy: 0.4, locked: true,
     onLocked: () => area.remark('winch_idle'), onTurn: (value) => haul(value), onOpen: () => void landed(),
   });
   area.solid({ parent: winch.part, cylinder: [0.09, 0.1], at: [0, 0, 0], turn: [90, 0, 0], color: 0x6b7076 });

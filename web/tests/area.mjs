@@ -6,7 +6,7 @@ import { launch } from './lib.mjs';
 const MOST_DRAWS = 350; // more than this and the Quest 3 cannot keep up
 const all = fs.readdirSync('src/areas').filter((id) => id !== 'test-room' && fs.existsSync(`src/areas/${id}/index.ts`));
 const ids = process.argv[2] ? process.argv.slice(2) : all;
-const { open, check, finish } = await launch(5263);
+const { open, check, finish } = await launch(Number(process.env.PORT) || 5263);
 
 async function checkArea(id) {
   const page = await open(`?area=${id}`, 960, 600);

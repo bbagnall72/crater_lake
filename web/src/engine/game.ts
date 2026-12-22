@@ -32,6 +32,8 @@ export class Game {
   menu: Menu | null = null;
   /** Shown on a normal screen, next to the mouse. */
   hint: (text: string) => void = () => {};
+  /** Leaves VR, or goes back to the start page on a normal screen. */
+  quit: () => void = () => {};
   /** For the debug menu and the test room: the frame rate in the headset. */
   rate = '';
 
@@ -142,7 +144,7 @@ export class Game {
     this.sound.play('scribble');
   }
 
-  /** The debug menu: jump to any area, start the area again, or start the story again. */
+  /** The debug menu: jump to any area, start the area again, start the story again, or quit. */
   toggleMenu() {
     if (this.menu) {
       if (this.menuIsDebug) this.closeMenu();
@@ -157,6 +159,7 @@ export class Game {
       { name: 'restart', text: 'Start this area again', action: () => void this.restart() },
       { name: 'new_story', text: 'Start the story again', action: () => void this.startAfresh('roadside', () => this.progress.startOver()) },
       { name: 'close', text: 'Close this menu', action: () => this.closeMenu() },
+      { name: 'quit', text: 'Quit the game', paper: '#8a3428', action: () => { this.closeMenu(); this.quit(); } },
     ], `${titleOf(this.area.id)}  ${this.rate}`);
     this.menuIsDebug = true;
   }

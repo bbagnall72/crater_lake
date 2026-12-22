@@ -4,6 +4,7 @@ import type { Prop } from '../physics';
 import { turnOf } from '../shapes';
 
 const PULL_OUT = 0.06;
+const REACH = 0.16;
 
 export interface SocketOptions {
   name: string;
@@ -44,7 +45,7 @@ export class Socket {
     (options.parent ?? area.scene).add(this.place);
     this.place.add(this.marker);
     this.marker.rotation.x = Math.PI / 2;
-    this.reach = options.reach ?? 0.12;
+    this.reach = options.reach ?? REACH;
     this.isLocked = options.locked ?? false;
     area.sockets.push(this);
     area.register(options.name, this);
@@ -86,6 +87,12 @@ export class Socket {
     if (hand && prop.worked) this.area.game.player.swapGrip(hand, prop.worked);
   }
 
+  /** With several places side by side, it goes in the closest. */
+  private nearestFor(prop: Prop) {
+    const far = (socket: Socket) => socket.position().distanceTo(prop.mesh.position);
+    return this.area.sockets.every((s) => s === this || !s.fits(prop) || far(s) >= far(this));
+  }
+
   private update() {
     const at = this.position();
     let wanted = false;
@@ -98,7 +105,10 @@ export class Socket {
       for (const prop of this.area.physics.props) {
         if (prop.held && this.fits(prop)) wanted = true;
         if (prop === this.refused || prop.stuck || prop.mesh.position.distanceTo(at) > this.reach) continue;
-        if (this.fits(prop)) return this.insert(prop);
+        if (this.fits(prop)) {
+          if (this.nearestFor(prop)) return this.insert(prop);
+          continue;
+        }
         if (!prop.held && !prop.heavy) {
           this.refused = prop;
           this.options.onWrong?.(prop);

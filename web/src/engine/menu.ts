@@ -6,14 +6,14 @@ import type { Player } from './player';
 const ROW = 0.1;
 const COLUMN = 0.78;
 
-export interface MenuRow { name: string; text: string; faded?: boolean; action(): void; }
+export interface MenuRow { name: string; text: string; faded?: boolean; paper?: string; action(): void; }
 
 /** Buttons that hang in the air in front of the player. Point at one and press the trigger, or click it. */
 export class Menu extends Group {
   selectables: Selectable[] = [];
   private panels: Panel[] = [];
 
-  constructor(rows: MenuRow[], player: Player, title = '', mostRows = 10) {
+  constructor(rows: MenuRow[], player: Player, title = '', mostRows = 9) {
     super();
     const columns = Math.ceil(rows.length / mostRows);
     const tall = Math.min(rows.length, mostRows);
@@ -24,7 +24,7 @@ export class Menu extends Group {
     };
     if (title) add(new Panel({ width: COLUMN * columns, height: ROW, paper: '#16242b', centred: true, onTop: true, line: 0.055 }, title), 0, (tall / 2 + 0.6) * ROW);
     rows.forEach((row, i) => {
-      const panel = new Panel({ width: COLUMN - 0.03, height: ROW - 0.015, paper: row.faded ? '#3a4448' : '#26505e', ink: row.faded ? '#9aa5a8' : '#fff', line: 0.048, onTop: true }, row.text);
+      const panel = new Panel({ width: COLUMN - 0.03, height: ROW - 0.015, paper: row.faded ? '#3a4448' : row.paper ?? '#26505e', ink: row.faded ? '#9aa5a8' : '#fff', line: 0.048, onTop: true }, row.text);
       add(panel, (Math.floor(i / mostRows) - (columns - 1) / 2) * COLUMN, ((tall - 1) / 2 - (i % mostRows)) * ROW);
       this.selectables.push({ name: row.name, object: panel, label: '', range: 10, enabled: () => true, action: row.action });
     });

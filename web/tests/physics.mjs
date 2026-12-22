@@ -247,7 +247,7 @@ check('the pressure pad feels the can', p.pad && p.padBack);
 check('the boulder breaks the wall only at speed', !p.gently && p.wall);
 check('the ladder leads to the platform', p.climbed > 2.9);
 check('the bow shoots, and the arrow comes back', p.arrow === 1 && p.arrowFlew > 4 && p.arrowBack);
-check('the spark plug needs the wrench, squeaks, comes out, and goes back in tight', p.stiffByHand && p.turnsAtStart === 7.5 && p.squeaks > 10 && p.inserted > 0 && p.inserted < 0.1 && p.tightAgain);
+check('the spark plug needs the wrench, squeaks, comes out, and goes back in tight', p.stiffByHand && p.turnsAtStart === 2 && p.squeaks > 5 && p.inserted > 0 && p.inserted < 0.1 && p.tightAgain);
 check('two clicks loosen it on a normal screen', p.clickLoose && p.clickOut);
 check('the sack holds the bow and gives it back', p.sack.includes('bow') && p.takenOut);
 check('Q reaches every item in a full sack', p.unpacked.join() === 'torch,glyph_sheet,bow,wrench', p.unpacked.join());

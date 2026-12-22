@@ -10,6 +10,8 @@ const DECIDED = 0.25;
 /**
  * Measures how far a hand has turned about an axis, in radians, anticlockwise as seen by someone the axis points at.
  * Both ways of turning count: twisting the wrist, and moving the hand round the axis as with a long wrench.
+ * With `anyWay` the wrist may also twist about the line the hand points along, wherever that points: nobody holds a
+ * controller exactly in line with a screw.
  */
 export class TurnTracker {
   total = 0;
@@ -19,7 +21,7 @@ export class TurnTracker {
   private lastTurn: Quaternion;
   private lastArm: Vector3;
 
-  constructor(private hand: Object3D, private centre: Vector3, private axis: Vector3, only: 'twist' | 'swing' | null = null) {
+  constructor(private hand: Object3D, private centre: Vector3, private axis: Vector3, only: 'twist' | 'swing' | null = null, private anyWay = false) {
     this.use = only;
     this.lastTurn = this.turn();
     this.lastArm = this.arm();
@@ -29,7 +31,9 @@ export class TurnTracker {
   update(): number {
     const [turn, arm] = [this.turn(), this.arm()];
     const step = turn.clone().multiply(this.lastTurn.invert());
-    const round = 2 * Math.atan2(new Vector3(step.x, step.y, step.z).dot(this.axis), step.w);
+    const about = (axis: Vector3) => 2 * Math.atan2(new Vector3(step.x, step.y, step.z).dot(axis), step.w);
+    const inHand = this.anyWay ? about(new Vector3(0, 0, 1).applyQuaternion(turn)) : 0;
+    const round = Math.abs(inHand) > Math.abs(about(this.axis)) ? inHand : about(this.axis);
     this.twist += Math.atan2(Math.sin(round), Math.cos(round));
     if (arm.length() > LEAST_RADIUS && this.lastArm.length() > LEAST_RADIUS) {
       this.swing += Math.atan2(new Vector3().crossVectors(this.lastArm, arm).dot(this.axis), this.lastArm.dot(arm));

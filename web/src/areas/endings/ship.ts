@@ -40,7 +40,7 @@ export function buildShip(area: Area, state: { step: string }, close: (at: V3, s
     name: 'tripod', at: TRIPOD, accepts: 'camera', reach: 0.16, onFill: () => mounted(),
   });
   const knob = area.crank({
-    name: 'knob', at: [x, y - 0.14, z], axis: 'y', turns: -2, locked: true, onOpen: () => tightened(),
+    name: 'knob', at: [x, y - 0.14, z], axis: 'y', turns: -1, locked: true, onOpen: () => tightened(),
   });
   area.solid({ parent: knob.part, cylinder: [0.07, 0.035], at: [0, 0, 0], color: 0xc9a25a });
   area.solid({ parent: knob.part, cylinder: [0.014, 0.07], at: [0.09, -0.02, 0], color: 0xc4352b });

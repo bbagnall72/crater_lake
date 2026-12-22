@@ -9,18 +9,42 @@ import type { Socket } from './socket';
 
 const ROUND = Math.PI * 2;
 /** A tool jumps onto the head from this far. */
-const MAGNET = 0.08;
+const MAGNET = 0.14;
 /** Metres the hand has to go up, or in and out, to take the tool off again. */
-const LIFT_OFF = 0.07;
-const DRAW_OFF = 0.13;
+const LIFT_OFF = 0.12;
+const DRAW_OFF = 0.2;
 /** After coming off, the tool has to be this far away before it fits again. */
-const AWAY = 0.1;
+const AWAY = 0.17;
 /** How quickly a loose thread that was flicked stops spinning. */
 const DRAG = 1.4;
 const MOST_SPIN = 14;
-const PULL_OUT = 0.05;
 /** With fewer turns in than this it can be pulled straight out. */
 const BARELY = 0.15;
+/** Fingers roll a thread further than the wrist turns. */
+const FINGERS = 2;
+/** After this many turns by hand a loose thread goes on by itself, this many radians a second. */
+const RUNS_AFTER = 0.7;
+const RUNNING = 9;
+/** Radians of wrist before it counts: a little the way the job goes, more the other way. */
+const [ONWARD, BACKWARD] = [0.06, 0.5];
+
+/**
+ * Lets a wrist go back and forth without undoing the work, like a ratchet. The first clear movement decides the way.
+ */
+class Ratchet {
+  private way = 0;
+  private sum = 0;
+  constructor(private likely: number) {}
+
+  /** What of this step counts. */
+  pass(step: number): number {
+    if (this.way) return Math.sign(step) === this.way ? step : 0;
+    this.sum += step;
+    if (this.sum * this.likely < ONWARD && -this.sum * this.likely < BACKWARD) return 0;
+    this.way = Math.sign(this.sum);
+    return this.sum;
+  }
+}
 
 export interface ScrewOptions {
   name: string;
@@ -57,7 +81,8 @@ export interface ScrewOptions {
 
 /**
  * A thread. The tool snaps onto the head, follows the hand while it turns, and comes off when the hand is pulled away, so
- * that the player can go back for the next stroke. Loose, it is turned with the fingers, and a flick keeps it spinning.
+ * that the player can go back for the next stroke; going back with the tool still on works too, like a ratchet. Loose, it is
+ * turned with the fingers. Once it clearly goes well it runs on by itself, so that nobody has to count turns.
  * Anticlockwise loosens, clockwise tightens.
  */
 export class Screw implements WorkSpot, Handle {
@@ -73,6 +98,10 @@ export class Screw implements WorkSpot, Handle {
   private wasTight: boolean;
   /** Which way clicks turn it: out once it has been tight, in once something new has been put in. */
   private clickWay: 1 | -1 = 1;
+  private ratchet: Ratchet | null = null;
+  /** Turns done by hand, and whether it goes on by itself since. */
+  private byHandSoFar = 0;
+  private running = 0;
   private spin = 0;
   private coasting = false;
   private base = new Vector3();
@@ -106,10 +135,10 @@ export class Screw implements WorkSpot, Handle {
     if (socket) this.head.position.y = 0.03;
     this.wasTight = options.tight ?? (socket ? !!socket.prop : true);
     this.in = this.wasTight ? this.turns : 0;
-    this.feel = new Feel(area, this.bolt, 'squeak', 0.4);
+    this.feel = new Feel(area, this.bolt, 'squeak', 0.25);
     if (socket) {
       if (socket.prop && this.in) this.hold(socket.prop);
-      socket.onSeat = (prop) => { this.wasTight = false; this.clickWay = -1; this.in = 0.01; this.hold(prop); };
+      socket.onSeat = (prop) => { this.wasTight = false; this.clickWay = -1; this.byHandSoFar = 0; this.in = 0.01; this.hold(prop); };
     }
     area.workSpots.push(this);
     area.register(options.name, this);
@@ -146,28 +175,37 @@ export class Screw implements WorkSpot, Handle {
       this.options.onStiff?.();
       return { update() {}, release() {} };
     }
-    const tracker = new TurnTracker(hand, this.position(), this.axis(), 'twist');
-    const start = hand.getWorldPosition(new Vector3());
+    const tracker = new TurnTracker(hand, this.position(), this.axis(), 'twist', true);
+    const ratchet = new Ratchet(this.likely);
     this.spin = 0;
+    this.coasting = false;
     return {
       update: (dt) => {
-        const step = tracker.update();
+        const step = ratchet.pass(tracker.update()) * FINGERS;
         this.spin += (step / dt - this.spin) * 0.3;
-        this.turnBy(step, hand);
+        if (!this.running) {
+          this.byHandSoFar += Math.abs(this.turnBy(step, hand));
+          if (this.byHandSoFar > RUNS_AFTER) this.running = Math.sign(step) || this.likely;
+        }
         const { socket } = this.options;
-        if (!socket?.prop || hand.getWorldPosition(new Vector3()).distanceTo(start) < PULL_OUT) return;
-        if (!this.out && this.in < Math.min(BARELY, this.turns / 10)) this.turnBy(Infinity, hand); // it had hardly caught
-        if (this.out) player.swapGrip(hand, socket.prop);
+        if (!socket?.prop) return;
+        if (!this.out && step > 0 && this.in < Math.min(BARELY, this.turns / 10)) this.turnBy(Infinity, hand); // it had hardly caught
+        if (this.out) player.swapGrip(hand, socket.prop); // it is in the player's hand now
       },
       release: () => { this.spin = Math.max(-MOST_SPIN, Math.min(MOST_SPIN, this.spin)); this.coasting = true; },
     };
   }
 
+  /** The way the job goes: 1 to loosen what was tight, -1 to screw in what was just put here. */
+  private get likely() {
+    if (this.tight) this.clickWay = 1;
+    return this.clickWay;
+  }
+
   /** On a normal screen: the whole job, stroke by stroke with the tool, or a spin with the fingers. */
   click(by: Prop | Player): void {
     if (this.auto) return;
-    if (this.tight) this.clickWay = 1;
-    const way = this.clickWay;
+    const way = this.likely;
     if (!('mesh' in by)) {
       if (this.stiff) return void this.grab(this.head, by);
       this.auto = 'fingers';
@@ -224,6 +262,7 @@ export class Screw implements WorkSpot, Handle {
       this.area.game.player.pulse(hand, 0.9, 80);
       this.options.onTight?.();
     }
+    if (this.out || this.tight || (wasStiff && !this.stiff)) this.byHandSoFar = this.running = 0;
     if (this.out) this.comeOut();
     return moved;
   }
@@ -245,7 +284,9 @@ export class Screw implements WorkSpot, Handle {
   }
 
   private update(dt: number) {
-    if (this.coasting) {
+    if (this.running) {
+      if (this.stiff || !this.turnBy(this.running * RUNNING * dt, null)) this.running = this.byHandSoFar = 0;
+    } else if (this.coasting) {
       this.spin -= this.spin * Math.min(1, DRAG * dt);
       if (Math.abs(this.spin) < 0.4 || this.stiff || !this.turnBy(this.spin * dt, null)) this.coasting = false;
     }
@@ -278,6 +319,7 @@ export class Screw implements WorkSpot, Handle {
     this.angle = 0;
     this.seat = this.reachOf(hand);
     this.tracker = new TurnTracker(hand, this.position(), this.axis());
+    this.ratchet = new Ratchet(this.likely);
     const arm = tool.mesh.position.clone().sub(tip).projectOnPlane(this.axis());
     this.side.copy(arm.length() > 0.02 ? arm : new Vector3(0, 0, 1).projectOnPlane(this.axis())).normalize();
     this.area.sound.play('click', this.bolt);
@@ -286,7 +328,12 @@ export class Screw implements WorkSpot, Handle {
   }
 
   /** How the tool answers when the hand turns. */
-  protected follow(radians: number, hand: Object3D): number { return -this.turnBy(radians, hand) * ROUND; }
+  protected follow(radians: number, hand: Object3D): number {
+    const step = this.ratchet!.pass(radians);
+    if (step) this.turnBy(step, hand);
+    // The tool goes along with the hand, back too, but not past where the thread stops.
+    return step && this.tight ? 0 : radians;
+  }
 
   protected takeOff() {
     if (!this.tool) return;

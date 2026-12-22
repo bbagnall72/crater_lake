@@ -21,7 +21,7 @@ Brian: "You should have to fit the wrench onto the spark plug (and it sort of ma
 
 1. **The hand makes the real movement.** Turn, crank, pull, push, pry, saw, strike, wind, lift. Holding a thing near a spot and waiting is not a puzzle. Nor is pointing and clicking, except to talk, answer or read.
 2. **Tools and parts snap on** when they are close, and come off when the hand pulls away.
-3. **As much movement as in real life.** A spark plug has 7.5 turns of thread: 1.5 stiff ones with the wrench, the rest with the fingers. Going back in it takes the wrench only for the last half turn. When the real amount is dull, let it spin on or make it lighter, but keep it visible.
+3. **The real movement, but never a chore.** Brian, after turning 7.5 real turns on the headset: "WAY too many turns by hand", "a little difficult/clumsy", make it "less fiddly, and more natural". So: two pulls with the wrench, about two twists by hand, then it runs out by itself. A crank goes round once or twice, never five times. Snap from 14 cm or more, grab from 15 cm, and going back with the wrist undoes nothing.
 4. **It answers at every step:** it moves with the hand, it squeaks, creaks or ticks, and the controller buzzes. A clear sound says "done". The wrong way or a locked thing answers too.
 5. **Letting go halfway loses nothing**, unless springing back is the point.
 6. **On a normal screen** a click does the same movement by itself, visibly.
@@ -115,7 +115,7 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **Puzzle:** The stairs are gone. Climb through a maze of ladders, platforms and crawl spaces inside the tower. Two of the ways are dead ends. It is dark: painted ranger marks only show in the flashlight's beam (`area.isLit`). At the top, turn the big searchlight to the lake.
 - **Joke:** the ranger's logbook of increasingly rude notes to the person who took the stairs.
 - **Sets** `lake.anomaly_seen`.
-- **As built†:** Four ladders, two crawl gaps and two dead ends. The tower stands on a ridge. The lamp has a heavy switch, a brake wheel to turn a turn and a half anticlockwise, and a red handle to haul it round. Ladders are climbed hand over hand and creak at every rung. A radio calls from town, and that is this area's tall or straight. The log is four pages. A spare flashlight is by the door.
+- **As built†:** Four ladders, two crawl gaps and two dead ends. The tower stands on a ridge. The lamp has a heavy switch, a brake wheel to turn most of a turn anticlockwise, and a red handle to haul it round. Ladders are climbed hand over hand and creak at every rung. A radio calls from town, and that is this area's tall or straight. The log is four pages. A spare flashlight is by the door.
 
 ### 8. Old Codger's place · `codger`
 **Status: playable**
@@ -197,5 +197,5 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **Both:** a short closing screen with the number of tall and straight answers. **Sets** `game.finished`.
 - **As built†:** One area, two scenes, picked by the lever in 16. The closing screen offers "See the other ending", so both can be played in one sitting (the debug menu alone always gives B).
   - **A, false fame:** Pick up an award. Toast a marshmallow by holding it in the flame: it never browns, Ed, Bea and Lou repeat, and the set flickers. Pull back the curtain, then wipe the fogged glass with Dot's handkerchief. Then he is inside the pod. The "confirmed true" board lists what he actually claimed each time he told it tall; if he never did, only the Moose Man.
-  - **B, the starship:** On a stone disc in the lake, click the camera onto the tripod, wind the knob under it two turns, twist off the lens cap and pull it away. After the video the disc turns out to be the ship and the lake drops away. Pull the last heavy lever: lake, earth, Milky Way, and other lights.
+  - **B, the starship:** On a stone disc in the lake, click the camera onto the tripod, turn the knob under it once round, twist off the lens cap and pull it away. After the video the disc turns out to be the ship and the lake drops away. Pull the last heavy lever: lake, earth, Milky Way, and other lights.
 

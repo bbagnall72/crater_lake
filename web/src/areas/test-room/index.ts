@@ -64,18 +64,18 @@ function addMotions(area: Area) {
   const plug = area.prop({ name: 'thread_plug', tag: 'thread_plug', cylinder: [0.016, 0.11], at: [0.1, top + 0.055, z], color: 0xe8e4d4, material: METAL });
   area.decor({ parent: plug.mesh, box: [0.04, 0.025, 0.04], at: [0, -0.01, 0], color: 0xb9c2c9 });
   const hole = area.socket({ name: 'thread_hole', at: [0.1, top + 0.055, z], accepts: 'thread_plug', holds: plug });
-  area.screw({ name: 'thread', socket: hole, turns: 7.5, stiff: 1.5, tool: 'wrench', onOut: () => area.toast('Out'), onTight: () => area.toast('Tight') });
+  area.screw({ name: 'thread', socket: hole, turns: 2, stiff: 0.4, tighten: 0.25, tool: 'wrench', onOut: () => area.toast('Out'), onTight: () => area.toast('Tight') });
   area.screw({ name: 'bolt', at: [-0.35, top + 0.012, z], turns: 2, tool: 'wrench', onOut: () => area.toast('The bolt is out') });
   area.item('wrench', [-0.1, top + 0.01, z - 0.15], [0, 90, 0]);
 
-  const winch = area.crank({ name: 'winch', at: [0.6, 1.1, z], axis: 'z', turns: -3, heavy: 0.5, onTurn: (part) => load.position.setY(0.95 + part * 0.5) });
+  const winch = area.crank({ name: 'winch', at: [0.6, 1.1, z], axis: 'z', turns: -1.5, heavy: 0.5, onTurn: (part) => load.position.setY(0.95 + part * 0.5) });
   const load = area.decor({ box: [0.12, 0.12, 0.12], at: [0.85, 0.95, z], color: 0xb4493c });
   area.solid({ parent: winch.part, box: [0.36, 0.04, 0.04], at: [0, 0, 0], color: 0xb08a4a });
   area.solid({ parent: winch.part, cylinder: [0.02, 0.12], at: [0.16, 0, -0.07], turn: [90, 0, 0], color: 0xd9b26a });
   area.decor({ box: [0.06, 0.3, 0.06], at: [0.6, 0.98, z + 0.05], color: 0x8d877d });
 
   area.solid({ cylinder: [0.05, 0.4], at: [1.25, top + 0.2, z], color: 0x8d877d });
-  area.tie({ name: 'post', at: [1.25, top + 0.22, z], radius: 0.05, rope: 'rope', turns: 2, onTied: () => area.toast('Tied') });
+  area.tie({ name: 'post', at: [1.25, top + 0.22, z], radius: 0.05, rope: 'rope', turns: 1, onTied: () => area.toast('Tied') });
   area.prop({ name: 'rope_end', tag: 'rope', cylinder: [0.02, 0.16], at: [1.0, top + 0.02, z - 0.15], turn: [0, 0, 90], color: 0xd9c79a });
 
   const plank = area.decor({ box: [0.4, 0.03, 0.12], at: [-0.8, top + 0.016, z], color: 0xc9b27c });

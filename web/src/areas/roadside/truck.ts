@@ -7,8 +7,8 @@ const DARK = 0x3a3a3c;
 const ENGINE_TOP = 0.86;
 /** Which of the four plug holes is the bad one. */
 const BAD = 2;
-/** An old short plug has 9.5 mm of thread, 1.25 mm a turn. The first turns need the wrench, the rest goes by hand. */
-export const PLUG_THREAD = { turns: 7.5, stiff: 1.5, tighten: 0.5, tool: 'wrench', rise: 0.02 };
+/** Two pulls with the wrench, about two twists by hand, and it runs out by itself. Brian found the real 7.5 turns far too many. */
+export const PLUG_THREAD = { turns: 2, stiff: 0.4, tighten: 0.25, tool: 'wrench', rise: 0.02 };
 
 export interface Truck {
   hood: Hinge;
@@ -69,7 +69,7 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop): Truck {
   }
   const hole: V3 = [0.18, ENGINE_TOP + 0.05, -2.3 + BAD * 0.2];
   const plugHole = area.socket({
-    name: 'plug_socket', parent: truck, at: hole, accepts: 'plug', reach: 0.11, holds: oldPlug,
+    name: 'plug_socket', parent: truck, at: hole, accepts: 'plug', reach: 0.18, holds: oldPlug,
     onEmpty: (prop) => {
       if (prop !== oldPlug) return;
       prop.tag = 'dead_plug';

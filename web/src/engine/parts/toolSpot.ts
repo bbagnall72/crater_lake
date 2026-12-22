@@ -81,7 +81,7 @@ export class ToolSpot implements WorkSpot {
     const tools = this.area.physics.props.filter((p) => p.held && p.tag === this.options.tool);
     this.marker.visible = tools.length > 0;
     const at = this.position();
-    const reach = this.options.reach ?? 0.1;
+    const reach = this.options.reach ?? 0.14;
     const tool = tools.find((p) => at.distanceTo(p.tip ? p.mesh.localToWorld(p.tip.clone()) : (p.collider.projectPoint(at, true)!.point as Vector3)) < reach);
     const moved = tool && this.last.has(tool) ? tool.mesh.position.distanceTo(this.last.get(tool)!) : 0;
     const hand = tool ? this.area.physics.handOf(tool) : null;
