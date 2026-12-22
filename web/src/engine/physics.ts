@@ -1,4 +1,5 @@
 import RAPIER, { type Collider, type ColliderDesc, type ImpulseJoint, type RigidBody } from '@dimforge/rapier3d-compat';
+import type { Handle } from './hands';
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 
 /** One physics step per frame at the headset's 72 frames a second. Slower frames are split into several steps. */
@@ -8,6 +9,10 @@ const MAX_CARRY_SPEED = 12;
 const MAX_CARRY_SPIN = 30;
 /** Something held slips out when it is stuck this far behind the hand. */
 const SLIP_DISTANCE = 0.6;
+const SNAG_DISTANCE = 0.2;
+/** Things that are stuck at least this fast bend toward the hand by this part of the pull. */
+const LEAST_GIVE = 0.08;
+const GIVE = 0.25;
 /** Hand tracking jitters, so a throw uses the recent average speed instead of the last frame's. */
 const THROW_SMOOTHING = 0.35;
 /** Below this, loose objects go back to where they started. Areas that go deep underground can lower it. */
@@ -72,6 +77,12 @@ export interface Prop {
   onFree?(): void;
   onGrab?(): void;
   onRelease?(): void;
+  /** While set, a hand that grabs it works this instead, such as a screw thread or a knot. */
+  worked?: Handle;
+  /** Where the business end of a tool is, measured from its middle. */
+  tip?: Vector3;
+  /** While set, a held tool sits here, on whatever it has been fitted to, instead of in the hand. */
+  fitted?: { at: Vector3; turn: Quaternion };
   /** Called when someone tries to take it while it cannot come off. */
   onRefuse?(): void;
 }
@@ -94,6 +105,8 @@ export interface Carry {
   turn: Quaternion;
   velocity: Vector3;
   spin: Vector3;
+  /** Where it stood when a hand took hold of it. */
+  from: Vector3;
 }
 
 /** Must finish before a Physics is made. */
@@ -107,6 +120,8 @@ export class Physics {
   props: Prop[] = [];
   outOfWorld = OUT_OF_WORLD;
   readonly world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  /** Held things follow the hand through anything, instead of slipping out. For ladders and rides. */
+  keepHeld = false;
   private carries: Carry[] = [];
   private movers: Mover[] = [];
   private events = new RAPIER.EventQueue(true);
@@ -291,6 +306,7 @@ export class Physics {
       turn: prop.hold?.turn.clone() ?? undo.multiply(prop.mesh.quaternion),
       velocity: new Vector3(),
       spin: new Vector3(),
+      from: prop.mesh.position.clone(),
     };
     prop.held = prop.taken = true;
     prop.body.setGravityScale(0, true);
@@ -300,6 +316,25 @@ export class Physics {
     prop.onGrab?.();
     this.carries.push(carry);
     return carry;
+  }
+
+  /** The hand that holds a prop. */
+  handOf(prop: Prop): Object3D | null {
+    return this.carries.find((c) => c.prop === prop)?.hand ?? null;
+  }
+
+  /** Sets a held tool on something. It leaves the hand's movement and touches nothing until `fit(tool, null)`. */
+  fit(tool: Prop, pose: { at: Vector3; turn: Quaternion } | null) {
+    if (!tool.fitted !== !pose) tool.collider.setSensor(!!pose);
+    tool.fitted = pose ?? undefined;
+    if (pose) this.moveTo(tool, pose.at, pose.turn);
+  }
+
+  /** 0 to 1: how close a stuck thing that is being pulled is to coming off. */
+  strain(prop: Prop): number {
+    const carry = this.carries.find((c) => c.prop === prop);
+    if (!carry || !prop.stuck || prop.stuck === Infinity) return 0;
+    return Math.min(1, this.target(carry).at.distanceTo(carry.from) / prop.stuck);
   }
 
   /** Takes a prop out of whatever hand holds it. */
@@ -312,6 +347,8 @@ export class Physics {
     if (!this.carries.includes(carry)) return; // it already slipped out
     this.carries.splice(this.carries.indexOf(carry), 1);
     carry.prop.held = false;
+    this.fit(carry.prop, null);
+    if (carry.prop.stuck >= LEAST_GIVE && carry.prop.stuck !== Infinity) carry.prop.body.setTranslation(carry.from, true);
     carry.prop.body.setGravityScale(1, true);
     if (!carry.prop.stuck) {
       carry.prop.body.setLinvel(carry.velocity, true);
@@ -323,7 +360,7 @@ export class Physics {
   /** Moves held props straight to their hands. Used after a snap turn, which would otherwise swing them like a bat. */
   jumpToHands() {
     for (const carry of this.carries) {
-      if (carry.prop.stuck) continue;
+      if (carry.prop.stuck || carry.prop.fitted) continue;
       const { at, turn } = this.target(carry);
       carry.prop.body.setTranslation(at, true);
       carry.prop.body.setRotation(turn, true);
@@ -384,11 +421,21 @@ export class Physics {
     const { body } = carry.prop;
     const { at, turn } = this.target(carry);
     const gap = at.sub(body.translation() as Vector3);
+    if (carry.prop.fitted) return;
     if (carry.prop.stuck) {
-      if (gap.length() > carry.prop.stuck) this.free(carry.prop);
+      const pulled = this.target(carry).at.sub(carry.from);
+      if (pulled.length() > carry.prop.stuck) this.free(carry.prop);
+      // It gives a little, so that the player can see it is coming.
+      else if (carry.prop.stuck >= LEAST_GIVE && carry.prop.stuck !== Infinity) body.setTranslation(carry.from.clone().addScaledVector(pulled, GIVE), true);
       return;
     }
-    if (gap.length() > SLIP_DISTANCE) return this.release(carry);
+    if (gap.length() > SLIP_DISTANCE || (this.keepHeld && gap.length() > SNAG_DISTANCE)) {
+      if (!this.keepHeld) return this.release(carry);
+      const target = this.target(carry);
+      body.setTranslation(target.at, true);
+      body.setRotation(target.turn, true);
+      return;
+    }
     body.setLinvel(gap.divideScalar(seconds).clampLength(0, MAX_CARRY_SPEED), true);
 
     const rest = turn.multiply(new Quaternion().copy(body.rotation()).invert());

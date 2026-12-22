@@ -30,6 +30,8 @@ export interface SocketOptions {
 /** A place where an object clicks in: a spark plug hole, a key hole, a totem stand. */
 export class Socket {
   prop: Prop | null = null;
+  /** For parts that work on what sits in the socket, such as `Screw`. */
+  onSeat?: (prop: Prop) => void;
   place = new Group();
   private marker = new Mesh(new TorusGeometry(0.05, 0.006, 8, 24), new MeshBasicMaterial({ color: 0xffd27a }));
   private refused: Prop | null = null;
@@ -62,6 +64,7 @@ export class Socket {
 
   /** Clicks an object in, wherever it is now. */
   insert(prop: Prop, silently = false) {
+    const hand = this.area.physics.handOf(prop);
     this.area.game.player.letGo(prop);
     this.area.physics.takeAway(prop);
     this.prop = prop;
@@ -77,7 +80,10 @@ export class Socket {
     };
     if (silently) return;
     this.area.sound.play('click', prop.mesh);
+    this.onSeat?.(prop);
     this.options.onFill?.(prop);
+    // Keep hold of it, so that the same movement can start to screw it in.
+    if (hand && prop.worked) this.area.game.player.swapGrip(hand, prop.worked);
   }
 
   private update() {
@@ -85,7 +91,8 @@ export class Socket {
     let wanted = false;
     if (this.prop) {
       // Follows along when the socket is on something that moves.
-      if (this.prop.mesh.position.distanceTo(at) > 1e-3) this.area.physics.moveTo(this.prop, at, this.place.getWorldQuaternion(new Quaternion()));
+      const turn = this.place.getWorldQuaternion(new Quaternion());
+      if (this.prop.mesh.position.distanceTo(at) > 1e-3 || this.prop.mesh.quaternion.angleTo(turn) > 1e-3) this.area.physics.moveTo(this.prop, at, turn);
     } else {
       if (this.refused && this.refused.mesh.position.distanceTo(at) > this.reach * 1.3) this.refused = null;
       for (const prop of this.area.physics.props) {

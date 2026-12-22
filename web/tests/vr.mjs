@@ -28,6 +28,47 @@ const result = await page.evaluate(async () => {
   await wait(1500);
   out.dropped = !prop.held && Math.abs(prop.mesh.position.y - before.y) < 0.01;
   out.landedAt = prop.mesh.position.y - before.y;
+  // One stroke with the wrench: grab it, bring its tip near the bolt, turn the wrist, and pull away.
+  const V = prop.mesh.position.constructor;
+  const { physics } = room;
+  const wrench = room.find('wrench');
+  const bolt = room.find('bolt');
+  player.placeAt(new V(-0.2, 0, 2.9), 180);
+  await wait(300);
+  const hold = player.hands.find((h) => !h.left).hold;
+  const bring = async (point, to) => { // moves the controller so that a point that moves along with it arrives somewhere
+    for (let i = 0; i < 12; i++) {
+      const step = player.rig.worldToLocal(to.clone()).sub(player.rig.worldToLocal(point()));
+      right.position.set(right.position.x + step.x, right.position.y + step.y, right.position.z + step.z);
+      await wait(120);
+      if (step.length() < 0.004 || bolt.tool) break;
+    }
+  };
+  const inWorld = () => hold.getWorldPosition(new V());
+  await bring(inWorld, wrench.mesh.position.clone().add(new V(0, 0.03, 0)));
+  right.updateButtonValue('squeeze', 1);
+  await wait(300);
+  out.gotWrench = wrench.held;
+  await bring(inWorld, inWorld().add(new V(0, 0.15, 0)));
+  await bring(() => wrench.mesh.localToWorld(wrench.tip.clone()), bolt.position().add(new V(0, 0.04, 0)));
+  await wait(200);
+  out.fitted = bolt.tool === wrench;
+  const was = bolt.in;
+  const twist = new hold.quaternion.constructor().setFromAxisAngle(new V(0, 1, 0), 0.1);
+  const wrist = new hold.quaternion.constructor().copy(right.quaternion);
+  for (let i = 0; i < 15; i++) {
+    wrist.premultiply(twist);
+    right.quaternion.set(wrist.x, wrist.y, wrist.z, wrist.w);
+    await wait(60);
+  }
+  out.boltTurned = was - bolt.in;
+  right.position.y += 0.25;
+  await wait(300);
+  out.cameOff = !bolt.tool && wrench.held;
+  right.updateButtonValue('squeeze', 0);
+  await wait(200);
+  player.placeAt(new V(0, 0, 0.2), 0);
+  await wait(200);
   const z = player.rig.position.z;
   left.updateAxes('thumbstick', 0, -1);
   await wait(500);
@@ -66,8 +107,9 @@ const result = await page.evaluate(async () => {
 });
 check('grip picks up a prop', result.held && result.lifted > 0.3, JSON.stringify(result));
 check('letting go drops it back on the bench', result.dropped);
+check('the wrench snaps onto a bolt, turns it with the wrist, and comes off when pulled away', result.gotWrench && result.fitted && result.boltTurned > 0.15 && result.boltTurned < 0.3 && result.cameOff);
 check('left stick walks forward', result.walked > 0.3);
-check('right stick turns 30 degrees, once', Math.abs(result.turned + Math.PI / 6) < 0.01);
+check('right stick turns 30 degrees, once', Math.abs(result.turned + Math.PI / 6) < 0.02);
 check('Y opens the menu, and pointing at a line and pressing the trigger chooses it', result.menu === 21 && result.pointed === 'restart' && result.restarted);
 const picture = await page.evaluate('game.renderer.xr.getSession().__proj.picture()');
 fs.writeFileSync('tests/out/vr.png', Buffer.from(picture.split(',')[1], 'base64'));

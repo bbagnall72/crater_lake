@@ -10,10 +10,23 @@ Names of people, their lines and the puzzle details marked † are Claude's gap 
 - 5 to 10 minutes of play. One main puzzle, solved with the hands and with physics. At most one small extra.
 - Every puzzle says something about the world, a person or the story. The player must see at once that there is a puzzle.
 - No dead ends: nothing needed can be lost or used up. Loose things that fall out of the world return by themselves.
+- **Everything is worked with the movement of the real thing** (Brian, 2026-12-22, after playing area 1). See the next section.
 - A joke in every area, and one thing that is not explained yet. Every such mystery is in the table below with its answer.
 - Lines are short, one or two sentences. Nobody explains what the player can see.
 - Androids never lie outright. They change the subject, cheerfully. Until area 15 nobody says "robot" or "android".
 - Status words: `not started`, `building`, `playable` (its test passes), `proven` (Brian says it is right).
+
+## Hands-on: the standard for every puzzle
+Brian: "You should have to fit the wrench onto the spark plug (and it sort of magnet sticks the wrench into place unless the user pulls his hand away), and the user manually rotates his wrist counter-clockwise, pulls it off the sparkplug, and puts it on again. […] And you should hear a squeaky sound or something that indicates you successfully turned it. […] Make sure you apply the same standards to all puzzles in the game."
+
+1. **The hand makes the real movement.** Turn, crank, pull, push, pry, saw, strike, wind, lift. Holding a thing near a spot and waiting is not a puzzle. Nor is pointing and clicking, except to talk, answer or read.
+2. **Tools and parts snap on** when they are close, and come off when the hand pulls away.
+3. **As much movement as in real life.** A spark plug has 7.5 turns of thread: 1.5 stiff ones with the wrench, the rest with the fingers. Going back in it takes the wrench only for the last half turn. When the real amount is dull, let it spin on or make it lighter, but keep it visible.
+4. **It answers at every step:** it moves with the hand, it squeaks, creaks or ticks, and the controller buzzes. A clear sound says "done". The wrong way or a locked thing answers too.
+5. **Letting go halfway loses nothing**, unless springing back is the point.
+6. **On a normal screen** a click does the same movement by itself, visibly.
+
+All of this is in the shared parts: `screw`, `crank`, `pry`, `tie`, `toolSpot` with `rub` or `strike`, `hinge` and `slider` with `heavy`, and things that are pulled loose. `web/BUILDING_AREAS.md` says how to use them.
 
 ## The story
 **Wally Finch**† runs the channel "True-ish Tales". He is funny, curious and good with his hands. **His flaw: he exaggerates for views, so nobody believes him when it matters.** Two years ago he faked the "Moose Man" video and was found out. His boss **Dot**† gives him one last story: Crater Lake.
@@ -48,7 +61,7 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 ### 1. Roadside and abandoned house · `roadside`
 **Status: playable**
 - **Story:** Dusk. The truck dies. Wally records his video diary, which tells his past: the Moose Man, the lost viewers, one last chance. Dot phones. He repairs the truck. Then the pulse crosses the sky, and his camera is still in the glove box.
-- **Puzzle:** Pull the latch and lift the hood. One spark plug is cracked. Loosen it with the wrench from the toolbox and pull it out. The house is boarded up: pull the planks off the door. A drawer has a plug that is too long. The right one is in a generator that is still running, though its tank is dry. Taking it out stops the noise and the light. Find the way out with the flashlight, put the plug in, close the hood, start the truck.
+- **Puzzle:** Pull the latch and lift the hood. One spark plug is cracked. Fit the wrench from the toolbox on it, loosen it stroke by stroke, spin it out with the fingers. The house is boarded up: pull the planks off the door. A drawer has a plug that is too long. The right one is in a generator that is still running, though its tank is dry. Taking it out stops the noise and the light. Find the way out with the flashlight, put the plug in, close the hood, start the truck.
 - **Clues:** the hermit's note ("They do not like the noise"), the 1958 photo.
 - **People:** Dot, by phone. **Tall or straight:** what he tells Dot about the breakdown.
 

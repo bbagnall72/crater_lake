@@ -1,9 +1,9 @@
-import { Group, Vector3, type Object3D } from 'three';
+import { Group, Quaternion, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../src/engine/area';
 import type { Game } from '../src/engine/game';
 import type { Selectable } from '../src/engine/hands';
 import type { Mechanism } from '../src/engine/parts/mechanism';
-import type { Socket, ToolSpot } from '../src/engine/parts';
+import type { Crank, Pry, Screw, Socket, Tie, ToolSpot } from '../src/engine/parts';
 import type { Prop } from '../src/engine/physics';
 import type { StoryFlag } from '../src/story';
 
@@ -125,11 +125,19 @@ export class Tester {
     const place = this.area.find<ToolSpot>(spot);
     const prop = this.take(tool);
     this.reachable(spot, place.place);
-    await this.over(place.position());
-    await this.reach(place.position(), () => place.done);
-    await this.run(5, () => place.done);
+    const tip = prop.tip ? prop.mesh.localToWorld(prop.tip.clone()).sub(this.hand.position) : new Vector3();
+    const goal = place.position().sub(tip);
+    await this.over(goal);
+    await this.reach(goal, () => place.done);
+    for (let i = 0; i < 60 && place.motion !== 'hold' && !place.done; i++) {
+      // Back and forth for rubbing, away and back for striking.
+      const away = place.motion === 'rub' ? new Vector3(0, 0, i % 2 ? 0.05 : -0.05) : new Vector3(0, i % 2 ? 0 : 0.35, 0);
+      await this.reach(goal.clone().add(away), () => place.done, 2.5);
+    }
+    if (place.motion === 'hold') await this.run(place.amount + 5, () => place.done);
     this.drop(prop);
     this.game.player.give(prop);
+    await this.run(0.1);
     if (!place.done) throw new Error(`${tool} did nothing at ${spot}`);
   }
 
@@ -146,6 +154,142 @@ export class Tester {
     for (let i = 0; i <= progress.sack.length + 1 && !player.held.some((p) => p.item === item); i++) sack.next(player.held[0] ?? null);
     if (!player.held.some((p) => p.item === item)) throw new Error(`${item} did not come out of the sack`);
     await this.run(0.2);
+  }
+
+  /**
+   * Loosens a screw all the way: strokes with the tool while it is stiff, then twists with the fingers. Without a tool it
+   * goes by hand from the start. Afterwards what was screwed in can be taken.
+   */
+  async unscrew(name: string, tool?: string) { await this.workThread(name, 1, tool); }
+
+  /** Screws something in, with the fingers first and then tight with the tool. */
+  async screw(name: string, tool?: string) { await this.workThread(name, -1, tool); }
+
+  private async workThread(name: string, way: 1 | -1, tool?: string) {
+    const thread = this.area.find<Screw>(name);
+    this.reachable(name, thread.head);
+    const done = () => (way > 0 ? thread.out : thread.tight);
+    const axis = thread.axis();
+    const fingers = async (enough: () => boolean) => {
+      for (let i = 0; i < 80 && !enough(); i++) {
+        const before = thread.in;
+        const grip = thread.grab(this.hand, this.game.player);
+        for (let turned = 0; turned < 2 && !enough(); turned += 0.09) {
+          this.hand.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, way * 0.09));
+          grip.update(FRAME);
+          await this.run(FRAME / 2);
+        }
+        grip.release();
+        await this.run(0.3, enough);
+        if (thread.in === before) return;
+      }
+    };
+    this.hand.position.copy(thread.position());
+    this.area.scene.add(this.hand);
+    if (way < 0) await fingers(done);
+    if (tool && !done()) await this.strokes(thread, way, tool, () => (way > 0 ? !thread.stiff : thread.tight));
+    this.hand.position.copy(thread.position());
+    if (way > 0) await fingers(done);
+    if (!done()) throw new Error(`${name} did not turn ${way > 0 ? 'out' : 'tight'}: ${thread.in.toFixed(2)} turns are in`);
+  }
+
+  /** Fits the tool, swings it a third of a turn, pulls it off, and goes back for the next stroke. */
+  private async strokes(thread: Screw, way: number, tool: string, done: () => boolean) {
+    const prop = this.take(tool);
+    const axis = thread.axis();
+    const start = new Vector3();
+    // Hold it level with the head, clear of the furniture.
+    await this.reach(this.hand.position.clone().setY(Math.max(this.hand.position.y, thread.position().y) + 0.25));
+    const flat = new Vector3(0, 1, 0).applyQuaternion(prop.mesh.quaternion);
+    this.hand.quaternion.premultiply(new Quaternion().setFromUnitVectors(flat, axis));
+    await this.run(0.3);
+    const upright = new Quaternion();
+    for (let i = 0; i < 40 && !done(); i++) {
+      const tip = prop.mesh.localToWorld((prop.tip ?? new Vector3()).clone()).sub(this.hand.position);
+      if (!i) {
+        start.copy(thread.position()).sub(tip);
+        upright.copy(this.hand.quaternion);
+        await this.reach(start.clone().addScaledVector(axis, 0.2));
+      }
+      await this.reach(start, () => thread.tool === prop);
+      if (thread.tool !== prop) throw new Error(`${tool} does not fit on ${thread.options.name}: its tip is ${prop.mesh.localToWorld((prop.tip ?? new Vector3()).clone()).distanceTo(thread.position()).toFixed(2)} m away, held: ${prop.held}, stroke ${i + 1}, ${thread.in.toFixed(2)} turns in`);
+      const arm = this.hand.position.clone().sub(thread.position());
+      for (let turned = 0; turned < 2 && !done(); turned += 0.05) {
+        const step = new Quaternion().setFromAxisAngle(axis, way * 0.05);
+        arm.applyQuaternion(step);
+        this.hand.quaternion.premultiply(step);
+        this.hand.position.copy(thread.position()).add(arm);
+        await this.run(FRAME / 2);
+      }
+      await this.reach(this.hand.position.clone().addScaledVector(axis, 0.2));
+      this.hand.quaternion.copy(upright);
+      await this.reach(start.clone().addScaledVector(axis, 0.2));
+    }
+    this.drop(prop);
+    this.game.player.give(prop);
+    await this.run(0.1);
+  }
+
+  /** Fits a bar and pushes its other end until the thing gives way. */
+  async pry(tool: string, spot: string) {
+    const place = this.area.find<Pry>(spot);
+    this.reachable(spot, place.head);
+    await this.strokes(place, 1, tool, () => place.done);
+    if (!place.done) throw new Error(`${tool} did not move ${spot}`);
+  }
+
+  /** Turns a crank by going round and round, until it is at 1 or 0. */
+  async crank(name: string, value: 0 | 1 = 1) {
+    const crank = this.area.find<Crank>(name);
+    this.reachable(name, crank.part);
+    if (crank.locked) throw new Error(`${name} is locked`);
+    const axis = crank.line();
+    const centre = crank.part.getWorldPosition(new Vector3());
+    const arm = new Vector3(0.3, 0.5, 0.7).projectOnPlane(axis).setLength(0.15);
+    this.hand.position.copy(centre).add(arm);
+    this.area.scene.add(this.hand);
+    const grip = crank.grab(this.hand);
+    const way = Math.sign(crank.turns) * (value ? 1 : -1);
+    for (let i = 0; i < 6000 && Math.abs(crank.value - value) > 1e-3; i++) {
+      this.hand.position.copy(centre).add(arm.applyAxisAngle(axis, way * 0.06));
+      grip.update(FRAME);
+      await this.run(FRAME / 2);
+    }
+    grip.release();
+    if (Math.abs(crank.value - value) > 1e-3) throw new Error(`${name} did not turn: it is at ${crank.value.toFixed(2)}`);
+  }
+
+  /** Winds a rope end round a post until it is tied. */
+  async tie(rope: string, post: string) {
+    const place = this.area.find<Tie>(post);
+    const prop = this.take(rope);
+    this.reachable(post, prop.mesh);
+    await this.over(place.position().add(new Vector3(0, 0, 0.25)));
+    await this.reach(place.position().add(new Vector3(0, 0, 0.25)));
+    await this.round(place, () => !!place.rope);
+    this.drop(prop);
+    if (place.rope !== prop) throw new Error(`${rope} was not tied to ${post}`);
+  }
+
+  /** Unwinds the rope that is tied to a post. */
+  async untie(post: string) {
+    const place = this.area.find<Tie>(post);
+    this.reachable(post, place.rope!.mesh);
+    this.area.scene.add(this.hand);
+    this.hand.position.copy(place.position()).add(new Vector3(0, 0, 0.25));
+    const grip = place.grab(this.hand);
+    await this.round(place, () => !place.rope, () => grip.update(FRAME));
+    grip.release();
+    if (place.rope) throw new Error(`${post} did not come undone`);
+  }
+
+  private async round(place: Tie, done: () => boolean, each = () => {}) {
+    const centre = place.position();
+    for (let angle = 0; angle < 60 && !done(); angle += 0.06) {
+      this.hand.position.set(centre.x + Math.sin(angle) * 0.25, centre.y, centre.z + Math.cos(angle) * 0.25);
+      each();
+      await this.run(FRAME / 2);
+    }
   }
 
   /** Puts a carried item in the sack. */
@@ -178,9 +322,9 @@ export class Tester {
   private carrying: ReturnType<Area['physics']['carry']> | null = null;
 
   /** Moves the hand, with what it holds, in a straight line. */
-  async reach(to: Vector3, done: () => boolean = () => false) {
+  async reach(to: Vector3, done: () => boolean = () => false, speed = 1.5) {
     while (this.hand.position.distanceTo(to) > 0.005 && !done()) {
-      this.hand.position.add(to.clone().sub(this.hand.position).clampLength(0, 1.5 * FRAME));
+      this.hand.position.add(to.clone().sub(this.hand.position).clampLength(0, speed * FRAME));
       await this.run(FRAME / 2);
     }
     await this.run(0.15, done);

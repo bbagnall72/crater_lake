@@ -7,6 +7,9 @@ const EFFECTS = {
   creak: { noise: 0.1, tone: 180, end: 260, seconds: 0.35 },
   crack: { noise: 0.9, tone: 300, end: 80, seconds: 0.3 },
   crash: { noise: 1, tone: 80, end: 30, seconds: 0.9 },
+  /** A thread or a hinge that gives way. */
+  squeak: { noise: 0.12, tone: 620, end: 980, seconds: 0.16 },
+  tick: { noise: 0.3, tone: 1500, end: 1100, seconds: 0.03 },
   scribble: { noise: 0.2, tone: 2400, end: 1900, seconds: 0.25 },
   good: { noise: 0, tone: 520, end: 1040, seconds: 0.35 },
   bad: { noise: 0, tone: 240, end: 150, seconds: 0.3 },
@@ -41,7 +44,8 @@ export class Sound {
     void this.context.resume().catch(() => {});
   }
 
-  play(effect: Effect, from?: Object3D) {
+  /** `pitch` 2 is an octave up. */
+  play(effect: Effect, from?: Object3D, pitch = 1) {
     this.played.push(effect);
     if (this.context.state !== 'running') return;
     const { noise, tone, end, seconds } = EFFECTS[effect];
@@ -52,8 +56,8 @@ export class Sound {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
     const note = this.context.createOscillator();
     note.type = seconds > 0.5 ? 'sawtooth' : 'triangle';
-    note.frequency.setValueAtTime(tone, now);
-    note.frequency.exponentialRampToValueAtTime(end, now + seconds);
+    note.frequency.setValueAtTime(tone * pitch, now);
+    note.frequency.exponentialRampToValueAtTime(end * pitch, now + seconds);
     const hiss = this.context.createBufferSource();
     hiss.buffer = this.noise;
     hiss.loop = true;

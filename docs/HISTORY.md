@@ -20,6 +20,7 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-22 · Gameplay of all 17 areas first.** Brian approved the area list and Wally's flaw (he exaggerates, so nobody believes him). See `docs/PROTOTYPE_PLAN.md`.
 - **2026-12-22 · Kokoro for stand-in voices.** Free (Apache-2.0), runs on the computer that builds the game, no account. `npm run voices`.
 - **2026-12-22 · Own walking code instead of Rapier's character controller for steps.** The controller got stuck on low edges. The body now floats above step height and rays find the floor.
+- **2026-12-22 · Hands-on puzzles.** Brian played area 1 ("gameplay is VERY compelling") and wants every puzzle worked with the real movement of the hand, with parts that snap on and sound and buzz as they move. Shared parts: screw, crank, pry, tie, rub, strike.
 
 ## Completed milestones
 - 2026-12-22 · Browser playtesting works. Brian entered the test room on the Quest 3: "It works and seems good." Frame rate not recorded.

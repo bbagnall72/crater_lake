@@ -2,6 +2,7 @@ import { Group, Quaternion, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../area';
 import type { Grip, Handle } from '../hands';
 import type { Mover } from '../physics';
+import { Feel } from './motion';
 
 const SPEED = 1.6; // full movements a second when it moves by itself
 const FOLLOW = 5; // and at most when a hand pulls it
@@ -18,6 +19,8 @@ export interface MechanismOptions {
   /** Where it starts: 0 is closed, 1 is open. */
   start?: number;
   locked?: boolean;
+  /** 0 to 1: how heavy it feels. A heavy lever moves slowly, squeaks and buzzes in the hand. */
+  heavy?: number;
   /** Goes back to closed when let go, like a spring. */
   returns?: boolean;
   onOpen?(): void;
@@ -37,10 +40,12 @@ export abstract class Mechanism implements Handle {
   /** 0 is closed, 1 is open. */
   value: number;
   held = false;
-  private wish: number | null = null;
+  protected speed = SPEED;
+  protected wish: number | null = null;
   private wasOpen: boolean;
   protected base = new Group();
   private mover: Mover;
+  private feel: Feel;
 
   constructor(protected area: Area, protected options: MechanismOptions) {
     this.base.position.set(...options.at);
@@ -51,6 +56,7 @@ export abstract class Mechanism implements Handle {
     this.value = options.start ?? 0;
     this.wasOpen = this.value > 0.5;
     this.mover = area.mover(this.part);
+    this.feel = new Feel(area, this.part, options.heavy ? 'squeak' : 'tick', options.heavy ? 0.12 : 0.25);
     area.handles.push(this);
     area.register(options.name, this);
     area.onUpdate((dt) => this.update(dt));
@@ -80,8 +86,11 @@ export abstract class Mechanism implements Handle {
     const from = this.value - this.measure(hand);
     return {
       update: (dt) => {
-        const step = Math.max(-FOLLOW * dt, Math.min(FOLLOW * dt, this.wrap(from + this.measure(hand) - this.value)));
-        this.value = Math.max(0, Math.min(1, this.value + step));
+        const most = FOLLOW * (1 - 0.85 * (this.options.heavy ?? 0)) * dt;
+        const step = Math.max(-most, Math.min(most, this.wrap(from + this.measure(hand) - this.value)));
+        const before = this.value;
+        this.value = Math.max(0, Math.min(1, before + step));
+        this.feel.moved(this.value - before, hand);
       },
       release: () => {
         this.held = false;
@@ -95,7 +104,7 @@ export abstract class Mechanism implements Handle {
   protected abstract show(value: number): void;
   protected wrap(difference: number) { return difference; }
 
-  private refuse() {
+  protected refuse() {
     if (!this.locked) return false;
     this.area.sound.play('thud', this.part);
     this.options.onLocked?.();
@@ -105,7 +114,7 @@ export abstract class Mechanism implements Handle {
   private update(dt: number) {
     if (this.wish !== null) {
       const left = this.wish - this.value;
-      this.value += Math.max(-SPEED * dt, Math.min(SPEED * dt, left));
+      this.value += Math.max(-this.speed * dt, Math.min(this.speed * dt, left));
       if (Math.abs(left) < 1e-4) this.wish = null;
     }
     this.show(this.value);

@@ -6,11 +6,11 @@ import type { Collider } from '@dimforge/rapier3d-compat';
 import type { AreaId, ItemId, StoryFlag } from '../story';
 import type { Script } from './dialogue';
 import type { Game } from './game';
-import type { Handle, Selectable } from './hands';
+import type { Handle, Selectable, WorkSpot } from './hands';
 import { makeItem } from './items';
 import { cylinder, Physics, WOOD, type Material, type Mover, type Prop } from './physics';
-import { Breakable, Character, Hinge, Ladder, Pad, Slider, Socket, ToolSpot, Zone } from './parts';
-import type { BreakableOptions, CharacterOptions, HingeOptions, LadderOptions, PadOptions, SliderOptions, SocketOptions, ToolSpotOptions, ZoneOptions } from './parts';
+import { Breakable, Character, Crank, Hinge, Ladder, Pad, Pry, Screw, Slider, Socket, Tie, ToolSpot, Zone } from './parts';
+import type { BreakableOptions, CharacterOptions, CrankOptions, HingeOptions, LadderOptions, PadOptions, PryOptions, ScrewOptions, SliderOptions, SocketOptions, TieOptions, ToolSpotOptions, ZoneOptions } from './parts';
 import { ShapeStore, solidShape, turnOf, type Shape, type V3 } from './shapes';
 import type { Ambience } from './sound';
 import { Panel, type PanelLook } from './text';
@@ -69,7 +69,7 @@ export class Area {
   handles: Handle[] = [];
   selectables: Selectable[] = [];
   sockets: Socket[] = [];
-  toolSpots: ToolSpot[] = [];
+  workSpots: WorkSpot[] = [];
   characters: Character[] = [];
 
   private named = new Map<string, unknown>();
@@ -275,6 +275,14 @@ export class Area {
   hinge(options: HingeOptions) { return new Hinge(this, options); }
   slider(options: SliderOptions) { return new Slider(this, options); }
   socket(options: SocketOptions) { return new Socket(this, options); }
+  /** A thread to work with a tool and by hand: a spark plug, a bolt, a jar lid. */
+  screw(options: ScrewOptions) { return new Screw(this, options); }
+  /** Something to turn round and round: a winch, a valve, a well. */
+  crank(options: CrankOptions) { return new Crank(this, options); }
+  /** A place for a crowbar or a branch: fit it and push. */
+  pry(options: PryOptions) { return new Pry(this, options); }
+  /** A post to wind a rope round, or to unwind it from. */
+  tie(options: TieOptions) { return new Tie(this, options); }
   toolSpot(options: ToolSpotOptions) { return new ToolSpot(this, options); }
   pad(options: PadOptions) { return new Pad(this, options); }
   breakable(options: BreakableOptions) { return new Breakable(this, options); }

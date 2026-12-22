@@ -59,7 +59,7 @@ area.hinge({ ..., axis: 'x', degrees: 70, returns: true });                     
 area.slider({ name: 'drawer', at, slide: [0, 0, 0.35] });                             // drawer, lift, sliding door
 door.locked = false;  door.moveTo(1);                                                 // moves by itself
 area.socket({ name: 'keyhole', at, accepts: 'key', onFill, onEmpty, onWrong });       // things click in and pull out
-area.toolSpot({ name: 'net', at, tool: 'fire', onDone });                             // hold a tool here
+area.toolSpot({ name: 'net', at, tool: 'fire', onDone });                             // set fire to it
 area.pad({ name: 'plate', at, weight: 10, onPress, onRelease });                      // accepts: 'rock', player: true
 area.breakable({ name: 'wall', look: { box, at, color }, strength: 400, onBreak });
 area.zone({ name: 'porch', at, size, once: true, onEnter });                          // props: true also notices objects
@@ -68,6 +68,28 @@ area.arrowReturn = new Vector3(0, 0.3, 2);  area.target(mesh, area.makeSolid(mes
 area.isLit(point);                                                                     // in the flashlight's beam
 glyphWall('FISH FROG DEER', 2, 0.5);                                                  // from engine/glyphs
 ```
+**Worked by hand.** Brian's standard for every puzzle: the hand makes the real movement, tools snap on and pull off, and every bit of movement is seen, heard and felt. Read "Hands-on" in `docs/PROTOTYPE_PLAN.md`. These parts do the sounds, the buzzing, the snapping and the clicks on a normal screen for you.
+```ts
+// A thread. Anticlockwise loosens. With a tool, `stiff` turns need it to loosen and `tighten` turns to finish tightening.
+const hole = area.socket({ name: 'hole', at, accepts: 'plug', holds: plug });          // leave `locked` alone, the screw does it
+area.screw({ name: 'thread', socket: hole, turns: 7.5, stiff: 1.5, tool: 'wrench', onLoose, onOut, onTight, onStiff });
+area.screw({ name: 'bolt', at, turn: [90, 0, 0], turns: 3, tool: 'wrench', onOut });     // a bolt of its own; its y axis points out: this one faces south
+area.screw({ name: 'fuse', socket: seat, turns: 0.4 });                                  // no tool: twist by hand, then pull out
+// Round and round: a winch, valve, dial. Add its solid parts to `.part`, with a grip off the middle.
+const winch = area.crank({ name: 'winch', at, axis: 'z', turns: -4, heavy: 0.5, onTurn: (value) => { gate.position.y = value * 2; }, onOpen });
+// A bar: fit its tip, push the other end. `axis` is the line it turns about.
+area.pry({ name: 'lid', at, axis: [1, 0, 0], tool: 'crowbar', degrees: 35, onPush: (part) => { ... }, onDone });
+// A rope end (a prop with the tag) wound round an upright post. `tied: rope` starts tied, to be unwound.
+area.tie({ name: 'cleat', at, radius: 0.05, rope: 'rope', turns: 2, onTied, onUntied });
+// Saw, file, wipe, strike a match: metres of rubbing. Hammer: blows. `hold` is only right for fire and for showing something.
+area.toolSpot({ name: 'cut', at, tool: 'saw', motion: 'rub', amount: 4, onProgress: (part) => { ... }, onDone });
+area.toolSpot({ name: 'peg', at, tool: 'hammer', motion: 'strike', amount: 3, onProgress, onDone });
+area.hinge({ ..., heavy: 0.7 });  area.slider({ ..., heavy: 0.5 });                        // slow, squeaking, buzzing
+area.physics.fix(plank, 0.25);                                                            // pulled loose: it bends, creaks, then gives
+tool.tip = new Vector3(0, 0, -0.3);                                                       // the end of a tool that does the work, from its middle
+```
+A tool lies along its z axis with the working end at -z. For your own movements use `TurnTracker` and `Feel` in `engine/parts/motion.ts`.
+
 **Vehicles.** `const boat = area.group(at); area.mover(boat);` then add solids with `parent: boat`, move `boat.position` in `area.onUpdate`, and `area.game.player.ride(boat)` until `ride(null)`.
 
 **People and story**
@@ -102,9 +124,11 @@ import type { Tester } from '../../../tests/tester';
 export default async function play(t: Tester) {
   await t.walkTo(0, -2);            // straight line, fails when blocked
   await t.select('codger.talk');  await t.choose(1);  await t.quiet();
-  await t.move('door', 1);  await t.fill('key', 'keyhole');  await t.work('wrench', 'bolt');
+  await t.move('door', 1);  await t.fill('key', 'keyhole');  await t.unscrew('thread', 'wrench');
   await t.carry('rock', [1, 1, -2], [1, 0.3, -3]);  await t.stow('torch');
   await t.hold('key');  await t.unpack('bow');      // walk around with it; take it out of the sack
+  await t.screw('thread', 'wrench');  await t.crank('winch');  await t.pry('crowbar', 'lid');  await t.tie('rope', 'cleat');  await t.untie('cleat');
+  await t.work('saw', 'cut');       // tool spots, whatever their motion
   await t.flag('codger.trusts');
 }
 ```

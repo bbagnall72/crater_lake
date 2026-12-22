@@ -190,12 +190,47 @@ const p = await page.evaluate(async () => {
   await t.run(4.5);
   out.arrowBack = !physics.props.includes(arrow);
 
+  // The parts that are worked with a movement of the hand.
+  await t.walkTo(1, 2.5);
+  await t.walkTo(0, 2.5);
+  const heard = (effect) => game.sound.played.filter((e) => e === effect).length;
+  const quiet = heard('squeak');
+  const thread = area.find('thread');
+  out.stiffByHand = thread.stiff;
+  const fingers = player.hands[1].hold.clone(false);
+  thread.grab(fingers, player).release();
+  out.turnsAtStart = thread.in;
+  await t.unscrew('thread', 'wrench');
+  out.squeaks = heard('squeak') - quiet;
+  await t.carry('thread_plug', [0.1, 1.3, 3.3], [0.35, 1.1, 3.2]);
+  await t.fill('thread_plug', 'thread_hole');
+  out.inserted = thread.in;
+  await t.screw('thread', 'wrench');
+  out.tightAgain = thread.tight && thread.stiff;
+  await t.unscrew('bolt', 'wrench');
+  await t.pry('wrench', 'plank_edge');
+  await t.work('wrench', 'nail');
+  await t.crank('winch');
+  await t.tie('rope_end', 'post');
+  await t.untie('post');
+  await t.stow('wrench');
+  // The same on a normal screen, with two clicks.
+  game.player.flat = true;
+  await t.unpack('wrench');
+  thread.click(player.held[0]);
+  await t.run(6);
+  out.clickLoose = !thread.stiff && !player.held[0].fitted;
+  thread.click(player);
+  await t.run(4);
+  out.clickOut = thread.out;
+  await t.stow('wrench');
+  player.give(bow);
   await t.stow('bow');
   out.sack = [...game.progress.sack];
   game.sack.toggle(null);
   out.takenOut = player.held.some((h) => h.item === 'bow');
   await t.stow('bow');
-  for (const item of ['wrench', 'torch', 'glyph_sheet']) game.progress.putInSack(item);
+  for (const item of ['torch', 'glyph_sheet']) game.progress.putInSack(item);
   out.unpacked = [];
   for (const item of ['torch', 'glyph_sheet', 'bow', 'wrench']) {
     await t.unpack(item);
@@ -212,6 +247,8 @@ check('the pressure pad feels the can', p.pad && p.padBack);
 check('the boulder breaks the wall only at speed', !p.gently && p.wall);
 check('the ladder leads to the platform', p.climbed > 2.9);
 check('the bow shoots, and the arrow comes back', p.arrow === 1 && p.arrowFlew > 4 && p.arrowBack);
+check('the spark plug needs the wrench, squeaks, comes out, and goes back in tight', p.stiffByHand && p.turnsAtStart === 7.5 && p.squeaks > 10 && p.inserted > 0 && p.inserted < 0.1 && p.tightAgain);
+check('two clicks loosen it on a normal screen', p.clickLoose && p.clickOut);
 check('the sack holds the bow and gives it back', p.sack.includes('bow') && p.takenOut);
 check('Q reaches every item in a full sack', p.unpacked.join() === 'torch,glyph_sheet,bow,wrench', p.unpacked.join());
 await finish();

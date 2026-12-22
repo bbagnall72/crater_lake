@@ -32,6 +32,7 @@ export class Hand {
   buttons: boolean[] = [];
   source: XRInputSource | null = null;
   target: Selectable | null = null;
+  strain = 0;
   label = new Panel({ width: 0.3, height: 0.05, paper: '#16242b', centred: true, onTop: true, line: 0.03 });
   pointer = new Line(new BufferGeometry().setFromPoints([new Vector3(), new Vector3(0, 0, -1)]), new LineBasicMaterial({ color: 0xffd27a }));
 
@@ -145,6 +146,7 @@ export class Player {
     this.rig.position.add(new Vector3(at.x - head.x, at.y - this.drop - this.rig.position.y, at.z - head.z));
     this.lastSafe.copy(at);
     this.settle();
+    this.physics.jumpToHands();
   }
 
   async fadeTo(at: Vector3) { await this.game.fade(() => this.placeFeet(at)); }
@@ -164,6 +166,18 @@ export class Player {
     for (const hand of this.all) if (hand.carrying?.prop === prop) this.open(hand);
   }
 
+  /** From working something in place to holding it, or the other way round, without opening the hand. */
+  swapGrip(hold: Object3D, to: Prop | Handle) {
+    const hand = this.all.find((h) => h.hold === hold);
+    if (!hand?.gripping || hand === this.flatHand) return; // a click does the whole job on a normal screen
+    hand.grip = null;
+    if ('grab' in to) hand.grip = to.grab(hold, this);
+    else hand.carrying = this.physics.carry(to, hold);
+  }
+
+  /** A short buzz in the hand that has this `hold`. */
+  pulse(hold: Object3D | null, strength = 0.4, ms = 20) { this.all.find((h) => h.hold === hold)?.pulse(strength, ms); }
+
   letGoOfAll() { this.all.forEach((h) => this.open(h)); }
 
   /** Puts an object in a hand: on a normal screen the only one, in VR the first free one. */
@@ -181,6 +195,7 @@ export class Player {
     for (const { hold } of this.hands) hold.visible &&= inVr;
     if (this.standAgain && !--this.standAgain) this.stand();
     this.followVehicle();
+    this.physics.keepHeld = this.climbing > 0 || !!this.vehicle;
     if (inVr) {
       for (const hand of this.hands) this.updateSticks(hand, dt);
       for (const hand of this.hands) this.updateButtons(hand);
@@ -191,8 +206,20 @@ export class Player {
       this.updateFlatPointer();
     }
     for (const hand of this.all) hand.grip?.update(dt);
+    for (const hand of this.all) this.feelStrain(hand);
     this.sink(dt);
     this.fall(dt);
+  }
+
+  /** Pulling at something stuck creaks and buzzes, more as it comes loose. */
+  private feelStrain(hand: Hand) {
+    const prop = hand.carrying?.prop;
+    const step = prop ? Math.floor(this.physics.strain(prop) * 5) : 0;
+    if (prop && step > hand.strain) {
+      this.game.sound.play('creak', prop.mesh, 0.8 + step * 0.15);
+      hand.pulse(0.2 + step * 0.15, 30);
+    }
+    hand.strain = step;
   }
 
   // --- Moving -------------------------------------------------------------------------------------------------------
@@ -335,6 +362,7 @@ export class Player {
     if (!handle && !prop) return;
     hand.pulse();
     if (handle) hand.grip = handle.grab(hand.hold, this);
+    else if (prop!.worked) hand.grip = prop!.worked.grab(hand.hold, this);
     else hand.carrying = this.physics.carry(prop!, hand.hold);
   }
 
@@ -434,8 +462,8 @@ export class Player {
     if (held) {
       const socket = area.sockets.find((s) => s.fits(held) && near(s.position()));
       if (socket) return { label: 'Put it in', act: () => socket.insert(held) };
-      const spot = area.toolSpots.find((s) => !s.done && s.options.tool === held.tag && near(s.position()));
-      if (spot) return { label: 'Use it here', act: () => spot.finish() };
+      const spot = area.workSpots.find((s) => s.takes(held) && near(s.position()));
+      if (spot) return { label: 'Use it here', act: () => spot.click(held) };
     }
     const loose = this.physics.props.filter((p) => !p.held && !p.heavy);
     const thing = held ? undefined : this.hit(ray, loose.map((p) => p.mesh));
@@ -444,7 +472,7 @@ export class Player {
     const offers: { distance: number; label: string; act: () => void }[] = [];
     if (chosen) offers.push({ distance: chosen.distance, label: this.labelOf(chosen.selectable), act: () => this.game.select(chosen.selectable) });
     const prop = thing && loose.find((p) => under([p.mesh], thing.object));
-    if (prop) offers.push({ distance: thing.distance, label: 'Take', act: () => this.give(prop) });
+    if (prop) offers.push({ distance: thing.distance, label: prop.worked ? 'Work it' : 'Take', act: () => (prop.worked ? prop.worked.click(this) : this.give(prop)) });
     const handle: Handle | undefined = part && area.handles.find((h) => under(h.meshes, part.object));
     if (handle) offers.push({ distance: part!.distance, label: 'Use', act: () => handle.click(this) });
     const best = offers.filter((o) => o.distance < CLICK_REACH || o.distance === chosen?.distance).sort((a, b) => a.distance - b.distance)[0];
