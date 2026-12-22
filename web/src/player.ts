@@ -1,18 +1,18 @@
 import { Group, Mesh, MeshLambertMaterial, PerspectiveCamera, SphereGeometry, Quaternion, Raycaster, Vector2, Vector3, type Object3D, type WebGLRenderer } from 'three';
-import type { Prop, TestRoom } from './testRoom';
+import type { Carry } from './physics';
+import type { TestRoom } from './testRoom';
 
 const WALK_SPEED = 2;
 const SNAP_TURN = Math.PI / 6;
 const DEAD_ZONE = 0.15;
-const GRAB_REACH = 0.16;
-const THROW_SMOOTHING = 0.35;
+/** From the middle of the hand to the object's surface. */
+const GRAB_REACH = 0.09;
 const UP = new Vector3(0, 1, 0);
 
 class Hand {
-  held: Prop | null = null;
-  pressed = false;
-  velocity = new Vector3();
-  last = new Vector3();
+  carrying: Carry | null = null;
+  gripping = false;
+  buttons: boolean[] = [];
   source: XRInputSource | null = null;
   constructor(readonly grip: Object3D) {}
 }
@@ -60,7 +60,8 @@ export class Player {
 
   update(dt: number) {
     if (this.renderer.xr.isPresenting) {
-      for (const hand of this.hands) this.updateHand(hand, dt);
+      for (const hand of this.hands) this.updateSticks(hand, dt);
+      for (const hand of this.hands) this.updateGrip(hand);
     } else if (this.flat) {
       const key = (code: string) => (this.keys.has(code) ? 1 : 0);
       this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
@@ -68,26 +69,37 @@ export class Player {
     }
   }
 
-  private updateHand(hand: Hand, dt: number) {
+  private updateSticks(hand: Hand, dt: number) {
     const pad = hand.source?.gamepad;
     if (!pad) return;
     const [x, y] = [pad.axes[2] ?? 0, pad.axes[3] ?? 0];
     if (hand.source!.handedness === 'left') this.walk(x, y, dt);
     else this.snapTurn(x);
+  }
 
-    const at = hand.grip.getWorldPosition(new Vector3());
-    hand.velocity.lerp(at.clone().sub(hand.last).divideScalar(dt), THROW_SMOOTHING);
-    hand.last.copy(at);
-
-    const pressed = pad.buttons[0]?.pressed || pad.buttons[1]?.pressed;
-    if (pressed && !hand.pressed) {
-      const near = this.nearest(at);
+  private updateGrip(hand: Hand) {
+    const pad = hand.source?.gamepad;
+    if (!pad) return;
+    const gripping = !!(pad.buttons[0]?.pressed || pad.buttons[1]?.pressed);
+    if (gripping && !hand.gripping) {
+      const near = this.room.physics.nearest(hand.grip.getWorldPosition(new Vector3()), GRAB_REACH);
       if (near) {
-        this.grab(hand, near);
+        hand.carrying = this.room.physics.carry(near, hand.grip);
         (pad as any).hapticActuators?.[0]?.pulse?.(0.5, 40);
       }
-    } else if (!pressed && hand.pressed) this.drop(hand, hand.velocity);
-    hand.pressed = pressed;
+    } else if (!gripping && hand.gripping) this.drop(hand);
+    hand.gripping = gripping;
+
+    // A and X are button 4, B and Y are button 5.
+    const buttons = [4, 5].map((i) => !!pad.buttons[i]?.pressed);
+    if (buttons[0] && !hand.buttons[0]) this.reset();
+    if (buttons[1] && !hand.buttons[1]) this.room.dropBoxes();
+    hand.buttons = buttons;
+  }
+
+  private reset() {
+    for (const hand of [...this.hands, this.flatHand]) this.drop(hand);
+    this.room.reset();
   }
 
   private walk(x: number, y: number, dt: number) {
@@ -112,36 +124,22 @@ export class Player {
     const head = this.camera.getWorldPosition(new Vector3()).setY(this.rig.position.y);
     this.rig.position.sub(head).applyAxisAngle(UP, angle).add(head);
     this.rig.rotation.y += angle;
+    this.room.physics.jumpToHands();
   }
 
-  private nearest(at: Vector3): Prop | null {
-    let best: Prop | null = null;
-    let reach = GRAB_REACH;
-    for (const prop of this.room.props) {
-      const distance = prop.mesh.position.distanceTo(at);
-      if (!prop.held && distance < reach) [best, reach] = [prop, distance];
-    }
-    return best;
-  }
-
-  private grab(hand: Hand, prop: Prop) {
-    prop.held = true;
-    hand.held = prop;
-    hand.grip.attach(prop.mesh);
-  }
-
-  private drop(hand: Hand, velocity?: Vector3) {
-    hand.pressed = false;
-    if (!hand.held) return;
-    this.room.scene.attach(hand.held.mesh);
-    hand.held.velocity.copy(velocity ?? new Vector3());
-    hand.held.held = false;
-    hand.held = null;
+  private drop(hand: Hand) {
+    if (hand.carrying) this.room.physics.release(hand.carrying);
+    hand.carrying = null;
   }
 
   private listen(canvas: HTMLCanvasElement) {
     let dragged = 0;
-    addEventListener('keydown', (e) => this.keys.add(e.code));
+    addEventListener('keydown', (e) => {
+      this.keys.add(e.code);
+      if (!this.flat || e.repeat) return;
+      if (e.code === 'KeyR') this.reset();
+      if (e.code === 'KeyB') this.room.dropBoxes();
+    });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('pointerdown', () => { dragged = 0; });
@@ -155,14 +153,14 @@ export class Player {
   }
 
   private click(e: MouseEvent) {
-    if (this.flatHand.held) return this.drop(this.flatHand);
+    if (this.flatHand.carrying) return this.drop(this.flatHand);
     const point = new Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     const ray = new Raycaster();
     ray.setFromCamera(point, this.camera);
-    const hit = ray.intersectObjects(this.room.props.map((p) => p.mesh))[0];
-    const prop = this.room.props.find((p) => p.mesh === hit?.object);
+    const { props } = this.room.physics;
+    const hit = ray.intersectObjects(props.map((p) => p.mesh))[0];
+    const prop = props.find((p) => p.mesh === hit?.object);
     if (!prop || hit.distance > 2.5) return;
-    this.grab(this.flatHand, prop);
-    prop.mesh.position.set(0, 0, 0);
+    this.flatHand.carrying = this.room.physics.carry(prop, this.flatHand.grip, true);
   }
 }

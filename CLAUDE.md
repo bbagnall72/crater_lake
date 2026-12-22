@@ -18,13 +18,14 @@ Repo root is the Unity project root. Design docs in `docs/`. Full spec: `docs/EN
 - IDs: dotted lowercase, room-scoped: `truck.hood`, `truck.plug_socket`, `house.drawer_2`.
 - Audio filenames: `VO_<char>_<node>_<nn>`, `MUS_<name>`, `AMB_<name>`, `SFX_<name>`. Models: `MDL_<name>`. Concepts: `CON_<room>_<nn>`.
 - Commits at the end of each milestone day, message `Day N: <what>`.
+- Git: `main` is the only branch. Commit and push straight to it; no feature branches or pull requests.
 
-## Active tasks (browser playtesting first)
-Current focus: the WebXR page in `web/` (three.js, TypeScript, Vite), published by `.github/workflows/pages.yml` on every push.
-Page: https://bbagnall72.github.io/crater_lake/ . Check with `npm run build` and `npm test` in `web/`. No Unity code goes there.
-- [ ] GitHub Pages switched on and the page live.
-- [ ] Test room entered on the Quest 3: Enter VR, walk, turn, grab. Record the frame rate in `docs/HISTORY.md`.
-- [ ] Then decide with Brian how the 30-day plan continues. The Unity days in `docs/MILESTONES.md` are on hold until then.
+## Active tasks (browser prototype first)
+Order of work (Brian, 2026-12-22): prototype concepts, puzzles and areas in the browser until they are right. Graphics and sound come after that. Whether the finished game ships in the browser or Unity is still open.
+The prototype is the WebXR page in `web/` (three.js, Rapier physics, TypeScript, Vite). The Unity, C# and Lua rules above do not apply there.
+Page: https://bbagnall72.github.io/crater_lake/ , published by `.github/workflows/pages.yml` on every push to `main`. Before pushing, run `npm run build` and `npm test` in `web/`.
+- [ ] Try the physics on the Quest 3. Record the frame rate with many boxes in `docs/HISTORY.md`.
+- [ ] Choose the first puzzle or area to prototype.
 
 ## Read when needed
 `docs/ENGINE_SPEC.md` · `docs/MILESTONES.md` · `docs/ROADMAP.md` · `docs/HISTORY.md` · `docs/*.txt` (story, puzzles, design rules)

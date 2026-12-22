@@ -1,29 +1,8 @@
 // Opens the page in Meta's simulated Quest 3 and checks entering VR, walking, turning, grabbing and leaving.
-import { createRequire } from 'module';
 import fs from 'fs';
-import { createServer } from 'vite';
+import { launch } from './lib.mjs';
 
-// Playwright is not a dependency; it is found wherever it is installed on the machine. Set PW to its path if needed.
-const { chromium } = createRequire(import.meta.url)(process.env.PW ?? 'playwright');
-fs.mkdirSync('tests/out', { recursive: true });
-const server = await createServer({ server: { port: 5261, hmr: false, watch: null }, logLevel: 'error' });
-await server.listen();
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-let bad = 0;
-const check = (name, passed, details = '') => {
-  console.log(passed ? 'PASS' : 'FAIL', name, details);
-  if (!passed) bad++;
-};
-const errors = [];
-const open = async (query, width, height) => {
-  const page = await browser.newPage({ viewport: { width, height } });
-  page.on('pageerror', (e) => errors.push(e.stack));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`http://localhost:5261/${query}`);
-  await page.waitForFunction('!document.getElementById("flat").disabled');
-  return page;
-};
-
+const { open, check, finish } = await launch(5261);
 const page = await open('?emulate', 640, 360);
 await page.click('#vr');
 await page.waitForFunction('game.renderer.xr.isPresenting', null, { timeout: 30000 });
@@ -35,7 +14,7 @@ const result = await page.evaluate(async () => {
   const { left, right } = xrDevice.controllers;
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const out = {};
-  const prop = room.props[0];
+  const prop = room.physics.props[0];
   const before = prop.mesh.position.clone();
   right.position.set(before.x - player.rig.position.x, before.y, before.z - player.rig.position.z);
   await wait(400);
@@ -48,6 +27,7 @@ const result = await page.evaluate(async () => {
   right.updateButtonValue('squeeze', 0);
   await wait(1500);
   out.dropped = !prop.held && Math.abs(prop.mesh.position.y - before.y) < 0.01;
+  out.landedAt = prop.mesh.position.y - before.y;
   const z = player.rig.position.z;
   left.updateAxes('thumbstick', 0, -1);
   await wait(500);
@@ -58,12 +38,22 @@ const result = await page.evaluate(async () => {
   await wait(500);
   right.updateAxes('thumbstick', 0, 0);
   out.turned = player.rig.rotation.y;
+  right.updateButtonValue('b-button', 1);
+  await wait(200);
+  right.updateButtonValue('b-button', 0);
+  await wait(200);
+  out.withBoxes = room.physics.props.length;
+  right.updateButtonValue('a-button', 1);
+  await wait(200);
+  right.updateButtonValue('a-button', 0);
+  out.afterReset = room.physics.props.length;
   return out;
 });
 check('grip picks up a prop', result.held && result.lifted > 0.3, JSON.stringify(result));
 check('letting go drops it back on the bench', result.dropped);
 check('left stick walks forward', result.walked > 0.3);
 check('right stick turns 30 degrees, once', Math.abs(result.turned + Math.PI / 6) < 0.01);
+check('B drops ten boxes and A clears them', result.withBoxes === result.afterReset + 10);
 const picture = await page.evaluate('game.renderer.xr.getSession().__proj.picture()');
 fs.writeFileSync('tests/out/vr.png', Buffer.from(picture.split(',')[1], 'base64'));
 await page.evaluate('game.renderer.xr.getSession().end()');
@@ -100,8 +90,4 @@ await flat.keyboard.up('KeyW');
 check('W walks on a normal screen', await flat.evaluate('game.player.rig.position.z < 0'));
 await flat.screenshot({ path: 'tests/out/flat.png' });
 
-await browser.close();
-await server.close();
-const unexpected = errors.filter((e) => !/broken on purpose/.test(e));
-if (unexpected.length) console.log(unexpected);
-process.exit(bad || unexpected.length ? 1 : 0);
+await finish(/broken on purpose/);

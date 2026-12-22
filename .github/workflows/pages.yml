@@ -1,7 +1,8 @@
 name: Publish the playtest page
-# Every push replaces the live page with that branch's build, so a change can be tried on the headset before it is merged.
+# Every push to main replaces the live page.
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

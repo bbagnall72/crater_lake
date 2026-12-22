@@ -1,6 +1,12 @@
 # MILESTONES — 30-day engine and prototype schedule
 
-> **On hold since 2026-12-22.** Browser playtesting on the Quest 3 (`web/`, WebXR) comes first. The Unity days below start only after that works and the plan has been reviewed.
+## Current order: browser prototype first
+
+1. **Browser test room** (`web/`): Enter VR, walking, turning, grabbing, physics.
+2. **Prototype in the browser**: game concepts, puzzles and areas in plain greybox, played on the Quest 3 and changed until they are right.
+3. **Graphics and sound**, only for what has been proven in step 2.
+
+Still open: whether the finished game stays in the browser or is built in Unity. The Unity days below are on hold until that is decided.
 
 One focused session per day. Days are sequential, not calendar-bound. Each day has a "done when" test. Move each finished day's line to `HISTORY.md`.
 

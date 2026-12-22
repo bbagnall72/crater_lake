@@ -1,4 +1,5 @@
 import { WebGLRenderer } from 'three';
+import { loadPhysics } from './physics';
 import { Player } from './player';
 import { TestRoom } from './testRoom';
 import { VrStart } from './vrStart';
@@ -37,6 +38,7 @@ async function boot() {
   renderer.xr.setFoveation(0.6);
   document.body.prepend(renderer.domElement);
 
+  await loadPhysics();
   const room = new TestRoom();
   const player = new Player(renderer, room);
   const resize = () => {
@@ -51,7 +53,7 @@ async function boot() {
 
   const updateSign = (rate: string) => room.setSign([
     'Crater Lake test room', 'Left stick: walk', 'Right stick: turn', 'Grip or trigger: pick up, let go to throw',
-    'Meta button: leave VR', rate, __BUILD__,
+    'A or X: put everything back', 'B or Y: drop ten boxes', 'Meta button: leave VR', rate, __BUILD__,
   ]);
   updateSign('');
 
@@ -94,7 +96,7 @@ async function boot() {
     frames++;
     elapsed += seconds;
     if (elapsed >= 2) {
-      updateSign(`${Math.round(frames / elapsed)} frames a second`);
+      updateSign(`${Math.round(frames / elapsed)} frames a second, ${room.physics.props.length} loose objects`);
       frames = elapsed = 0;
     }
   });
