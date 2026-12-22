@@ -130,11 +130,12 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **Sets** `balloon.landed`.
 
 ### 10. Mountain observatory · `observatory`
-**Status: not started**
+**Status: playable**
 - **Story:** **Dr. Okafor**, a real person, alone up here for years and glad to have company. The Drake equation: how many stars, how many with someone on them. Then Fermi: so where is everybody? One possible answer: "Hiding. We would be, if we had any sense."
 - **Puzzle 1:** The Drake equation as a machine: put weights for each term on a balance and watch the number of lit stars in the dome change. There is no single right answer. Any filled balance opens the dome.
 - **Puzzle 2, decoding:** The telescope points down, at the lake. In it are glyphs. Read them with the glyph sheet (`glyphWall`): `BEHIND THE FALLING STONE`. Turn the dials to match, and the map projector marks the hidden entrance.
 - **Tall or straight:** she asks for his evidence. **Sets** `glyphs.decoded`, `entrance.located`.
+- **As built†:** Balloon landing outside. Five cups on the balance (the two known terms are counted already); twelve weights in three sizes, carried and set in by hand, and the stars in the dome follow. A full balance brings her question, then the tall-or-straight evidence, which frees the dome wheel (two and a half turns). The telescope's focus wheel is sharp part-way and blurs again past it; the writing shows on a screen above the eyepiece. Three word dials click into notches, and a lever runs the map; a wrong phrase only draws a remark. A spare glyph sheet is on the desk. The mine trail gate (east) then opens.
 
 ### 11. Hidden entrance · `hidden-entrance`
 **Status: playable**

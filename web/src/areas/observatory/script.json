@@ -1,0 +1,76 @@
+{
+  "arrive": [
+    { "who": "scientist", "text": "A visitor! By balloon! Come in, the door's open. It has been for years." }
+  ],
+  "meet": [
+    { "who": "scientist", "text": "Ngozi Okafor. Doctor, if you're being formal. I've had nobody to be formal with." },
+    { "who": "wally", "text": "Up here all alone?" },
+    { "who": "scientist", "text": "Not alone. I've named the moths." },
+    { "who": "scientist", "text": "I'm counting who else is out there. Help me, and you can use my telescope." },
+    { "who": "scientist", "text": "Five things nobody knows. Put a weight in each cup. That's your best guess." }
+  ],
+  "hint_balance": [
+    { "who": "scientist", "text": "One weight in every cup. Little one for few, big one for plenty. There's no wrong answer." }
+  ],
+  "first_weight": [
+    { "who": "scientist", "text": "Watch the dome. Every light is a star with somebody on it." }
+  ],
+  "count_few": [
+    { "who": "scientist", "text": "Hardly anybody. You're a gloomy one. I like that." }
+  ],
+  "count_some": [
+    { "who": "scientist", "text": "A respectable crowd. A few hundred neighbours." }
+  ],
+  "count_many": [
+    { "who": "scientist", "text": "Goodness. Standing room only. You must be fun at parties." }
+  ],
+  "fermi": [
+    { "who": "scientist", "text": "A hundred billion stars, and billions of years. So where is everybody?" },
+    { "who": "wally", "text": "Busy?" },
+    { "who": "scientist", "text": "Hiding. We would be, if we had any sense." },
+    { "who": "scientist", "text": "Now. Nobody flies a balloon up here for arithmetic. What's your evidence?" }
+  ],
+  "tall": [
+    { "who": "wally", "text": "A lizard taller than a church rose out of the lake and asked for me by name!" },
+    { "who": "scientist", "text": "By name! Did it spell it correctly?" },
+    { "who": "scientist", "text": "Halve it, halve it again, and I'm still curious. Let's look." }
+  ],
+  "straight": [
+    { "who": "wally", "text": "A pulse across the sky, a woman who takes her hand off, and lights under the lake." },
+    { "who": "scientist", "text": "Small, dull and specific. That's the best kind. Let's look." }
+  ],
+  "open_it": [
+    { "who": "scientist", "text": "The big wheel on the back wall opens the dome. My shoulder gave up in June." }
+  ],
+  "dome_open": [
+    { "who": "scientist", "text": "There's the sky. Now turn the little wheel by the telescope until it's sharp." },
+    { "who": "wally", "text": "Your telescope points down." },
+    { "who": "scientist", "text": "It's been a slow year upstairs." }
+  ],
+  "focused": [
+    { "who": "scientist", "text": "Writing. On the far shore. It isn't in any alphabet I know." },
+    { "who": "wally", "text": "It's in one I've got in my pocket." },
+    { "who": "scientist", "text": "Then read it, and set it on the three dials. Pull the handle, and my map will look." }
+  ],
+  "wrong": [
+    { "who": "scientist", "text": "The map can't find that. Check it sign by sign." }
+  ],
+  "found": [
+    { "who": "scientist", "text": "Behind the falling stone. There's a rockfall over the old mine. Right there." },
+    { "who": "scientist", "text": "Go and look. And come back and tell me. Somebody should." },
+    { "who": "wally", "text": "You're not coming?" },
+    { "who": "scientist", "text": "If they're hiding, one of you knocking is plenty. The trail starts by the sign." }
+  ],
+  "locked_wheel": [
+    { "who": "scientist", "text": "Not yet. I don't open up for a guess I haven't heard." }
+  ],
+  "no_sky": [
+    { "who": "wally", "text": "Nothing to see with the dome shut." }
+  ],
+  "gate_locked": [
+    { "who": "wally", "text": "A trail to where? I don't know what I'm looking for yet." }
+  ],
+  "after": [
+    { "who": "scientist", "text": "Mine trail, past the sign. Mind the moths on your way out." }
+  ]
+}
