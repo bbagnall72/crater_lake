@@ -16,7 +16,8 @@ export default async function play(t: Tester) {
   await t.move('door6', 1);
   await t.walkTo(1.35, 3);
   await t.walkTo(0.4, 4.4);
-  await t.select('bed');
+  await t.walkTo(0.6, 3.1);
+  await t.move('blanket', 1);
   await t.until('night', () => !t.game.player.locked, 60);
   await t.quiet();
 
@@ -38,7 +39,7 @@ export default async function play(t: Tester) {
     await t.walkTo(0.2, 5.1);
     await t.walkTo(0.2, 2.9);
   }
-  await t.work('wrench', 'bolt');
+  await t.unscrew('bolt', 'wrench');
   await t.stow('wrench');
   await t.quiet();
 
@@ -47,7 +48,7 @@ export default async function play(t: Tester) {
   await t.until('she waves and the shutter falls shut', () => !t.area.find<{ open: boolean }>('shutter').open, 30);
   await t.quiet();
   await t.walkTo(0.4, 4.6);
-  await t.select('lamp');
+  await t.move('lamp_chain', 1);
   await t.walkTo(0.2, 2.9);
 
   await t.move('shutter', 1);
@@ -59,12 +60,13 @@ export default async function play(t: Tester) {
   // Nobody believes him.
   await t.walkTo(0.2, 3);
   await t.walkTo(0.4, 4.8);
-  await t.select('phone');
+  await t.hold('handset');
   await t.choose(1);
   await t.flag('motel.window_seen', 120);
   await t.until('morning', () => !t.game.player.locked, 60);
   await t.quiet();
 
+  await t.walkTo(0.5, 3.1);
   await t.walkTo(1.35, 3);
   await t.walkTo(1.35, 0.8);
   await t.walkTo(-5, -1);

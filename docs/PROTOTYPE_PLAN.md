@@ -91,7 +91,7 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 
 ### 5. Motel · `motel`
 **Status: playable**
-- **As built†:** Check in with Marjorie, then choose the bed to make it night. Lift the chair off the rug, pull the rug (the dresser rides on it), loosen the shutter bolt with the wrench, turn the lamp off, slide the shutter up. The sheriff comes after the call. Then it is morning. Signposts lead to main street (always) and the scout camp (after the sheriff).
+- **As built†:** Check in with Marjorie, then pull the blanket up to make it night. Lift the chair off the rug, pull the rug (the dresser rides on it), turn the shutter bolt out with the wrench and then the fingers, pull the lamp chain, slide the shutter up. Lifting the receiver calls Dot, and the sheriff comes after the call. Then it is morning. Signposts lead to main street (always) and the scout camp (after the sheriff).
 - **Story:** Room 6, the home base. **Marjorie** checks him in ("Checkout is whenever you stop asking"). At night, a light across the courtyard. Through the window he sees Marjorie take off her hand, clean it, and put it back. As in *Fright Night*, nobody believes him: Dot laughs, the sheriff comes, looks, and finds a very normal Marjorie.
 - **Puzzle:** The view is blocked. Move the furniture (dresser on a rug, chair) and open the jammed shutter to see out without being seen: the room lamp must be off first. If the lamp is on, she waves.
 - **Tall or straight:** the call to Dot. Straight sounds just as unlikely. **Sets** `motel.window_seen`.

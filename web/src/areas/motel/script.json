@@ -37,6 +37,12 @@
   "jammed": [
     { "who": "wally", "text": "The shutter's jammed. There's a rusty bolt on the right side. A wrench would shift it. Mine, or the one on the side table." }
   ],
+  "bolt_stiff": [
+    { "who": "wally", "text": "Rusted tight. Fingers won't do it. That's a job for a wrench." }
+  ],
+  "no_call": [
+    { "who": "wally", "text": "Dial tone. Nobody to call yet." }
+  ],
   "bolt_done": [
     { "who": "wally", "text": "Got it. Now the shutter slides up." }
   ],

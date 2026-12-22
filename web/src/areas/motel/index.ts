@@ -1,7 +1,7 @@
 import { Color, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
-import type { Character } from '../../engine/parts';
-import { WOOD } from '../../engine/physics';
+import type { Character, Slider } from '../../engine/parts';
+import { WOOD, type Prop } from '../../engine/physics';
 
 /** Room 6, seen from the courtyard: the window the player looks out of, and the one across. */
 const WINDOW_X = -1.2;
@@ -85,12 +85,14 @@ function buildNightstand(area: Area, state: State) {
   // Bed along the east wall, with the nightstand at its head.
   area.solid({ box: [1, 0.45, 2], at: [1.7, 0.225, 4.3], color: 0x7c8a9a });
   area.decor({ box: [0.8, 0.1, 0.4], at: [1.7, 0.5, 5.05], color: 0xd8dcd6 });
-  const sleep = area.decor({ box: [0.7, 0.04, 0.5], at: [1.7, 0.48, 3.9], color: 0x9a4f4a });
-  area.selectable({
-    name: 'bed', object: sleep, label: 'Get some sleep',
-    enabled: () => state.checkedIn && !state.night && !state.seen && !area.game.player.locked,
-    action: () => void area.find<() => Promise<void>>('sleep')(),
+  const blanket = area.slider({
+    name: 'blanket', at: [1.7, 0.49, 3.8], slide: [0, 0, 0.7],
+    onOpen: () => {
+      if (state.checkedIn && !state.night && !state.seen) void area.find<() => Promise<void>>('sleep')();
+    },
   });
+  area.solid({ parent: blanket.part, box: [1, 0.07, 1], at: [0, 0, 0], color: 0x9a4f4a });
+  area.decor({ parent: blanket.part, box: [1, 0.03, 0.12], at: [0, 0.045, 0.44], color: 0xd8dcd6 });
 
   area.solid({ box: [0.5, 0.55, 0.45], at: [1.85, 0.275, 5.65], color: 0x5e4a36 });
   const shade = area.group([1.95, 0.82, 5.7]);
@@ -109,14 +111,21 @@ function buildNightstand(area: Area, state: State) {
     },
   };
   area.register('lamp_state', lamp);
-  area.selectable({ name: 'lamp', object: shade, label: () => (lamp.on ? 'Turn the lamp off' : 'Turn the lamp on'), action: () => { area.sound.play('click', shade); lamp.set(!lamp.on); } });
-
-  const phone = area.decor({ box: [0.2, 0.09, 0.16], at: [1.72, 0.6, 5.55], color: 0x2b2622 });
-  area.selectable({
-    name: 'phone', object: phone, label: 'Call for help',
-    enabled: () => state.seen && !area.has('motel.window_seen') && !area.game.player.locked && !area.game.dialogue.busy,
-    action: () => void area.find<() => Promise<void>>('call')(),
+  const chain = area.slider({
+    name: 'lamp_chain', at: [1.83, 0.76, 5.62], slide: [0, -0.12, 0], returns: true,
+    onOpen: () => { area.sound.play('click', shade); lamp.set(!lamp.on); },
   });
+  area.solid({ parent: chain.part, ball: 0.025, at: [0, -0.06, 0], color: 0xc9a25a });
+  area.decor({ parent: chain.part, box: [0.006, 0.08, 0.006], at: [0, 0, 0], color: 0xc9a25a });
+
+  // The telephone: lifting the receiver makes the call.
+  area.solid({ box: [0.2, 0.06, 0.16], at: [1.72, 0.58, 5.52], color: 0x2b2622 });
+  const handset = area.prop({ name: 'handset', tag: 'handset', box: [0.22, 0.05, 0.06], at: [1.72, 0.64, 5.52], color: 0x1d1a18 });
+  for (const x of [-0.09, 0.09]) area.decor({ parent: handset.mesh, box: [0.05, 0.03, 0.07], at: [x, -0.02, 0], color: 0x1d1a18 });
+  handset.onGrab = () => {
+    if (area.has('motel.window_seen') || !state.seen) area.remark('no_call');
+    else void area.find<() => Promise<void>>('call')();
+  };
 
   // A little table in the corner, with the guestbook and a spare wrench.
   area.solid({ box: [0.7, 0.05, 0.5], at: [-1.8, 0.73, 5.6], color: 0x7a6248 });
@@ -178,7 +187,7 @@ function buildWindowPuzzle(
 ) {
   // The dresser stands on a rug in front of the window.
   const rug = area.slider({
-    name: 'rug', at: [WINDOW_X, 0, 2.95], slide: [0, 0, 1.3], locked: false,
+    name: 'rug', at: [WINDOW_X, 0, 2.95], slide: [0, 0, 1.3], locked: false, heavy: 0.7,
     onLocked: () => area.remark('chair'),
     onOpen: () => area.remark('rug_moved'),
   });
@@ -197,15 +206,22 @@ function buildWindowPuzzle(
 
   // The shutter slides up, once the dresser is out of the way and the bolt is loose.
   const shutter = area.slider({
-    name: 'shutter', at: [WINDOW_X, 1.45, 2.11], slide: [0, 0.9, 0], locked: true,
+    name: 'shutter', at: [WINDOW_X, 1.45, 2.11], slide: [0, 0.9, 0], locked: true, heavy: 0.3,
     onLocked: () => { area.remark('jammed'); area.note('wrench', 'Shift the bolt on the shutter.'); },
   });
   area.solid({ parent: shutter.part, box: [1.3, 0.98, 0.04], at: [0, 0, 0], color: 0x4f6b5a });
   for (const y of [-0.25, 0, 0.25]) area.decor({ parent: shutter.part, box: [1.2, 0.02, 0.02], at: [0, y, 0.025], color: 0x3c5244 });
-  area.decor({ parent: shutter.part, box: [0.1, 0.05, 0.04], at: [0.56, -0.25, 0.04], color: 0x8a5a3a });
-  area.toolSpot({
-    name: 'bolt', at: [WINDOW_X + 0.56, 1.2, 2.17], tool: 'wrench', reach: 0.1,
-    onDone: () => { shutter.locked = false; area.check('wrench'); area.remark('bolt_done'); },
+  // A bracket pins the shutter down, held by one rusty bolt in the wall beside it.
+  const bracket = area.decor({ box: [0.2, 0.04, 0.015], at: [WINDOW_X + 0.68, 1.2, 2.14], color: 0x8a5a3a });
+  area.screw({
+    name: 'bolt', at: [WINDOW_X + 0.75, 1.2, 2.16], turn: [90, 0, 0], turns: 3, stiff: 1.5, tool: 'wrench',
+    onStiff: () => area.remark('bolt_stiff'),
+    onOut: () => {
+      bracket.visible = false;
+      shutter.locked = false;
+      area.check('wrench');
+      area.remark('bolt_done');
+    },
   });
   // Light through the gap round the shutter, so that the player knows where to look.
   const crack = area.decor({ box: [1.1, 0.015, 0.01], at: [WINDOW_X, 0.99, 2.14], color: 0xffd27a, glow: 1 });
@@ -223,6 +239,7 @@ function buildWindowPuzzle(
       door.shut();
       shutter.moveTo(0);
       await area.animate(2.5, (p) => daylight(1 - Math.min(1, p)));
+      area.find<Slider>('blanket').moveTo(0);
       state.night = true;
       area.find<{ notices: boolean }>('marjorie_options').notices = false;
       standFacing(marjorie, HER_WINDOW, 0, 1);
@@ -278,7 +295,10 @@ function buildWindowPuzzle(
     });
   });
 
+  let calling = false;
   area.register('call', async () => {
+    if (calling) return;
+    calling = true;
     await area.say('phone_hello');
     const answer = await area.choose(['Her whole HEAD came off!', 'I saw her take off her hand.']);
     area.progress.tell(answer === 0 ? 'tall' : 'straight');
@@ -286,6 +306,9 @@ function buildWindowPuzzle(
     await area.say('phone_end');
     await sheriffVisit(area, marjorie, hand, door);
     await morning();
+    const handset = area.find<Prop>('handset');
+    area.game.player.letGo(handset);
+    area.physics.sendHome(handset);
   });
 }
 
