@@ -152,10 +152,11 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **Sets** `hub.ball_solved`, `hub.totems_solved`. Gate 1 leads to the pods, gate 2 to the core.
 
 ### 13. Simulation pod chamber · `pods`
-**Status: not started**
+**Status: playable**
 - **Story:** People asleep in glass pods, smiling. Each has a small screen with their dream: always a success. A pilot from 1944 gets a parade. Theo is marrying his girlfriend. One pod is empty and has a fresh label in glyphs: `WALLY`.
 - **Puzzle:** It is dark. Follow the cables with the flashlight from Theo's pod to the right fuse. Pulling it does not wake him; it only shows a line: `WAKES WHEN THE TOWN SLEEPS`. That is the reason to go to the core.
 - **Tone:** gentle and uneasy. The dreams must look like the start of ending A, so that the twist is fair. **Sets** `pods.seen`.
+- **As built†:** Six pods in a dark hall, one cable each to a rack of six fuses by the core door. A fuse is twisted anticlockwise by hand, then pulled. A wrong one disturbs that sleeper's screen; push it back and twist it home. Theo's fuse opens the core door after the tall-or-straight video diary. Every dream has the same front row (Ed, Bea and Lou). The empty pod has `WALLY` in glyphs and starts "True-ish Tales Live" as he passes, with Dot saying she always believed him: ending A should repeat both. A spare flashlight is by the south door.
 
 ### 14. Android control core · `core`
 **Status: playable**

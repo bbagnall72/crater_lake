@@ -1,0 +1,56 @@
+{
+  "arrive": [
+    { "who": "wally", "text": "People. Asleep in glass, and smiling. Okay. I don't love the smiling." }
+  ],
+  "dark": [
+    { "who": "wally", "text": "Too dark to see where all these cables go. I need my light." }
+  ],
+  "theo": [
+    { "who": "wally", "text": "Theo! Hey. Wake up. ... He's getting married in there." },
+    { "who": "camper", "text": "I do. I do. I do." },
+    { "who": "wally", "text": "Something is feeding him that. If I follow his cable, I can pull the plug." }
+  ],
+  "pilot": [
+    { "who": "wally", "text": "A pilot in 1944 gear, getting a parade. He hasn't aged a day." }
+  ],
+  "fisher": [
+    { "who": "wally", "text": "Four hundred pound trout, and nobody's arguing. Now that's a fantasy." }
+  ],
+  "teacher": [
+    { "who": "wally", "text": "Thirty pupils clapping. They all have the same three faces." }
+  ],
+  "baker": [
+    { "who": "wally", "text": "First prize for pie. Judges: Ed, Bea and Lou. Those three get around." }
+  ],
+  "empty": [
+    { "who": "wally", "text": "An empty one. Lid up, pillow fluffed. Somebody's expected." }
+  ],
+  "studio": [
+    { "who": "dot", "text": "Wally... I always believed you." },
+    { "who": "wally", "text": "Dot? Dot never talks like that." }
+  ],
+  "label": [
+    { "who": "wally", "text": "W, A, L, L, Y. They spelled it right. Nobody ever spells it wrong, but still." }
+  ],
+  "wrong": [
+    { "who": "wally", "text": "Somebody else flinched. That's not Theo's fuse. Put it back." }
+  ],
+  "pulled": [
+    { "who": "wally", "text": "Got it. Come on, Theo. ... Nothing. There's writing on the box." },
+    { "who": "wally", "text": "Wakes when the town sleeps. So I put the town to bed." }
+  ],
+  "memo": [
+    { "who": "wally", "text": "Video diary. For the record, here is what's down here." }
+  ],
+  "tall": [
+    { "who": "wally", "text": "Ten thousand sleepers! Rows to the horizon! I barely got out alive!" },
+    { "who": "camper", "text": "Ten thousand... that's too many guests. We can't afford it." }
+  ],
+  "straight": [
+    { "who": "wally", "text": "Six pods. Five people asleep. One has my name on it." },
+    { "who": "camper", "text": "Mm. Six is a nice table." }
+  ],
+  "go_on": [
+    { "who": "wally", "text": "Sit tight, Theo. Don't cut that cake without me." }
+  ]
+}
