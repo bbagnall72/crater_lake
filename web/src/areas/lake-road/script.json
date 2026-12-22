@@ -1,0 +1,62 @@
+{
+  "start": [
+    { "who": "wally", "text": "Spark plug's holding. Gas lever's on my right. Push it to go, pull it back to stop." }
+  ],
+  "gas": [
+    { "who": "wally", "text": "She won't drive herself. Well, she'll steer herself. The gas is that lever on my right." }
+  ],
+  "sign_first": [
+    { "who": "wally", "text": "Crater Lake, three miles. See? Perfectly friendly." }
+  ],
+  "whisper_home": [
+    { "who": "whisper", "text": "Go... home..." },
+    { "who": "wally", "text": "That was the wind. The wind, with very good diction." }
+  ],
+  "sign_second": [
+    { "who": "wally", "text": "Same sign. Same bullet hole. It did not say Turn Back a minute ago." }
+  ],
+  "crows": [
+    { "who": "wally", "text": "Every crow on that fence is facing the same way. Now they're all facing me." }
+  ],
+  "weather": [
+    { "who": "radio", "text": "And here's your weather for June the sixth, nineteen fifty-eight. Clear skies. No lights. Nothing whatsoever over the lake." },
+    { "who": "wally", "text": "Nineteen fifty-eight. Great reception out here." }
+  ],
+  "radio_off": [
+    { "who": "wally", "text": "I turned it off. It's off. It is still talking." },
+    { "who": "radio", "text": "Drive safely, now. Or don't drive at all." }
+  ],
+  "sign_third": [
+    { "who": "wally", "text": "Now it says Welcome. Make up your mind." }
+  ],
+  "tree": [
+    { "who": "wally", "text": "A tree across the road. And a detour sign pointing straight into a rock wall. Subtle." },
+    { "who": "wally", "text": "Okay. Door's on my left. Let's get out and look." }
+  ],
+  "branch": [
+    { "who": "wally", "text": "A broken branch. Long and strong. It'd make a pry bar, if it had something to rest on." }
+  ],
+  "branch_early": [
+    { "who": "wally", "text": "All push and no leverage. I need something under it, right by the trunk." }
+  ],
+  "rock_set": [
+    { "who": "wally", "text": "Rock's in place. Now rest the tip of the branch on it, under the trunk, and push down." }
+  ],
+  "rolled": [
+    { "who": "wally", "text": "Archimedes, eat your heart out. Back in the truck before it grows another one." }
+  ],
+  "sawn": [
+    { "who": "wally", "text": "These aren't splinters. That's a saw cut. Fresh one. Somebody put this tree here." }
+  ],
+  "detour": [
+    { "who": "wally", "text": "I turned it round and it turned right back. Stubborn sign." }
+  ],
+  "lake": [
+    { "who": "wally", "text": "Oh. Oh, wow. Look at that. It's perfectly round. Who makes a lake perfectly round?" }
+  ],
+  "welcome": [
+    { "who": "local", "text": "Welcome to Crater Lake! Lovely evening. You drive right on in." },
+    { "who": "wally", "text": "Thanks. You can stop waving now." },
+    { "who": "local", "text": "Lovely evening!" }
+  ]
+}

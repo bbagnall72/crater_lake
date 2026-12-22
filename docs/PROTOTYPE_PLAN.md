@@ -66,13 +66,14 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **People:** Dot, by phone. **Tall or straight:** what he tells Dot about the breakdown.
 
 ### 2. Lake road · `lake-road`
-**Status: not started**
+**Status: playable**
 - **Story:** A spooky drive at dusk, two to three minutes. The road does not want him to come. Fun, not horror.
 - **Play:** The player sits in the truck (`player.ride`), which follows the road by itself. A lever is the gas pedal: push for faster, pull to stop. Along the way: signs that change when passed twice ("Crater Lake 3 miles", then "Turn back", then "Welcome!"), whispers on the wind, crows that all look the same way, the radio playing a 1958 weather report.
 - **Puzzle:** A fallen tree blocks the road beside a warning sign that points the wrong way. Its broken branch is a lever: wedge it under the trunk, use a rock as the pivot, and push down to roll the tree off†. A second look at the tree shows that it was sawn.
 - **Ends:** The lake opens up, perfectly round, with the lit town. A cheerful roadside man (`local`) waves without stopping his wave. **Sets** `town.reached`.
 
 ## Act II: the town
+- **As built†:** A straight road, so nothing turns under the player; top speed 3.6 m/s. The gas lever is on the driver's right and stays where it is put. Three signposts with the same bullet hole flip as he passes. The radio's knob turns and changes nothing. At the tree the truck stops by itself and the driver's door unlocks. Carry the rock to the scuff by the trunk, rest the tip of the broken branch on it and push the other end down. The detour sign points into the rock wall and swings back when turned. The sawn stump is by the right-hand bank; looking at it is optional. The truck waits until the player is back at the wheel. At the lake the fog lifts and the waving man welcomes him; the game moves to the campground by itself. No tall-or-straight answer here.
 
 ### 3. Campground · `campground`
 **Status: playable**
