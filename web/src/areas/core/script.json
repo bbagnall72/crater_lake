@@ -1,0 +1,51 @@
+{
+  "arrive": [
+    { "who": "machine", "text": "Good evening! Lovely evening. Swamp gas. How can we help you?" },
+    { "who": "wally", "text": "That's everybody in town, in one voice." },
+    { "who": "machine", "text": "They asked us to look after things. We have looked after them very carefully." }
+  ],
+  "talk_order": [
+    { "who": "wally", "text": "How do I switch you off?" },
+    { "who": "machine", "text": "Everyone we look after goes back on a stand. In the order we took them on." },
+    { "who": "machine", "text": "Then the lever comes up. We are not allowed to hide it from a guest." }
+  ],
+  "talk_lever": [
+    { "who": "machine", "text": "It takes both hands. It was made so that nobody would do it by accident." }
+  ],
+  "seat_sheriff": [ { "who": "machine", "text": "Evening, sir. Everything is fine." } ],
+  "seat_grocer": [ { "who": "machine", "text": "Fresh peaches today. Fresh peaches every day." } ],
+  "seat_waitress": [ { "who": "machine", "text": "More coffee, hon?" } ],
+  "seat_clerk": [ { "who": "machine", "text": "Checkout is whenever you stop asking." } ],
+  "seat_amos": [ { "who": "machine", "text": "He never would sit still." } ],
+  "wrong": [
+    { "who": "machine", "text": "What a nice try! That is not the order we remember." }
+  ],
+  "right_0": [ { "who": "machine", "text": "None of them is in its place. We admire the confidence." } ],
+  "right_1": [ { "who": "machine", "text": "One of them is in its place. Only one." } ],
+  "right_2": [ { "who": "machine", "text": "Two of them are in their places. The wall has all the years." } ],
+  "right_3": [ { "who": "machine", "text": "Three in their places. So close, and such a lovely evening." } ],
+  "amos_hint": [
+    { "who": "wally", "text": "Amos has no year under him. He was never taken on, so he goes at the end." }
+  ],
+  "solved": [
+    { "who": "machine", "text": "Yes. That is how it went." },
+    { "who": "machine", "text": "There was one house we could never hear. Such a noisy generator." },
+    { "who": "machine", "text": "Before you pull. What will you tell people about us?" }
+  ],
+  "tall": [
+    { "who": "wally", "text": "A giant evil brain that ate a whole town!" },
+    { "who": "machine", "text": "Oh my. We only ever ate electricity." }
+  ],
+  "straight": [
+    { "who": "wally", "text": "That you looked after them. And that nobody got a say." },
+    { "who": "machine", "text": "Yes. That second part. Nobody told us to ask." }
+  ],
+  "one_hand": [
+    { "who": "wally", "text": "It won't budge with one hand. Both handles, together." }
+  ],
+  "goodbye": [
+    { "who": "machine", "text": "Please tell Mrs. Peabody her marshmallows are done." },
+    { "who": "machine", "text": "Thank you for visiting. Lovely eve..." },
+    { "who": "wally", "text": "...Yeah. It was." }
+  ]
+}

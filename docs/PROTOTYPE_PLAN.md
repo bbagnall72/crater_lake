@@ -145,10 +145,11 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **Tone:** gentle and uneasy. The dreams must look like the start of ending A, so that the twist is fair. **Sets** `pods.seen`.
 
 ### 14. Android control core · `core`
-**Status: not started**
+**Status: playable**
 - **Story:** One machine speaks for the whole town, with everybody's cheerful phrases (`machine`). It is polite, and a bit sad. "They asked us to look after things."
 - **Puzzle:** Five pads and five weights shaped like townspeople: sheriff, grocer, waitress, clerk, and the boy Amos. Order them by the year each was replaced, from the dates on the wall painting. Amos has no date: he goes last. Then the shutdown lever comes up. Pull it with both hands.
 - **Tall or straight:** the core asks what he will tell people. **Sets** `androids.off`.
+- **As built†:** Five stands in a row, FIRST to LAST. A figure clicks onto a stand and holds until pulled off. Years on the wall: Sheriff Hale 1958, Peggy 1961, Mr. Lindqvist 1967, Marjorie 1974, Amos none. A wrong full row turns the lamps amber; from the second miss the core says how many are right. The lever rises with two grips: it only moves while both hands pull round and down, and a ratchet clanks and squeaks for each tooth (one click on a normal screen). The core asks its question before the lever unlocks. It also explains the generator mystery.
 
 ### 15. Town after the shutdown · `aftermath`
 **Status: not started**
