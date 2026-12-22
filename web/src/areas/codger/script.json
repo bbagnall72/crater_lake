@@ -34,6 +34,9 @@
   "no_stick": [
     { "who": "wally", "text": "Tie it to what? I need the crate propped first." }
   ],
+  "wind": [
+    { "who": "codger", "text": "Wrap her round the stick. Twice, good and snug." }
+  ],
   "tied": [
     { "who": "codger", "text": "Good knot. Now get behind the woodpile and take hold of the end." }
   ],

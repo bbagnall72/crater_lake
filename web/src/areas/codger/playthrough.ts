@@ -25,8 +25,7 @@ export default async function play(t: Tester) {
   await t.hold('string');
   await t.walkTo(0.6, 2.8);
   await t.walkTo(2.6, 2.6);
-  await t.carry('string', [2.45, 0.45, 2.5]);
-  await t.work('string', 'knot');
+  await t.tie('string', 'knot');
   await t.run(1);
 
   // The bait.

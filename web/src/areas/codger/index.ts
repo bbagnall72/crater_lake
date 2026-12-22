@@ -26,7 +26,7 @@ export default function build(area: Area) {
   area.register('trap', state);
 
   // --- The back gate to the balloon, and the way back to town -------------------------------------------------------
-  const gate = area.hinge({ name: 'north_gate', at: [4, 0, -8], axis: 'y', degrees: 100, locked: true, onLocked: () => area.remark('gate_locked') });
+  const gate = area.hinge({ name: 'north_gate', at: [4, 0, -8], axis: 'y', degrees: 100, locked: true, heavy: 0.3, onLocked: () => area.remark('gate_locked') });
   area.solid({ parent: gate.part, box: [1.96, 0.9, 0.06], at: [1, 0.6, 0], color: PLANK });
   area.zone({ name: 'to_balloon', at: [5, 1, -9.6], size: [2, 2, 1.2], onEnter: () => area.go('balloon') });
   area.zone({ name: 'to_town', at: [0, 1, 9.6], size: [3, 2, 1.2], onEnter: () => area.go('main-street') });
@@ -49,6 +49,7 @@ export default function build(area: Area) {
   const string = area.prop({ name: 'string', tag: 'string', cylinder: [0.06, 0.08], at: [-2.2, 0.791, -2.2], color: 0xe9e2cc, material: CLOTH });
   const ticket = area.page({ name: 'ticket', at: [1.6, 1.104, 6.2], turn: [-90, 0, 0], size: [0.14, 0.22], handwritten: false }, 'PARKING TICKET\n\nExpired meter\n$2.00\n\nThank you and have a nice day!');
   ticket.tag = 'ticket';
+  area.physics.fix(ticket, 0.1); // tucked under the mailbox clip: it has to be pulled out
 
   const line = area.group();
   cord(area, line, [STICK_UP[0], 0.5, STICK_UP[2]], POST);
@@ -62,6 +63,7 @@ export default function build(area: Area) {
     onFill: () => {
       propped = true;
       prop.locked = true;
+      knot.visible = true;
       crate.locked = true;
       crate.moveTo(1);
       line.visible = tied;
@@ -69,10 +71,11 @@ export default function build(area: Area) {
     },
   });
 
-  const knot = area.toolSpot({
-    name: 'knot', at: [STICK_UP[0], 0.45, STICK_UP[2]], tool: 'string',
-    onDone: () => {
-      if (!propped) { area.remark('no_stick'); void area.wait(2).then(() => knot.again()); return; }
+  // The string's end goes round the stick twice. It is a rope end only while the stick holds the crate up.
+  const knot = area.group();
+  area.tie({
+    name: 'knot', parent: knot, at: [STICK_UP[0], 0.35, STICK_UP[2]], radius: 0.03, rope: 'rope', turns: 2,
+    onTied: () => {
       tied = true;
       line.visible = true;
       pull.locked = false;
@@ -81,11 +84,12 @@ export default function build(area: Area) {
       void area.wait(0.6).then(() => area.remove(string));
     },
   });
+  string.onGrab = () => area.remark(propped ? 'wind' : 'no_stick');
 
   area.socket({ name: 'bait_spot', at: BAIT, turn: [-90, 0, 0], accepts: 'ticket', reach: 0.3, onFill: () => area.remark('baited') });
   const baited = () => ticket.stuck > 0 && ticket.mesh.position.distanceTo(new Vector3(...BAIT)) < 0.05;
 
-  const pull = area.slider({ name: 'string_pull', at: POST, slide: [0, 0, 0.3], locked: true, returns: true, onOpen: () => void spring() });
+  const pull = area.slider({ name: 'string_pull', at: POST, slide: [0, 0, 0.4], locked: true, returns: true, onOpen: () => void spring() });
   const handle = area.solid({ parent: pull.part, box: [0.22, 0.06, 0.06], at: [0, 0, 0.06], color: 0xc4553f });
   handle.visible = false;
 
@@ -96,6 +100,7 @@ export default function build(area: Area) {
     area.physics.free(stick);
     area.physics.moveTo(stick, new Vector3(...STICK_HOME), new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2));
     line.visible = false;
+    knot.visible = false; // the knot goes with the stick
     crate.locked = false;
     crate.moveTo(0);
     area.sound.play('crash', crate.part);
@@ -107,6 +112,7 @@ export default function build(area: Area) {
   let loose = 0;
   area.onUpdate((dt) => {
     if (stick.stuck !== Infinity) stick.tag = crate.value > 0.6 ? 'stick' : 'stick_idle';
+    string.tag = propped ? 'rope' : 'string';
     loose = !propped && !crate.held && crate.value > 0.05 ? loose + dt : 0;
     if (loose > CRATE_FALLS) { loose = 0; crate.moveTo(0); area.remark('crate_heavy'); }
   });
@@ -188,7 +194,7 @@ export default function build(area: Area) {
 
 /** A slatted crate, open underneath, that tips up about its far bottom edge. */
 function buildCrate(area: Area, start: number) {
-  const crate = area.hinge({ name: 'crate', at: CRATE_AT, axis: 'x', degrees: -32, start });
+  const crate = area.hinge({ name: 'crate', at: CRATE_AT, axis: 'x', degrees: -32, heavy: 0.6, start });
   const part = crate.part;
   const [size, height, half] = [CRATE, 1.05, CRATE / 2];
   area.solid({ parent: part, box: [size, 0.05, size], at: [0, height, half], color: PLANK });
@@ -242,6 +248,7 @@ function buildYard(area: Area) {
   for (let i = 0; i < 9; i++) area.solid({ cylinder: [0.14, 0.9], at: [3.9 + (i % 5) * 0.29 + (i > 4 ? 0.14 : 0), i > 4 ? 0.39 : 0.14, 3.7], turn: [90, 0, 0], color: 0x8a6d4a });
   area.solid({ box: [0.1, 0.9, 0.1], at: [1.6, 0.45, 6.2], color: 0x6a5a45 });
   area.solid({ box: [0.3, 0.2, 0.4], at: [1.6, 1, 6.2], color: 0x3d5a78 });
+  area.decor({ box: [0.16, 0.012, 0.02], at: [1.6, 1.112, 6.12], color: 0x9aa3ab });
   area.solid({ box: [0.1, 0.95, 0.1], at: [POST[0], 0.47, POST[2] - 0.08], color: 0x6a5a45 });
 
   const trees: [number, number][] = [];

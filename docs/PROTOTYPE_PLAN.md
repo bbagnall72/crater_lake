@@ -118,6 +118,7 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **Story:** **Amos**, 84, the only old man in town. Garlic everywhere. He went to school with Peggy, who is still 25. He says vampires. In the photo he is the boy at the end. He names Wally's flaw: "You tell it bigger than it is. So when it is big, who comes?"
 - **Puzzle (trap):** Every few minutes a "deputy" (`local`) patrols past and Amos will not talk. Build his trap: hold up the big crate with the stick, tie the string, put the bait (a parking ticket) under it, pull the string at the right time. The deputy sits in the crate, perfectly content, and says that everything is fine.
 - **Tall or straight:** Amos asks what Wally saw at the motel. **Gives** `glyph_sheet` (his father found it in the mine). **Sets** `codger.trusts`.
+- **By hand:** heave the heavy crate up, snap the stick under it, wind the string twice round the stick, tug the ticket out of the mailbox clip, yank the string.
 - **As built†:** the deputy walks the public footpath through Amos's yard. Stick on the chopping block, string on the table, ticket on the mailbox. A crate left up with nothing under it drops after 12 s. A pull at the wrong moment puts the stick back on the block; the knot stays tied. The back gate opens once the glyph sheet is picked up; the front path leads back to town.
 
 ### 9. Balloon ride · `balloon`
