@@ -1,0 +1,103 @@
+import { Group, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3, type Object3D } from 'three';
+import type { Area, V3 } from '../area';
+import type { Prop } from '../physics';
+import { turnOf } from '../shapes';
+
+const PULL_OUT = 0.06;
+
+export interface SocketOptions {
+  name: string;
+  at: V3;
+  /** Degrees about x, y and z that a fitted object is turned by. */
+  turn?: V3;
+  parent?: Object3D;
+  /** Tag of the objects that fit. */
+  accepts: string;
+  /** Metres from the socket at which a held object snaps in. */
+  reach?: number;
+  /** Starts with this object in it. */
+  holds?: Prop;
+  /** The object cannot be pulled out. */
+  locked?: boolean;
+  onFill?(prop: Prop): void;
+  onEmpty?(prop: Prop): void;
+  /** Someone let go of the wrong thing here. */
+  onWrong?(prop: Prop): void;
+  /** Someone pulled at the object while it was locked. */
+  onLocked?(): void;
+}
+
+/** A place where an object clicks in: a spark plug hole, a key hole, a totem stand. */
+export class Socket {
+  prop: Prop | null = null;
+  place = new Group();
+  private marker = new Mesh(new TorusGeometry(0.05, 0.006, 8, 24), new MeshBasicMaterial({ color: 0xffd27a }));
+  private refused: Prop | null = null;
+  private reach: number;
+  private isLocked: boolean;
+
+  constructor(private area: Area, readonly options: SocketOptions) {
+    this.place.position.set(...options.at);
+    this.place.quaternion.copy(turnOf(options.turn));
+    (options.parent ?? area.scene).add(this.place);
+    this.place.add(this.marker);
+    this.marker.rotation.x = Math.PI / 2;
+    this.reach = options.reach ?? 0.12;
+    this.isLocked = options.locked ?? false;
+    area.sockets.push(this);
+    area.register(options.name, this);
+    area.onUpdate(() => this.update());
+    if (options.holds) this.insert(options.holds, true);
+  }
+
+  get locked() { return this.isLocked; }
+  set locked(locked: boolean) {
+    this.isLocked = locked;
+    if (this.prop) this.prop.stuck = locked ? Infinity : PULL_OUT;
+  }
+
+  fits(prop: Prop) { return !this.prop && prop.tag === this.options.accepts; }
+
+  position() { return this.place.getWorldPosition(new Vector3()); }
+
+  /** Clicks an object in, wherever it is now. */
+  insert(prop: Prop, silently = false) {
+    this.area.game.player.letGo(prop);
+    this.area.physics.takeAway(prop);
+    this.prop = prop;
+    this.area.physics.moveTo(prop, this.position(), this.place.getWorldQuaternion(new Quaternion()));
+    this.area.physics.fix(prop, this.isLocked ? Infinity : PULL_OUT);
+    prop.onRefuse = () => this.options.onLocked?.();
+    prop.onFree = () => {
+      this.prop = null;
+      this.refused = prop; // it must be taken away before it can snap back in
+      prop.onFree = prop.onRefuse = undefined;
+      this.area.sound.play('click', prop.mesh);
+      this.options.onEmpty?.(prop);
+    };
+    if (silently) return;
+    this.area.sound.play('click', prop.mesh);
+    this.options.onFill?.(prop);
+  }
+
+  private update() {
+    const at = this.position();
+    let wanted = false;
+    if (this.prop) {
+      // Follows along when the socket is on something that moves.
+      if (this.prop.mesh.position.distanceTo(at) > 1e-3) this.area.physics.moveTo(this.prop, at, this.place.getWorldQuaternion(new Quaternion()));
+    } else {
+      if (this.refused && this.refused.mesh.position.distanceTo(at) > this.reach * 1.3) this.refused = null;
+      for (const prop of this.area.physics.props) {
+        if (prop.held && this.fits(prop)) wanted = true;
+        if (prop === this.refused || prop.stuck || prop.mesh.position.distanceTo(at) > this.reach) continue;
+        if (this.fits(prop)) return this.insert(prop);
+        if (!prop.held && !prop.heavy) {
+          this.refused = prop;
+          this.options.onWrong?.(prop);
+        }
+      }
+    }
+    this.marker.visible = wanted;
+  }
+}

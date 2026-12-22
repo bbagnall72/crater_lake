@@ -1,0 +1,159 @@
+import { AudioListener, PositionalAudio, type Object3D } from 'three';
+
+/** Stand-in sound effects made from tones and noise, so that the prototype needs no recordings. */
+const EFFECTS = {
+  click: { noise: 0.25, tone: 900, end: 500, seconds: 0.05 },
+  thud: { noise: 0.5, tone: 110, end: 50, seconds: 0.18 },
+  creak: { noise: 0.1, tone: 180, end: 260, seconds: 0.35 },
+  crack: { noise: 0.9, tone: 300, end: 80, seconds: 0.3 },
+  crash: { noise: 1, tone: 80, end: 30, seconds: 0.9 },
+  scribble: { noise: 0.2, tone: 2400, end: 1900, seconds: 0.25 },
+  good: { noise: 0, tone: 520, end: 1040, seconds: 0.35 },
+  bad: { noise: 0, tone: 240, end: 150, seconds: 0.3 },
+  twang: { noise: 0.1, tone: 420, end: 180, seconds: 0.3 },
+  ring: { noise: 0, tone: 1250, end: 1250, seconds: 0.7 },
+  splash: { noise: 0.7, tone: 500, end: 200, seconds: 0.5 },
+  engine: { noise: 0.4, tone: 70, end: 55, seconds: 1.4 },
+  pulse: { noise: 0.35, tone: 34, end: 58, seconds: 6 },
+} as const;
+export type Effect = keyof typeof EFFECTS;
+
+/** `wind` is the default outdoors. `hum` is machinery. Loudness goes from 0 to 1. */
+export type Ambience = 'wind' | 'hum' | 'water' | 'cave' | 'none';
+const AMBIENCES: Record<Exclude<Ambience, 'none'>, { filter: number; wobble: number; tone?: number }> = {
+  wind: { filter: 420, wobble: 0.12 },
+  water: { filter: 1400, wobble: 0.5 },
+  cave: { filter: 130, wobble: 0.07 },
+  hum: { filter: 90, wobble: 0.2, tone: 55 },
+};
+
+export class Sound {
+  readonly listener = new AudioListener();
+  private context = this.listener.context as AudioContext;
+  private noise = this.makeNoise();
+  private bed: { kind: Ambience; gain: GainNode; stop: () => void } | null = null;
+  private clips = new Map<string, AudioBuffer>();
+  /** How many effects have been played, for tests. */
+  played: Effect[] = [];
+
+  /** Browsers only allow sound after a click or a tap. */
+  wake() {
+    void this.context.resume().catch(() => {});
+  }
+
+  play(effect: Effect, from?: Object3D) {
+    this.played.push(effect);
+    if (this.context.state !== 'running') return;
+    const { noise, tone, end, seconds } = EFFECTS[effect];
+    const now = this.context.currentTime;
+    const gain = this.context.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.5, now + Math.min(0.02, seconds / 5) + (seconds > 3 ? 1.5 : 0));
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+    const note = this.context.createOscillator();
+    note.type = seconds > 0.5 ? 'sawtooth' : 'triangle';
+    note.frequency.setValueAtTime(tone, now);
+    note.frequency.exponentialRampToValueAtTime(end, now + seconds);
+    const hiss = this.context.createBufferSource();
+    hiss.buffer = this.noise;
+    hiss.loop = true;
+    const [noteGain, hissGain, filter] = [this.context.createGain(), this.context.createGain(), this.context.createBiquadFilter()];
+    noteGain.gain.value = 0.5 * (1 - noise * 0.6);
+    hissGain.gain.value = noise * 0.6;
+    filter.frequency.value = Math.max(300, tone * 4);
+    note.connect(noteGain).connect(gain);
+    hiss.connect(filter).connect(hissGain).connect(gain);
+    this.output(gain, from, seconds);
+    for (const source of [note, hiss]) {
+      source.start(now);
+      source.stop(now + seconds);
+    }
+  }
+
+  ambience(kind: Ambience, loudness = 0.25) {
+    if (this.bed?.kind !== kind) {
+      const old = this.bed;
+      this.bed = null;
+      if (old) {
+        old.gain.gain.setTargetAtTime(0, this.context.currentTime, 0.4);
+        setTimeout(old.stop, 2000);
+      }
+      if (kind !== 'none') this.bed = this.startBed(kind);
+    }
+    this.bed?.gain.gain.setTargetAtTime(loudness, this.context.currentTime, 0.5);
+  }
+
+  /** Downloads a voice clip. Resolves to null when it is missing, so a missing clip never stops the game. */
+  async load(url: string): Promise<AudioBuffer | null> {
+    const known = this.clips.get(url);
+    if (known) return known;
+    try {
+      const clip = await this.context.decodeAudioData(await (await fetch(url)).arrayBuffer());
+      this.clips.set(url, clip);
+      return clip;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Plays a voice clip, from a character when one is given. Returns a function that stops it. */
+  speak(clip: AudioBuffer, from?: Object3D): () => void {
+    if (this.context.state !== 'running') return () => {};
+    const source = this.context.createBufferSource();
+    source.buffer = clip;
+    const gain = this.context.createGain();
+    source.connect(gain);
+    this.output(gain, from, clip.duration, 4);
+    source.start();
+    return () => { try { source.stop(); } catch { /* already over */ } };
+  }
+
+  /** Sends a sound to the ears directly or, with `from`, from a place in the world. */
+  private output(gain: GainNode, from: Object3D | undefined, seconds: number, reach = 2) {
+    if (!from) {
+      gain.connect(this.listener.getInput());
+      return;
+    }
+    const place = new PositionalAudio(this.listener);
+    place.setRefDistance(reach);
+    from.add(place);
+    place.setNodeSource(gain as unknown as AudioBufferSourceNode);
+    setTimeout(() => {
+      place.disconnect();
+      place.removeFromParent();
+    }, seconds * 1000 + 300);
+  }
+
+  private startBed(kind: Exclude<Ambience, 'none'>) {
+    const { filter, wobble, tone } = AMBIENCES[kind];
+    const gain = this.context.createGain();
+    gain.gain.value = 0;
+    const hiss = this.context.createBufferSource();
+    hiss.buffer = this.noise;
+    hiss.loop = true;
+    const pass = this.context.createBiquadFilter();
+    pass.frequency.value = filter;
+    const sway = this.context.createOscillator();
+    sway.frequency.value = wobble;
+    const swayGain = this.context.createGain();
+    swayGain.gain.value = filter * 0.5;
+    sway.connect(swayGain).connect(pass.frequency);
+    hiss.connect(pass).connect(gain).connect(this.listener.getInput());
+    const sources: AudioScheduledSourceNode[] = [hiss, sway];
+    if (tone) {
+      const note = this.context.createOscillator();
+      note.frequency.value = tone;
+      note.connect(gain);
+      sources.push(note);
+    }
+    sources.forEach((s) => s.start());
+    return { kind, gain, stop: () => { sources.forEach((s) => s.stop()); gain.disconnect(); } };
+  }
+
+  private makeNoise() {
+    const buffer = this.context.createBuffer(1, this.context.sampleRate * 3, this.context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    return buffer;
+  }
+}

@@ -1,0 +1,28 @@
+// Takes pictures of an area: node tests/look.mjs roadside "2,1.6,5,90" "0,8,12,0,-30"
+// Each view is x, y, z, then degrees to turn (0 is north, 90 is west) and to look up. Without views it shows the start.
+import { launch } from './lib.mjs';
+
+const [id, ...views] = process.argv.slice(2);
+const { open, finish } = await launch(5264);
+const page = await open(`?area=${id}`, 1100, 700);
+await page.addStyleTag({ content: '#start, #hint { display: none !important }' });
+for (const [i, view] of (views.length ? views : ['']).entries()) {
+  await page.evaluate((view) => {
+    const { renderer, player, area } = game;
+    renderer.setAnimationLoop(null);
+    if (!view) for (let i = 0; i < 100; i++) game.update(1 / 72);
+    const camera = new player.camera.constructor(70, player.camera.aspect, 0.05, 260);
+    player.camera.getWorldPosition(camera.position);
+    player.camera.getWorldQuaternion(camera.quaternion);
+    if (view) {
+      const [x, y, z, turn = 0, up = 0] = view.split(',').map(Number);
+      camera.position.set(x, y, z);
+      camera.rotation.set((up * Math.PI) / 180, (turn * Math.PI) / 180, 0, 'YXZ');
+    }
+    renderer.render(area.scene, camera);
+  }, view);
+  const path = `tests/out/${id}-${i + 1}.png`;
+  await page.screenshot({ path });
+  console.log(path);
+}
+await finish();

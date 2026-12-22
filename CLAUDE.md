@@ -21,11 +21,16 @@ Repo root is the Unity project root. Design docs in `docs/`. Full spec: `docs/EN
 - Git: `main` is the only branch. Commit and push straight to it; no feature branches or pull requests.
 
 ## Active tasks (browser prototype first)
-Order of work (Brian, 2026-12-22): prototype concepts, puzzles and areas in the browser until they are right. Graphics and sound come after that. Whether the finished game ships in the browser or Unity is still open.
+Order of work (Brian, 2026-12-22): prototype all 17 areas in the browser as playable grey rooms until they are right. Graphics and sound come after that. Whether the finished game ships in the browser or Unity is still open.
+The plan, the story and the status of each area: `docs/PROTOTYPE_PLAN.md`. How to build one: `web/BUILDING_AREAS.md`. Read both before working on an area.
 The prototype is the WebXR page in `web/` (three.js, Rapier physics, TypeScript, Vite). The Unity, C# and Lua rules above do not apply there.
-Page: https://bbagnall72.github.io/crater_lake/ , published by `.github/workflows/pages.yml` on every push to `main`. Before pushing, run `npm run build` and `npm test` in `web/`.
-- [ ] Try the physics on the Quest 3. Record the frame rate with many boxes in `docs/HISTORY.md`.
-- [ ] Choose the first puzzle or area to prototype.
+- One area is one folder, `web/src/areas/<id>/`. Sessions work at the same time: stay in your folder.
+- `web/src/story.ts` fixes the order, flags, items and exits. `web/src/engine` is shared by all areas.
+- Before pushing, run `npm run build` and `npm run test:area <id>` in `web/`; after a change in `engine`, `npm test`.
+Page: https://bbagnall72.github.io/crater_lake/ , published by `.github/workflows/pages.yml` on every push to `main`. `?area=<id>` opens an area.
+- [ ] Area 1, roadside and abandoned house.
+- [ ] Areas 2 to 17, in parallel.
+- [ ] Brian plays each area on the Quest 3. Record the frame rate (Y menu, top line) in `docs/HISTORY.md`.
 
 ## Read when needed
-`docs/ENGINE_SPEC.md` · `docs/MILESTONES.md` · `docs/ROADMAP.md` · `docs/HISTORY.md` · `docs/*.txt` (story, puzzles, design rules)
+`docs/PROTOTYPE_PLAN.md` · `web/BUILDING_AREAS.md` · `docs/ENGINE_SPEC.md` · `docs/MILESTONES.md` · `docs/ROADMAP.md` · `docs/HISTORY.md` · `docs/*.txt` (story, puzzles, design rules)

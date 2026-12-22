@@ -2,9 +2,12 @@
 
 ## Current order: browser prototype first
 
-1. **Browser test room** (`web/`): Enter VR, walking, turning, grabbing, physics.
-2. **Prototype in the browser**: game concepts, puzzles and areas in plain greybox, played on the Quest 3 and changed until they are right.
-3. **Graphics and sound**, only for what has been proven in step 2.
+1. **Browser test room**: done.
+2. **Shared systems** (`web/src/engine`): areas, menu, saved progress, notepad, sack, voices, characters, puzzle parts.
+3. **Area 1**, roadside and abandoned house, as the worked example.
+4. **Areas 2 to 17** in parallel, one folder each, as plain grey rooms. The list and status are in `docs/PROTOTYPE_PLAN.md`.
+5. **Play and change** every area on the Quest 3 until Brian calls it proven.
+6. **Graphics and sound**, only for proven areas.
 
 Still open: whether the finished game stays in the browser or is built in Unity. The Unity days below are on hold until that is decided.
 

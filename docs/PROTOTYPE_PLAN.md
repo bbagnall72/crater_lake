@@ -1,0 +1,163 @@
+# PROTOTYPE PLAN: the whole game as plain grey rooms in the browser
+
+> **Shared systems: READY on `main` since 2026-12-22.** Areas 2 to 17 can be built now, in parallel.
+> Read `web/BUILDING_AREAS.md` first. Take one area, work only in `web/src/areas/<id>/`, and change only that area's **Status** line here.
+
+Brian approved the 17 areas and Wally's flaw on 2026-12-22. Goal: play the complete story on the Quest 3 with stand-in shapes and voices, and change it until it is fun. Graphics and sound come after that.
+Names of people, their lines and the puzzle details marked † are Claude's gap filling, not Brian's words. Change them freely.
+
+## Rules for every area
+- 5 to 10 minutes of play. One main puzzle, solved with the hands and with physics. At most one small extra.
+- Every puzzle says something about the world, a person or the story. The player must see at once that there is a puzzle.
+- No dead ends: nothing needed can be lost or used up. Loose things that fall out of the world return by themselves.
+- A joke in every area, and one thing that is not explained yet. Every such mystery is in the table below with its answer.
+- Lines are short, one or two sentences. Nobody explains what the player can see.
+- Androids never lie outright. They change the subject, cheerfully. Until area 15 nobody says "robot" or "android".
+- Status words: `not started`, `building`, `playable` (its test passes), `proven` (Brian says it is right).
+
+## The story
+**Wally Finch**† runs the channel "True-ish Tales". He is funny, curious and good with his hands. **His flaw: he exaggerates for views, so nobody believes him when it matters.** Two years ago he faked the "Moose Man" video and was found out. His boss **Dot**† gives him one last story: Crater Lake.
+
+- **Act I.** Truck trouble on the way in, a pulse across the sky, and nobody believes him.
+- **Act II.** A town where everybody is nice and nobody is curious. At night he sees something in the motel window. The only one who believes him is Amos, the old codger, who has the wrong explanation (vampires). The clues lead to the observatory and to a way in under the lake.
+- **Act III.** The ring under the lake: the pods with captured people, and the machine that runs the town. He switches it off, and half the town stops.
+- **Act IV.** The old beings let him choose: tell the world, or keep the secret.
+
+**The flaw in play: tall or straight.** In about one conversation per area the player can answer *tall* (exaggerate) or *straight* (tell it as it was). Call `area.progress.tell('tall')` or `tell('straight')`. People react at once, tall answers get the funnier reaction, and neither blocks progress. The Elder counts them in area 16 and the endings refer to them. The choice at the end is always open.
+
+| Mystery | First seen | Answer |
+|---|---|---|
+| The generator has run since 1958 with a dry tank | 1 | It runs on power leaking from the ring. The hermit used its noise to hide from the town's machine (14) |
+| Pulse in the sky | 1 | The ring wakes up once in a generation, to move the starship (16) |
+| People in the 1958 photo look the same today | 1, 4, 8 | They died long ago and were replaced (8, 15) |
+| Theo's tent is empty | 3, 6 | He is in a pod (13), and walks free in 15 |
+| Marjorie takes off her hand to clean it | 5 | Android (15) |
+| Green-blue light in the lake | 7 | The ring's roof (12) |
+| An empty pod with Wally's name | 13 | It is for ending A (17) |
+| Why nobody out there answers | 10 | They are already here, and hiding (16) |
+
+## Order and progress
+Story order is the area number. In Act II the player may walk freely between areas 3 to 8 through main street, but each area must also work when the player arrives by the debug menu, which sets everything from earlier areas. Exits, flags and carried items are fixed in `web/src/story.ts`.
+
+Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (area 6), `glyph_sheet` (area 8). All six are already made, in `web/src/items`. Wally may lack one if the player left it behind, so an area that needs an item puts a spare of it in sight with `area.item(...)`, which does nothing when the player already has it.
+
+---
+
+## Act I: the road in
+
+### 1. Roadside and abandoned house · `roadside`
+**Status: building**
+- **Story:** Dusk. The truck dies. Wally records his video diary, which tells his past: the Moose Man, the lost viewers, one last chance. Dot phones. He repairs the truck. Then the pulse crosses the sky, and his camera is still in the glove box.
+- **Puzzle:** Pull the latch and lift the hood. One spark plug is cracked. Loosen it with the wrench from the toolbox and pull it out. The house is boarded up: pull the planks off the door. A drawer has a plug that is too long. The right one is in a generator that is still running, though its tank is dry. Taking it out stops the noise and the light. Find the way out with the flashlight, put the plug in, close the hood, start the truck.
+- **Clues:** the hermit's note ("They do not like the noise"), the 1958 photo.
+- **People:** Dot, by phone. **Tall or straight:** what he tells Dot about the breakdown.
+
+### 2. Lake road · `lake-road`
+**Status: not started**
+- **Story:** A spooky drive at dusk, two to three minutes. The road does not want him to come. Fun, not horror.
+- **Play:** The player sits in the truck (`player.ride`), which follows the road by itself. A lever is the gas pedal: push for faster, pull to stop. Along the way: signs that change when passed twice ("Crater Lake 3 miles", then "Turn back", then "Welcome!"), whispers on the wind, crows that all look the same way, the radio playing a 1958 weather report.
+- **Puzzle:** A fallen tree blocks the road beside a warning sign that points the wrong way. Its broken branch is a lever: wedge it under the trunk, use a rock as the pivot, and push down to roll the tree off†. A second look at the tree shows that it was sawn.
+- **Ends:** The lake opens up, perfectly round, with the lit town. A cheerful roadside man (`local`) waves without stopping his wave. **Sets** `town.reached`.
+
+## Act II: the town
+
+### 3. Campground · `campground`
+**Status: not started**
+- **Story:** Wally camps here the first evening. **Theo** (`camper`), a real traveller, is on his way to meet his girlfriend. He is messy, tired and funny. The Peabody family (`camper_dad`, `camper_mom`) is too friendly: same laugh, marshmallows that never brown, a tent with no sleeping bags.
+- **Puzzle (first pressure pad):** The bear-proof food locker opens only while the plate in front is loaded. Any heavy thing will do: stack firewood or a cooler on it. The Peabodys' cooler is far too light: it is empty. Inside is Theo's lost map, which shows the scout camp and the fire tower.
+- **Tall or straight:** Theo asks if Wally has really seen a ghost. **Sets** `camper.met`, `campers.odd`.
+
+### 4. Main street · `main-street`
+**Status: not started**
+- **Story:** The hub of Act II. Sunny, 1950s, spotless. Shop fronts: diner (**Peggy**), grocer (**Mr. Lindqvist**), sheriff (**Hale**). Golf carts pass on a fixed loop. Everybody has a bland excuse for the pulse: "Swamp gas", "The fair", "Lovely evening, though."
+- **Puzzle:** Three questions in the notepad: What was the light? Who are they? Why is nobody old? Each person answers one badly. Show the 1958 photo to Peggy: she smiles for two seconds too long. The town clock stands still; push the stuck hand with a broom from the grocer's to set it going, and for one second everybody on the street stops too†.
+- **Exits:** a signpost to the motel, campground, scout camp, fire tower and Amos's place. Once something is done there, its sign gets a tick.
+- **Tall or straight:** the sheriff asks what he is doing in town. **Sets** `town.explored` after three conversations.
+
+### 5. Motel · `motel`
+**Status: not started**
+- **Story:** Room 6, the home base. **Marjorie** checks him in ("Checkout is whenever you stop asking"). At night, a light across the courtyard. Through the window he sees Marjorie take off her hand, clean it, and put it back. As in *Fright Night*, nobody believes him: Dot laughs, the sheriff comes, looks, and finds a very normal Marjorie.
+- **Puzzle:** The view is blocked. Move the furniture (dresser on a rug, chair) and open the jammed shutter to see out without being seen: the room lamp must be off first. If the lamp is on, she waves.
+- **Tall or straight:** the call to Dot. Straight sounds just as unlikely. **Sets** `motel.window_seen`.
+
+### 6. Boy Scout camp and dock · `scout-camp`
+**Status: not started**
+- **Story:** Closed since 1961, in a hurry. Theo's hat lies on the dock.
+- **Puzzle 1, bow:** The drawbridge is up. Take the bow from the archery hut and hit the lever on the far bank. Arrows that miss float back to the bank (`area.arrowReturn`).
+- **Puzzle 2, fire:** Light the torch at the old gas lamp and burn the net that hangs over the boathouse window.
+- **Puzzle 3, stacking:** Light through that window feeds a small solar plate, which keeps the lock shut. Stack crates until they cast the plate in shadow. Inside the cache: scout logbook, last page: "The new counsellors do not eat."
+- **Gives** `bow`, `torch`. **Sets** `scout.bridge_down`, `scout.cache_open`.
+
+### 7. Fire tower · `fire-tower`
+**Status: not started**
+- **Story:** Up in the fog, at dusk. From the top he sees rings of light under the lake, going round.
+- **Puzzle:** The stairs are gone. Climb through a maze of ladders, platforms and crawl spaces inside the tower. Two of the ways are dead ends. It is dark: painted ranger marks only show in the flashlight's beam (`area.isLit`). At the top, turn the big searchlight to the lake.
+- **Joke:** the ranger's logbook of increasingly rude notes to the person who took the stairs.
+- **Sets** `lake.anomaly_seen`.
+
+### 8. Old Codger's place · `codger`
+**Status: not started**
+- **Story:** **Amos**, 84, the only old man in town. Garlic everywhere. He went to school with Peggy, who is still 25. He says vampires. In the photo he is the boy at the end. He names Wally's flaw: "You tell it bigger than it is. So when it is big, who comes?"
+- **Puzzle (trap):** Every few minutes a "deputy" (`local`) patrols past and Amos will not talk. Build his trap: hold up the big crate with the stick, tie the string, put the bait (a parking ticket) under it, pull the string at the right time. The deputy sits in the crate, perfectly content, and says that everything is fine.
+- **Tall or straight:** Amos asks what Wally saw at the motel. **Gives** `glyph_sheet` (his father found it in the mine). **Sets** `codger.trusts`.
+
+### 9. Balloon ride · `balloon`
+**Status: not started**
+- **Story:** The road to the observatory is "closed for painting". A tourist balloon stands ready. Wally borrows it without knowing how.
+- **Puzzle:** Fly it (`player.ride`): burner lever for up, vent cord for down. Wind blows a different way at each height; read the smoke and flags. Untie the ropes and throw off sandbags to start. Halfway, use the anchor on its rope to hook the observatory's landing ring. Miss, and the air current carries the balloon round the same small loop back to try again. It never crashes.
+- **Joke:** the `tourist` who is still in the basket and gives it two stars.
+- **Sets** `balloon.landed`.
+
+### 10. Mountain observatory · `observatory`
+**Status: not started**
+- **Story:** **Dr. Okafor**, a real person, alone up here for years and glad to have company. The Drake equation: how many stars, how many with someone on them. Then Fermi: so where is everybody? One possible answer: "Hiding. We would be, if we had any sense."
+- **Puzzle 1:** The Drake equation as a machine: put weights for each term on a balance and watch the number of lit stars in the dome change. There is no single right answer. Any filled balance opens the dome.
+- **Puzzle 2, decoding:** The telescope points down, at the lake. In it are glyphs. Read them with the glyph sheet (`glyphWall`): `BEHIND THE FALLING STONE`. Turn the dials to match, and the map projector marks the hidden entrance.
+- **Tall or straight:** she asks for his evidence. **Sets** `glyphs.decoded`, `entrance.located`.
+
+### 11. Hidden entrance · `hidden-entrance`
+**Status: not started**
+- **Story:** An old mine above the lake. A skeleton in a scout leader's uniform with a last note.
+- **Puzzle:** A boulder of 300 kg above a slope, and a wall that hums (`area.breakable`). Free the boulder: pull out the wedge, lever it with a beam, or let the ore cart hit it. All three work. The first try rolls past the wall into a pit†; set the rail switch or planks so that the slope leads to the wall. The boulder comes back by the winch.
+- **Behind the wall:** a clean corridor with soft light. **Sets** `entrance.open`.
+
+## Act III: under the lake
+
+### 12. Ring tunnel hub · `ring-hub`
+**Status: not started**
+- **Story:** A huge curved tunnel, warm, old and very advanced. The walls show people of many centuries who came to look, and one that is blank. Machines mend the walls and ignore Wally.
+- **Puzzle 1, poking ball:** Through a grating, poke a ball with a staff along a trough. It falls into a bucket, whose weight lifts the first gate.
+- **Puzzle 2, totems:** Three stands, three totems: frog, fish, deer. The order is on the wall in glyphs: `FISH FROG DEER`. It is the order in which life left the lake.
+- **Sets** `hub.ball_solved`, `hub.totems_solved`. Gate 1 leads to the pods, gate 2 to the core.
+
+### 13. Simulation pod chamber · `pods`
+**Status: not started**
+- **Story:** People asleep in glass pods, smiling. Each has a small screen with their dream: always a success. A pilot from 1944 gets a parade. Theo is marrying his girlfriend. One pod is empty and has a fresh label in glyphs: `WALLY`.
+- **Puzzle:** It is dark. Follow the cables with the flashlight from Theo's pod to the right fuse. Pulling it does not wake him; it only shows a line: `WAKES WHEN THE TOWN SLEEPS`. That is the reason to go to the core.
+- **Tone:** gentle and uneasy. The dreams must look like the start of ending A, so that the twist is fair. **Sets** `pods.seen`.
+
+### 14. Android control core · `core`
+**Status: not started**
+- **Story:** One machine speaks for the whole town, with everybody's cheerful phrases (`machine`). It is polite, and a bit sad. "They asked us to look after things."
+- **Puzzle:** Five pads and five weights shaped like townspeople: sheriff, grocer, waitress, clerk, and the boy Amos. Order them by the year each was replaced, from the dates on the wall painting. Amos has no date: he goes last. Then the shutdown lever comes up. Pull it with both hands.
+- **Tall or straight:** the core asks what he will tell people. **Sets** `androids.off`.
+
+### 15. Town after the shutdown · `aftermath`
+**Status: not started**
+- **Story:** Main street at dawn, silent. Peggy stands with the coffee pot, tipped over. Golf carts roll to a stop. The Peabodys sit with their marshmallows. Theo stumbles out of the lake, awake. Amos finds Peggy: he now knows that she died in 1961. This is the saddest scene. No jokes until Theo speaks.
+- **Play:** No hard puzzle. Walk, look, and tick off in the notepad who was a robot and who is a person: real are Amos, Theo and Dr. Okafor. Amos asks for one thing: help him sit Peggy down and close her eyes.
+- **Shut people down** with `character.shutDown()`. **Ends** when the lake lights up and a stair opens in the dock. **Sets** `robots.known`.
+
+## Act IV: the choice
+
+### 16. Inner sanctuary · `sanctuary`
+**Status: not started**
+- **Story:** The old beings: tall, slow, kind reptiles. **The Elder** and **the Keeper**. They were here before us and saw what happens to what we find. The town was their fence. They explain the pulse (the ship wakes) and count Wally's tall and straight answers.
+- **Puzzle:** One small one: to be heard, he has to put something true on the scale. He can put down the camera, the photo or the notepad. Only when he puts down the camera, so that nobody will ever see proof, do they answer him.
+- **Choice:** two levers, always both open: **send the video** or **keep the secret**. **Sets** `choice.made`, and `choice.expose` for the first.
+
+### 17. Two endings · `endings`
+**Status: not started**
+- **Ending A, false fame** (`choice.expose`): A TV studio. The `host`, cheers, a counter of viewers that only goes up, Dot in tears: "I always believed you." Every line he told tall comes back as true. The player can pick up awards. Then details repeat: the same three faces in the audience, a marshmallow that never browns. A flicker. Through the studio wall, the glass of the pod. The last view is from inside, with the label `WALLY`.
+- **Ending B, the starship** (not `choice.expose`): He records a last video: "I went to Crater Lake. Nice people. Nothing to see." The first time he makes a story *smaller* than it was. Then the ship rises through the ring, and the player pulls the last lever. The lake, the earth, the Milky Way, and a dark sky that is not empty.
+- **Both:** a short closing screen with the number of tall and straight answers. **Sets** `game.finished`.

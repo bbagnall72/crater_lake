@@ -1,0 +1,108 @@
+# Building an area
+
+For anyone, human or Claude, who builds one of the areas in `docs/PROTOTYPE_PLAN.md`. The worked example is `src/areas/roadside` (being finished on 2026-12-22). Read it before you start. One of every part is in `src/areas/test-room`.
+
+## The rules that keep parallel work apart
+- One area is one folder: `src/areas/<id>/`. The id is in `src/story.ts`. The game finds the folder by itself.
+- Work only in your folder. Other areas are being built at the same time.
+- In shared files change only: your **Status** line in `docs/PROTOTYPE_PLAN.md`. The cast, the items, the flags and the exits are all prepared.
+- If a shared part has a bug or lacks something you need, make the smallest general fix in `src/engine`, in a commit of its own, and run `npm test`. Otherwise build the special thing in your own folder.
+- Everything goes to `main`. Commit only your files, then `git pull --rebase origin main`, `npm run build`, `git push origin HEAD:main`.
+
+## Files in an area
+| File | What |
+|---|---|
+| `index.ts` | `export default function build(area: Area)`. Makes the area. Runs again each time the player arrives |
+| `script.json` | Every spoken line: `{ "node": [ { "who": "wally", "text": "…" } ] }`. `who` is a key in `src/cast.json` |
+| `voice/` | Made by `npm run voices <id>`. Never edit it. Commit it |
+| `playthrough.ts` | Plays the area from start to exit, for the test |
+
+## Steps
+1. `cd web && npm ci`.
+2. Write `script.json`. Keep lines short. Node names in snake_case.
+3. Write `index.ts`: the place first, then the puzzle, then the story.
+4. Look at it: `npm run look <id> "0,1.6,4" "10,14,10,45,-40"`. Each view is `x,y,z,turn,up`. The pictures are in `tests/out`. Look at them.
+5. `npm run voices <id>`. The first run downloads the voice model (about 400 MB, no account).
+6. Write `playthrough.ts` and run `npm run test:area <id>`.
+7. Try it by hand: `npm run dev`, then open `http://localhost:5173/?area=<id>`.
+8. `npm run build`, set your Status line to `playable`, commit and push.
+
+## Space
+Metres. `y` is up, north is `-z`, east is `+x`. A `turn` is in degrees, anticlockwise from above: 0 looks north, 90 west, 180 south, -90 east. Characters are the other way round: at 0 they look south. Doors are 0.9 by 2.05 m, tables 0.75 m high, eyes at 1.65 m. The player is 0.4 m wide, walks up steps of 0.35 m and slopes of 45 degrees.
+
+## The toolkit (`src/engine/area.ts` has all options)
+**Place**
+```ts
+area.outdoors({ sky, fog, light, ambience: 'wind' });       // or area.indoors({ light: 0.3, ambience: 'cave' })
+area.start = { at: [0, 0, 3], turn: 0 };
+area.solid({ box: [2, 1, 0.2], at: [0, 0.5, -3], color: 0x888888 });    // also cylinder: [radius, height] and ball: radius
+area.decor({ ... });                                        // the same, but you walk through it
+area.room({ at: [0, 0, -8], size: [6, 2.6, 5], color, gaps: [{ side: 'south', from: 2, width: 0.9 }] });
+area.trees([[x, z], ...]);  area.lamp([0, 2, -8]);  area.sign({ at, width: 1, height: 0.5, paper: '#223' }, 'Text');
+const cart = area.group([5, 0, 0], 90);                     // then parent: cart
+```
+**Loose things**
+```ts
+area.prop({ name: 'rock', tag: 'rock', box: [0.2, 0.2, 0.2], at, color, material: STONE });   // heavy: true cannot be picked up
+area.page({ name: 'note', at }, 'Text to read');            // paper to pick up
+area.item('torch', at);                                     // a carried item; null when the player already has it
+area.physics.fix(prop, 0.1);                                // stays in place until pulled 0.1 m
+area.physics.addRope(a, b, 1.5);  area.physics.hang(prop, point);
+```
+**Puzzle parts.** Each has a `name`, for the test.
+```ts
+const door = area.hinge({ name: 'door', at, axis: 'y', degrees: 100, locked: true, onOpen, onClose, onLocked });
+area.solid({ parent: door.part, box: [0.9, 2, 0.05], at: [0.45, 1, 0], color });      // measured from the hinge line
+area.hinge({ ..., axis: 'x', degrees: 70, returns: true });                           // a lever
+area.slider({ name: 'drawer', at, slide: [0, 0, 0.35] });                             // drawer, lift, sliding door
+door.locked = false;  door.moveTo(1);                                                 // moves by itself
+area.socket({ name: 'keyhole', at, accepts: 'key', onFill, onEmpty, onWrong });       // things click in and pull out
+area.toolSpot({ name: 'net', at, tool: 'fire', onDone });                             // hold a tool here
+area.pad({ name: 'plate', at, weight: 10, onPress, onRelease });                      // accepts: 'rock', player: true
+area.breakable({ name: 'wall', look: { box, at, color }, strength: 400, onBreak });
+area.zone({ name: 'porch', at, size, once: true, onEnter });                          // props: true also notices objects
+area.ladder({ name: 'ladder', at, height: 3, turn });
+area.arrowReturn = new Vector3(0, 0.3, 2);  area.target(mesh, area.makeSolid(mesh, shape), (by) => { ... });
+area.isLit(point);                                                                     // in the flashlight's beam
+glyphWall('FISH FROG DEER', 2, 0.5);                                                  // from engine/glyphs
+```
+**Vehicles.** `const boat = area.group(at); area.mover(boat);` then add solids with `parent: boat`, move `boat.position` in `area.onUpdate`, and `area.game.player.ride(boat)` until `ride(null)`.
+
+**People and story**
+```ts
+const amos = area.character({ who: 'codger', at, turn, onTalk: async () => {
+  await area.say('amos_hello');                              // a node of script.json, with subtitles and voice
+  const answer = await area.choose(['It was ten miles wide!', 'I do not know what it was.']);
+  area.progress.tell(answer === 0 ? 'tall' : 'straight');
+} });
+amos.walkTo(3, -2);  amos.patrol([[0, 0], [4, 0]]);  amos.shutDown();
+area.selectable({ name: 'phone', object: mesh, label: 'Answer the phone', action });  // anything to point at
+area.remark('too_heavy');                                    // dropped when someone is speaking
+area.note('find_key', 'Find the key.');  area.check('find_key');  area.check('roadside.pulse');
+await area.cutscene(async () => { ... });                    // black bars, no walking, the head stays free
+await area.wait(2);  await area.until(() => door.open);  await area.animate(3, (part) => { ... });
+area.set('town.reached');  area.has('codger.trusts');  area.go('campground');
+```
+Going to an area that is not built yet skips to the next one that is.
+
+## Things that go wrong
+- Only flags, notes and the sack survive leaving. When the player can come back, let `build` look at `area.has(...)` and set the area up accordingly.
+- Never use `setTimeout`, `Date` or `Math.random` for the game. Use `area.wait` and fixed numbers, or the test cannot follow.
+- Loose things that overlap at the start fly apart. Leave 1 cm between them, and set them exactly on their surface.
+- A solid must be added to a hinge's `part` where it is when closed.
+- Each separate shape is one draw. Stay under 350 a frame, and use `trees` for forests. At most four lamps.
+- `onEnter`, `onOpen` and the others can fire more than once. Guard story steps with a flag or `once: true`.
+
+## The test
+`npm run test:area <id>` checks that the player stands on the floor, nothing falls over by itself, every line has a clip, and the draws stay low. Then it plays `playthrough.ts` and checks that your area's flags are set, its items are taken and the exit is right. Write the playthrough as the player's steps, not as shortcuts:
+```ts
+import type { Tester } from '../../../tests/tester';
+export default async function play(t: Tester) {
+  await t.walkTo(0, -2);            // straight line, fails when blocked
+  await t.select('codger.talk');  await t.choose(1);  await t.quiet();
+  await t.move('door', 1);  await t.fill('key', 'keyhole');  await t.work('wrench', 'bolt');
+  await t.carry('rock', [1, 1, -2], [1, 0.3, -3]);  await t.stow('torch');
+  await t.flag('codger.trusts');
+}
+```
+`npm test` runs everything: the headset, the parts and all areas.

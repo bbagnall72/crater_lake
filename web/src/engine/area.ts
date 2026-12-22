@@ -1,0 +1,391 @@
+import {
+  Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, Object3D,
+  PointLight, Quaternion, Scene, SpotLight, Vector3, type ColorRepresentation,
+} from 'three';
+import type { Collider } from '@dimforge/rapier3d-compat';
+import type { AreaId, ItemId, StoryFlag } from '../story';
+import type { Script } from './dialogue';
+import type { Game } from './game';
+import type { Handle, Selectable } from './hands';
+import { makeItem } from './items';
+import { cylinder, Physics, WOOD, type Material, type Mover, type Prop } from './physics';
+import { Breakable, Character, Hinge, Ladder, Pad, Slider, Socket, ToolSpot, Zone } from './parts';
+import type { BreakableOptions, CharacterOptions, HingeOptions, LadderOptions, PadOptions, SliderOptions, SocketOptions, ToolSpotOptions, ZoneOptions } from './parts';
+import { ShapeStore, solidShape, turnOf, type Shape, type V3 } from './shapes';
+import type { Ambience } from './sound';
+import { Panel, type PanelLook } from './text';
+
+export type { V3 } from './shapes';
+
+export interface Look extends Shape {
+  color: ColorRepresentation;
+  at: V3;
+  /** Degrees about x, y and z. */
+  turn?: V3;
+  parent?: Object3D;
+  /** 0 to 1: shines by itself, for lamps and screens. */
+  glow?: number;
+}
+export type SolidLook = Look;
+
+export interface PropLook extends Look {
+  name?: string;
+  /** What kind of thing it is, for sockets, pads and tool spots. */
+  tag?: string;
+  material?: Material;
+  /** Too big to pick up, but it falls and rolls. */
+  heavy?: boolean;
+}
+
+export interface OutdoorOptions {
+  sky?: ColorRepresentation;
+  ground?: ColorRepresentation;
+  /** Metres at which the fog closes in. */
+  fog?: number;
+  /** 0 is pitch dark, 1 is a bright day. */
+  light?: number;
+  ambience?: Ambience;
+}
+
+/** What src/areas/<id>/index.ts has to export. It fills the area once, each time the player arrives. */
+export type BuildArea = (area: Area) => void;
+
+/**
+ * One area of the game: its own scene, physics and script. This is the whole toolkit for building one.
+ * Everything made here disappears when the player leaves. What must be remembered goes in `progress`.
+ */
+export class Area {
+  scene = new Scene();
+  physics = new Physics();
+  script: Script = {};
+  /** Seconds since the player arrived. */
+  time = 0;
+  /** Where the player starts, and the direction in degrees: 0 looks north (-z), 90 looks west. */
+  start: { at: V3; turn: number } = { at: [0, 0, 0], turn: 0 };
+  /** Where shot arrows come back to. */
+  arrowReturn: Vector3 | null = null;
+  /** The flashlight's beam. There is only one, because each light costs the headset time. */
+  beam = new SpotLight(0xfff2d0, 0, 18, 0.42, 0.5, 1.2);
+  handles: Handle[] = [];
+  selectables: Selectable[] = [];
+  sockets: Socket[] = [];
+  toolSpots: ToolSpot[] = [];
+  characters: Character[] = [];
+
+  private named = new Map<string, unknown>();
+  private updaters: ((dt: number) => void)[] = [];
+  private waiting: { ready: () => boolean; done: () => void }[] = [];
+  private shapes = new ShapeStore();
+  private moving = new Map<Object3D, Mover>();
+
+  constructor(readonly game: Game, readonly id: AreaId) {
+    this.scene.add(this.beam, this.beam.target);
+  }
+
+  get progress() { return this.game.progress; }
+  get sound() { return this.game.sound; }
+
+  // --- Looks and solid things ---------------------------------------------------------------------------------------
+
+  /** Sky, light, fog and a large flat ground. */
+  outdoors({ sky = 0x9fb9c4, ground = 0x7d8478, fog = 90, light = 1, ambience = 'wind' }: OutdoorOptions = {}) {
+    this.indoors({ dark: sky, fog, light, ambience });
+    const sun = new DirectionalLight(0xfff1d6, 2 * light);
+    sun.position.set(6, 12, 4);
+    this.scene.add(sun);
+    // The ground is a thick slab, so nothing can be pushed through it.
+    this.solid({ box: [300, 1, 300], at: [0, -0.5, 0], color: ground });
+  }
+
+  /** Only light and background. Add your own floor and walls. */
+  indoors({ dark = 0x101416, fog = 40, light = 0.6, ambience = 'none', loudness }: {
+    dark?: ColorRepresentation; fog?: number; light?: number; ambience?: Ambience; loudness?: number;
+  } = {}) {
+    const color = new Color(dark);
+    this.scene.background = color;
+    this.scene.fog = new Fog(color, fog * 0.28, fog);
+    this.scene.add(new HemisphereLight(0xffffff, 0x6d6a60, 2.2 * light));
+    this.sound.ambience(ambience, loudness);
+  }
+
+  /** A lamp. Use at most three or four in an area. */
+  lamp(at: V3, { color = 0xffd9a0 as ColorRepresentation, strength = 6, reach = 8, parent = this.scene as Object3D } = {}): PointLight {
+    const light = new PointLight(color, strength, reach, 1.4);
+    light.position.set(...at);
+    parent.add(light);
+    return light;
+  }
+
+  group(at: V3 = [0, 0, 0], turn = 0, parent: Object3D = this.scene): Group {
+    const group = new Group();
+    group.position.set(...at);
+    group.rotation.y = (turn * Math.PI) / 180;
+    parent.add(group);
+    return group;
+  }
+
+  /** Something to look at that everything passes through. */
+  decor(look: Look): Mesh {
+    const mesh = new Mesh(this.shapes.geometry(look), this.shapes.material(look.color, look.glow));
+    mesh.position.set(...look.at);
+    mesh.quaternion.copy(turnOf(look.turn));
+    (look.parent ?? this.scene).add(mesh);
+    return mesh;
+  }
+
+  /** A wall, floor or piece of furniture. Inside the `part` of a door or a mover it moves along. */
+  solid(look: SolidLook): Mesh {
+    const mesh = this.decor(look);
+    this.makeSolid(mesh, look);
+    return mesh;
+  }
+
+  makeSolid(object: Object3D, shape: Shape): Collider {
+    for (let above: Object3D | null = object; above; above = above.parent) {
+      const mover = this.moving.get(above);
+      if (mover) return this.physics.addToMover(mover, object, solidShape(shape));
+    }
+    return this.physics.addFixed(object, solidShape(shape));
+  }
+
+  /** Four walls round a rectangle, with gaps. Each gap is a door or window in the wall on that side. */
+  room({ at, size: [width, height, depth], color, thick = 0.15, gaps = [], roof = true, floor, parent }: {
+    /** Middle of the floor. */
+    at: V3; size: V3; color: ColorRepresentation; thick?: number; roof?: boolean; floor?: ColorRepresentation; parent?: Object3D;
+    /** `from` is metres along the wall from its west or north end. `low` and `high` are heights above the floor. */
+    gaps?: { side: 'north' | 'south' | 'west' | 'east'; from: number; width: number; low?: number; high?: number }[];
+  }) {
+    const base = this.group(at, 0, parent);
+    for (const side of ['north', 'south', 'west', 'east'] as const) {
+      const sideways = side === 'west' || side === 'east';
+      const long = sideways ? depth : width;
+      const away = (side === 'north' || side === 'west' ? -1 : 1) * ((sideways ? width : depth) / 2);
+      const piece = (from: number, to: number, low: number, high: number) => {
+        if (to - from < 0.01 || high - low < 0.01) return;
+        const middle = (from + to) / 2 - long / 2;
+        const extra = sideways ? 0 : thick; // the north and south walls close the corners
+        const [grow, shift] = [(from ? 0 : extra / 2) + (to < long ? 0 : extra / 2), (to < long ? 0 : extra / 4) - (from ? 0 : extra / 4)];
+        this.solid({
+          parent: base, color,
+          box: sideways ? [thick, high - low, to - from] : [to - from + grow, high - low, thick],
+          at: sideways ? [away, (low + high) / 2, middle] : [middle + shift, (low + high) / 2, away],
+        });
+      };
+      let done = 0;
+      for (const gap of gaps.filter((g) => g.side === side).sort((a, b) => a.from - b.from)) {
+        const [low, high] = [gap.low ?? 0, gap.high ?? 2.05];
+        piece(done, gap.from, 0, height);
+        piece(gap.from, gap.from + gap.width, 0, low);
+        piece(gap.from, gap.from + gap.width, high, height);
+        done = gap.from + gap.width;
+      }
+      piece(done, long, 0, height);
+    }
+    if (roof) this.solid({ parent: base, box: [width + thick, 0.12, depth + thick], at: [0, height + 0.06, 0], color });
+    if (floor !== undefined) this.solid({ parent: base, box: [width, 0.1, depth], at: [0, -0.04, 0], color: floor });
+    return base;
+  }
+
+  /** Pine trees at these places. Cheap to draw, however many there are. */
+  trees(places: [x: number, z: number][], { solid = true, color = 0x687267 as ColorRepresentation } = {}) {
+    const trunks = new InstancedMesh(new CylinderGeometry(0.15, 0.22, 1.5, 8), this.shapes.material(0x77716a), places.length);
+    const crowns = new InstancedMesh(new ConeGeometry(1.5, 1, 8), this.shapes.material(color), places.length);
+    places.forEach(([x, z], i) => {
+      const height = 5 + (i % 5);
+      trunks.setMatrixAt(i, new Matrix4().makeTranslation(x, 0.75, z));
+      crowns.setMatrixAt(i, new Matrix4().compose(new Vector3(x, 1.2 + height / 2, z), new Quaternion(), new Vector3(1, height, 1)));
+      if (!solid) return;
+      const trunk = new Object3D();
+      trunk.position.set(x, 0.75, z);
+      this.physics.addFixed(trunk, cylinder(0.2, 1.5));
+    });
+    this.scene.add(trunks, crowns);
+  }
+
+  /** Text on a board, a page or a wall. */
+  sign({ at, turn = 0, parent, ...look }: Omit<PanelLook, 'onTop'> & { at: V3; turn?: number; parent?: Object3D }, text: string): Panel {
+    const panel = new Panel(look, text);
+    panel.position.set(...at);
+    panel.rotation.y = (turn * Math.PI) / 180;
+    (parent ?? this.scene).add(panel);
+    return panel;
+  }
+
+  // --- Loose things -------------------------------------------------------------------------------------------------
+
+  /** A loose object that falls, collides and can be picked up. */
+  prop(look: PropLook): Prop {
+    const prop = this.physics.addProp(this.decor({ ...look, parent: this.scene }), solidShape(look), look.material ?? WOOD);
+    prop.tag = look.tag ?? '';
+    prop.heavy = look.heavy;
+    if (look.name) this.register(look.name, prop);
+    return prop;
+  }
+
+  /** A sheet of paper with writing, to pick up and read. */
+  page({ name, at, turn, size = [0.21, 0.28], handwritten = true }: { name: string; at: V3; turn?: V3; size?: [number, number]; handwritten?: boolean }, text: string): Prop {
+    const prop = this.prop({ name, tag: 'page', at, turn, box: [size[0], size[1], 0.006], color: 0xe9e2cc });
+    const writing = new Panel({ width: size[0], height: size[1], paper: '#e9e2cc', ink: '#2d2a26', line: 0.022, handwritten }, text);
+    writing.position.z = 0.005;
+    prop.mesh.add(writing);
+    return prop;
+  }
+
+  /** Puts a carried item here to be found. Returns null when the player already has it. */
+  item(id: ItemId, at: V3, turn?: V3): Prop | null {
+    return this.progress.sack.includes(id) ? null : this.spawnItem(id, new Vector3(...at), turnOf(turn));
+  }
+
+  spawnItem(id: string, at: Vector3, turn = new Quaternion()): Prop {
+    const prop = makeItem(this, id);
+    prop.item = id;
+    if (!this.named.has(id)) this.named.set(id, prop);
+    this.physics.moveTo(prop, at, turn);
+    prop.home.copy(at);
+    prop.homeTurn.copy(turn);
+    return prop;
+  }
+
+  remove(prop: Prop) {
+    if (!this.physics.props.includes(prop)) return;
+    this.game.player.letGo(prop);
+    this.physics.removeProp(prop);
+    prop.mesh.removeFromParent();
+  }
+
+  // --- Moving parts and puzzle parts --------------------------------------------------------------------------------
+
+  /** Makes a group solid while it moves: a truck, a boat, a lift. Call this before adding solid parts to it. */
+  mover(object: Object3D): Mover {
+    const mover = this.physics.addMover(object);
+    this.moving.set(object, mover);
+    return mover;
+  }
+
+  hinge(options: HingeOptions) { return new Hinge(this, options); }
+  slider(options: SliderOptions) { return new Slider(this, options); }
+  socket(options: SocketOptions) { return new Socket(this, options); }
+  toolSpot(options: ToolSpotOptions) { return new ToolSpot(this, options); }
+  pad(options: PadOptions) { return new Pad(this, options); }
+  breakable(options: BreakableOptions) { return new Breakable(this, options); }
+  zone(options: ZoneOptions) { return new Zone(this, options); }
+  ladder(options: LadderOptions) { return new Ladder(this, options); }
+  character(options: CharacterOptions) { return new Character(this, options); }
+  /** A target that reacts to being hit, by an arrow for example. `push` is weight times speed. */
+  target(object: Mesh, collider: Collider, onHit: (by: Prop, push: number) => void) {
+    this.physics.onTouch(collider, ({ other, push }) => { if (other) onHit(other, push); });
+    return object;
+  }
+
+  /** Something to point at and choose. */
+  selectable({ enabled = () => true, range = 2.5, ...rest }: Partial<Pick<Selectable, 'enabled' | 'range'>> & Omit<Selectable, 'enabled' | 'range'>): Selectable {
+    const selectable = { ...rest, enabled, range };
+    this.selectables.push(selectable);
+    this.register(rest.name, selectable);
+    return selectable;
+  }
+
+  /** True when the flashlight shines on this place. */
+  isLit(at: Vector3): boolean {
+    if (!this.beam.intensity) return false;
+    const from = this.beam.getWorldPosition(new Vector3());
+    const way = at.clone().sub(from);
+    const ahead = this.beam.target.getWorldPosition(new Vector3()).sub(from);
+    return way.length() < this.beam.distance && way.angleTo(ahead) < this.beam.angle;
+  }
+
+  // --- Story --------------------------------------------------------------------------------------------------------
+
+  /** Shows a short message for a moment. For the prototype only; story goes through `say`. */
+  toast(text: string) { this.game.toast(text); }
+
+  /** Speaks a node of script.json. Await it to do something afterwards. */
+  say(node: string): Promise<void> { return this.game.dialogue.say(this, node); }
+
+  /** The same, but dropped when someone is already speaking. For comments that do not matter. */
+  remark(node: string) { if (!this.game.dialogue.busy) void this.say(node); }
+
+  /** Shows answers to pick from. Resolves to the number of the chosen one, starting at 0. */
+  choose(answers: string[]): Promise<number> { return this.game.choose(answers); }
+
+  /** Black bars and no walking while this runs. The player can always look around. */
+  async cutscene(play: () => Promise<void>) {
+    this.game.player.locked = true;
+    await play();
+    this.game.player.locked = false;
+  }
+
+  /** Writes a task or a question in the notepad. */
+  note(id: string, text: string) { if (this.progress.note(this.noteId(id), text)) this.game.toast('Written in the notepad'); }
+
+  /** Ticks it off. For a note from another area, give its full id, such as `roadside.pulse`. */
+  check(id: string) { if (this.progress.check(this.noteId(id))) this.game.toast('Ticked off in the notepad'); }
+
+  has(flag: StoryFlag) { return this.progress.has(flag); }
+  set(flag: StoryFlag, on = true) { this.progress.set(flag, on); }
+
+  /** Fades out and moves on to another area. */
+  go(area: AreaId) { void this.game.go(area); }
+
+  // --- Time ---------------------------------------------------------------------------------------------------------
+
+  onUpdate(update: (dt: number) => void) { this.updaters.push(update); }
+
+  /** Seconds of game time. Never resolves once the player has left. */
+  wait(seconds: number): Promise<void> {
+    const end = this.time + seconds;
+    return this.until(() => this.time >= end);
+  }
+
+  until(ready: () => boolean): Promise<void> {
+    return new Promise((done) => this.waiting.push({ ready, done }));
+  }
+
+  /** Calls back every frame for a while with a number that goes from 0 to 1. */
+  async animate(seconds: number, frame: (part: number) => void) {
+    const start = this.time;
+    const step = () => { if (this.time <= start + seconds) frame((this.time - start) / seconds); };
+    this.updaters.push(step);
+    await this.wait(seconds);
+    this.updaters.splice(this.updaters.indexOf(step), 1);
+    frame(1);
+  }
+
+  // --- Used by the engine and the tests -----------------------------------------------------------------------------
+
+  /** Gives something an id, so that tests can find it. */
+  register(name: string, thing: unknown) {
+    if (this.named.has(name)) throw new Error(`Two things in ${this.id} are called "${name}"`);
+    this.named.set(name, thing);
+    if (thing && typeof thing === 'object' && 'body' in thing && 'name' in thing) thing.name = name;
+  }
+
+  find<T>(name: string): T {
+    if (!this.named.has(name)) throw new Error(`Nothing in ${this.id} is called "${name}". Known: ${[...this.named.keys()].join(', ')}`);
+    return this.named.get(name) as T;
+  }
+
+  update(dt: number) {
+    this.time += dt;
+    for (const update of [...this.updaters]) update(dt);
+    this.physics.update(dt);
+    const ready = this.waiting.filter((w) => w.ready());
+    this.waiting = this.waiting.filter((w) => !ready.includes(w));
+    for (const { done } of ready) done();
+  }
+
+  dispose() {
+    this.physics.dispose();
+    this.scene.traverse((object) => {
+      if (!(object instanceof Mesh)) return;
+      object.geometry.dispose();
+      for (const material of [object.material].flat()) {
+        material.map?.dispose();
+        material.dispose();
+      }
+      if (object instanceof InstancedMesh) object.dispose();
+    });
+  }
+
+  private noteId(id: string) { return id.includes('.') ? id : `${this.id}.${id}`; }
+}

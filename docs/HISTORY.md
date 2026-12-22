@@ -17,6 +17,10 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-22 · One branch.** Brian wants all work on `main`, without feature branches.
 - **2026-12-22 · Rapier for browser physics.** Free (Apache-2.0), runs as WebAssembly. Held objects stay solid and are steered toward the hand, so they push things and are stopped by the bench.
 
+- **2026-12-22 · Gameplay of all 17 areas first.** Brian approved the area list and Wally's flaw (he exaggerates, so nobody believes him). See `docs/PROTOTYPE_PLAN.md`.
+- **2026-12-22 · Kokoro for stand-in voices.** Free (Apache-2.0), runs on the computer that builds the game, no account. `npm run voices`.
+- **2026-12-22 · Own walking code instead of Rapier's character controller for steps.** The controller got stuck on low edges. The body now floats above step height and rays find the floor.
+
 ## Completed milestones
 - 2026-12-22 · Browser playtesting works. Brian entered the test room on the Quest 3: "It works and seems good." Frame rate not recorded.
 
@@ -24,6 +28,7 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - 2026-09-17 · Repo initialized. Design docs, CLAUDE.md, ROADMAP.md, HISTORY.md, docs/ENGINE_SPEC.md, docs/MILESTONES.md, Tools/README.md added.
 - 2026-12-22 · Added `web/` (WebXR test room, simulated Quest 3 test) and the GitHub Pages workflow.
 - 2026-12-22 · Test room: real physics, a button that drops boxes and a button that resets.
+- 2026-12-22 · Shared systems for areas in `web/src/engine`, with a debug menu, a test that every area reuses and a guide.
 
 ## Measurements
 (record headset build times, frame rates, and playtest results here with dates)

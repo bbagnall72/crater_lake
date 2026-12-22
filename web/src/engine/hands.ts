@@ -1,0 +1,30 @@
+import type { Object3D, Vector3 } from 'three';
+import type { Player } from './player';
+
+/** What a hand does while it holds on to a door, a lever or a ladder. */
+export interface Grip {
+  update(dt: number): void;
+  release(): void;
+}
+
+/** Something fixed in place that can be taken hold of. */
+export interface Handle {
+  /** The visible objects, for clicking on a normal screen. */
+  meshes: Object3D[];
+  /** Metres from a point to the nearest place to hold. */
+  distance(at: Vector3): number;
+  grab(hand: Object3D, player: Player): Grip;
+  /** On a normal screen a click does the whole movement by itself. */
+  click(player: Player): void;
+}
+
+/** Something to point at and choose: a person, a phone, a button. */
+export interface Selectable {
+  name: string;
+  object: Object3D;
+  label: string | (() => string);
+  /** Metres. */
+  range: number;
+  enabled(): boolean;
+  action(): void;
+}

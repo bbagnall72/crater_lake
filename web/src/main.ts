@@ -1,13 +1,15 @@
 import { WebGLRenderer } from 'three';
-import { loadPhysics } from './physics';
-import { Player } from './player';
-import { TestRoom } from './testRoom';
-import { VrStart } from './vrStart';
+import { Game, isBuilt } from './engine/game';
+import { loadPhysics } from './engine/physics';
+import { VrStart } from './engine/vrStart';
+import { STORY, type AreaId } from './story';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const start = element('start');
 const vrButton = element<HTMLButtonElement>('vr');
 const flatButton = element<HTMLButtonElement>('flat');
+const areaList = element<HTMLSelectElement>('area');
+const hint = element('hint');
 const note = element('note');
 const log = element('log');
 
@@ -27,9 +29,25 @@ async function installFakeHeadset() {
   (await import(/* @vite-ignore */ quirks)).likeQuest();
 }
 
+/** Lets the player start anywhere. The first line goes on where they left off. */
+function fillAreaList(game: Game) {
+  const add = (value: string, text: string, disabled = false) => {
+    const option = new Option(text, value);
+    option.disabled = disabled;
+    areaList.add(option);
+  };
+  add('', 'Go on where I left off');
+  for (const { id, number, title } of STORY) add(id, `${number}. ${title}${isBuilt(id) ? '' : ' (not built yet)'}`, !isBuilt(id));
+  add('test-room', 'Physics test room');
+  areaList.onchange = () => {
+    if (areaList.value) void game.jump(areaList.value as AreaId);
+  };
+}
+
 async function boot() {
   element('build').textContent = `Build: ${__BUILD__}`;
-  if (import.meta.env.DEV && new URLSearchParams(location.search).has('emulate')) await installFakeHeadset();
+  const query = new URLSearchParams(location.search);
+  if (import.meta.env.DEV && query.has('emulate')) await installFakeHeadset();
 
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -39,8 +57,16 @@ async function boot() {
   document.body.prepend(renderer.domElement);
 
   await loadPhysics();
-  const room = new TestRoom();
-  const player = new Player(renderer, room);
+  const game = new Game(renderer);
+  const { player } = game;
+  game.hint = (text) => { hint.textContent = text; };
+  addEventListener('pointermove', (e) => { hint.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 16}px)`; });
+
+  const wanted = query.get('area') as AreaId | null;
+  if (wanted && isBuilt(wanted)) game.progress.assume(wanted);
+  await game.load(wanted && isBuilt(wanted) ? wanted : isBuilt(game.progress.area) ? game.progress.area : 'test-room');
+  fillAreaList(game);
+
   const resize = () => {
     if (renderer.xr.isPresenting) return;
     renderer.setSize(innerWidth, innerHeight);
@@ -51,25 +77,26 @@ async function boot() {
   addEventListener('resize', resize);
   resize();
 
-  const updateSign = (rate: string) => room.setSign([
-    'Crater Lake test room', 'Left stick: walk', 'Right stick: turn', 'Grip or trigger: pick up, let go to throw',
-    'A or X: put everything back', 'B or Y: drop ten boxes', 'Meta button: leave VR', rate, __BUILD__,
-  ]);
-  updateSign('');
-
-  const stopFlat = () => {
-    player.flat = false;
+  let playing = false;
+  const play = () => {
+    playing = true;
+    start.style.display = 'none';
+    game.sound.wake();
+  };
+  const stop = () => {
+    playing = player.flat = false;
     start.style.display = 'flex';
+    hint.textContent = '';
   };
   const vr = new VrStart(renderer, {
     begun: () => {
-      player.resetView();
-      start.style.display = 'none';
+      player.switchView();
+      play();
     },
     ended: (problem, details) => {
-      player.resetView();
+      player.switchView();
       resize();
-      stopFlat();
+      stop();
       vrButton.textContent = problem ? 'Try VR again (simple mode)' : 'Enter VR';
       if (problem) say(`${problem} Press the button to try again in simple mode. If that fails too, please send a photo of this page.`, details);
       else say(details ? `Last VR visit: ${details}.` : '');
@@ -84,9 +111,8 @@ async function boot() {
     last = time;
     const dt = Math.min(0.05, Math.max(0.001, seconds));
     const work = () => {
-      player.update(dt);
-      room.update(dt);
-      renderer.render(room.scene, player.camera);
+      game.update(playing ? dt : 0.001); // the story waits behind the start page
+      renderer.render(game.area.scene, player.camera);
     };
     if (!renderer.xr.isPresenting) {
       if (!vr.starting) work();
@@ -96,7 +122,7 @@ async function boot() {
     frames++;
     elapsed += seconds;
     if (elapsed >= 2) {
-      updateSign(`${Math.round(frames / elapsed)} frames a second, ${room.physics.props.length} loose objects`);
+      game.rate = `${Math.round(frames / elapsed)} frames a second, ${renderer.info.render.calls} draws`;
       frames = elapsed = 0;
     }
   });
@@ -112,15 +138,16 @@ async function boot() {
   if (!supported) say('To enter VR, open this page in the browser on your Quest.');
   vrButton.onclick = () => {
     vrButton.textContent = 'Starting VR…';
+    game.sound.wake(); // must happen during the click itself
     void vr.enter();
   };
   flatButton.disabled = false;
   flatButton.onclick = () => {
     player.flat = true;
-    start.style.display = 'none';
+    play();
   };
-  addEventListener('keydown', (e) => { if (e.code === 'Escape' && player.flat) stopFlat(); });
-  if (import.meta.env.DEV) Object.assign(window, { game: { renderer, room, player } });
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && player.flat) stop(); });
+  if (import.meta.env.DEV) Object.assign(window, { game: Object.assign(game, { renderer }) });
 }
 
 boot().catch((e) => {

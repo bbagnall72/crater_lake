@@ -43,3 +43,6 @@ Thumbs.db
 /web/node_modules/
 /web/dist/
 /web/tests/out/
+
+# Voice model
+/web/tools/voices/node_modules/

@@ -2,27 +2,11 @@
 
 Not loaded by default. Pull items into `CLAUDE.md` only when they become the active week.
 
-## 1. Rooms after the first proven room (story order)
-Each room follows the same gate: brief → Claude writes json/lua/yarn → greybox → desktop test → headset test → proven → art.
-
-| # | Room | Act | Key puzzle families | Notes |
-|---|---|---|---|---|
-| 1 | Roadside breakdown + abandoned house | I | socket (spark plug), hinge (hood), search | Tutorial. Sky-pulse cutscene at the end. **Week 6.** |
-| 2 | Lake perimeter road / arrival | I | driving beat, zone triggers | Short. Establishes wind, foliage, traffic ambience. |
-| 3 | Campground | II | dialogue (lone camper, android campers), pressure pad intro | First android vs human contrast. |
-| 4 | Motel + main street | II | dialogue, inspect, notepad clue checks | Bland-excuse androids. Golf carts in background. |
-| 5 | Old Boy Scout camp + dock | II | bow-and-arrow bridge lever, torch/burn, stacking | Discarded vintage gear. |
-| 6 | Fire tower | II | crawling maze (ladders), flashlight | Vantage point: sees the lake anomaly. |
-| 7 | Old codger's place | II | trap puzzle, dialogue | Living-memory character. Vampire theory. |
-| 8 | Observatory (optional) | II | decoding | Drake equation / Fermi paradox scene with local scientist. |
-| 9 | Hidden entry point | II→III | destroy-the-wall (boulder), pads in sequence | Transition to ring complex. |
-| 10 | Ring tunnel hub | III | poking-ball, totem order decode | Foreshadow simulation pods. |
-| 11 | Simulation pod chamber | III | inspect, flashlight | Must be seen before the ending twist. |
-| 12 | Android control core | III | multi-pad ordered puzzle, lever | Shutdown button. |
-| 13 | Surface aftermath | III | none (traversal + cutscenes) | Dormant androids reveal humans vs robots. |
-| 14 | Inner sanctuary | IV | choice | Ending A (simulation twist) / Ending B (starship). |
+## 1. Areas
+The 17 areas, their puzzles and their order are in `docs/PROTOTYPE_PLAN.md`. They are prototyped in the browser first. The gate for each: `playable` (its test passes), then `proven` (Brian says it is right), then art.
 
 ## 2. Puzzle families → engine components
+The browser versions of these parts are in `web/src/engine/parts`. The names below are for Unity.
 From `docs/Mystery of Crater Lake Puzzles.txt`. Each family needs 5+ instances of rising difficulty.
 - Decoding (glyph sheet): `Inspectable` + Lua string tables. Totem order: `SocketSlot` ×3 with ordered check in Lua.
 - Bow and arrow: `Bow`, `Projectile`, `Lever`, `ItemRecovery` (arrow floats back).

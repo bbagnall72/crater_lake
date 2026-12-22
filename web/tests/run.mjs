@@ -1,4 +1,4 @@
-// Runs both checks at the same time and prints each one's result.
+// Runs all checks at the same time and prints each one's result.
 import { spawn } from 'child_process';
 
 const run = (name) => new Promise((done) => {
@@ -11,5 +11,5 @@ const run = (name) => new Promise((done) => {
     done(code);
   });
 });
-const codes = await Promise.all(['vr', 'physics'].map(run));
+const codes = await Promise.all(['vr', 'physics', 'area'].map(run));
 process.exit(codes.some(Boolean) ? 1 : 0);

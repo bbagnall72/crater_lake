@@ -1,0 +1,401 @@
+import RAPIER, { type Collider, type ColliderDesc, type ImpulseJoint, type RigidBody } from '@dimforge/rapier3d-compat';
+import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
+
+/** One physics step per frame at the headset's 72 frames a second. Slower frames are split into several steps. */
+const STEPS_PER_SECOND = 72;
+/** A held object chases the hand no faster than this, so a tracking glitch cannot fire it across the room. */
+const MAX_CARRY_SPEED = 12;
+const MAX_CARRY_SPIN = 30;
+/** Something held slips out when it is stuck this far behind the hand. */
+const SLIP_DISTANCE = 0.6;
+/** Hand tracking jitters, so a throw uses the recent average speed instead of the last frame's. */
+const THROW_SMOOTHING = 0.35;
+/** Below this, loose objects go back to where they started. Areas that go deep underground can lower it. */
+const OUT_OF_WORLD = -5;
+/** Two things touching slower than this make no sound and break nothing. */
+const SOFT_TOUCH = 0.6;
+
+/** Who collides with whom. The first half of the number is what something is, the second half what it touches. */
+const groups = (is: number, touches: number) => (is << 16) | touches;
+const [SOLID, LOOSE, MOVING, PLAYER] = [1, 2, 4, 8];
+const SOLID_GROUP = groups(SOLID, 0xffff);
+const LOOSE_GROUP = groups(LOOSE, 0xffff);
+const MOVING_GROUP = groups(MOVING, 0xffff);
+/** The player is stopped by walls, floors and doors, but walks through loose objects. */
+const PLAYER_GROUP = groups(PLAYER, SOLID | MOVING);
+const PLAYER_RADIUS = 0.2;
+/** Steps and kerbs up to this height are walked over without jumping. */
+const STEP_HEIGHT = 0.35;
+const FOOT = 0.1;
+const FAR_DOWN = 60;
+/** Someone crawling cannot step as high. */
+const stepHeight = (height: number) => Math.min(STEP_HEIGHT, height * 0.25);
+
+export interface Material {
+  /** Kilograms per cubic metre. */
+  density: number;
+  /** 0 does not bounce at all, 1 bounces back to where it fell from. */
+  bounce: number;
+  friction: number;
+}
+
+export const WOOD: Material = { density: 500, bounce: 0.25, friction: 0.6 };
+export const METAL: Material = { density: 2500, bounce: 0.2, friction: 0.4 };
+export const TIN: Material = { density: 250, bounce: 0.15, friction: 0.5 };
+export const RUBBER: Material = { density: 300, bounce: 0.8, friction: 0.9 };
+export const STONE: Material = { density: 2200, bounce: 0.05, friction: 0.8 };
+export const CLOTH: Material = { density: 120, bounce: 0, friction: 0.9 };
+
+/** A loose object that falls, collides and can be picked up. */
+export interface Prop {
+  mesh: Object3D;
+  body: RigidBody;
+  collider: Collider;
+  home: Vector3;
+  homeTurn: Quaternion;
+  held: boolean;
+  /** The player has had it in their hands. */
+  taken: boolean;
+  name: string;
+  /** What kind of thing it is. Sockets, pads and tool spots check this. */
+  tag: string;
+  /** Set when it can be carried to other areas in the sack. */
+  item?: string;
+  /** Metres the hand has to pull before it comes off what it is fixed to. 0: loose. Infinity: does not come off. */
+  stuck: number;
+  /** Too big to pick up. It still falls, rolls and can be pushed. */
+  heavy?: boolean;
+  /** How it sits in the hand. Without this it is held the way it was picked up. */
+  hold?: { offset: Vector3; turn: Quaternion };
+  /** Trigger while held. On a normal screen: the F key. */
+  use?(pressed: boolean): void;
+  onFree?(): void;
+  onGrab?(): void;
+  onRelease?(): void;
+  /** Called when someone tries to take it while it cannot come off. */
+  onRefuse?(): void;
+}
+
+/** Something the engine moves, such as a door or a boat. It pushes loose objects and blocks the player. */
+export interface Mover {
+  object: Object3D;
+  body: RigidBody;
+  colliders: Collider[];
+}
+
+/** `other` is null when the thing that touched is not a loose object. `push` is its weight times its speed. */
+export type Touched = (touch: { other: Prop | null; speed: number; push: number }) => void;
+
+/** What a hand is holding, and where the object sits relative to the hand. */
+export interface Carry {
+  prop: Prop;
+  hand: Object3D;
+  offset: Vector3;
+  turn: Quaternion;
+  velocity: Vector3;
+  spin: Vector3;
+}
+
+/** Must finish before a Physics is made. */
+export const loadPhysics = () => RAPIER.init();
+
+export const box = (width: number, height: number, depth: number) => RAPIER.ColliderDesc.cuboid(width / 2, height / 2, depth / 2);
+export const ball = (radius: number) => RAPIER.ColliderDesc.ball(radius);
+export const cylinder = (radius: number, height: number) => RAPIER.ColliderDesc.cylinder(height / 2, radius);
+
+export class Physics {
+  props: Prop[] = [];
+  outOfWorld = OUT_OF_WORLD;
+  readonly world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  private carries: Carry[] = [];
+  private movers: Mover[] = [];
+  private events = new RAPIER.EventQueue(true);
+  private listeners = new Map<number, Touched>();
+  private propByCollider = new Map<number, Prop>();
+  private walker = this.world.createCharacterController(0.02);
+  private playerShape = this.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, PLAYER_RADIUS).setCollisionGroups(0));
+
+  constructor() {
+    this.walker.setMaxSlopeClimbAngle((60 * Math.PI) / 180);
+  }
+
+  /** Frees the memory of the physics engine. Nothing here works afterwards. */
+  dispose() {
+    this.world.free();
+    this.events.free();
+  }
+
+  /** Makes an object solid and unmovable, where it stands now. */
+  addFixed(object: Object3D, shape: ColliderDesc): Collider {
+    const at = object.getWorldPosition(new Vector3());
+    shape.setTranslation(at.x, at.y, at.z).setRotation(object.getWorldQuaternion(new Quaternion()));
+    return this.world.createCollider(shape.setFriction(0.8).setCollisionGroups(SOLID_GROUP));
+  }
+
+  removeCollider(collider: Collider) {
+    this.listeners.delete(collider.handle);
+    this.world.removeCollider(collider, true);
+  }
+
+  /** From now on the physics follows this object wherever the game moves it. */
+  addMover(object: Object3D): Mover {
+    const at = object.getWorldPosition(new Vector3());
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y, at.z).setRotation(object.getWorldQuaternion(new Quaternion())),
+    );
+    const mover = { object, body, colliders: [] };
+    this.movers.push(mover);
+    return mover;
+  }
+
+  /** Makes a part of a mover solid. */
+  addToMover(mover: Mover, part: Object3D, shape: ColliderDesc): Collider {
+    mover.object.updateWorldMatrix(true, false);
+    part.updateWorldMatrix(true, false);
+    const at = new Vector3();
+    const turn = new Quaternion();
+    new Matrix4().copy(mover.object.matrixWorld).invert().multiply(part.matrixWorld).decompose(at, turn, new Vector3());
+    shape.setTranslation(at.x, at.y, at.z).setRotation(turn).setFriction(0.8).setCollisionGroups(MOVING_GROUP);
+    const collider = this.world.createCollider(shape, mover.body);
+    mover.colliders.push(collider);
+    return collider;
+  }
+
+  /** Makes an object fall, collide and be pickable. */
+  addProp(mesh: Object3D, shape: ColliderDesc, material: Material): Prop {
+    const { x, y, z } = mesh.position;
+    // Continuous collision keeps small, fast objects from passing through thin ones.
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setRotation(mesh.quaternion).setCcdEnabled(true));
+    // The bouncier of two touching things decides, so a rubber ball bounces on wood and on the ground.
+    shape.setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max);
+    shape.setDensity(material.density).setRestitution(material.bounce).setFriction(material.friction).setCollisionGroups(LOOSE_GROUP);
+    const prop: Prop = {
+      mesh, body, collider: this.world.createCollider(shape, body), home: mesh.position.clone(), homeTurn: mesh.quaternion.clone(),
+      held: false, taken: false, name: '', tag: '', stuck: 0,
+    };
+    this.props.push(prop);
+    this.propByCollider.set(prop.collider.handle, prop);
+    return prop;
+  }
+
+  propOf(collider: Collider): Prop | undefined {
+    return this.propByCollider.get(collider.handle);
+  }
+
+  /** Calls back whenever something bumps into this. */
+  onTouch(collider: Collider, touched: Touched) {
+    collider.setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
+    this.listeners.set(collider.handle, touched);
+  }
+
+  /** Ties two props together so that they can never be further apart than this. */
+  addRope(a: Prop, b: Prop, length: number): ImpulseJoint {
+    return this.world.createImpulseJoint(RAPIER.JointData.rope(length, new Vector3(), new Vector3()), a.body, b.body, true);
+  }
+
+  /** Hangs a prop from a point in the world, so that it swings. */
+  hang(prop: Prop, from: Vector3): ImpulseJoint {
+    const hook = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(from.x, from.y, from.z));
+    const local = from.clone().sub(prop.mesh.position).applyQuaternion(prop.mesh.quaternion.clone().invert());
+    return this.world.createImpulseJoint(RAPIER.JointData.spherical(new Vector3(), local), hook, prop.body, true);
+  }
+
+  cutRope(joint: ImpulseJoint) {
+    this.world.removeImpulseJoint(joint, true);
+  }
+
+  /** Holds a prop still where it is, until a hand has pulled it this far. */
+  fix(prop: Prop, stuck: number) {
+    prop.stuck = stuck;
+    prop.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+  }
+
+  free(prop: Prop) {
+    if (!prop.stuck) return;
+    prop.stuck = 0;
+    prop.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    prop.onFree?.();
+  }
+
+  moveTo(prop: Prop, at: Vector3, turn = prop.mesh.quaternion) {
+    prop.mesh.position.copy(at);
+    prop.mesh.quaternion.copy(turn);
+    prop.body.setTranslation(at, true);
+    prop.body.setRotation(turn, true);
+    prop.body.setLinvel(new Vector3(), true);
+    prop.body.setAngvel(new Vector3(), true);
+  }
+
+  /** How far a straight line gets before it hits a wall, a floor or a door. */
+  clearDistance(from: Vector3, direction: Vector3, most: number): number {
+    return this.world.castRay(new RAPIER.Ray(from, direction), most, true, undefined, PLAYER_GROUP)?.timeOfImpact ?? most;
+  }
+
+  /**
+   * How far the player really gets from `feet`, sliding along walls. The body that bumps into things starts above step
+   * height, so kerbs, stairs and plates do not stop it; `floorBelow` then says how high the feet go.
+   */
+  walk(feet: Vector3, height: number, wish: Vector3): Vector3 {
+    const low = stepHeight(height);
+    const tall = Math.max(height - low, PLAYER_RADIUS * 2 + 0.02);
+    this.playerShape.setHalfHeight(tall / 2 - PLAYER_RADIUS);
+    this.playerShape.setTranslation({ x: feet.x, y: feet.y + low + tall / 2, z: feet.z });
+    this.walker.computeColliderMovement(this.playerShape, wish, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_GROUP);
+    const move = new Vector3().copy(this.walker.computedMovement() as Vector3);
+    return wish.y ? move : move.setY(0);
+  }
+
+  /** The height of the highest floor under the player's feet, or null when there is none for a long way down. */
+  floorBelow(feet: Vector3, height: number): number | null {
+    const up = stepHeight(height);
+    let best: number | null = null;
+    for (const [x, z] of [[0, 0], [FOOT, 0], [-FOOT, 0], [0, FOOT], [0, -FOOT]]) {
+      const from = new Vector3(feet.x + x, feet.y + up, feet.z + z);
+      const far = this.clearDistance(from, new Vector3(0, -1, 0), FAR_DOWN);
+      if (far > 0 && far < FAR_DOWN) best = Math.max(best ?? -Infinity, from.y - far);
+    }
+    return best;
+  }
+
+  removeProp(prop: Prop) {
+    this.carries = this.carries.filter((c) => c.prop !== prop);
+    this.props = this.props.filter((p) => p !== prop);
+    this.listeners.delete(prop.collider.handle);
+    this.propByCollider.delete(prop.collider.handle);
+    this.world.removeRigidBody(prop.body);
+  }
+
+  sendHome(prop: Prop) {
+    this.moveTo(prop, prop.home, prop.homeTurn);
+  }
+
+  /** The free prop whose surface is closest to a point, within reach. */
+  nearest(at: Vector3, reach: number): Prop | null {
+    let best: Prop | null = null;
+    for (const prop of this.props) {
+      if (prop.held || prop.heavy) continue;
+      const distance = at.distanceTo(prop.collider.projectPoint(at, true)!.point as Vector3);
+      if (distance < reach) [best, reach] = [prop, distance];
+    }
+    return best;
+  }
+
+  /** Holds a prop as it lies in the hand now, or brings it to the middle of the hand from wherever it is. */
+  carry(prop: Prop, hand: Object3D, centred = false): Carry {
+    const at = hand.getWorldPosition(new Vector3());
+    const undo = hand.getWorldQuaternion(new Quaternion()).invert();
+    const carry: Carry = {
+      prop,
+      hand,
+      offset: prop.hold?.offset.clone() ?? (centred ? new Vector3() : prop.mesh.position.clone().sub(at).applyQuaternion(undo)),
+      turn: prop.hold?.turn.clone() ?? undo.multiply(prop.mesh.quaternion),
+      velocity: new Vector3(),
+      spin: new Vector3(),
+    };
+    prop.held = prop.taken = true;
+    prop.body.setGravityScale(0, true);
+    if (centred && prop.stuck !== Infinity) this.free(prop);
+    if (centred && !prop.stuck) prop.body.setTranslation(at, true);
+    if (prop.stuck === Infinity) prop.onRefuse?.();
+    prop.onGrab?.();
+    this.carries.push(carry);
+    return carry;
+  }
+
+  /** Takes a prop out of whatever hand holds it. */
+  takeAway(prop: Prop) {
+    for (const carry of this.carries.filter((c) => c.prop === prop)) this.release(carry);
+  }
+
+  /** Lets go. The prop keeps the speed and spin the hand gave it. */
+  release(carry: Carry) {
+    if (!this.carries.includes(carry)) return; // it already slipped out
+    this.carries.splice(this.carries.indexOf(carry), 1);
+    carry.prop.held = false;
+    carry.prop.body.setGravityScale(1, true);
+    if (!carry.prop.stuck) {
+      carry.prop.body.setLinvel(carry.velocity, true);
+      carry.prop.body.setAngvel(carry.spin, true);
+    }
+    carry.prop.onRelease?.();
+  }
+
+  /** Moves held props straight to their hands. Used after a snap turn, which would otherwise swing them like a bat. */
+  jumpToHands() {
+    for (const carry of this.carries) {
+      if (carry.prop.stuck) continue;
+      const { at, turn } = this.target(carry);
+      carry.prop.body.setTranslation(at, true);
+      carry.prop.body.setRotation(turn, true);
+    }
+  }
+
+  update(dt: number) {
+    const steps = Math.max(1, Math.round(dt * STEPS_PER_SECOND));
+    this.world.timestep = dt / steps;
+    for (let left = steps; left > 0; left--) {
+      for (const carry of [...this.carries]) this.pull(carry, left * this.world.timestep);
+      for (const { object, body } of this.movers) {
+        body.setNextKinematicTranslation(object.getWorldPosition(new Vector3()));
+        body.setNextKinematicRotation(object.getWorldQuaternion(new Quaternion()));
+      }
+      const speeds = new Map(this.listeners.size ? this.props.map((p) => [p, new Vector3().copy(p.body.linvel() as Vector3)]) : []);
+      this.world.step(this.events);
+      this.reportTouches(speeds);
+    }
+    for (const { velocity, spin, prop } of this.carries) {
+      velocity.lerp(prop.body.linvel() as Vector3, THROW_SMOOTHING);
+      spin.lerp(prop.body.angvel() as Vector3, THROW_SMOOTHING);
+    }
+    for (const prop of this.props) {
+      if (prop.body.translation().y < this.outOfWorld) this.sendHome(prop);
+      prop.mesh.position.copy(prop.body.translation());
+      prop.mesh.quaternion.copy(prop.body.rotation());
+    }
+  }
+
+  private reportTouches(speeds: Map<Prop, Vector3>) {
+    const touches: (() => void)[] = [];
+    this.events.drainCollisionEvents((first, second, started) => {
+      if (!started) return;
+      for (const [own, other] of [[first, second], [second, first]]) {
+        const listener = this.listeners.get(own);
+        if (!listener) continue;
+        const [me, prop] = [this.propByCollider.get(own), this.propByCollider.get(other) ?? null];
+        const speed = new Vector3().subVectors(speeds.get(prop!) ?? new Vector3(), speeds.get(me!) ?? new Vector3()).length();
+        if (speed < SOFT_TOUCH) continue;
+        touches.push(() => listener({ other: prop, speed, push: speed * (prop ?? me)!.body.mass() }));
+      }
+    });
+    // Afterwards, because a listener may remove things.
+    for (const touch of touches) touch();
+  }
+
+  private target({ hand, offset, turn }: Carry) {
+    const handTurn = hand.getWorldQuaternion(new Quaternion());
+    return { at: offset.clone().applyQuaternion(handTurn).add(hand.getWorldPosition(new Vector3())), turn: handTurn.multiply(turn) };
+  }
+
+  /**
+   * Steers a held prop so that it reaches the hand in the given time. It stays a normal solid object on the way,
+   * so it pushes loose things aside and is stopped by the bench.
+   */
+  private pull(carry: Carry, seconds: number) {
+    const { body } = carry.prop;
+    const { at, turn } = this.target(carry);
+    const gap = at.sub(body.translation() as Vector3);
+    if (carry.prop.stuck) {
+      if (gap.length() > carry.prop.stuck) this.free(carry.prop);
+      return;
+    }
+    if (gap.length() > SLIP_DISTANCE) return this.release(carry);
+    body.setLinvel(gap.divideScalar(seconds).clampLength(0, MAX_CARRY_SPEED), true);
+
+    const rest = turn.multiply(new Quaternion().copy(body.rotation()).invert());
+    if (rest.w < 0) rest.set(-rest.x, -rest.y, -rest.z, -rest.w); // the short way round
+    const spin = new Vector3(rest.x, rest.y, rest.z);
+    const sine = spin.length();
+    if (sine > 1e-6) spin.multiplyScalar((2 * Math.atan2(sine, rest.w)) / sine / seconds);
+    body.setAngvel(spin.clampLength(0, MAX_CARRY_SPIN), true);
+  }
+}

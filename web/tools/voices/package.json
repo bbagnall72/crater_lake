@@ -1,0 +1,10 @@
+{
+  "name": "crater-lake-voices",
+  "private": true,
+  "type": "module",
+  "description": "Kept apart from the game, because the voice model is large and the published page does not need it.",
+  "dependencies": {
+    "kokoro-js": "1.2.1",
+    "kokoro-q8-shards": "1.0.0"
+  }
+}

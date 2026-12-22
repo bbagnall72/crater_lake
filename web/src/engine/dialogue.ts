@@ -1,0 +1,72 @@
+import cast from '../cast.json';
+import type { Area } from './area';
+import type { Character, Who } from './parts/character';
+
+export interface Line { who: Who; text: string; }
+/** The spoken lines of an area, in src/areas/<id>/script.json. Each node is a list of lines said one after the other. */
+export type Script = Record<string, Line[]>;
+
+const LETTERS_PER_SECOND = 15;
+const GAP = 0.3;
+
+/** Voice files are named after the speaker, the node and the line's place in it, starting at 1. */
+export const clipName = (node: string, index: number, who: string) => `VO_${who}_${node}_${String(index + 1).padStart(2, '0')}`;
+
+const clipUrls = import.meta.glob<string>('../areas/*/voice/*.mp3', { eager: true, query: '?url', import: 'default' });
+
+/** Speaks an area's lines with subtitles and voice clips, one conversation at a time. */
+export class Dialogue {
+  /** Shown under the player's view. Empty when nobody speaks. */
+  subtitle = '';
+  speaker: Character | null = null;
+  busy = false;
+  private skipping = false;
+  private silence: () => void = () => {};
+  private clips = new Map<string, AudioBuffer>();
+
+  /** Starts downloading the voice clips of an area. */
+  prepare(area: Area) {
+    this.stop();
+    this.clips.clear();
+    for (const [path, url] of Object.entries(clipUrls)) {
+      const [, id, name] = path.match(/areas\/([^/]+)\/voice\/(.+)\.mp3$/)!;
+      if (id === area.id) void area.sound.load(url).then((clip) => { if (clip && area.game.area === area) this.clips.set(name, clip); });
+    }
+  }
+
+  static hasClip(area: string, name: string) {
+    return `../areas/${area}/voice/${name}.mp3` in clipUrls;
+  }
+
+  /** Waits for its turn, then speaks all lines of a node. */
+  async say(area: Area, node: string) {
+    const lines = area.script[node];
+    if (!lines) throw new Error(`${area.id}/script.json has no node "${node}"`);
+    if (this.busy) await area.until(() => !this.busy);
+    this.busy = true;
+    for (const [i, { who, text }] of lines.entries()) {
+      const clip = this.clips.get(clipName(node, i, who));
+      this.speaker = area.characters.find((c) => c.who === who) ?? null;
+      this.subtitle = `${cast[who].name}: ${text}`;
+      this.skipping = false;
+      if (clip) this.silence = area.sound.speak(clip, this.speaker?.head);
+      const end = area.time + GAP + (clip?.duration ?? 0.8 + text.length / LETTERS_PER_SECOND);
+      await area.until(() => this.skipping || area.time >= end);
+      this.silence();
+    }
+    this.speaker = null;
+    this.subtitle = '';
+    this.busy = false;
+  }
+
+  /** Jumps to the next line. */
+  skip() { this.skipping = true; }
+
+  /** Cuts everything off, when the area is left. */
+  stop() {
+    this.silence();
+    this.subtitle = '';
+    this.speaker = null;
+    this.busy = false;
+  }
+}
