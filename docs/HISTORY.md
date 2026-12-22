@@ -11,7 +11,7 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-09-17 · Additive scene per room, not open world.** Matches the design doc's call for graphical quality over open-world scale.
 - **2026-09-17 · Desktop-first testing.** No Quest Link on an iGPU, so every room is played flat with the XRI Device Simulator first, and headset builds are batched.
 - **2026-09-17 · Unity Editor on D:, repo root on C: as the Unity project root.** If the Android build ever fails on the space in the folder name, rename to `MysteryCraterLake`.
-- **2026-09-17 · Three-file context strategy.** `CLAUDE.md` (lean, active), `ROADMAP.md` (future), `HISTORY.md` (archive).
+- **2026-09-17 · Three-file context strategy.** `CLAUDE.md` (lean, active), `docs/ROADMAP.md` (future), `docs/HISTORY.md` (archive).
 
 ## Completed milestones
 (none yet; first entry expected after Day 5)

@@ -2,8 +2,15 @@
 Sept. 17, 2026
 Story Treatment & Game Design Document
 SECTION 1: STORY TREATMENT
+
+Oct 13, 2026 idea: I like a lot of aspects of the Fright Night storyline (Evil Ed, rear window, no one believing him, etc...) Try to incorporate some of those excellent elements into the story.
+
+Oct 19, 2026: The character should have some character flaws (or perhaps one big flaw, which other characters point out) that initially holds him back, and that he has to overcome near the end in order to be victorious.
+
 1. Title & Overview
 * Title: The Mystery of Crater Lake
+Alt titles: Beneath the Lake, Under Crater Lake. 
+
 
 * Genre: 3D Virtual Reality Narrative Adventure / Sci-Fi Mystery
 * Tone: Atmospheric, Suspenseful, Retrofuturistic, Intriguing
@@ -22,6 +29,7 @@ An investigative supernatural content creator travels to the isolated town of Cr
    * The Android Townspeople: Robotic entities programmed with passive, reassuring routines designed to dissuade visitors from asking probing questions or exploring further.
 5. Narrative Structure & Plot Synopsis
 Act I: The Road to Crater Lake
+   * I'd like the beginning of the game to be similar to Doctor Who: Devil's End, where on the way in to town there are all kinds of evil premonitions happening along the ride, as though the town is trying to ward you away. Give it a real spooky atmosphere. Whispers in the wind, etc... But keep in mind we want this to be fun. Maybe the reporter has a colorful old timey car he arrives in. He has a funny banter on the phone with his boss.
    * Inciting Event: The protagonist travels down a rural dirt road toward Crater Lake. Near an abandoned roadside property, the vehicle suffers a mechanical breakdown.
    * Supernatural Phenomenon: While working to repair the vehicle, a startling event occurs—a massive low sound accompanied by a pulsing light across the sky toward the lake basin, confirming that the rumors are grounded in reality.
    * Arrival: Upon fixing the vehicle and reaching the lake's perimeter, the protagonist enters a quiet community surrounded by dense forests, campgrounds, and rustic cabins.

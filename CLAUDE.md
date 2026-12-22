@@ -10,7 +10,7 @@ Repo root is the Unity project root. Design docs in `docs/`. Full spec: `docs/EN
 - Cutscenes lock locomotion and show the letterbox. Head tracking is never disabled. Rig moves only by fade-teleport.
 - Desktop-mode playtest (XRI Device Simulator) before any headset build. Batch headset builds; they are slow on this CPU.
 - Machine: Intel iGPU, 12 GB RAM, no Quest Link. Keep editor scenes light. Unity Editor is installed on D:.
-- Every finished task moves from this file to `HISTORY.md`. Ideas not for this week go to `ROADMAP.md`. Keep this file under 60 lines.
+- Every finished task moves from this file to `docs/HISTORY.md`. Ideas not for this week go to `docs/ROADMAP.md`. Keep this file under 60 lines.
 
 ## Coding standards
 - C#: namespace `VRAdventure.<Area>`, one class per file, one asmdef per Runtime/Editor folder, no static singletons except `GameDirector.Instance`.
@@ -27,4 +27,4 @@ Repo root is the Unity project root. Design docs in `docs/`. Full spec: `docs/EN
 - [ ] Day 5: Docs pass. Commit "Day 5: foundation".
 
 ## Read when needed
-`docs/ENGINE_SPEC.md` · `docs/MILESTONES.md` · `ROADMAP.md` · `HISTORY.md` · `docs/*.txt` (story, puzzles, design rules)
+`docs/ENGINE_SPEC.md` · `docs/MILESTONES.md` · `docs/ROADMAP.md` · `docs/HISTORY.md` · `docs/*.txt` (story, puzzles, design rules)

@@ -1,0 +1,2 @@
+Stefan 3D AI says you should use Blender (free) if you want the best character models. Connect it to your AI through an MCP. His video discusses the setup they used. Might be worth spending time getting this setup correct before beginning development:
+https://youtu.be/NKSPxaMpQ4c?si=p2rezm4lmSw5tIhP

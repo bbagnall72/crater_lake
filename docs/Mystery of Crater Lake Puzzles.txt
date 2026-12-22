@@ -1,4 +1,7 @@
-﻿Puzzles
+﻿Idea from Oct 18, 2026: Wouldn't it be cool if you had to ride in a hot air balloon to get to a location in the mountains or something. Maybe you steal one getting ready to take tourists, without knowing how it works. And you have to pilot it into the mountains, maybe build a hook, maybe grab something along the way with the hook. If you fail, you just are caught in a circular air current that keeps repeating the same small loop.
+
+
+Puzzles
 Different families of puzzles. Can combine families to create more sophisticated puzzles. At least 5 different puzzles per family, increasing difficulty. Can adapt puzzles by watching escape rooms on YouTube.
 Need left hand free to solve puzzles too, so special button to bring up inventory (trigger likely). Left joystick changes which object pokes out of sack. Grab it with right. One item at a time. (can drop it on floor)
 Backtracking at times? Might make for more interesting puzzles that intersect 2 or more floors.
@@ -64,3 +67,5 @@ Trap Puzzle  #2:
 Problem: Someone or something is patrolling around the area you want to get through. 
 Items in room: Large box or container. Stick. String.
 Solution: Set up a trap and catch him in trap, or perhaps make large object fall on him.
+
+Rag-doll physics? If possible, this would allow some cool puzzles with the robots. Say they have you trapped or pinned down, maybe you have to roll objects at them, or make one of them fall and trip a switch (pinole or whatever), and shoot him in specific ways to get him to trigger something. Remote pilot a robot. Catch one of them in a trap, then hoist them up and use the body to trigger something. That sort of thing.
