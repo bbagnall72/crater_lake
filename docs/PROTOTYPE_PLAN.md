@@ -166,10 +166,11 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **As built†:** Five stands in a row, FIRST to LAST. A figure clicks onto a stand and holds until pulled off. Years on the wall: Sheriff Hale 1958, Peggy 1961, Mr. Lindqvist 1967, Marjorie 1974, Amos none. A wrong full row turns the lamps amber; from the second miss the core says how many are right. The lever rises with two grips: it only moves while both hands pull round and down, and a ratchet clanks and squeaks for each tooth (one click on a normal screen). The core asks its question before the lever unlocks. It also explains the generator mystery.
 
 ### 15. Town after the shutdown · `aftermath`
-**Status: not started**
+**Status: playable**
 - **Story:** Main street at dawn, silent. Peggy stands with the coffee pot, tipped over. Golf carts roll to a stop. The Peabodys sit with their marshmallows. Theo stumbles out of the lake, awake. Amos finds Peggy: he now knows that she died in 1961. This is the saddest scene. No jokes until Theo speaks.
 - **Play:** No hard puzzle. Walk, look, and tick off in the notepad who was a robot and who is a person: real are Amos, Theo and Dr. Okafor. Amos asks for one thing: help him sit Peggy down and close her eyes.
 - **Shut people down** with `character.shutDown()`. **Ends** when the lake lights up and a stair opens in the dock. **Sets** `robots.known`.
+- **As built†:** By hand: take the coffee pot out of Peggy's grip, draw the chair out behind her, ease her down into it, and draw your hand down over her face to close her eyes. Look in on the grocer, sheriff, Marjorie, the Peabodys and the deputy; Dr. Okafor calls on the sheriff's radio; Theo walks out of the lake after Peggy is at rest, with this area's tall or straight. The notepad gets a line for each person. When all are done the lake lights and the stair opens at the end of a dock on main street.
 
 ## Act IV: the choice
 

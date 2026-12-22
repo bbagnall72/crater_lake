@@ -1,0 +1,84 @@
+{
+  "arrive": [
+    { "who": "wally", "text": "Morning. No carts. No birds. Nobody saying good morning." },
+    { "who": "codger", "text": "Over here, son. By the diner." }
+  ],
+  "amos_ask": [
+    { "who": "codger", "text": "She was pouring my coffee. Then she just stopped." },
+    { "who": "codger", "text": "Peggy Anne Doyle died in February of nineteen sixty-one. I carried flowers." },
+    { "who": "codger", "text": "Next spring she was back at school, asking to borrow my pencil. I let myself believe it." },
+    { "who": "codger", "text": "Help me sit her down. Take that pot, bring her the chair, and ease her into it." },
+    { "who": "codger", "text": "Then close her eyes. My hands won't do it." }
+  ],
+  "amos_wait": [
+    { "who": "codger", "text": "The pot first. Then the chair behind her. Gently, now." }
+  ],
+  "amos_after": [
+    { "who": "codger", "text": "You go and see to the others. I'll sit with her a while." }
+  ],
+  "pot_first": [
+    { "who": "codger", "text": "Not with that pot in her hand." }
+  ],
+  "chair_first": [
+    { "who": "codger", "text": "Chair first. I won't have her fall." }
+  ],
+  "sit_first": [
+    { "who": "codger", "text": "Sit her down first." }
+  ],
+  "sat": [
+    { "who": "codger", "text": "There, Peg. Off your feet." }
+  ],
+  "rested": [
+    { "who": "codger", "text": "Thank you. She only looks tired now." },
+    { "who": "codger", "text": "Sixty years I took my coffee from something that wasn't her. And it was kind to me every day." }
+  ],
+  "look_peggy": [
+    { "who": "wally", "text": "Her eyes are open. There's a little light behind them, going out." }
+  ],
+  "look_grocer": [
+    { "who": "wally", "text": "Mr. Lindqvist. Still offering a peach. There's a cable under his collar." }
+  ],
+  "look_sheriff": [
+    { "who": "wally", "text": "Sheriff Hale. No breath. No pulse. Just a warm hum, winding down." }
+  ],
+  "look_clerk": [
+    { "who": "wally", "text": "Marjorie, with her hand in her lap. I was right. I don't feel like saying so." }
+  ],
+  "look_peabodys": [
+    { "who": "wally", "text": "The Peabodys. Still holding their marshmallows out to a fire that isn't there." }
+  ],
+  "look_deputy": [
+    { "who": "wally", "text": "The deputy, stopped mid-step. Still smiling." }
+  ],
+  "radio": [
+    { "who": "scientist", "text": "This is Okafor, up at the observatory. Is anyone there? The town lights just went out." },
+    { "who": "wally", "text": "It's Wally. Are you all right? Are you... you?" },
+    { "who": "scientist", "text": "I've got a head cold and a burnt tongue. I'm afraid I'm thoroughly a person." }
+  ],
+  "theo_back": [
+    { "who": "camper", "text": "Hey! Hey, is it Saturday? Please say I haven't missed Saturday." },
+    { "who": "wally", "text": "Theo!" }
+  ],
+  "theo_ask": [
+    { "who": "camper", "text": "I dreamed I got married. Great cake. Then I woke up in a jar under a lake. What happened?" }
+  ],
+  "theo_tall": [
+    { "who": "wally", "text": "I fought forty robots with a canoe paddle. Fifty. Some of them were large." },
+    { "who": "camper", "text": "With a paddle. Sure. I'm going to need that story twice, with pictures." }
+  ],
+  "theo_straight": [
+    { "who": "wally", "text": "You were asleep. I found a switch, and I turned it off. It stopped her too." },
+    { "who": "camper", "text": "Oh. ...Then thank you. I'm sorry it cost that." }
+  ],
+  "theo_again": [
+    { "who": "camper", "text": "I'm going to call my girlfriend. As soon as I find a phone that isn't a robot." }
+  ],
+  "more_to_see": [
+    { "who": "wally", "text": "I haven't looked in on everyone yet. They deserve that much." }
+  ],
+  "lake": [
+    { "who": "codger", "text": "Look at the water." },
+    { "who": "wally", "text": "The whole lake's lit up. Something is opening at the end of the dock." },
+    { "who": "codger", "text": "Whoever asked them to look after us, son, I think they're asking for you." }
+  ]
+}
