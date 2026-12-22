@@ -1,5 +1,7 @@
 # MILESTONES — 30-day engine and prototype schedule
 
+> **On hold since 2026-12-22.** Browser playtesting on the Quest 3 (`web/`, WebXR) comes first. The Unity days below start only after that works and the plan has been reviewed.
+
 One focused session per day. Days are sequential, not calendar-bound. Each day has a "done when" test. Move each finished day's line to `HISTORY.md`.
 
 Execution model: Claude Opus 5 does the coding; the developer installs software, wears the headset, and judges fun.

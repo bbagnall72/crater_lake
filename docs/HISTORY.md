@@ -12,12 +12,14 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-09-17 · Desktop-first testing.** No Quest Link on an iGPU, so every room is played flat with the XRI Device Simulator first, and headset builds are batched.
 - **2026-09-17 · Unity Editor on D:, repo root on C: as the Unity project root.** If the Android build ever fails on the space in the folder name, rename to `MysteryCraterLake`.
 - **2026-09-17 · Three-file context strategy.** `CLAUDE.md` (lean, active), `docs/ROADMAP.md` (future), `docs/HISTORY.md` (archive).
+- **2026-12-22 · Browser playtesting first.** Brian asked to deploy and test the way Colosseum Fighter does: a WebXR page on GitHub Pages, opened in the Quest browser. It lives in `web/`, separate from Unity. The Unity schedule is on hold until this works.
 
 ## Completed milestones
 (none yet; first entry expected after Day 5)
 
 ## Change log
 - 2026-09-17 · Repo initialized. Design docs, CLAUDE.md, ROADMAP.md, HISTORY.md, docs/ENGINE_SPEC.md, docs/MILESTONES.md, Tools/README.md added.
+- 2026-12-22 · Added `web/` (WebXR test room, simulated Quest 3 test) and the GitHub Pages workflow.
 
 ## Measurements
 (record headset build times, frame rates, and playtest results here with dates)
