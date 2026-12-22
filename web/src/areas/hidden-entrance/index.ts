@@ -40,15 +40,17 @@ export default function build(area: Area) {
   const boulder = area.prop({ name: 'boulder', ball: 0.5, at: BOULDER_HOME, color: 0x8d857a, material: BOULDER, heavy: true });
   area.physics.fix(boulder, Infinity);
   const wedge = area.prop({ name: 'wedge', tag: 'wedge', box: [0.4, 0.18, 0.14], at: WEDGE_HOME, color: 0xc4553f, material: WOOD });
-  area.physics.fix(wedge, 0.15);
-  area.prop({ name: 'beam', tag: 'beam', box: [0.09, 0.09, 1.5], at: [-1.35, 1.246, 4.8], color: TIMBER, material: WOOD });
+  area.physics.fix(wedge, 0.25);
+  const beam = area.prop({ name: 'beam', tag: 'beam', box: [0.09, 0.09, 1.5], at: [-1.35, 1.246, 4.8], color: TIMBER, material: WOOD });
+  beam.tip = new Vector3(0, 0, -0.75);
 
-  const state = { home: true, winding: false, fell: false };
+  const state = { home: true, hauling: false, fell: false };
   area.register('boulder_state', state);
 
   const release = (speed: number) => {
-    if (!state.home || state.winding) return;
+    if (!state.home) return;
     state.home = false;
+    winch.moveTo(0); // the drum pays out as the boulder goes; it stays locked until it has stopped
     if (wedge.stuck) {
       // Whatever else moved the boulder, the wedge pops out of the way.
       area.physics.free(wedge);
@@ -60,7 +62,14 @@ export default function build(area: Area) {
   };
   wedge.onFree = () => release(1.2);
 
-  const lever = area.toolSpot({ name: 'lever_spot', at: [0, 1.4, 4.25], tool: 'beam', reach: 0.15, seconds: 1, onDone: () => release(1.2) });
+  // Fit the end of the beam under the boulder, then heave on the other end.
+  const lever = area.pry({
+    name: 'lever_spot', at: [0, 1.27, 4.08], axis: [1, 0, 0], tool: 'beam', degrees: 30,
+    onPush: (part) => {
+      if (state.home) area.physics.moveTo(boulder, new Vector3(BOULDER_HOME[0], BOULDER_HOME[1], BOULDER_HOME[2] - 0.05 * part));
+    },
+    onDone: () => release(1.2),
+  });
 
   const cart = area.group([0, 1.2, CART_Z]);
   area.mover(cart);
@@ -70,43 +79,54 @@ export default function build(area: Area) {
   }
   for (const [x, z] of [[-0.15, -0.1], [0.18, 0.12], [0, 0.2]]) area.decor({ parent: cart, ball: 0.17, at: [x, 0.62, z], color: ROCK });
 
-  const brake = area.hinge({ name: 'brake', at: [1, 1.2, 5.6], axis: 'x', degrees: -55, onOpen: () => void roll() });
+  const brake = area.hinge({ name: 'brake', at: [1, 1.2, 5.6], axis: 'x', degrees: -55, heavy: 0.6, onOpen: () => void roll() });
   area.solid({ parent: brake.part, box: [0.06, 0.7, 0.06], at: [0, 0.35, 0], color: IRON });
   area.solid({ parent: brake.part, box: [0.1, 0.14, 0.1], at: [0, 0.75, 0], color: 0xc4553f });
 
   async function roll() {
     const from = cart.position.z;
-    await area.animate(0.7, (part) => { if (!state.winding) cart.position.z = from + (CART_END - from) * part * part; });
-    if (!state.winding) release(2);
+    await area.animate(0.7, (part) => { cart.position.z = from + (CART_END - from) * part * part; });
+    release(2);
   }
 
   // --- The winch, which puts everything back ------------------------------------------------------------------------
-  const winch = area.hinge({ name: 'winch', at: [-2.5, 0.8, 4.5], axis: 'x', degrees: 70, returns: true, onOpen: () => void wind() });
-  area.solid({ parent: winch.part, box: [0.06, 0.6, 0.06], at: [0, 0.3, 0], color: IRON });
-  area.solid({ parent: winch.part, box: [0.16, 0.12, 0.12], at: [0, 0.62, 0], color: 0x3d5a78 });
-  area.solid({ box: [0.4, 0.8, 0.5], at: [-2.5, 0.4, 4.5], color: TIMBER });
-  area.decor({ cylinder: [0.18, 0.5], at: [-2.2, 0.9, 4.5], turn: [0, 0, 90], color: IRON });
-  area.sign({ at: [-2.5, 0.55, 4.76], width: 0.36, height: 0.16, paper: '#d8cdb0', ink: '#2d2a26', line: 0.06, centred: true }, 'WINCH');
+  const winch = area.crank({
+    name: 'winch', at: [-2.77, 0.85, 4.5], axis: 'x', turns: 4, heavy: 0.5, start: 1, locked: true, onTurn: haul,
+    onLocked: () => { if (state.home) area.remark('winch_idle'); },
+  });
+  area.solid({ parent: winch.part, cylinder: [0.26, 0.06], at: [0, 0, 0], turn: [0, 0, 90], color: IRON });
+  area.decor({ parent: winch.part, box: [0.02, 0.48, 0.07], at: [-0.035, 0, 0], color: 0xc4553f });
+  area.solid({ parent: winch.part, box: [0.2, 0.07, 0.07], at: [-0.13, 0.2, 0], color: 0x3d5a78 });
+  area.solid({ box: [0.4, 0.9, 0.5], at: [-2.5, 0.45, 4.5], color: TIMBER });
+  area.sign({ at: [-2.5, 0.6, 4.76], width: 0.36, height: 0.16, paper: '#d8cdb0', ink: '#2d2a26', line: 0.06, centred: true }, 'WINCH');
 
-  async function wind() {
-    if (state.winding) return;
-    if (state.home) { area.remark('winch_idle'); return; }
-    state.winding = true;
-    area.remark('winch');
-    area.physics.fix(boulder, Infinity);
+  /** Where the boulder was when the rope took hold of it. */
+  const from = new Vector3();
+
+  /** Each turn of the winch drags the boulder a bit further: up, across, and down into its cradle. */
+  function haul(value: number) {
+    if (state.home || winch.locked || (!state.hauling && value < 0.01)) return;
+    if (!state.hauling) {
+      state.hauling = true;
+      area.remark('winch');
+      area.physics.fix(boulder, Infinity);
+      from.copy(boulder.mesh.position);
+    }
     const home = new Vector3(...BOULDER_HOME);
-    const from = boulder.mesh.position.clone();
     const top = Math.max(from.y, home.y) + 1.6;
     const path = [from, from.clone().setY(top), home.clone().setY(top), home];
-    for (let i = 1; i < path.length; i++) {
-      await area.animate(1, (part) => area.physics.moveTo(boulder, path[i - 1].clone().lerp(path[i], part)));
-    }
+    const along = Math.min(3, value * 3);
+    const leg = Math.min(2, Math.floor(along));
+    area.physics.moveTo(boulder, path[leg].clone().lerp(path[leg + 1], along - leg));
+    if (value < 0.999) return;
+    winch.locked = true;
     reset(wedge, WEDGE_HOME);
     cart.position.z = CART_Z;
     brake.moveTo(0);
-    lever.again();
+    lever.done = false;
+    lever['pushed'] = 0; // the shared pry bar has no way to start over yet
     state.home = true;
-    state.winding = false;
+    state.hauling = false;
     state.fell = false;
   }
 
@@ -114,11 +134,13 @@ export default function build(area: Area) {
     area.game.player.letGo(prop);
     area.physics.takeAway(prop);
     area.physics.moveTo(prop, new Vector3(...at), new Quaternion());
-    area.physics.fix(prop, 0.15);
+    area.physics.fix(prop, 0.25);
   }
 
   area.onUpdate(() => {
-    if (state.home || state.winding || state.fell || boulder.mesh.position.y > -0.4) return;
+    // The winch can be turned again once the drum has stopped, unless the wall is already down.
+    if (!state.home && winch.locked && winch.value < 0.001 && !area.has('entrance.open')) winch.locked = false;
+    if (state.home || state.hauling || state.fell || boulder.mesh.position.y > -0.4) return;
     state.fell = true;
     area.note('pit', 'The boulder fell in the pit. Winch it back and bridge the hole.');
     area.remark('pit');
@@ -129,7 +151,7 @@ export default function build(area: Area) {
     area.prop({ name, tag: 'plank', box: PLANK, at, color: 0xb08a55, material: WOOD });
   plank('plank_a', [-3.4, 0.041, -1]);
   // The second one is nailed up across the door of the powder shed.
-  area.physics.fix(plank('plank_b', [4.2, 1.1, -0.6]), 0.15);
+  area.physics.fix(plank('plank_b', [4.2, 1.1, -0.6]), 0.3);
   for (const [name, x] of [['plank_left', -0.29], ['plank_right', 0.29]] as const) {
     // Loose things do not hold the player up, so a laid plank gets a solid twin until it is pulled out again.
     const twin = new Object3D();

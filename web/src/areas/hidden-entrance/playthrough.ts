@@ -11,7 +11,7 @@ export default async function play(t: Tester) {
   await t.walkTo(3.8, 4.8);
   await t.walkTo(1.2, 4.8);
   await t.walkTo(-0.9, 4.8);
-  await t.work('beam', 'lever_spot');
+  await t.pry('beam', 'lever_spot');
   await t.until('the boulder in the pit', () => boulder().fell, 8);
   await t.quiet();
 
@@ -21,7 +21,8 @@ export default async function play(t: Tester) {
   await t.walkTo(3.8, 7.6);
   await t.walkTo(-3.3, 7.8);
   await t.walkTo(-3.3, 4.6);
-  await t.move('winch', 1);
+  await t.until('the drum to stop', () => !t.area.find<{ locked: boolean }>('winch').locked, 8);
+  await t.crank('winch', 1);
   await t.until('the boulder back on the ledge', () => boulder().home, 8);
 
   // Falling into the pit is no dead end: steps lead out.

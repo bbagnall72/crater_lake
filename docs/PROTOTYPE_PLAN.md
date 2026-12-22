@@ -140,7 +140,7 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **Story:** An old mine above the lake. A skeleton in a scout leader's uniform with a last note.
 - **Puzzle:** A boulder of 300 kg above a slope, and a wall that hums (`area.breakable`). Free the boulder: pull out the wedge, lever it with a beam, or let the ore cart hit it. All three work. The first try rolls past the wall into a pit†; set the rail switch or planks so that the slope leads to the wall. The boulder comes back by the winch.
 - **Behind the wall:** a clean corridor with soft light. **Sets** `entrance.open`.
-- **As built†:** the pit lies right in front of the wall, and two planks bridge it (one on the ground, one nailed to the powder shed). No rail switch. Steps lead out of the pit. The winch lever puts boulder, wedge and cart back. One tall-or-straight answer, on the phone to Dot, after the wall breaks. The humming wall is the ring's service hatch.
+- **As built†:** the pit lies right in front of the wall, and two planks bridge it (one on the ground, one nailed to the powder shed). No rail switch. Steps lead out of the pit. Worked by hand: the wedge is tugged loose, the beam is fitted under the boulder and heaved, the brake lever is heavy, and the winch is cranked round four turns to haul the boulder back (wedge and cart reset too). One tall-or-straight answer, on the phone to Dot, after the wall breaks. The humming wall is the ring's service hatch.
 
 ## Act III: under the lake
 
