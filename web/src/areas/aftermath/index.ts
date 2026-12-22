@@ -115,7 +115,7 @@ function buildPeggy(area: Area, count: Count, onRested: () => void) {
   let rested = false;
   let asked = false;
 
-  const sit = area.slider({ name: 'sit', at, turn: 90, slide: [0, -0.3, 0], locked: true,
+  const sit = area.slider({ name: 'sit', at, turn: 90, slide: [0, -0.3, 0], locked: true, heavy: 0.6,
     onLocked: () => area.remark(potTaken ? 'chair_first' : 'pot_first'),
     onOpen: () => {
       sit.locked = true;
@@ -162,7 +162,7 @@ function buildPeggy(area: Area, count: Count, onRested: () => void) {
   });
 
   // The chair waits by the diner wall and slides out behind her.
-  const chair = area.slider({ name: 'chair', at: [-5.45, 0, -1], slide: [0.9, 0, 0], onOpen: () => ready(), onClose: () => ready() });
+  const chair = area.slider({ name: 'chair', at: [-5.45, 0, -1], slide: [0.9, 0, 0], heavy: 0.3, onOpen: () => ready(), onClose: () => ready() });
   area.solid({ parent: chair.part, box: [0.42, 0.06, 0.42], at: [0, 0.4, 0], color: 0x8a6a45 });
   area.solid({ parent: chair.part, box: [0.05, 0.55, 0.42], at: [-0.21, 0.7, 0], color: 0x8a6a45 });
   for (const x of [-0.17, 0.17]) for (const z of [-0.17, 0.17]) area.decor({ parent: chair.part, box: [0.04, 0.37, 0.04], at: [x, 0.185, z], color: 0x5a4636 });
