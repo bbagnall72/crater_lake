@@ -93,11 +93,12 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **As built†:** South of the creek: archery hut with the bow. North: gas lamp with the torch beside it, boathouse, dock with Theo's hat. Arrows that miss go back to the quiver (no picking up). The net covers the boathouse door and window, so burning it lets you in. The sunbeam through the window is visible; three crates stacked in it (inside or out) block it for a second and the cache opens for good. Standing in the beam turns the lock light green, as a hint, but does not open it. Reading the logbook brings a call from Dot (tall or straight). The fire tower path opens once the cache is open; main street is always open.
 
 ### 7. Fire tower · `fire-tower`
-**Status: not started**
+**Status: playable**
 - **Story:** Up in the fog, at dusk. From the top he sees rings of light under the lake, going round.
 - **Puzzle:** The stairs are gone. Climb through a maze of ladders, platforms and crawl spaces inside the tower. Two of the ways are dead ends. It is dark: painted ranger marks only show in the flashlight's beam (`area.isLit`). At the top, turn the big searchlight to the lake.
 - **Joke:** the ranger's logbook of increasingly rude notes to the person who took the stairs.
 - **Sets** `lake.anomaly_seen`.
+- **As built†:** Four ladders, two crawl gaps and two dead ends. The tower stands on a ridge. The lamp has a switch and a red handle to swing it round. A radio calls from town, and that is this area's tall or straight. The log is four pages. A spare flashlight is by the door.
 
 ### 8. Old Codger's place · `codger`
 **Status: playable**

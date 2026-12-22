@@ -1,0 +1,130 @@
+{
+ "arrive": [
+  {
+   "who": "wally",
+   "text": "A fire tower. Great view, they said. Take the stairs, they said."
+  },
+  {
+   "who": "wally",
+   "text": "Somebody took the stairs."
+  }
+ ],
+ "inside": [
+  {
+   "who": "wally",
+   "text": "Pitch black, and ladders everywhere. The rangers must have painted something in here."
+  }
+ ],
+ "dark_no_light": [
+  {
+   "who": "wally",
+   "text": "I can't see a thing. There was a flashlight out by the door."
+  }
+ ],
+ "crouch": [
+  {
+   "who": "wally",
+   "text": "Low gap. Time to get down on my knees. Professionally."
+  }
+ ],
+ "log_1": [
+  {
+   "who": "wally",
+   "text": "Ranger's log. 'To whoever took the stairs: please bring them back.'"
+  }
+ ],
+ "log_2": [
+  {
+   "who": "wally",
+   "text": "'Day nine. This is a dead end. I built it to slow you down, you stair thief.'"
+  }
+ ],
+ "log_3": [
+  {
+   "who": "wally",
+   "text": "'Day thirty. My knees hate you. My mother, whom I told, also hates you.'"
+  }
+ ],
+ "log_4": [
+  {
+   "who": "wally",
+   "text": "'Day fifty. I have seen the lake at night. Keep the stairs. I am not coming back.'"
+  }
+ ],
+ "top": [
+  {
+   "who": "wally",
+   "text": "The top. Fog, a railing, and one very large searchlight."
+  },
+  {
+   "who": "wally",
+   "text": "Aimed at a mountain. Who guards a mountain?"
+  }
+ ],
+ "lamp_on": [
+  {
+   "who": "wally",
+   "text": "Ha! It still works."
+  }
+ ],
+ "rings": [
+  {
+   "who": "wally",
+   "text": "Hang on. There's light under the water."
+  },
+  {
+   "who": "wally",
+   "text": "Rings. Rings inside rings, and they're going round."
+  },
+  {
+   "who": "wally",
+   "text": "My camera is in the truck. Of course it is."
+  }
+ ],
+ "radio_call": [
+  {
+   "who": "radio",
+   "text": "Tower, this is town. We see your light. Lovely evening, though."
+  },
+  {
+   "who": "radio",
+   "text": "What do you see up there, friend?"
+  }
+ ],
+ "tall": [
+  {
+   "who": "wally",
+   "text": "A whole city down there! Ten thousand lights, and it waved at me."
+  }
+ ],
+ "tall_answer": [
+  {
+   "who": "radio",
+   "text": "How exciting. Did it wave with one hand, or two?"
+  }
+ ],
+ "straight": [
+  {
+   "who": "wally",
+   "text": "Rings of light. Under the lake. Going round."
+  }
+ ],
+ "straight_answer": [
+  {
+   "who": "radio",
+   "text": "...That will be the fish."
+  }
+ ],
+ "radio_off": [
+  {
+   "who": "radio",
+   "text": "Do switch the lamp off when you're done. Some of us are trying not to look."
+  }
+ ],
+ "after": [
+  {
+   "who": "wally",
+   "text": "They're still going round down there. Amos might know something."
+  }
+ ]
+}
