@@ -48,6 +48,9 @@
   "more_weight": [
     { "who": "wally", "text": "It moved its eyebrows. Needs more weight." }
   ],
+  "unlatched": [
+    { "who": "wally", "text": "Clunk. Something let go in there. Twist the knob, lift the door." }
+  ],
   "opened": [
     { "who": "wally", "text": "Open sesame. And there's a map in there." }
   ],

@@ -79,7 +79,7 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **Story:** Wally camps here the first evening. **Theo** (`camper`), a real traveller, is on his way to meet his girlfriend. He is messy, tired and funny. The Peabody family (`camper_dad`, `camper_mom`) is too friendly: same laugh, marshmallows that never brown, a tent with no sleeping bags.
 - **Puzzle (first pressure pad):** The bear-proof food locker opens only while the plate in front is loaded. Any heavy thing will do: stack firewood or a cooler on it. The Peabodys' cooler is far too light: it is empty. Inside is Theo's lost map, which shows the scout camp and the fire tower.
 - **Tall or straight:** Theo asks if Wally has really seen a ghost. **Sets** `camper.met`, `campers.odd`.
-- **As built†:** The plate wants 12 kg: Theo's cooler and one log, or four logs. `campers.odd` is set on taking the map. The way to main street (north) opens once Theo has been met and the map taken. Once `town.explored` is set, Theo's tent is empty and only his boots are left.
+- **As built†:** The plate wants 12 kg: Theo's cooler and one log, or four logs. The plate only frees the latch: the player twists the knob half a turn anticlockwise and lifts the heavy door. Unloading the plate drops and latches it again. `campers.odd` is set on taking the map. The way to main street (north) opens once Theo has been met and the map taken. Once `town.explored` is set, Theo's tent is empty and only his boots are left.
 
 ### 4. Main street · `main-street`
 **Status: playable**

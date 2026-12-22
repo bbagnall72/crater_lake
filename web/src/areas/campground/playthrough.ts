@@ -31,7 +31,10 @@ export default async function play(t: Tester) {
   await t.walkTo(-0.9, -2.8);
   await t.walkTo(0, -3.6);
   await t.carry('log_6', [0, 0.8, -4.23], [0, 0.15, -4.23]);
-  await t.until('the locker opening', () => t.area.find<{ value: number }>('locker').value > 0.95);
+  await t.until('the latch letting go', () => !t.area.find<{ locked: boolean }>('latch').locked);
+  await t.crank('latch');
+  await t.move('locker', 1);
+  await t.quiet();
 
   await t.carry('theo_map', [0, 1.05, -4.95], [0, 1.1, -4.2]);
   await t.flag('campers.odd');

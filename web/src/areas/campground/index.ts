@@ -88,20 +88,41 @@ function buildLocker(area: Area) {
   for (const x of [-0.385, 0.385]) area.solid({ box: [0.03, 0.45, 0.5], at: [x, 1.075, -5], color: STEEL });
   area.solid({ box: [0.74, 0.45, 0.03], at: [0, 1.075, -5.235], color: STEEL });
 
-  const door = area.slider({ name: 'locker', at: [0, 1.075, -4.735], slide: [0, 0.47, 0], locked: true, start: solved ? 1 : 0, onLocked: () => area.remark('locked') });
+  // Lift the door by its bar, once the knob above it has been twisted round. The plate holds the latch off.
+  const door = area.slider({
+    name: 'locker', at: [0, 1.075, -4.735], slide: [0, 0.47, 0], heavy: 0.5, locked: !solved, start: solved ? 1 : 0,
+    onLocked: () => area.remark('locked'),
+    onOpen: () => { if (!area.has('campers.odd')) area.remark('opened'); },
+  });
   area.solid({ parent: door.part, box: [0.76, 0.45, 0.03], at: [0, 0, 0], color: 0x88938b });
-  area.decor({ parent: door.part, box: [0.2, 0.04, 0.04], at: [0, -0.12, 0.03], color: 0x2f3331 });
+  area.solid({ parent: door.part, box: [0.3, 0.04, 0.05], at: [0, -0.16, 0.04], color: 0x2f3331 });
+  const latch = area.crank({
+    name: 'latch', parent: door.part, at: [0, 0.07, 0.04], axis: 'z', turns: 0.5, heavy: 0.3, locked: !solved, start: solved ? 1 : 0,
+    onLocked: () => area.remark('locked'),
+    onOpen: () => {
+      door.locked = false;
+      area.sound.play('crack', latch.part);
+    },
+  });
+  area.solid({ parent: latch.part, box: [0.05, 0.05, 0.03], at: [0, 0, 0], color: 0x2f3331 });
+  area.solid({ parent: latch.part, box: [0.18, 0.04, 0.03], at: [0, 0, 0.025], color: 0xc9a25a });
 
   area.solid({ box: [0.07, 2, 0.07], at: [-0.75, 1, -5.1], color: 0x6a5a45 });
-  area.sign({ at: [-0.85, 1.75, -5.03], width: 0.9, height: 0.5, paper: '#d8cdb0', ink: '#3a2a18', line: 0.085, centred: true }, 'BEAR-PROOF LOCKER\nOpens only while the\nplate is loaded.\nBears: no leaning.');
+  area.sign({ at: [-0.85, 1.75, -5.03], width: 0.9, height: 0.5, paper: '#d8cdb0', ink: '#3a2a18', line: 0.085, centred: true }, 'BEAR-PROOF LOCKER\n1. Load the plate.\n2. Twist. 3. Lift.\nBears: no leaning.');
 
   const plate = area.pad({
     name: 'plate', at: [0, 0, -4.4], size: [0.7, 0.55], weight: NEEDED,
     onPress: () => {
-      door.moveTo(1);
-      if (!area.has('campers.odd')) area.remark('opened');
+      latch.locked = false;
+      if (!area.has('campers.odd')) area.remark('unlatched');
     },
-    onRelease: () => { if (!area.has('campers.odd')) door.moveTo(0); },
+    // Unloaded, the door drops and latches again. Once the map is out it no longer matters.
+    onRelease: () => {
+      if (area.has('campers.odd')) return;
+      latch.locked = door.locked = true;
+      latch.moveTo(0);
+      door.moveTo(0);
+    },
   });
 
   // Say why nothing happens, once for each reason, after the thing has had a moment to settle.
