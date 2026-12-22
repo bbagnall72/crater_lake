@@ -2,11 +2,13 @@ import { Vector3 } from 'three';
 import type { Area } from '../../engine/area';
 import type { AreaId, StoryFlag } from '../../story';
 import { WOOD } from '../../engine/physics';
+import { parkTruck } from '../../truck';
 
 /** Area 4. A spotless 1950s street where everybody has an answer, and a town clock that has stopped. */
 export default function build(area: Area) {
   area.outdoors({ sky: 0x8fc4e0, ground: 0x6f8a5a, fog: 110, light: 1 });
-  area.start = { at: [0, 0, 6.5], turn: 0 };
+  area.start = { at: [0, 0, 7.5], turn: 0 };
+  parkTruck(area, [-1.9, 0, 8.3]);
   buildStreet(area);
   const carts = buildCarts(area);
   const walker = buildPeople(area);

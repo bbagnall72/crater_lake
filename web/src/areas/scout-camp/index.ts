@@ -1,5 +1,6 @@
 import { DirectionalLight, Vector3, type Mesh } from 'three';
 import type { Area, V3 } from '../../engine/area';
+import { parkTruck } from '../../truck';
 
 const WOODEN = 0x7a5a3c;
 const DARK = 0x4e3a28;
@@ -21,6 +22,7 @@ export default function build(area: Area) {
   sun.position.set(2, 9, 8);
   area.scene.add(sun);
   area.start = { at: [0, 0, 7.5], turn: 0 };
+  parkTruck(area, [-1.6, 0, 7.7]);
 
   buildLand(area);
   buildArchery(area);

@@ -25,9 +25,17 @@ export default async function play(t: Tester) {
   // The house.
   await t.walkTo(1.8, -5.2);
   await t.stow('wrench');
-  await t.walkTo(10, -5.6);
-  await t.walkTo(10.4, -8.2);
-  for (const plank of ['plank_1', 'plank_2', 'plank_3']) await t.carry(plank, [10.7, 1.5, -7.4], [10.6, 0.8, -6.6]);
+  await t.walkTo(10, -4.8);
+  // Round the back for the crowbar, then the boards.
+  await t.walkTo(20.2, -4.8);
+  await t.walkTo(20.2, -8.7);
+  await t.stow('crowbar');
+  await t.walkTo(20.2, -4.8);
+  await t.walkTo(10, -4.8);
+  await t.walkTo(10.4, -8);
+  await t.unpack('crowbar');
+  for (const board of [1, 2, 3]) await t.pry('crowbar', `nails_${board}`);
+  await t.stow('crowbar');
   await t.move('house_door', 1);
   await t.walkTo(12.9, -8.2);
   await t.quiet();
@@ -51,6 +59,7 @@ export default async function play(t: Tester) {
   await t.fill('good_plug', 'plug_socket');
   await t.unpack('wrench');
   await t.screw('plug_thread', 'wrench');
+  await t.stow('wrench');
   await t.quiet();
   await t.move('hood', 0);
   await t.walkTo(2, -3.6);

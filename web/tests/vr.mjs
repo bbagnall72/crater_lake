@@ -37,8 +37,9 @@ const result = await page.evaluate(async () => {
   await wait(300);
   const hold = player.hands.find((h) => !h.left).hold;
   const bring = async (point, to) => { // moves the controller so that a point that moves along with it arrives somewhere
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 16; i++) {
       const step = player.rig.worldToLocal(to.clone()).sub(player.rig.worldToLocal(point()));
+      step.clampLength(0, 0.3); // faster, and what it holds slips out
       right.position.set(right.position.x + step.x, right.position.y + step.y, right.position.z + step.z);
       await wait(120);
       if (step.length() < 0.004 || bolt.tool) break;
@@ -65,6 +66,28 @@ const result = await page.evaluate(async () => {
   right.position.y += 0.25;
   await wait(300);
   out.cameOff = !bolt.tool && wrench.held;
+  // Over the shoulder into the backpack, open the backpack there, and take the wrench out again.
+  const { sack, progress } = game;
+  for (const other of ['torch', 'picnic_photo', 'flashlight']) progress.putInSack(other);
+  const shoulder = () => player.head().add(new V(0.15, -0.15, 0.2).applyQuaternion(new hold.quaternion.constructor().setFromAxisAngle(new V(0, 1, 0), facing())));
+  const facing = () => { const d = player.camera.getWorldDirection(new V()); return Math.atan2(-d.x, -d.z); };
+  await bring(inWorld, shoulder());
+  await wait(200);
+  right.updateButtonValue('squeeze', 0);
+  await wait(300);
+  out.packed = progress.sack.includes('wrench') && !room.physics.props.includes(wrench);
+  right.updateButtonValue('squeeze', 1);
+  await wait(200);
+  right.updateButtonValue('squeeze', 0);
+  await wait(300);
+  out.packOpen = sack.open && sack.cells.length;
+  window.packPicture = game.renderer.xr.getSession().__proj.picture();
+  await bring(inWorld, sack.cells.find((c) => c.key === 'wrench').holder.getWorldPosition(new V()));
+  await wait(200);
+  right.updateButtonValue('squeeze', 1);
+  await wait(300);
+  const { carrying } = player.hands.find((h) => !h.left);
+  out.unpacked = carrying?.prop.item === 'wrench' && !sack.open && !progress.sack.includes('wrench');
   right.updateButtonValue('squeeze', 0);
   await wait(200);
   player.placeAt(new V(0, 0, 0.2), 0);
@@ -108,9 +131,12 @@ const result = await page.evaluate(async () => {
 check('grip picks up a prop', result.held && result.lifted > 0.3, JSON.stringify(result));
 check('letting go drops it back on the bench', result.dropped);
 check('the wrench snaps onto a bolt, turns it with the wrist, and comes off when pulled away', result.gotWrench && result.fitted && result.boltTurned > 0.15 && result.boltTurned < 0.3 && result.cameOff);
+check('letting go behind the shoulder stows, gripping there opens the backpack, and things come out of it', result.packed && result.packOpen === 4 && result.unpacked);
 check('left stick walks forward', result.walked > 0.3);
 check('right stick turns 30 degrees, once', Math.abs(result.turned + Math.PI / 6) < 0.02);
 check('Y opens the menu, and pointing at a line and pressing the trigger chooses it', result.menu === 22 && result.pointed === 'restart' && result.restarted);
+const pack = await page.evaluate('window.packPicture');
+fs.writeFileSync('tests/out/vr-pack.png', Buffer.from(pack.split(',')[1], 'base64'));
 const picture = await page.evaluate('game.renderer.xr.getSession().__proj.picture()');
 fs.writeFileSync('tests/out/vr.png', Buffer.from(picture.split(',')[1], 'base64'));
 await page.evaluate('game.toggleMenu(); game.menu.selectables.find((s) => s.name === "quit").action()');

@@ -41,7 +41,8 @@ export default function build(area: Area) {
   const boulder = area.prop({ name: 'boulder', ball: 0.5, at: BOULDER_HOME, color: 0x8d857a, material: BOULDER, heavy: true });
   area.physics.fix(boulder, Infinity);
   const wedge = area.prop({ name: 'wedge', tag: 'wedge', box: [0.4, 0.18, 0.14], at: WEDGE_HOME, color: 0xc4553f, material: WOOD });
-  area.physics.fix(wedge, 0.25);
+  area.physics.fix(wedge, Infinity);
+  wedge.onRefuse = () => area.remark('wedge_tight');
   const beam = area.prop({ name: 'beam', tag: 'beam', box: [0.09, 0.09, 1.5], at: [-1.35, 1.246, 4.8], color: TIMBER, material: WOOD });
   beam.tip = new Vector3(0, 0, -0.75);
 
@@ -62,6 +63,10 @@ export default function build(area: Area) {
     area.sound.play('thud', boulder.mesh);
   };
   wedge.onFree = () => release(1.2);
+
+  // The boulder leans on the wedge, so it takes the crowbar: claw on top of it, handle down.
+  const pryWedge = area.pry({ name: 'wedge_spot', at: [0.1, 1.33, 2.98], axis: [1, 0, 0], tool: 'crowbar', onDone: () => area.physics.free(wedge) });
+  area.item('crowbar', [-2.45, 0.93, 4.45], [0, 20, 0]);
 
   // Fit the end of the beam under the boulder, then heave on the other end.
   const lever = area.pry({
@@ -124,8 +129,8 @@ export default function build(area: Area) {
     reset(wedge, WEDGE_HOME);
     cart.position.z = CART_Z;
     brake.moveTo(0);
-    lever.done = false;
-    lever['pushed'] = 0; // the shared pry bar has no way to start over yet
+    lever.reset();
+    pryWedge.reset();
     state.home = true;
     state.hauling = false;
     state.fell = false;
@@ -135,7 +140,7 @@ export default function build(area: Area) {
     area.game.player.letGo(prop);
     area.physics.takeAway(prop);
     area.physics.moveTo(prop, new Vector3(...at), new Quaternion());
-    area.physics.fix(prop, 0.25);
+    area.physics.fix(prop, Infinity);
   }
 
   area.onUpdate(() => {
@@ -152,7 +157,14 @@ export default function build(area: Area) {
     area.prop({ name, tag: 'plank', box: PLANK, at, color: 0xb08a55, material: WOOD });
   plank('plank_a', [-3.4, 0.041, -1]);
   // The second one is nailed up across the door of the powder shed.
-  area.physics.fix(plank('plank_b', [4.2, 1.1, -0.6]), 0.3);
+  const nailed = plank('plank_b', [4.2, 1.1, -0.6]);
+  area.physics.fix(nailed, Infinity);
+  nailed.onRefuse = () => area.remark('nailed');
+  area.pry({
+    name: 'nails', at: [3.93, 1.11, 0.1], axis: [0, 0, 1], tool: 'crowbar',
+    onPush: (part) => { if (nailed.stuck) area.physics.moveTo(nailed, new Vector3(4.2 - 0.06 * part, 1.1, -0.6)); },
+    onDone: () => { nailed.onRefuse = undefined; area.physics.free(nailed); },
+  });
   for (const [name, x] of [['plank_left', -0.29], ['plank_right', 0.29]] as const) {
     // Loose things do not hold the player up, so a laid plank gets a solid twin until it is pulled out again.
     const twin = new Object3D();

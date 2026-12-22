@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { WOOD } from '../../engine/physics';
+import { parkTruck } from '../../truck';
 
 const LOG = { density: 500, bounce: 0.1, friction: 0.8 };
 const FULL = { density: 250, bounce: 0.05, friction: 0.8 };
@@ -12,6 +13,7 @@ const NEEDED = 12;
 export default function build(area: Area) {
   area.outdoors({ sky: 0x6d6f95, ground: 0x59634a, fog: 60, light: 0.6 });
   area.start = { at: [0, 0, 5], turn: 0 };
+  parkTruck(area, [-2, 0, 5.8]);
   const gone = area.has('town.explored');
   buildCamp(area, gone);
   buildLocker(area);

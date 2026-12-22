@@ -17,6 +17,12 @@
   "winch_idle": [
     { "who": "wally", "text": "The boulder's already up there. Waiting. Judging me." }
   ],
+  "nailed": [
+    { "who": "wally", "text": "Nailed on. This is a job for a crowbar. My new favorite sentence." }
+  ],
+  "wedge_tight": [
+    { "who": "wally", "text": "There's a whole boulder leaning on that. My fingers would like a crowbar, please." }
+  ],
   "broke": [
     { "who": "wally", "text": "Behind the rock... a hallway. A clean one. Who mops down here?" },
     { "who": "dot", "text": "Wally, I've got one bar of you. What was that noise?" }

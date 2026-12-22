@@ -2,6 +2,7 @@ import { Color, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Character, Slider } from '../../engine/parts';
 import { WOOD, type Prop } from '../../engine/physics';
+import { parkTruck } from '../../truck';
 
 /** Room 6, seen from the courtyard: the window the player looks out of, and the one across. */
 const WINDOW_X = -1.2;
@@ -19,6 +20,7 @@ export default function build(area: Area) {
   const state: State = { checkedIn: done, night: false, seen: done };
   area.outdoors({ sky: DAY_SKY, ground: 0x55594c, fog: 70, light: 0.62 });
   area.start = { at: [4, 0, -2], turn: 90 };
+  parkTruck(area, [4.6, 0, -0.1], 90);
   buildSurroundings(area, state);
   const door = buildRoom(area, state);
   const lamp = buildNightstand(area, state);

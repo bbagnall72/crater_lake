@@ -34,6 +34,7 @@ export default function build(area: Area) {
   // The page was closed between starting the engine and leaving: drive on.
   if (area.has('truck.fixed')) void area.wait(1).then(() => area.go('lake-road'));
   else void opening(area);
+  void explainBackpack(area);
 }
 
 /** The video diary, then the phone. Everything can be touched meanwhile; the story does not hold the player up. */
@@ -45,6 +46,15 @@ async function opening(area: Area) {
   if (!area.game.dialogue.busy) await area.say('phone_ring');
   const phone = area.find<{ ringing: boolean }>('phone_state');
   phone.ringing = true;
+}
+
+/** The first time the player picks up something worth keeping. The message above the view says the same in fewer words. */
+async function explainBackpack(area: Area) {
+  if (area.progress.marked('hint.stowed')) return;
+  await area.until(() => area.game.player.held.some((p) => p.item));
+  await area.wait(0.8);
+  await area.until(() => !area.game.dialogue.busy);
+  if (!area.progress.marked('hint.stowed')) await area.say('backpack');
 }
 
 async function leave(area: Area, shake: (on: boolean) => void) {

@@ -33,6 +33,8 @@ export class Hand {
   source: XRInputSource | null = null;
   target: Selectable | null = null;
   strain = 0;
+  /** Letting go now puts what it holds in the backpack. */
+  stows = false;
   /** What it would take hold of now. The hand lights up when there is something. */
   near: Prop | Handle | null = null;
   private skin = new MeshLambertMaterial({ color: 0xe9c9a0 });
@@ -111,6 +113,9 @@ export class Player {
   get held(): Prop[] { return this.all.flatMap((h) => h.carrying?.prop ?? []); }
 
   head() { return this.camera.getWorldPosition(new Vector3()); }
+
+  /** A place as seen from the head, held level: x to the right, z behind. */
+  fromHead(at: Vector3) { return at.sub(this.head()).applyQuaternion(this.headTurn().invert()); }
 
   /** The point on the floor below the head. */
   feet() { return this.head().setY(this.rig.position.y + this.drop); }
@@ -306,7 +311,7 @@ export class Player {
     const [x, y] = [pad.axes[2] ?? 0, pad.axes[3] ?? 0];
     if (!hand.left) return this.snapTurn(x);
     if (this.game.sack.open) this.game.sack.stick(x);
-    else this.walk(x, y, dt);
+    this.walk(x, y, dt);
   }
 
   private snapTurn(x: number) {
@@ -337,7 +342,7 @@ export class Player {
     hand.buttons = now;
     this.point(hand);
     // One hand each frame: looking round costs a little time.
-    if (this.frame++ % 4 === this.hands.indexOf(hand) * 3) hand.notice(hand.carrying || hand.grip ? null : this.inReach(hand));
+    if (this.frame++ % 4 === this.hands.indexOf(hand) * 3) this.lookRound(hand);
 
     const { prop } = hand.carrying ?? {};
     if (prop?.use) {
@@ -355,7 +360,7 @@ export class Player {
     hand.gripping = gripping;
 
     if (hand.left) {
-      this.game.sack.hold(now[0] && !prop?.use, hand.hold);
+      if (pressed[0] && !prop?.use) this.game.sack.flip();
       if (pressed[4]) this.game.toggleNotepad(hand.hold);
       if (pressed[5]) this.game.toggleMenu();
     } else {
@@ -364,11 +369,32 @@ export class Player {
     }
   }
 
-  /** Takes hold of whatever is nearest: a loose object, or a door, lever or ladder. */
+  /** Lights the hand up when it can take something, or let go of something into the backpack. */
+  private lookRound(hand: Hand) {
+    const { sack } = this.game;
+    const { prop } = hand.carrying ?? {};
+    const stows = !!prop && sack.fits(prop) && sack.catches(hand.hold);
+    if (stows && !hand.stows) hand.pulse(0.5, 60);
+    hand.stows = stows;
+    if (stows) return hand.notice(prop!);
+    hand.notice(prop || hand.grip ? null : this.inReach(hand));
+  }
+
+  /** Takes hold of whatever is nearest: a loose object, or a door, lever or ladder. Behind the shoulder: the backpack. */
   private close(hand: Hand) {
+    const { sack } = this.game;
+    const packed = sack.at(hand.hold);
+    if (packed) {
+      hand.pulse();
+      hand.carrying = this.physics.carry(sack.take(packed), hand.hold, true);
+      return;
+    }
     const near = this.inReach(hand);
     hand.notice(null);
-    if (!near) return;
+    if (!near) {
+      if (sack.behind(hand.hold)) sack.flip();
+      return;
+    }
     hand.pulse();
     if ('grab' in near) hand.grip = near.grab(hand.hold, this);
     else if (near.worked) hand.grip = near.worked.grab(hand.hold, this);
@@ -394,8 +420,10 @@ export class Player {
     hand.carrying = null;
     if (!carrying?.prop.held) return;
     carrying.prop.use?.(false);
+    const { sack } = this.game;
+    const stows = hand !== this.flatHand && this.renderer.xr.isPresenting && sack.catches(hand.hold) && sack.fits(carrying.prop);
     this.physics.release(carrying);
-    this.game.sack.offer(carrying.prop, hand.hold);
+    if (stows) sack.stow(carrying.prop);
   }
 
   private point(hand: Hand) {

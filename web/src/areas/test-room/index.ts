@@ -36,7 +36,7 @@ function addSign(area: Area) {
   area.solid({ parent: board, box: [0.08, 1.05, 0.08], at: [0, -1.03, 0], color: 0x77716a });
   area.sign({ parent: board, at: [0, 0, 0], width: 1.6, height: 1, paper: '#22312f', line: 0.09 }, [
     'Crater Lake test room', 'Left stick: walk. Right stick: turn. B: crouch', 'Grip: hold. Right trigger: use or choose',
-    'Left trigger: sack. X: notepad. Y: menu', 'Meta button: leave VR',
+    'Behind your shoulder, or left trigger: backpack', 'X: notepad. Y: menu, and quit',
   ].join('\n'));
   const dropped: Prop[] = [];
   const button = (name: string, label: string, dx: number, action: () => void) => {

@@ -9,14 +9,11 @@ export default async function play(t: Tester) {
   await t.select('to_motel');
   await t.quiet();
 
-  // The photo, from the sack or from the bench.
+  // The photo, from the backpack or from the bench.
+  await t.walkTo(0, 4.9); // round the truck
   await t.walkTo(-3.4, 4.9);
-  const { sack, player, progress } = t.game;
-  if (progress.sack.includes('picnic_photo')) {
-    // Not t.unpack: with three things in the sack it can go round without ever reaching the photo.
-    while (progress.sack.includes('picnic_photo')) sack.next(null);
-    for (const prop of [...player.held]) if (prop.item && prop.item !== 'picnic_photo') await t.stow(prop.item);
-  } else await t.hold('picnic_photo');
+  if (t.game.progress.sack.includes('picnic_photo')) await t.unpack('picnic_photo');
+  else await t.hold('picnic_photo');
 
   await t.walkTo(-2.4, 4.9);
   await t.walkTo(-2.4, 0.5);

@@ -26,6 +26,7 @@ export function buildHouse(area: Area, [x, , z]: V3) {
   area.decor({ box: [WIDTH + 1, 0.1, DEPTH + 1], at: at(0, HEIGHT + 0.2, 0), color: 0x40382f });
 
   addDoor(area, at);
+  addWoodpile(area, x + WIDTH / 2, z);
   const wallX = 0.9;
   area.solid({ box: [0.12, HEIGHT, 3.9], at: at(wallX, HEIGHT / 2, -1.05), color: WALL });
   area.solid({ box: [0.12, HEIGHT, 1.1], at: at(wallX, HEIGHT / 2, 2.45), color: WALL });
@@ -41,18 +42,55 @@ function addDoor(area: Area, at: Place) {
   const door = area.hinge({ name: 'house_door', at: at(doorX, 0, 0.36), axis: 'y', degrees: 100, locked: true, heavy: 0.3, onLocked: () => area.remark('porch') });
   area.solid({ parent: door.part, box: [0.05, 2, 0.86], at: [0, 1.02, 0.44], color: 0x8a6d4a });
   area.decor({ parent: door.part, ball: 0.035, at: [-0.06, 1, 0.78], color: 0xc9a25a });
+  // Three boards, nailed on. They need the crowbar; once they are off they stay off.
   let nailed = 0;
-  for (const [i, [height, tilt]] of [[0.7, 6], [1.25, -8], [1.7, 4]].entries()) {
-    const plank = area.prop({ name: `plank_${i + 1}`, tag: 'plank', box: [0.035, 0.15, 1.3], at: at(doorX - 0.12, height, 0.8), turn: [tilt, 0, 0], color: 0xb39a6b, material: WOOD });
-    area.physics.fix(plank, 0.3);
+  let tried = false;
+  const open = area.marked('door_free');
+  door.locked = !open;
+  for (const [i, [height, tilt]] of (open ? [] : [[0.7, 6], [1.25, -8], [1.7, 4]]).entries()) {
+    const place = at(doorX - 0.12, height, 0.8);
+    const plank = area.prop({ name: `plank_${i + 1}`, tag: 'plank', box: [0.035, 0.15, 1.3], at: place, turn: [tilt, 0, 0], color: 0xb39a6b, material: WOOD });
+    for (const end of [-0.55, 0.55]) area.decor({ parent: plank.mesh, box: [0.01, 0.025, 0.025], at: [-0.02, 0, end], color: 0x2b2622 });
+    area.physics.fix(plank, Infinity);
     nailed++;
-    plank.onFree = () => {
-      area.sound.play('crack', plank.mesh);
-      if (--nailed === 0) door.locked = false;
+    plank.onRefuse = () => {
+      area.sound.play('creak', plank.mesh);
+      if (tried) return area.remark('planks_short');
+      tried = true;
+      area.note('crowbar', 'Find something to pry the boards off the door.');
+      area.remark('planks');
     };
+    // The claw goes behind the end of the board, and the handle sticks out toward the player.
+    const [x, y, z] = place;
+    const turn = plank.mesh.quaternion.clone();
+    area.pry({
+      name: `nails_${i + 1}`, at: [x - 0.03, y, z + 0.5], axis: [0, 0, 1], tool: 'crowbar', degrees: 25,
+      onPush: (part) => { if (plank.stuck) area.physics.moveTo(plank, new Vector3(x - 0.05 * part, y, z), turn); },
+      onDone: () => {
+        area.physics.free(plank);
+        plank.onRefuse = undefined;
+        plank.body.setLinvel(new Vector3(-1.2, 0.6, 0.3), true);
+        if (--nailed) return;
+        door.locked = false;
+        area.mark('door_free');
+        area.check('crowbar');
+        area.remark('planks_off');
+      },
+    });
   }
   area.zone({ name: 'porch', at: at(doorX - 1.2, 1, 0.8), size: [2, 2, 2.4], once: true, onEnter: () => area.remark('porch') });
   area.zone({ name: 'inside', at: at(-1.6, 1, 0), size: [3, 2, 5.6], once: true, onEnter: () => area.remark('inside') });
+}
+
+/** Behind the house: the hermit's firewood, and the crowbar he nailed the door up with. */
+function addWoodpile(area: Area, wall: number, z: number) {
+  const x = wall + 0.75;
+  for (const [i, [dy, dz]] of [[0.12, -0.5], [0.12, -0.25], [0.12, 0], [0.12, 0.25], [0.34, -0.38], [0.34, -0.12], [0.34, 0.13], [0.55, -0.25]].entries()) {
+    area.solid({ cylinder: [0.12, 0.9], at: [x, dy, z - 1.6 + dz], turn: [0, 0, 90], color: i % 3 ? 0x6b5138 : 0x7d6143 });
+  }
+  area.solid({ cylinder: [0.24, 0.5], at: [x + 0.25, 0.25, z + 0.3], color: 0x7d6143 }); // the chopping block
+  const bar = area.item('crowbar', [x + 0.25, 0.52, z + 0.3], [0, 25, 0]);
+  if (bar) bar.onGrab = () => { bar.onGrab = undefined; area.remark('crowbar'); };
 }
 
 function addLivingRoom(area: Area, at: Place) {

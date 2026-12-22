@@ -1,8 +1,7 @@
 import type { Area, V3 } from '../../engine/area';
 import type { Hinge } from '../../engine/parts';
+import { DARK, RED, truckBed } from '../../truck';
 
-const RED = 0x9c4a35;
-const DARK = 0x3a3a3c;
 /** Where the driver stands, measured from the middle of the cab. */
 export const SEAT = -0.4;
 
@@ -31,8 +30,7 @@ export function buildCab(area: Area, at: V3): Cab {
   solid([0.08, 0.75, 1.4], [0.82, 0.72, -0.05]);
   for (const x of [-0.82, 0.82]) for (const z of [-0.75, 0.65]) decor([0.06, 1.05, 0.06], [x, 1.55, z], RED);
   decor([1.72, 0.07, 1.48], [0, 2.11, -0.05], RED);
-  solid([1.7, 0.1, 1.6], [0, 0.6, 1.5]);
-  for (const x of [-0.81, 0.81]) solid([0.08, 0.35, 1.6], [x, 0.82, 1.5]);
+  truckBed(area, group, [0, 0.65, 1.69]);
   for (const x of [-0.85, 0.85]) {
     for (const z of [-1.3, 1.6]) area.decor({ parent: group, cylinder: [0.36, 0.24], at: [x, 0.36, z], turn: [0, 0, 90], color: 0x26272a });
   }

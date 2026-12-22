@@ -8,6 +8,7 @@ import { Player } from './player';
 import { Progress } from './progress';
 import { Sack } from './sack';
 import { Sound } from './sound';
+import { Things } from './things';
 import { Panel } from './text';
 
 const builders = import.meta.glob<BuildArea>('../areas/*/index.ts', { import: 'default' });
@@ -27,6 +28,7 @@ export class Game {
   sound = new Sound();
   dialogue = new Dialogue();
   sack = new Sack(this);
+  things = new Things(this);
   player: Player;
   area!: Area;
   menu: Menu | null = null;
@@ -44,6 +46,7 @@ export class Game {
   private darknessWish = 0;
   private whenFaded: (() => void) | null = null;
   private toastLeft = 0;
+  private nextToasts: { text: string; seconds: number }[] = [];
   private curtain = new Mesh(new PlaneGeometry(4, 4), new MeshBasicMaterial({ color: 0, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
   private bars = [1, -1].map((side) => {
     const bar = new Mesh(new PlaneGeometry(6, 1), new MeshBasicMaterial({ color: 0, depthTest: false, depthWrite: false, fog: false, transparent: true }));
@@ -52,7 +55,7 @@ export class Game {
     return bar;
   });
   private subtitles = new Panel({ width: 1.1, height: 0.2, paper: '#0b1114', centred: true, onTop: true, line: 0.05 });
-  private toasts = new Panel({ width: 0.6, height: 0.07, paper: '#5a4312', centred: true, onTop: true, line: 0.04 });
+  private toasts = new Panel({ width: 0.75, height: 0.12, paper: '#5a4312', centred: true, onTop: true, line: 0.04 });
   private notepad = new Panel({ width: 0.34, height: 0.44, paper: '#f4eaa8', ink: '#2b2b55', line: 0.032, handwritten: true, onTop: true });
 
   constructor(renderer: WebGLRenderer) {
@@ -63,6 +66,7 @@ export class Game {
     this.curtain.renderOrder = 995;
     this.subtitles.position.set(0, -0.42, -1.3);
     this.toasts.position.set(0, 0.4, -1.3);
+    addEventListener('pagehide', () => { if (this.area && !this.changing) this.things.save(); });
     this.notepad.visible = this.curtain.visible = this.subtitles.visible = this.toasts.visible = false;
   }
 
@@ -82,6 +86,8 @@ export class Game {
     area.physics.update(1 / 72); // so that the floor is there before the player stands on it
     area.scene.updateMatrixWorld(true);
     this.player.placeAt(new Vector3(...area.start.at), area.start.turn);
+    this.things.putBack();
+    this.sack.unpack();
   }
 
   /** Fades to another area. When it has not been built yet, the story skips ahead to the next one that has. */
@@ -100,9 +106,11 @@ export class Game {
     await this.startAfresh(id, () => this.progress.assume(id));
   }
 
-  /** Starts the current area again from its beginning. */
+  /** Starts the current area again from its beginning. What was brought along stays in the backpack. */
   async restart() {
     const { id } = this.area;
+    this.things.save();
+    this.progress.packHands();
     await this.startAfresh(id, () => this.progress.forget(id));
   }
 
@@ -115,10 +123,18 @@ export class Game {
     await this.untilFaded();
   }
 
+  /** A short message above the view. One that comes while another is up waits its turn. */
   toast(text: string, seconds = 2.5) {
+    if (this.toastLeft > 0) {
+      this.nextToasts = [...this.nextToasts, { text, seconds }].slice(-2);
+      this.toastLeft = Math.min(this.toastLeft, seconds > 2.5 ? 1.5 : this.toastLeft);
+    } else this.showToast(text, seconds);
+    if (text.includes('notepad')) this.sound.play('scribble');
+  }
+
+  private showToast(text: string, seconds: number) {
     this.toasts.write(text);
     this.toastLeft = seconds;
-    if (text.includes('notepad')) this.sound.play('scribble');
   }
 
   /** Everything that can be pointed at now. An open menu comes before the world. */
@@ -168,6 +184,7 @@ export class Game {
     this.player.update(dt);
     this.sack.update();
     this.area.update(dt);
+    if (!this.changing) this.things.update(dt);
     this.menu?.highlight(this.player.hands.find((h) => h.target)?.target ?? null);
 
     const step = dt / 0.35;
@@ -184,6 +201,10 @@ export class Game {
     this.subtitles.visible = !!this.dialogue.subtitle;
     if (this.dialogue.subtitle) this.subtitles.write(this.dialogue.subtitle);
     this.toastLeft -= dt;
+    if (this.toastLeft <= 0 && this.nextToasts.length) {
+      const { text, seconds } = this.nextToasts.shift()!;
+      this.showToast(text, seconds);
+    }
     this.toasts.visible = this.toastLeft > 0;
     if (this.notepad.visible) {
       const { notes } = this.progress;
@@ -213,13 +234,17 @@ export class Game {
     this.menu = null;
   }
 
-  /** Puts carried items back in the sack and clears the old area away. */
+  /** Remembers where everything lies, takes along what is in the player's hands, and clears the old area away. */
   private leave() {
     if (!this.area) return;
+    if (this.keepItems) {
+      for (const prop of this.player.held) if (!prop.item && this.sack.fits(prop)) this.sack.stow(prop, true);
+      this.things.save();
+      this.progress.packHands();
+    }
     this.sack.clear();
     this.player.letGoOfAll();
     this.dialogue.stop();
-    if (this.keepItems) for (const prop of this.area.physics.props) if (prop.item && prop.taken) this.progress.putInSack(prop.item);
     this.player.rig.removeFromParent();
     this.notepad.removeFromParent();
     this.notepad.visible = false;

@@ -110,7 +110,10 @@ area.set('town.reached');  area.has('codger.trusts');  area.go('campground');
 Going to an area that is not built yet skips to the next one that is.
 
 ## Things that go wrong
-- Only flags, notes and the sack survive leaving. When the player can come back, let `build` look at `area.has(...)` and set the area up accordingly.
+- `area.item(id, at)` puts the only one there in the area that `gives` it. In any other area it is a spare, which appears only when the player does not have theirs in the backpack or lying here. Give every item that a puzzle needs a spare.
+- An area that can be reached by road parks the truck beside `area.start`: `parkTruck(area, at, turn)` from `src/truck.ts`. The player should see it on arrival, and its right side, with the toolbox, should be the near one. Leave 1 m to walk round it.
+- What would be impossible bare-handed needs a tool: nailed boards take the crowbar (`area.physics.fix(prop, Infinity)`, `prop.onRefuse` for a comment, and `area.pry`).
+- Flags, notes, the backpack and carried items wherever they were put down survive leaving and reloading. So does everything in the bed of the truck. Loose objects of an area do not: they start again with it. For a lasting change, such as a door that was pried open, use `area.mark('door_free')` and `area.marked('door_free')`. When the player can come back, let `build` look at `area.has(...)` and set the area up accordingly.
 - Never use `setTimeout`, `Date` or `Math.random` for the game. Use `area.wait` and fixed numbers, or the test cannot follow.
 - Loose things that overlap at the start fly apart. Leave 1 cm between them, and set them exactly on their surface.
 - A solid must be added to a hinge's `part` where it is when closed.
@@ -126,10 +129,10 @@ export default async function play(t: Tester) {
   await t.select('codger.talk');  await t.choose(1);  await t.quiet();
   await t.move('door', 1);  await t.fill('key', 'keyhole');  await t.unscrew('thread', 'wrench');
   await t.carry('rock', [1, 1, -2], [1, 0.3, -3]);  await t.stow('torch');
-  await t.hold('key');  await t.unpack('bow');      // walk around with it; take it out of the sack
+  await t.hold('key');  await t.unpack('bow');      // walk around with it; take it out of the backpack
   await t.screw('thread', 'wrench');  await t.crank('winch');  await t.pry('crowbar', 'lid');  await t.tie('rope', 'cleat');  await t.untie('cleat');
   await t.work('saw', 'cut');       // tool spots, whatever their motion
   await t.flag('codger.trusts');
 }
 ```
-`npm test` runs everything: the headset, the parts, all areas and the whole story (`npm run test:story`), which plays every playthrough in order with the sack, notepad and flags carried along. For a tall answer, give what was claimed: `area.progress.tell(how, 'FOUGHT FORTY ROBOTS')`; ending A puts it on its board.
+`npm test` runs everything: the headset, the parts, all areas, things staying where they were put (`node tests/continuity.mjs`) and the whole story (`npm run test:story`), which plays every playthrough in order with the backpack, notepad and flags carried along. For a tall answer, give what was claimed: `area.progress.tell(how, 'FOUGHT FORTY ROBOTS')`; ending A puts it on its board.

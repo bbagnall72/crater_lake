@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { CLOTH, WOOD } from '../../engine/physics';
+import { parkTruck } from '../../truck';
 
 const PLANK = 0x9a7a52;
 const CRATE_AT: V3 = [2, 0, 0.95]; // the hinge line, at the far side from the path
@@ -18,6 +19,7 @@ export default function build(area: Area) {
   const trusted = area.has('codger.trusts');
   area.outdoors({ sky: 0x87a5b8, ground: 0x6d7359, fog: 70, light: 0.85 });
   area.start = { at: [0, 0, 6.5], turn: 0 };
+  parkTruck(area, [-2.2, 0, 5.9]);
   buildYard(area);
 
   const amos = area.character({ who: 'codger', at: [-3.5, 0, -2], turn: 20 });

@@ -50,6 +50,21 @@
   "porch": [
     { "who": "wally", "text": "Boarded up from the outside. Funny. That's not how you keep people out. And something in there is running." }
   ],
+  "backpack": [
+    { "who": "wally", "text": "That goes in the backpack. Over the shoulder, and let go. I practiced that for the intro." }
+  ],
+  "planks": [
+    { "who": "wally", "text": "Nailed shut. With enthusiasm. And I have the upper body of a podcaster. I need a crowbar. Maybe round the back?" }
+  ],
+  "planks_short": [
+    { "who": "wally", "text": "Not with my bare hands. Crowbar first. Round the back." }
+  ],
+  "crowbar": [
+    { "who": "wally", "text": "A crowbar. Whoever nailed that door shut didn't even put his tools away." }
+  ],
+  "planks_off": [
+    { "who": "wally", "text": "And that's the last one. I'm keeping the crowbar. You never know who nails what shut around here." }
+  ],
   "inside": [
     { "who": "wally", "text": "Hello? I'm not a burglar. I'm a journalist. It's worse, but it's legal." }
   ],
@@ -57,7 +72,7 @@
     { "who": "wally", "text": "They do not like the noise. Who's they? See, this is good. This is really good." }
   ],
   "photo": [
-    { "who": "wally", "text": "Crater Lake picnic, 1958. Look at them. Not one bad haircut. I'm keeping this." }
+    { "who": "wally", "text": "Crater Lake picnic, 1958. Look at them. Not one bad haircut. I'm keeping this. In the backpack it goes." }
   ],
   "wrong_plug": [
     { "who": "wally", "text": "Too long. Story of my life, says every editor I ever had." }

@@ -1,9 +1,8 @@
 import type { Area, V3 } from '../../engine/area';
 import type { Prop } from '../../engine/physics';
 import type { Hinge, Screw, Socket } from '../../engine/parts';
+import { RED, truckBed, truckBody } from '../../truck';
 
-const RED = 0x9c4a35;
-const DARK = 0x3a3a3c;
 const ENGINE_TOP = 0.86;
 /** Which of the four plug holes is the bad one. */
 const BAD = 2;
@@ -20,26 +19,11 @@ export interface Truck {
 /** Wally's old pickup. It looks north; the hood is at the north end and the bed at the south end. */
 export function buildTruck(area: Area, at: V3, oldPlug: Prop): Truck {
   const truck = area.group(at);
-  const solid = (box: V3, place: V3, color = RED) => area.solid({ parent: truck, box, at: place, color });
-  const decor = (box: V3, place: V3, color: number, glow = 0) => area.decor({ parent: truck, box, at: place, color, glow });
-
-  // Engine bay: a tub with an engine block in it, open at the top.
-  solid([1.7, 0.3, 1.5], [0, 0.55, -1.75], DARK);
-  for (const side of [-0.82, 0.82]) solid([0.08, 0.42, 1.5], [side, 0.8, -1.75]);
-  solid([1.7, 0.42, 0.08], [0, 0.8, -2.48]);
+  const solid = (box: V3, place: V3, color: number) => area.solid({ parent: truck, box, at: place, color });
+  truckBody(area, truck);
   solid([0.6, 0.16, 0.9], [0, ENGINE_TOP - 0.08, -1.95], 0x6d7276);
-  for (const side of [-0.6, 0.6]) decor([0.24, 0.18, 0.04], [side, 0.82, -2.54], 0xf2e6b8, 0.5);
-  // Cab and bed.
-  solid([1.7, 0.6, 1.5], [0, 0.7, -0.25]);
-  for (const side of [-0.8, 0.8]) for (const end of [-0.95, 0.45]) solid([0.08, 0.6, 0.08], [side, 1.3, end]);
-  solid([1.7, 0.08, 1.5], [0, 1.62, -0.25]);
-  decor([1.3, 0.12, 0.45], [0, 1.03, 0.2], 0x5a4632);
-  solid([1.7, 0.1, 2], [0, 0.72, 1.5]);
-  for (const side of [-0.81, 0.81]) solid([0.08, 0.4, 2], [side, 0.9, 1.5]);
-  solid([1.7, 0.4, 0.08], [0, 0.9, 2.46]);
-  for (const side of [-0.85, 0.85]) for (const end of [-1.7, 1.6]) area.decor({ parent: truck, cylinder: [0.36, 0.24], at: [side, 0.36, end], turn: [0, 0, 90], color: 0x26272a });
-  decor([0.03, 0.5, 1.1], [0.87, 0.72, -0.2], 0xb0553d);
-  decor([0.03, 0.04, 0.14], [0.9, 0.85, 0.2], 0xd9d9d9);
+  truckBed(area, truck, [0, 0.77, 1.5]);
+  area.item('wrench', [at[0] + 0.5, 0.782, at[2] + 1.2], [0, 90, 0]);
 
   let seen = false;
   const hood = area.hinge({
@@ -91,7 +75,6 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop): Truck {
     },
   });
 
-  addToolbox(area, at);
   addPhone(area, at);
 
   // Steam from the hot engine.
@@ -107,16 +90,6 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop): Truck {
     truck.rotation.z = shaking ? Math.sin(area.time * 60) * 0.004 : 0;
   });
   return { hood, plugHole, thread, shake: (on) => { shaking = on; } };
-}
-
-/** In the truck bed, with the wrench in it. */
-function addToolbox(area: Area, [x, , z]: V3) {
-  const box = area.group([x + 0.5, 0.77, z + 1.2]);
-  for (const side of [-0.23, 0.23]) area.solid({ parent: box, box: [0.02, 0.18, 0.3], at: [side, 0.1, 0], color: 0x355a8a });
-  for (const end of [-0.15, 0.15]) area.solid({ parent: box, box: [0.48, 0.18, 0.02], at: [0, 0.1, end], color: 0x355a8a });
-  const lid = area.hinge({ name: 'toolbox', parent: box, at: [-0.24, 0.2, 0], axis: 'z', degrees: 110 });
-  area.solid({ parent: lid.part, box: [0.48, 0.02, 0.32], at: [0.24, 0, 0], color: 0x4a75ad });
-  area.item('wrench', [x + 0.5, 0.782, z + 1.2], [0, 90, 0]);
 }
 
 /** Rings on the dashboard until Wally answers. */

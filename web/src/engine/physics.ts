@@ -1,5 +1,6 @@
 import RAPIER, { type Collider, type ColliderDesc, type ImpulseJoint, type RigidBody } from '@dimforge/rapier3d-compat';
 import type { Handle } from './hands';
+import type { Made } from './progress';
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 
 /** One physics step per frame at the headset's 72 frames a second. Slower frames are split into several steps. */
@@ -64,8 +65,12 @@ export interface Prop {
   name: string;
   /** What kind of thing it is. Sockets, pads and tool spots check this. */
   tag: string;
-  /** Set when it can be carried to other areas in the sack. */
+  /** Set for a carried item of the story. */
   item?: string;
+  /** How it was made, so that it can be made again in another area. */
+  made?: Made;
+  /** It hangs or is tied to something, so it cannot go in the backpack. */
+  tethered?: boolean;
   /** Metres the hand has to pull before it comes off what it is fixed to. 0: loose. Infinity: does not come off. */
   stuck: number;
   /** Too big to pick up. It still falls, rolls and can be pushed. */
@@ -205,11 +210,13 @@ export class Physics {
 
   /** Ties two props together so that they can never be further apart than this. */
   addRope(a: Prop, b: Prop, length: number): ImpulseJoint {
+    a.tethered = b.tethered = true;
     return this.world.createImpulseJoint(RAPIER.JointData.rope(length, new Vector3(), new Vector3()), a.body, b.body, true);
   }
 
   /** Hangs a prop from a point in the world, so that it swings. */
   hang(prop: Prop, from: Vector3): ImpulseJoint {
+    prop.tethered = true;
     const hook = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(from.x, from.y, from.z));
     const local = from.clone().sub(prop.mesh.position).applyQuaternion(prop.mesh.quaternion.clone().invert());
     return this.world.createImpulseJoint(RAPIER.JointData.spherical(new Vector3(), local), hook, prop.body, true);
@@ -291,6 +298,18 @@ export class Physics {
     this.listeners.delete(prop.collider.handle);
     this.propByCollider.delete(prop.collider.handle);
     this.world.removeRigidBody(prop.body);
+  }
+
+  /** Takes a prop out of the world for a while, into the backpack, without unmaking it. */
+  shelve(prop: Prop) {
+    this.takeAway(prop);
+    this.props = this.props.filter((p) => p !== prop);
+    prop.body.setEnabled(false);
+  }
+
+  unshelve(prop: Prop) {
+    prop.body.setEnabled(true);
+    this.props.push(prop);
   }
 
   sendHome(prop: Prop) {

@@ -39,6 +39,9 @@ export default async function play(t: Tester) {
   await t.fill('plank_a', 'plank_left');
   await t.walkTo(-2.4, -1.8);
   await t.walkTo(3.2, -0.6);
+  if (t.game.progress.sack.includes('crowbar')) await t.unpack('crowbar');
+  await t.pry('crowbar', 'nails');
+  await t.stow('crowbar');
   await t.hold('plank_b');
   await t.walkTo(1.9, -3.7);
   await t.fill('plank_b', 'plank_right');

@@ -23,10 +23,19 @@ Brian: "You should have to fit the wrench onto the spark plug (and it sort of ma
 2. **Tools and parts snap on** when they are close, and come off when the hand pulls away.
 3. **The real movement, but never a chore.** Brian, after turning 7.5 real turns on the headset: "WAY too many turns by hand", "a little difficult/clumsy", make it "less fiddly, and more natural". So: two pulls with the wrench, about two twists by hand, then it runs out by itself. A crank goes round once or twice, never five times. Snap from 14 cm or more, grab from 15 cm, and going back with the wrist undoes nothing.
 4. **It answers at every step:** it moves with the hand, it squeaks, creaks or ticks, and the controller buzzes. A clear sound says "done". The wrong way or a locked thing answers too.
-5. **Letting go halfway loses nothing**, unless springing back is the point.
-6. **On a normal screen** a click does the same movement by itself, visibly.
+5. **Nothing superhuman.** What nobody could do bare-handed needs a tool that is found in the game: a crowbar for nailed boards, a wrench for a tight bolt.
+6. **Letting go halfway loses nothing**, unless springing back is the point.
+7. **On a normal screen** a click does the same movement by itself, visibly.
 
 All of this is in the shared parts: `screw`, `crank`, `pry`, `tie`, `toolSpot` with `rub` or `strike`, `hinge` and `slider` with `heavy`, and things that are pulled loose. `web/BUILDING_AREAS.md` says how to use them.
+
+## Things and places: continuity
+Brian: "This is an inventory item game after all." "We need continuity when you travel from one location to another." "If I put the flashlight in the blue truck box, or whatever I put in there, it should still be in there."
+
+1. **The backpack.** Let go of something behind a shoulder and it goes in. Grip an empty hand there, or press the left trigger, and it hangs open in front with everything to take. It holds story items and any loose thing up to 75 cm. The first pick-up explains it, in words above the view and by voice.
+2. **Things stay where they are put**, in every area and after closing the page. What is in the player's hands comes along.
+3. **The truck** stands beside the player on arrival at the campground, main street, the motel, the scout camp, the fire tower and Amos's place, with the same things in its bed and blue toolbox. It stays at Amos's place when the balloon leaves.
+4. **No dead ends:** an area that needs an item has a spare for whoever left theirs behind.
 
 ## The story
 **Wally Finch**† runs the channel "True-ish Tales". He is funny, curious and good with his hands. **His flaw: he exaggerates for views, so nobody believes him when it matters.** Two years ago he faked the "Moose Man" video and was found out. His boss **Dot**† gives him one last story: Crater Lake.
@@ -64,7 +73,7 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 ### 1. Roadside and abandoned house · `roadside`
 **Status: playable**
 - **Story:** Dusk. The truck dies. Wally records his video diary, which tells his past: the Moose Man, the lost viewers, one last chance. Dot phones. He repairs the truck. Then the pulse crosses the sky, and his camera is still in the glove box.
-- **Puzzle:** Pull the latch and lift the hood. One spark plug is cracked. Fit the wrench from the toolbox on it, loosen it stroke by stroke, spin it out with the fingers. The house is boarded up: pull the planks off the door. A drawer has a plug that is too long. The right one is in a generator that is still running, though its tank is dry. Taking it out stops the noise and the light. Find the way out with the flashlight, put the plug in, close the hood, start the truck.
+- **Puzzle:** Pull the latch and lift the hood. One spark plug is cracked. Fit the wrench from the toolbox on it, loosen it stroke by stroke, spin it out with the fingers. The house is boarded up: find the crowbar on the chopping block behind the house and pry the three boards off the door (it stays open from then on). A drawer has a plug that is too long. The right one is in a generator that is still running, though its tank is dry. Taking it out stops the noise and the light. Find the way out with the flashlight, put the plug in, close the hood, start the truck.
 - **Clues:** the hermit's note ("They do not like the noise"), the 1958 photo.
 - **People:** Dot, by phone. **Tall or straight:** what he tells Dot about the breakdown.
 
@@ -148,7 +157,7 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **Story:** An old mine above the lake. A skeleton in a scout leader's uniform with a last note.
 - **Puzzle:** A boulder of 300 kg above a slope, and a wall that hums (`area.breakable`). Free the boulder: pull out the wedge, lever it with a beam, or let the ore cart hit it. All three work. The first try rolls past the wall into a pit†; set the rail switch or planks so that the slope leads to the wall. The boulder comes back by the winch.
 - **Behind the wall:** a clean corridor with soft light. **Sets** `entrance.open`.
-- **As built†:** the pit lies right in front of the wall, and two planks bridge it (one on the ground, one nailed to the powder shed). No rail switch. Steps lead out of the pit. Worked by hand: the wedge is tugged loose, the beam is fitted under the boulder and heaved, the brake lever is heavy, and the winch is cranked round four turns to haul the boulder back (wedge and cart reset too). One tall-or-straight answer, on the phone to Dot, after the wall breaks. The humming wall is the ring's service hatch.
+- **As built†:** the pit lies right in front of the wall, and two planks bridge it (one on the ground, one nailed to the powder shed). No rail switch. Steps lead out of the pit. Worked by hand: the wedge is tugged loose, the beam is fitted under the boulder and heaved, the brake lever is heavy, and the winch is cranked round four turns to haul the boulder back (wedge and cart reset too). One tall-or-straight answer, on the phone to Dot, after the wall breaks. The humming wall is the ring's service hatch. Since Brian's second test the wedge and the nailed plank need the crowbar.
 
 ## Act III: under the lake
 

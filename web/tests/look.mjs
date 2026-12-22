@@ -3,7 +3,7 @@
 import { launch } from './lib.mjs';
 
 const [id, ...views] = process.argv.slice(2);
-const { open, finish } = await launch(5264);
+const { open, finish } = await launch(Number(process.env.PORT) || 5264);
 const page = await open(`?area=${id}`, 1100, 700);
 await page.addStyleTag({ content: '#start, #hint { display: none !important }' });
 for (const [i, view] of (views.length ? views : ['']).entries()) {

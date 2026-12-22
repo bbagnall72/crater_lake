@@ -300,10 +300,9 @@ export class Screw implements WorkSpot, Handle {
     if (this.tool) {
       const hand = this.tool.held && physics.handOf(this.tool);
       if (!hand) return this.takeOff();
-      const { up, out } = this.reachOf(hand);
-      if (Math.abs(up - this.seat.up) > LIFT_OFF || Math.abs(out - this.seat.out) > DRAW_OFF) return this.takeOff();
+      if (this.pulledAway(hand)) return this.takeOff();
       this.angle += this.follow(this.tracker!.update(), hand);
-      if (this.tool) physics.fit(this.tool, this.toolPose(this.tool, this.side));
+      if (this.tool) physics.fit(this.tool, this.poseInHand(this.tool));
       return;
     }
     const tool = physics.props.find((p) => p.held && !p.fitted && this.takes(p));
@@ -343,6 +342,13 @@ export class Screw implements WorkSpot, Handle {
     this.area.sound.play('tick', this.bolt);
   }
 
+  protected pulledAway(hand: Object3D) {
+    const { up, out } = this.reachOf(hand);
+    return Math.abs(up - this.seat.up) > LIFT_OFF || Math.abs(out - this.seat.out) > DRAW_OFF;
+  }
+
+  protected poseInHand(tool: Prop) { return this.toolPose(tool, this.side); }
+
   private reachOf(hand: Object3D) {
     const arm = hand.getWorldPosition(new Vector3()).sub(this.position());
     const up = arm.dot(this.axis());
@@ -350,7 +356,7 @@ export class Screw implements WorkSpot, Handle {
   }
 
   /** The tool with its tip on the head and its handle pointing to `side`, turned on by `angle`. */
-  private toolPose(tool: Prop, side: Vector3, lifted = 0) {
+  protected toolPose(tool: Prop, side: Vector3, lifted = 0) {
     const axis = this.axis();
     const back = side.clone().applyAxisAngle(axis, this.angle);
     const turn = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(axis, back), axis, back));
@@ -386,10 +392,13 @@ export interface PryOptions {
   onPush?(part: number): void;
 }
 
-/** Put the tip of a bar in, then push or pull its other end. Either way works. It springs back when let go too early. */
+/** Put the tip of a bar in, then push or pull its other end. Every way works: up, down or sideways. It springs back when let go too early. */
 export class Pry extends Screw {
   done = false;
   private pushed = 0;
+  private turned = 0;
+  private from: Vector3 | null = null;
+  private lean = new Quaternion();
   private creak = new Feel(this.area, this.head, 'creak', 0.12);
 
   constructor(area: Area, readonly pry: PryOptions) {
@@ -402,13 +411,41 @@ export class Pry extends Screw {
 
   takes(prop: Prop) { return !this.done && super.takes(prop); }
 
+  /** Ready to be used again. */
+  reset() {
+    this.done = false;
+    this.pushed = 0;
+  }
+
+  /** From the tip to the hand. */
+  private arm(hand: Object3D) { return hand.getWorldPosition(new Vector3()).sub(this.position()); }
+
+  protected pulledAway(hand: Object3D) {
+    this.from ??= this.arm(hand);
+    return Math.abs(this.arm(hand).length() - this.from.length()) > DRAW_OFF;
+  }
+
+  /** The way the hand has gone counts, whichever way that is, or else how far the wrist has turned the bar. */
   protected follow(radians: number, hand: Object3D) {
-    this.push(this.pushed + radians, hand);
-    return radians;
+    this.turned += radians;
+    this.lean.setFromUnitVectors(this.from!.clone().normalize(), this.arm(hand).normalize());
+    const leaning = 2 * Math.acos(Math.min(1, Math.abs(this.lean.w)));
+    if (leaning < Math.abs(this.turned)) this.lean.setFromAxisAngle(this.axis(), this.turned);
+    this.push(Math.max(leaning, Math.abs(this.turned)), hand);
+    return 0; // `lean` turns the bar, not the angle about the axis
+  }
+
+  protected poseInHand(tool: Prop) {
+    const { turn } = this.toolPose(tool, this.side);
+    turn.premultiply(this.lean);
+    return { turn, at: this.position().sub((tool.tip ?? new Vector3()).clone().applyQuaternion(turn)) };
   }
 
   protected takeOff() {
     super.takeOff();
+    this.from = null;
+    this.turned = 0;
+    this.lean.identity();
     if (!this.done) this.push(0, null);
   }
 
@@ -417,7 +454,7 @@ export class Pry extends Screw {
     void this.area.animate(1, (part) => this.push(part * this.goal(), null));
   }
 
-  private goal() { return ((this.pry.degrees ?? 35) * Math.PI) / 180; }
+  private goal() { return ((this.pry.degrees ?? 25) * Math.PI) / 180; }
 
   private push(to: number, hand: Object3D | null) {
     if (this.done) return;

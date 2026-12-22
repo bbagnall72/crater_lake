@@ -1,6 +1,7 @@
 import type { Area, V3 } from '../../engine/area';
 import { above, crawlWall, floor, HALF, LEVEL, mark } from './tower';
 import { buildLake, searchBeam } from './view';
+import { parkTruck } from '../../truck';
 
 const DECK = LEVEL[3];
 const WOODEN = 0x6e5742;
@@ -21,6 +22,7 @@ export default function build(area: Area) {
   // Own sky and ground instead of `outdoors`: the tower stands on a ridge, with the lake far below.
   area.indoors({ dark: 0x596079, fog: 160, light: 0.55, ambience: 'wind' });
   area.start = { at: [0, 0, 9], turn: 0 };
+  parkTruck(area, [-2, 0, 9.6]);
   const seen = area.has('lake.anomaly_seen');
   const lake = buildLake(area);
   buildRidge(area);

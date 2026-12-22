@@ -61,7 +61,14 @@ export default function build(area: Area) {
     const left = truck.position.z - state.stopAt;
     const wish = Math.min(cab.gas.value * SPEED, Math.sqrt(2 * ACCELERATION * Math.max(0, left)));
     state.speed += Math.max(-ACCELERATION * 1.5 * dt, Math.min(ACCELERATION * dt, wish - state.speed));
-    truck.position.z -= Math.min(left, state.speed * dt);
+    const moved = Math.min(left, state.speed * dt);
+    // What lies in the bed rides along. What is dropped in the cab goes in the backpack, or it would lie on the road.
+    for (const prop of [...area.physics.props]) {
+      if (prop.held) continue;
+      if (area.game.things.onTruck(prop)) area.physics.moveTo(prop, prop.mesh.position.clone().setZ(prop.mesh.position.z - moved));
+      else if (prop.item && prop.taken && prop.mesh.position.distanceTo(area.game.player.feet()) < 1.5) area.game.sack.stow(prop);
+    }
+    truck.position.z -= moved;
     chug -= dt * (0.4 + state.speed / SPEED);
     if (chug < 0) {
       chug = 1.2;
@@ -162,8 +169,8 @@ function buildBlockage(area: Area, cleared: () => void) {
   area.sign({ parent: detour.part, at: [0, 0, 0.09], width: 0.74, height: 0.28, paper: '#d9a62e', ink: '#1b1b1b', line: 0.09, centred: true }, '←  DETOUR');
 
   // The branch that broke off, and a rock to rest it on.
-  const rockHome: V3 = [2.6, 0.127, TREE + 2.6];
-  const rock = area.prop({ name: 'rock', tag: 'rock', box: [0.3, 0.25, 0.3], at: rockHome, color: 0x8d857a, material: STONE });
+  const rockHome: V3 = [2.6, 0.112, TREE + 2.6];
+  const rock = area.prop({ name: 'rock', tag: 'rock', box: [0.24, 0.22, 0.24], at: rockHome, color: 0x8d857a, material: STONE });
   const branch = area.prop({ name: 'branch', tag: 'branch', box: [0.09, 0.09, 1.7], at: [-1.7, 0.047, TREE + 2.3], color: 0x7a5b3a, material: WOOD });
   branch.tip = new Vector3(0, 0, -0.85);
   branch.onGrab = () => area.remark('branch');

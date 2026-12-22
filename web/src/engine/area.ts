@@ -3,11 +3,12 @@ import {
   PointLight, Quaternion, Scene, SpotLight, Vector3, type ColorRepresentation,
 } from 'three';
 import type { Collider } from '@dimforge/rapier3d-compat';
-import type { AreaId, ItemId, StoryFlag } from '../story';
+import { storyArea, type AreaId, type ItemId, type StoryFlag } from '../story';
 import type { Script } from './dialogue';
 import type { Game } from './game';
 import type { Handle, Selectable, WorkSpot } from './hands';
 import { makeItem } from './items';
+import type { Made, Thing } from './progress';
 import { cylinder, Physics, WOOD, type Material, type Mover, type Prop } from './physics';
 import { Breakable, Character, Crank, Hinge, Ladder, Pad, Pry, Screw, Slider, Socket, Tie, ToolSpot, Zone } from './parts';
 import type { BreakableOptions, CharacterOptions, CrankOptions, HingeOptions, LadderOptions, PadOptions, PryOptions, ScrewOptions, SliderOptions, SocketOptions, TieOptions, ToolSpotOptions, ZoneOptions } from './parts';
@@ -71,6 +72,8 @@ export class Area {
   sockets: Socket[] = [];
   workSpots: WorkSpot[] = [];
   characters: Character[] = [];
+  /** The bed of the truck, when the truck is here. What lies in it travels along. */
+  truck: Object3D | null = null;
 
   private named = new Map<string, unknown>();
   private updaters: ((dt: number) => void)[] = [];
@@ -78,6 +81,7 @@ export class Area {
   private shapes = new ShapeStore();
   private daylight: { light: Light; full: number }[] = [];
   private moving = new Map<Object3D, Mover>();
+  private madeOf = new Map<Object3D, Made>();
 
   constructor(readonly game: Game, readonly id: AreaId) {
     this.scene.add(this.beam, this.beam.target);
@@ -139,6 +143,8 @@ export class Area {
     mesh.position.set(...look.at);
     mesh.quaternion.copy(turnOf(look.turn));
     (look.parent ?? this.scene).add(mesh);
+    const { parent, ...part } = look;
+    if (parent) this.madeOf.get(parent)?.parts.push(part);
     return mesh;
   }
 
@@ -227,22 +233,61 @@ export class Area {
     const prop = this.physics.addProp(this.decor({ ...look, parent: this.scene }), solidShape(look), look.material ?? WOOD);
     prop.tag = look.tag ?? '';
     prop.heavy = look.heavy;
+    const { parent: _, ...bare } = look;
+    prop.made = { look: bare, parts: [] };
+    this.madeOf.set(prop.mesh, prop.made);
     if (look.name) this.register(look.name, prop);
     return prop;
   }
 
   /** A sheet of paper with writing, to pick up and read. */
-  page({ name, at, turn, size = [0.21, 0.28], handwritten = true }: { name: string; at: V3; turn?: V3; size?: [number, number]; handwritten?: boolean }, text: string): Prop {
+  page({ name, at, turn, size = [0.21, 0.28], handwritten = true }: { name?: string; at: V3; turn?: V3; size?: [number, number]; handwritten?: boolean }, text: string): Prop {
     const prop = this.prop({ name, tag: 'page', at, turn, box: [size[0], size[1], 0.006], color: 0xe9e2cc });
     const writing = new Panel({ width: size[0], height: size[1], paper: '#e9e2cc', ink: '#2d2a26', line: 0.022, handwritten }, text);
     writing.position.z = 0.005;
     prop.mesh.add(writing);
+    prop.made!.page = { text, handwritten };
     return prop;
   }
 
-  /** Puts a carried item here to be found. Returns null when the player already has it. */
+  /** Makes a loose object again that was brought along from another area. */
+  remake({ look, parts, page, tip, label }: Made): Prop {
+    const { name: _, ...bare } = look;
+    const [width, height] = look.box ?? [0, 0];
+    const prop = page ? this.page({ at: look.at, size: [width, height], handwritten: page.handwritten }, page.text) : this.prop(bare);
+    prop.tag = look.tag ?? '';
+    for (const part of parts) this.decor({ ...part, parent: prop.mesh });
+    if (tip) prop.tip = new Vector3(...tip);
+    prop.made!.label = label;
+    prop.taken = true;
+    return prop;
+  }
+
+  /** Puts something back where it was left. `inside` is what the place is measured from, such as the bed of the truck. */
+  putBack({ item, made, at, turn }: Thing, inside: Object3D | null = null) {
+    const place = new Vector3(...at);
+    const way = new Quaternion(...turn).normalize();
+    if (inside) {
+      inside.localToWorld(place);
+      way.premultiply(inside.getWorldQuaternion(new Quaternion()));
+    }
+    const prop = item ? this.spawnItem(item, place, way) : this.remake(made!);
+    if (made) {
+      this.physics.moveTo(prop, place, way);
+      prop.home.copy(place);
+      prop.homeTurn.copy(way);
+    }
+    prop.taken = true;
+  }
+
+  /**
+   * Puts a carried item here to be found. Returns null when the player has it, or has put it down here. The area that
+   * `gives` it has the only one; elsewhere it is a spare, for whoever left theirs behind.
+   */
   item(id: ItemId, at: V3, turn?: V3): Prop | null {
-    return this.progress.sack.includes(id) ? null : this.spawnItem(id, new Vector3(...at), turnOf(turn));
+    const only = storyArea(this.id)?.gives.includes(id);
+    if (this.progress.sack.includes(id) || this.progress.isLeft(id, only ? undefined : this.id)) return null;
+    return this.spawnItem(id, new Vector3(...at), turnOf(turn));
   }
 
   spawnItem(id: string, at: Vector3, turn = new Quaternion()): Prop {
@@ -338,6 +383,10 @@ export class Area {
 
   /** Ticks it off. For a note from another area, give its full id, such as `roadside.pulse`. */
   check(id: string) { if (this.progress.check(this.noteId(id))) this.game.toast('Ticked off in the notepad'); }
+
+  /** Remembers a lasting change to this place, such as a door that was broken open, until the area is started again. */
+  mark(what: string) { this.progress.mark(`${this.id}.${what}`); }
+  marked(what: string) { return this.progress.marked(`${this.id}.${what}`); }
 
   has(flag: StoryFlag) { return this.progress.has(flag); }
   set(flag: StoryFlag, on = true) { this.progress.set(flag, on); }

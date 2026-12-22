@@ -7,6 +7,7 @@ export default async function play(t: Tester) {
   await t.quiet();
 
   // The bow, and an arrow into the board on the far bank.
+  await t.walkTo(0, 4.4); // round the truck
   await t.walkTo(-3.4, 4.6);
   await t.hold('bow');
   await t.walkTo(0, 3);
