@@ -1,0 +1,88 @@
+{
+  "arrive": [
+    { "who": "wally", "text": "Observatory road, closed for painting. They're painting the road?" },
+    { "who": "wally", "text": "Well. That's a balloon. How hard can it be? It only has two directions." }
+  ],
+  "greet": [
+    { "who": "tourist", "text": "Oh good, the pilot! I've been in here a little while." }
+  ],
+  "ask": [
+    { "who": "tourist", "text": "You are the pilot, aren't you? Have you flown before?" }
+  ],
+  "tall": [
+    { "who": "tourist", "text": "Eleven years! And you taught the geese? I'm writing that down." }
+  ],
+  "straight": [
+    { "who": "tourist", "text": "Never? Oh, that's fine. The last pilot had a license, and look where he is now." },
+    { "who": "wally", "text": "Where is he now?" },
+    { "who": "tourist", "text": "Lovely weather for it." }
+  ],
+  "brochure": [
+    { "who": "tourist", "text": "My brochure says to shut the gate, untie three ropes, and drop three sandbags over the side." },
+    { "who": "tourist", "text": "Then the red lever makes it hot, and the balloon does the rest." }
+  ],
+  "held_ropes": [
+    { "who": "tourist", "text": "I believe we're still tied on, dear. Unwind the ropes from the posts." }
+  ],
+  "held_bags": [
+    { "who": "tourist", "text": "Still heavy! The sandbags go over the side. It isn't littering, it's sand." }
+  ],
+  "held_gate": [
+    { "who": "tourist", "text": "Gate first, please. The brochure is very firm about the gate." }
+  ],
+  "bag_inside": [
+    { "who": "wally", "text": "Out of the basket, not into it. Good start, Wally." }
+  ],
+  "ready": [
+    { "who": "wally", "text": "Nothing's holding us now. Red lever." }
+  ],
+  "liftoff": [
+    { "who": "wally", "text": "It's going up. That's up. We are doing up!" },
+    { "who": "tourist", "text": "The wind goes a different way at every height. Watch the ribbons on the little balloons." }
+  ],
+  "turned": [
+    { "who": "wally", "text": "Hey, the wind changed. East down low, and up here it's pushing us north." }
+  ],
+  "high": [
+    { "who": "wally", "text": "Too high, it's blowing us west now. The white cord should let some heat out." }
+  ],
+  "lake": [
+    { "who": "wally", "text": "Look at that lake. It's a perfect circle. Nature doesn't own a compass." },
+    { "who": "tourist", "text": "Lovely weather for it." }
+  ],
+  "line_up": [
+    { "who": "tourist", "text": "The mountain is north and a bit east. Drift low until it's straight ahead, then go up to number two." }
+  ],
+  "anchor": [
+    { "who": "wally", "text": "There's a big steel rail up there. And I have an anchor on a rope. Over the side with it." }
+  ],
+  "too_high": [
+    { "who": "wally", "text": "The anchor has to reach that rail. A little lower." }
+  ],
+  "loop": [
+    { "who": "wally", "text": "We're turning. Why are we turning?" },
+    { "who": "tourist", "text": "Oh, it always goes around here. I've seen that tree very often." }
+  ],
+  "loop_again": [
+    { "who": "wally", "text": "Hello again, tree." }
+  ],
+  "winch_idle": [
+    { "who": "wally", "text": "A winch. It needs something on the other end first." }
+  ],
+  "gate_up_here": [
+    { "who": "tourist", "text": "Not up here, dear. That's how we lost the other pilot." }
+  ],
+  "hooked": [
+    { "who": "wally", "text": "Ha! Hooked it! Now I just wind us down." }
+  ],
+  "landed": [
+    { "who": "wally", "text": "We're down. Nobody saw that landing, so it was perfect." },
+    { "who": "tourist", "text": "Smooth ride, but the pilot talked. Two stars." },
+    { "who": "wally", "text": "Aren't you getting out?" },
+    { "who": "tourist", "text": "Oh no. My ticket says round trip." }
+  ],
+  "ticket": [
+    { "who": "wally", "text": "That ticket says June, nineteen seventy-four." },
+    { "who": "tourist", "text": "Yes! Any minute now." }
+  ]
+}

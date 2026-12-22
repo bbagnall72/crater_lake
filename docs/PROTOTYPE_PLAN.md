@@ -44,6 +44,7 @@ All of this is in the shared parts: `screw`, `crank`, `pry`, `tie`, `toolSpot` w
 | Pulse in the sky | 1 | The ring wakes up once in a generation, to move the starship (16) |
 | People in the 1958 photo look the same today | 1, 4, 8 | They died long ago and were replaced (8, 15) |
 | Theo's tent is empty | 3, 6 | He is in a pod (13), and walks free in 15 |
+| The balloon tourist has waited for her tour since 1974 | 9 | Android (15). Nobody told her that the tour was over† |
 | Marjorie takes off her hand to clean it | 5 | Android (15) |
 | Green-blue light in the lake | 7 | The ring's roof (12) |
 | An empty pod with Wally's name | 13 | It is for ending A (17) |
@@ -123,11 +124,14 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **As built†:** the deputy walks the public footpath through Amos's yard. Stick on the chopping block, string on the table, ticket on the mailbox. A crate left up with nothing under it drops after 12 s. A pull at the wrong moment puts the stick back on the block; the knot stays tied. The back gate opens once the glyph sheet is picked up; the front path leads back to town.
 
 ### 9. Balloon ride · `balloon`
-**Status: not started**
+**Status: playable**
 - **Story:** The road to the observatory is "closed for painting". A tourist balloon stands ready. Wally borrows it without knowing how.
 - **Puzzle:** Fly it (`player.ride`): burner lever for up, vent cord for down. Wind blows a different way at each height; read the smoke and flags. Untie the ropes and throw off sandbags to start. Halfway, use the anchor on its rope to hook the observatory's landing ring. Miss, and the air current carries the balloon round the same small loop back to try again. It never crashes.
 - **Joke:** the `tourist` who is still in the basket and gives it two stars.
 - **Sets** `balloon.landed`.
+- **As built†:** Climb in and pull the gate shut, unwind three mooring ropes, tug three sandbags off the rim and drop them over the side, then pull the red burner lever. Winds: calm on the ground, 1 (red) east, 2 (yellow) north, 3 (blue) west; ribbons on small tethered balloons and a gauge in the basket use the same colours. The white cord lets heat out. The mountain is north and a bit east. The anchor is dropped over the side and catches the orange-and-white rail by itself when it passes close; then five turns of the winch wind the balloon down, and the player walks to the observatory door. Flying too far any way brings the loop, which returns to the field or to the way in. Warm air keeps the balloon off trees and slopes.
+- **Comfort†:** the basket never tilts or turns, and speed changes gently. In the code the basket stands still and the world moves past it (not `player.ride`), so ropes, loose things and leaning over the rim work as on the ground.
+- **Tall or straight:** the tourist asks if he has flown before. Her round-trip ticket is from June 1974.
 
 ### 10. Mountain observatory · `observatory`
 **Status: playable**
