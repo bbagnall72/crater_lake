@@ -19,12 +19,12 @@ Repo root is the Unity project root. Design docs in `docs/`. Full spec: `docs/EN
 - Audio filenames: `VO_<char>_<node>_<nn>`, `MUS_<name>`, `AMB_<name>`, `SFX_<name>`. Models: `MDL_<name>`. Concepts: `CON_<room>_<nn>`.
 - Commits at the end of each milestone day, message `Day N: <what>`.
 
-## Active tasks (Week 1: Foundation)
-- [ ] Day 1: Unity Hub + Unity 6 LTS (Android, OpenJDK, SDK/NDK) on D:. ffmpeg, git-lfs. Quest 3 dev mode. Unity project created here (URP, Android, ARM64, IL2CPP, Vulkan).
-- [ ] Day 2: OpenXR + XRI 3 + Starter Assets + Device Simulator. Boot scene with XR Origin. Grab a cube in desktop mode.
-- [ ] Day 3: First APK on headset via `Tools/deploy.ps1`. Verify 72/90 Hz, hands, grab. Record build time in HISTORY.md.
-- [ ] Day 4: Engine package skeleton + asmdefs + folder layout. ProBuilder. Greybox kit (floor, wall, crate, table, door frame, ramp).
-- [ ] Day 5: Docs pass. Commit "Day 5: foundation".
+## Active tasks (browser playtesting first)
+Current focus: the WebXR page in `web/` (three.js, TypeScript, Vite), published by `.github/workflows/pages.yml` on every push.
+Page: https://bbagnall72.github.io/crater_lake/ . Check with `npm run build` and `npm test` in `web/`. No Unity code goes there.
+- [ ] GitHub Pages switched on and the page live.
+- [ ] Test room entered on the Quest 3: Enter VR, walk, turn, grab. Record the frame rate in `docs/HISTORY.md`.
+- [ ] Then decide with Brian how the 30-day plan continues. The Unity days in `docs/MILESTONES.md` are on hold until then.
 
 ## Read when needed
 `docs/ENGINE_SPEC.md` · `docs/MILESTONES.md` · `docs/ROADMAP.md` · `docs/HISTORY.md` · `docs/*.txt` (story, puzzles, design rules)

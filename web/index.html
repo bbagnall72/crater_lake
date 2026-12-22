@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Mystery of Crater Lake</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #16242b; overflow: hidden; color: #eef3ee; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; background: rgba(16, 28, 34, .82); }
+  h1 { font-size: clamp(32px, 6vw, 68px); margin: 0; }
+  p { margin: 0; max-width: 38em; line-height: 1.5; font-size: 18px; }
+  button { font: inherit; font-size: 26px; padding: 16px 40px; min-width: 320px; border: 2px solid #f0c674; border-radius: 10px; background: #a5521f; color: #fff; cursor: pointer; }
+  button.alt { font-size: 19px; padding: 12px 30px; background: #26404a; }
+  button:hover, button:focus-visible { filter: brightness(1.2); outline: 3px solid #ffe2a8; }
+  button:disabled { opacity: .5; cursor: default; }
+  #log { display: none; margin: 0; max-width: 92vw; max-height: 38vh; overflow: auto; text-align: left; font: 15px/1.45 monospace; white-space: pre-wrap; background: #000a; border-radius: 8px; padding: 12px 16px; }
+  .small { font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="start">
+  <h1>The Mystery of Crater Lake</h1>
+  <button id="vr" disabled>Loading…</button>
+  <button id="flat" class="alt" disabled>Look around on this screen</button>
+  <p id="note"></p>
+  <pre id="log"></pre>
+  <p class="small">On a computer: WASD to move, drag the mouse to look, click an object to pick it up, click again to drop it, Esc to stop.</p>
+  <p class="small" id="build"></p>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

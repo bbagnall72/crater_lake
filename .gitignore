@@ -38,3 +38,8 @@ Tools/__pycache__/
 # OS
 Thumbs.db
 .DS_Store
+
+# Web playtest build
+/web/node_modules/
+/web/dist/
+/web/tests/out/
