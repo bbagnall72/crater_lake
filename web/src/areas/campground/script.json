@@ -1,0 +1,64 @@
+{
+  "arrive": [
+    { "who": "wally", "text": "Crater Lake campground. Cheapest bed in town, mostly because it's the ground." }
+  ],
+  "theo_hello": [
+    { "who": "camper", "text": "Oh, thank God, a normal face. I'm Theo. Sorry about the socks. All of the socks." },
+    { "who": "camper", "text": "My girlfriend's meeting me Saturday, and I lost my map. I think I locked it in the bear locker." },
+    { "who": "camper", "text": "You do a show, right? True-ish Tales? So tell me. Ever actually seen a ghost?" }
+  ],
+  "theo_tall": [
+    { "who": "wally", "text": "Seen one? I've arm-wrestled one. He cheated. No elbows." },
+    { "who": "camper", "text": "Ha! Okay, I don't believe a word, and I want the whole thing later." }
+  ],
+  "theo_straight": [
+    { "who": "wally", "text": "No. I've seen a lot of swamp gas, and one cousin in a rug." },
+    { "who": "camper", "text": "Huh. Honestly? That's the most comforting thing I've heard all day." }
+  ],
+  "theo_locker": [
+    { "who": "camper", "text": "The locker only opens while there's weight on that plate. Bears are light on their feet, apparently." },
+    { "who": "camper", "text": "I'd help, but I've been hiking since five and my arms resigned." }
+  ],
+  "theo_thanks": [
+    { "who": "camper", "text": "My map! You're a hero. Keep it, I copied it on my arm. Scout camp, then the fire tower." }
+  ],
+  "peabody_hello": [
+    { "who": "camper_dad", "text": "Well, hello there, neighbor! Lovely evening for an evening!" },
+    { "who": "camper_mom", "text": "Lovely evening! Marshmallow? We've been toasting this one since Tuesday." },
+    { "who": "camper_dad", "text": "Ha ha ha. Ha." },
+    { "who": "camper_mom", "text": "Ha ha ha. Ha." },
+    { "who": "wally", "text": "Same laugh. Exactly the same laugh. That's what twenty years of marriage does, I guess." }
+  ],
+  "peabody_light": [
+    { "who": "wally", "text": "Did either of you see that light across the sky?" },
+    { "who": "camper_dad", "text": "Say, have you tried our marshmallows?" }
+  ],
+  "marshmallow": [
+    { "who": "wally", "text": "Right in the flame, and still white as a dentist's ceiling." }
+  ],
+  "no_bags": [
+    { "who": "wally", "text": "Nice tent. No sleeping bags, no pillows, no socks. Where do they sleep?" }
+  ],
+  "locked": [
+    { "who": "wally", "text": "Shut tight. The sign says it wants something heavy on the plate." }
+  ],
+  "too_light": [
+    { "who": "wally", "text": "That cooler weighs nothing. It's empty. Who camps with an empty cooler?" }
+  ],
+  "more_weight": [
+    { "who": "wally", "text": "It moved its eyebrows. Needs more weight." }
+  ],
+  "opened": [
+    { "who": "wally", "text": "Open sesame. And there's a map in there." }
+  ],
+  "map": [
+    { "who": "wally", "text": "Theo's map. Scout camp by the dock, fire tower up on the ridge. That's my week sorted." },
+    { "who": "wally", "text": "Meanwhile the Peabodys have an empty cooler and a marshmallow that can't be cooked. I'm writing that down." }
+  ],
+  "not_yet": [
+    { "who": "wally", "text": "Town can wait. There's a fellow camper here with a problem, and I'm nosy." }
+  ],
+  "theo_gone": [
+    { "who": "wally", "text": "Theo's tent is empty. His boots are still here. Nobody hikes without their boots." }
+  ]
+}
