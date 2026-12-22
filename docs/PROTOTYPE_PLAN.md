@@ -57,6 +57,8 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 
 ---
 
+**Whole story:** `npm run test:story` (in `web/`) plays it in one sitting in the simulated Quest 3, through the real changes of area, to both endings. It passed on 2026-12-22. Nothing here is `proven` until Brian has played it on the headset. Skipping is possible in Act II: main street leads to Amos even if the motel has not been visited, and Amos then still asks about it.
+
 ## Act I: the road in
 
 ### 1. Roadside and abandoned house · `roadside`
@@ -194,6 +196,6 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **Ending B, the starship** (not `choice.expose`): He records a last video: "I went to Crater Lake. Nice people. Nothing to see." The first time he makes a story *smaller* than it was. Then the ship rises through the ring, and the player pulls the last lever. The lake, the earth, the Milky Way, and a dark sky that is not empty.
 - **Both:** a short closing screen with the number of tall and straight answers. **Sets** `game.finished`.
 - **As built†:** One area, two scenes, picked by the lever in 16. The closing screen offers "See the other ending", so both can be played in one sitting (the debug menu alone always gives B).
-  - **A, false fame:** Pick up an award. Toast a marshmallow by holding it in the flame: it never browns, Ed, Bea and Lou repeat, and the set flickers. Pull back the curtain, then wipe the fogged glass with Dot's handkerchief. Then he is inside the pod. The game does not record which lines were told tall, so the "confirmed true" board lists stock boasts, one for each tall answer.
+  - **A, false fame:** Pick up an award. Toast a marshmallow by holding it in the flame: it never browns, Ed, Bea and Lou repeat, and the set flickers. Pull back the curtain, then wipe the fogged glass with Dot's handkerchief. Then he is inside the pod. The "confirmed true" board lists what he actually claimed each time he told it tall; if he never did, only the Moose Man.
   - **B, the starship:** On a stone disc in the lake, click the camera onto the tripod, wind the knob under it two turns, twist off the lens cap and pull it away. After the video the disc turns out to be the ship and the lake drops away. Pull the last heavy lever: lake, earth, Milky Way, and other lights.
 

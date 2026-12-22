@@ -8,6 +8,8 @@ export type Script = Record<string, Line[]>;
 
 const LETTERS_PER_SECOND = 15;
 const GAP = 0.3;
+/** Longest a line waits for its voice to arrive before it is shown without. */
+const PATIENCE = 2.5;
 
 /** Voice files are named after the speaker, the node and the line's place in it, starting at 1. */
 export const clipName = (node: string, index: number, who: string) => `VO_${who}_${node}_${String(index + 1).padStart(2, '0')}`;
@@ -23,14 +25,22 @@ export class Dialogue {
   private skipping = false;
   private silence: () => void = () => {};
   private clips = new Map<string, AudioBuffer>();
+  private loading = new Set<string>();
 
   /** Starts downloading the voice clips of an area. */
   prepare(area: Area) {
     this.stop();
     this.clips.clear();
+    this.loading.clear();
     for (const [path, url] of Object.entries(clipUrls)) {
       const [, id, name] = path.match(/areas\/([^/]+)\/voice\/(.+)\.mp3$/)!;
-      if (id === area.id) void area.sound.load(url).then((clip) => { if (clip && area.game.area === area) this.clips.set(name, clip); });
+      if (id !== area.id) continue;
+      this.loading.add(name);
+      void area.sound.load(url).then((clip) => {
+        if (area.game.area !== area) return;
+        this.loading.delete(name);
+        if (clip) this.clips.set(name, clip);
+      });
     }
   }
 
@@ -45,7 +55,11 @@ export class Dialogue {
     if (this.busy) await area.until(() => !this.busy);
     this.busy = true;
     for (const [i, { who, text }] of lines.entries()) {
-      const clip = this.clips.get(clipName(node, i, who));
+      const name = clipName(node, i, who);
+      // The first lines of an area can come before their voices have been downloaded.
+      const patience = area.time + PATIENCE;
+      if (this.loading.has(name)) await area.until(() => !this.loading.has(name) || area.time >= patience);
+      const clip = this.clips.get(name);
       this.speaker = area.characters.find((c) => c.who === who) ?? null;
       this.subtitle = `${cast[who].name}: ${text}`;
       this.skipping = false;

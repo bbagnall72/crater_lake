@@ -339,7 +339,7 @@ async function phoneDot(area: Area) {
   await area.say('logbook');
   await area.say('dot_calls');
   const answer = await area.choose(['The counsellors ate the campers!', 'A logbook says they never ate.']);
-  area.progress.tell(answer === 0 ? 'tall' : 'straight');
+  area.progress.tell(answer === 0 ? 'tall' : 'straight', 'COUNSELLORS ATE CAMPERS');
   await area.say(answer === 0 ? 'dot_tall' : 'dot_straight');
 }
 

@@ -145,7 +145,7 @@ function addPhone(area: Area, [x, , z]: V3) {
 async function talkToDot(area: Area) {
   await area.say('phone_hello');
   const answer = await area.choose(['"I was run off the road!"', '"The truck broke down."']);
-  area.progress.tell(answer === 0 ? 'tall' : 'straight');
+  area.progress.tell(answer === 0 ? 'tall' : 'straight', 'RUN OFF THE ROAD');
   await area.say(answer === 0 ? 'phone_tall' : 'phone_straight');
   await area.say('phone_end');
 }

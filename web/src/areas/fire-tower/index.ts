@@ -170,7 +170,7 @@ function buildSearchlight(area: Area, lake: { show(): void }, seen: boolean) {
       await area.say('radio_call');
       const answer = await area.choose(['A whole city, and it waved!', 'Rings of light, going round.']);
       const tall = answer === 0;
-      area.progress.tell(tall ? 'tall' : 'straight');
+      area.progress.tell(tall ? 'tall' : 'straight', 'A CITY THAT WAVED');
       await area.say(tall ? 'tall' : 'straight');
       await area.say(tall ? 'tall_answer' : 'straight_answer');
       await area.say('radio_off');

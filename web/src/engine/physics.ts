@@ -255,9 +255,22 @@ export class Physics {
     const tall = Math.max(height - low, PLAYER_RADIUS * 2 + 0.02);
     this.playerShape.setHalfHeight(tall / 2 - PLAYER_RADIUS);
     this.playerShape.setTranslation({ x: feet.x, y: feet.y + low + tall / 2, z: feet.z });
+    const move = this.slide(wish);
+    if (wish.y) return move;
+    move.setY(0);
+    // Against a corner the controller can give no movement at all, where one direction on its own is still free.
+    if (move.length() < wish.length() * 0.2) {
+      for (const part of [new Vector3(wish.x, 0, 0), new Vector3(0, 0, wish.z)]) {
+        const other = this.slide(part).setY(0);
+        if (other.length() > move.length()) move.copy(other);
+      }
+    }
+    return move;
+  }
+
+  private slide(wish: Vector3): Vector3 {
     this.walker.computeColliderMovement(this.playerShape, wish, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_GROUP);
-    const move = new Vector3().copy(this.walker.computedMovement() as Vector3);
-    return wish.y ? move : move.setY(0);
+    return new Vector3().copy(this.walker.computedMovement() as Vector3);
   }
 
   /** The height of the highest floor under the player's feet, or null when there is none for a long way down. */

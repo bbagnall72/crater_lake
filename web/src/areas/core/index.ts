@@ -82,13 +82,14 @@ export default function build(area: Area) {
     await area.say('solved');
     const answer = await area.choose(['That a giant evil brain ate the town!', 'What really happened here.']);
     const how = answer === 0 ? 'tall' : 'straight';
-    area.progress.tell(how);
+    area.progress.tell(how, 'GIANT EVIL BRAIN');
     await area.say(how);
     lever.locked = false;
   }
 
   async function shutDown() {
     state.off = true;
+    area.check('pods.core');
     area.check('lever');
     await area.cutscene(async () => {
       await area.say('goodbye');

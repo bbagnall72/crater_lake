@@ -18,6 +18,7 @@ const CART_END = 4.65;
 /** Area 11. Roll a boulder through a humming wall. The pit in front of it has to be bridged first. */
 export default function build(area: Area) {
   const open = area.has('entrance.open');
+  area.check('observatory.trail');
   area.indoors({ dark: 0x2a3142, fog: 55, light: 0.8, ambience: 'wind' });
   area.start = { at: [0, 0, 8.8], turn: 0 };
   buildCutting(area);
@@ -171,7 +172,7 @@ export default function build(area: Area) {
     await area.say('broke');
     const answer = await area.choose(['I punched through ten feet of steel!', 'I rolled a rock at it. It fell down.']);
     const how = answer === 0 ? 'tall' : 'straight';
-    area.progress.tell(how);
+    area.progress.tell(how, 'PUNCHED THROUGH TEN FEET OF STEEL');
     await area.say(how);
   }
 }

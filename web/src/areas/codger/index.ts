@@ -156,12 +156,13 @@ export default function build(area: Area) {
     await area.say('caught');
     const answer = await area.choose(['She unscrewed her own head and winked at me with it!', 'She took off her hand, cleaned it, and put it back.']);
     const how = answer === 0 ? 'tall' : 'straight';
-    area.progress.tell(how);
+    area.progress.tell(how, 'HEAD UNSCREWED AND WINKED');
     await area.say(how);
     await area.say('sheet');
     const sheet = area.item('glyph_sheet', [-2.2, 0.756, -2.2], [-90, 0, 0]);
     area.set('codger.trusts');
     area.check('amos');
+    area.check('motel.amos');
     area.note('road', 'Take the balloon to the observatory. It is out of the back gate.');
     await area.say('road');
     // The gate opens once the sheet has been picked up, so that it is not left behind by accident.

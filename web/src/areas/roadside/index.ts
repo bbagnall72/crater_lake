@@ -31,7 +31,9 @@ export default function build(area: Area) {
     },
   });
   area.solid({ parent: key.part, box: [0.02, 0.07, 0.05], at: [0, 0, 0.03], color: 0xd9b26a });
-  void opening(area);
+  // The page was closed between starting the engine and leaving: drive on.
+  if (area.has('truck.fixed')) void area.wait(1).then(() => area.go('lake-road'));
+  else void opening(area);
 }
 
 /** The video diary, then the phone. Everything can be touched meanwhile; the story does not hold the player up. */

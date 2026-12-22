@@ -9,7 +9,8 @@ const FACES = [
   { name: 'BEA', suit: 0xb05a7a, hair: 0xd8c26a },
   { name: 'LOU', suit: 0x4f6f86, hair: 0xd9d9d9 },
 ];
-const CLAIMS = ['MOOSE MAN: REAL', '10,000 SLEEPERS', 'SAVED HUMANITY', 'SINGLE-HANDED', 'A THOUSAND FEET HIGH', 'BARELY GOT OUT ALIVE', 'VERY LARGE BAT'];
+/** On the board when he never stretched a thing: the old video that started it all. */
+const STOCK = ['MOOSE MAN: REAL'];
 const WINDOW: V3 = [-5.9, 1.35, 1];
 const POD: V3 = [30, 0, 0];
 
@@ -98,7 +99,8 @@ export function buildStudio(area: Area, state: { step: string }, close: (at: V3,
     const { tall } = area.progress;
     await area.say('a_welcome');
     await area.say(tall === 0 ? 'a_true_none' : tall < 4 ? 'a_true_some' : 'a_true_many');
-    board.write(['CONFIRMED TRUE', ...CLAIMS.slice(0, Math.max(1, tall))].join('\n'));
+    const { boasts } = area.progress;
+    board.write(['CONFIRMED TRUE', ...(boasts.length ? boasts : STOCK)].join('\n'));
     area.sound.play('good', board);
     await area.say('a_dot');
     area.note('award', 'Pick up your award.');

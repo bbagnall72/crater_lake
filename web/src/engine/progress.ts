@@ -12,9 +12,11 @@ interface Saved {
   /** Times Wally stretched the truth, and times he told it straight. The final choice looks back on this. */
   tall: number;
   straight: number;
+  /** What he claimed when he told it tall, for ending A to make true. */
+  boasts: string[];
 }
 
-const fresh = (): Saved => ({ area: 'roadside', flags: [], sack: [], notes: [], tall: 0, straight: 0 });
+const fresh = (): Saved => ({ area: 'roadside', flags: [], sack: [], notes: [], tall: 0, straight: 0, boasts: [] });
 
 /** Everything that is remembered between areas and between visits to the page. */
 export class Progress {
@@ -32,6 +34,7 @@ export class Progress {
   get notes(): readonly Note[] { return this.saved.notes; }
   get tall() { return this.saved.tall; }
   get straight() { return this.saved.straight; }
+  get boasts(): readonly string[] { return this.saved.boasts; }
 
   has(flag: StoryFlag) { return this.saved.flags.includes(flag); }
 
@@ -73,8 +76,9 @@ export class Progress {
   }
 
   /** Remembers whether Wally exaggerated or told it as it was. */
-  tell(how: 'tall' | 'straight') {
+  tell(how: 'tall' | 'straight', claim?: string) {
     this.saved[how]++;
+    if (how === 'tall' && claim && !this.saved.boasts.includes(claim)) this.saved.boasts.push(claim);
     this.save();
   }
 

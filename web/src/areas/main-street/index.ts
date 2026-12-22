@@ -66,7 +66,7 @@ function buildPeople(area: Area) {
     ask('old', 'Why is nobody old?');
     await area.say('sheriff_old');
     const answer = await area.choose(['I am with a major network.', 'I run a small channel.']);
-    area.progress.tell(answer === 0 ? 'tall' : 'straight');
+    area.progress.tell(answer === 0 ? 'tall' : 'straight', 'WORKS FOR A MAJOR NETWORK');
     await area.say(answer === 0 ? 'sheriff_tall' : 'sheriff_straight');
     await area.say('sheriff_answer');
     await answered(area, 'old');

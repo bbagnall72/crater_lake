@@ -29,6 +29,7 @@ const MOST_STARS = 400;
 /** Area 10. Dr. Okafor's observatory: weigh the Drake equation, wind the dome open, read the writing on the lake. */
 export default function build(area: Area) {
   const solved = area.has('entrance.located');
+  area.check('codger.road');
   const state = { evidence: solved, dome: solved, focused: solved };
   area.register('story', state);
   buildMountain(area);
@@ -100,7 +101,7 @@ export default function build(area: Area) {
     await area.say('fermi');
     const answer = await area.choose(['A lizard as tall as a church asked for me!', 'A pulse, a loose hand, lights in the lake.']);
     const how = answer === 0 ? 'tall' : 'straight';
-    area.progress.tell(how);
+    area.progress.tell(how, 'LIZARD AS TALL AS A CHURCH');
     await area.say(how);
     state.evidence = true;
     wheel.locked = false;

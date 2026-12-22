@@ -124,7 +124,7 @@ export default function build(area: Area) {
     area.note('core', 'Theo wakes when the town sleeps. Find the core.');
     await area.say('memo');
     const answer = await area.choose(['Ten thousand sleepers! I barely got out!', 'Six pods. One has my name on it.']);
-    area.progress.tell(answer === 0 ? 'tall' : 'straight');
+    area.progress.tell(answer === 0 ? 'tall' : 'straight', 'TEN THOUSAND SLEEPERS');
     await area.say(answer === 0 ? 'tall' : 'straight');
     door.moveTo(1);
     area.sound.play('creak', door.part);

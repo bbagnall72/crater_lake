@@ -127,7 +127,7 @@ export default function build(area: Area) {
     await area.say('greet');
     await area.say('ask');
     const answer = await area.choose(['Eleven years. I taught the geese.', 'Never. Not once.']);
-    area.progress.tell(answer ? 'straight' : 'tall');
+    area.progress.tell(answer ? 'straight' : 'tall', 'TAUGHT GEESE TO FLY BALLOONS');
     await area.say(answer ? 'straight' : 'tall');
     if (flight.mode === 'ground' && (ropes || bags)) await area.say('brochure');
   }

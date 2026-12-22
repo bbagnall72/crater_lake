@@ -38,7 +38,7 @@ export default function build(area: Area) {
       if (state.theo) return area.say('theo_again');
       await area.say('theo_ask');
       const answer = await area.choose(['I fought forty robots!', 'You were asleep. I flipped a switch.']);
-      area.progress.tell(answer === 0 ? 'tall' : 'straight');
+      area.progress.tell(answer === 0 ? 'tall' : 'straight', 'FOUGHT FORTY ROBOTS');
       await area.say(answer === 0 ? 'theo_tall' : 'theo_straight');
       state.theo = true;
       count('theo', 'Theo: a person.');

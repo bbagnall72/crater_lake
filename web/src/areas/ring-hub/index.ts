@@ -259,7 +259,7 @@ function buildStory(area: Area) {
       await area.say('mural');
       const answer = await area.choose(['"Hundreds of aliens, and they all knew my name!"', '"Somebody has been keeping pictures of us."']);
       const how = answer === 0 ? 'tall' : 'straight';
-      area.progress.tell(how);
+      area.progress.tell(how, 'ALIENS KNEW HIS NAME');
       await area.say(how);
     },
   });

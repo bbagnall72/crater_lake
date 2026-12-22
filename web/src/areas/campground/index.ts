@@ -162,7 +162,7 @@ function buildPeople(area: Area, gone: boolean) {
           met = true;
           await area.say('theo_hello');
           const answer = await area.choose(['I arm-wrestled one.', 'No. Never.']);
-          area.progress.tell(answer === 0 ? 'tall' : 'straight');
+          area.progress.tell(answer === 0 ? 'tall' : 'straight', 'ARM-WRESTLED A GHOST');
           await area.say(answer === 0 ? 'theo_tall' : 'theo_straight');
           area.set('camper.met');
         } else if (area.has('campers.odd') && !thanked) {

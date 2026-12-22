@@ -35,3 +35,4 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 
 ## Measurements
 (record headset build times, frame rates, and playtest results here with dates)
+- **2026-12-22 · All 17 areas playable.** The whole story plays in the simulated Quest 3 from the roadside to both endings (`npm run test:story`). Not yet played through on the headset.

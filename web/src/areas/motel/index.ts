@@ -301,7 +301,7 @@ function buildWindowPuzzle(
     calling = true;
     await area.say('phone_hello');
     const answer = await area.choose(['Her whole HEAD came off!', 'I saw her take off her hand.']);
-    area.progress.tell(answer === 0 ? 'tall' : 'straight');
+    area.progress.tell(answer === 0 ? 'tall' : 'straight', 'WHOLE HEAD CAME OFF');
     await area.say(answer === 0 ? 'phone_tall' : 'phone_straight');
     await area.say('phone_end');
     await sheriffVisit(area, marjorie, hand, door);

@@ -41,7 +41,7 @@ export default function build(area: Area) {
     area.check('roadside.pulse');
     const answer = await area.choose(['To save all of humanity!', 'I needed one good video.']);
     const how = answer === 0 ? 'tall' : 'straight';
-    area.progress.tell(how);
+    area.progress.tell(how, 'SAVED ALL OF HUMANITY');
     await area.say(`why_${how}`);
     await area.say('counting');
     const { tall, straight } = area.progress;

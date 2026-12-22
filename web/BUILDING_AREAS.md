@@ -132,4 +132,4 @@ export default async function play(t: Tester) {
   await t.flag('codger.trusts');
 }
 ```
-`npm test` runs everything: the headset, the parts and all areas.
+`npm test` runs everything: the headset, the parts, all areas and the whole story (`npm run test:story`), which plays every playthrough in order with the sack, notepad and flags carried along. For a tall answer, give what was claimed: `area.progress.tell(how, 'FOUGHT FORTY ROBOTS')`; ending A puts it on its board.
