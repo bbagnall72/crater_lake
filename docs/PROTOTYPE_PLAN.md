@@ -145,11 +145,11 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 ## Act III: under the lake
 
 ### 12. Ring tunnel hub · `ring-hub`
-**Status: building** (both puzzles can be played; the movement-based handling Brian asked for is still to be added)
+**Status: playable**
 - **Story:** A huge curved tunnel, warm, old and very advanced. The walls show people of many centuries who came to look, and one that is blank. Machines mend the walls and ignore Wally.
 - **Puzzle 1, poking ball:** Through a grating, poke a ball with a staff along a trough. It falls into a bucket, whose weight lifts the first gate.
 - **Puzzle 2, totems:** Three stands, three totems: frog, fish, deer. The order is on the wall in glyphs: `FISH FROG DEER`. It is the order in which life left the lake.
-- **As built†:** the pictures end in a blank one (look at it for the tall or straight answer). The ball is in a cage with a slot for the staff. Puzzle 2 has a spare glyph sheet. Gate "SLEEPERS" (west) leads to the pods, gate "CONTROL" (east) to the core; either puzzle can be done first.
+- **As built†:** the pictures end in a blank one (look at it for the tall or straight answer). The ball is in a cage with a slot for the staff. **By hand:** the staff is swung through the slot, and the ball clicks, ticks as it rolls and buzzes the hand. A totem snaps onto its stand loose and is twisted half a turn clockwise to seat it; twisting it back frees it. Puzzle 2 has a spare glyph sheet. Gate "SLEEPERS" (west) leads to the pods, gate "CONTROL" (east) to the core; either puzzle can be done first.
 - **Sets** `hub.ball_solved`, `hub.totems_solved`. Gate 1 leads to the pods, gate 2 to the core.
 
 ### 13. Simulation pod chamber · `pods`

@@ -28,6 +28,9 @@
     { "who": "wally", "text": "In the bucket! Tell me somebody saw that." },
     { "who": "machine", "text": "Somebody saw that." }
   ],
+  "wiggles": [
+    { "who": "wally", "text": "It wiggles. Like a jar lid." }
+  ],
   "wrong_order": [
     { "who": "machine", "text": "That is not the order in which you left the water." },
     { "who": "wally", "text": "I left it when my fingers got wrinkly." }

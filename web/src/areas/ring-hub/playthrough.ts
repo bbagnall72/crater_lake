@@ -11,21 +11,24 @@ export default async function play(t: Tester) {
   await t.flag('hub.ball_solved', 15);
   await t.quiet();
 
-  // The totems: fish, frog, deer.
+  // The totems: fish, frog, deer, each twisted home.
   await t.walkTo(5.8, 0.2);
   await t.walkTo(6.9, 0.8);
   await t.hold('fish');
   await t.walkTo(5.8, 0.2);
   await t.walkTo(2.2, -1.3);
   await t.fill('fish', 'stand_1');
+  await t.screw('seat_1');
   await t.walkTo(-3.2, 1.6);
   await t.hold('frog');
   await t.walkTo(3.4, -1.3);
   await t.fill('frog', 'stand_2');
+  await t.screw('seat_2');
   await t.walkTo(4.6, 1.6);
   await t.hold('deer');
   await t.walkTo(4.6, -1.3);
   await t.fill('deer', 'stand_3');
+  await t.screw('seat_3');
   await t.flag('hub.totems_solved', 5);
   await t.quiet();
 

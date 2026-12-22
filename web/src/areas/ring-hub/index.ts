@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { glyphWall } from '../../engine/glyphs';
+import { Feel } from '../../engine/parts/motion';
 import { STONE, WOOD, type Prop } from '../../engine/physics';
 
 const WALL = 0x5d6a70;
@@ -16,7 +17,7 @@ const STANDS = [2.2, 3.4, 4.6];
 const ORDER = ['fish', 'frog', 'deer'] as const;
 type Animal = (typeof ORDER)[number];
 
-/** Area 12. A ball poked into a bucket lifts the west gate; three totems in the right order lift the east one. */
+/** Area 12. A ball poked into a bucket lifts the west gate; three totems twisted home in the right order lift the east one. */
 export default function build(area: Area) {
   area.indoors({ dark: 0x0d1215, fog: 45, light: 0.6, ambience: 'hum' });
   area.start = { at: [0, 0, 1.6], turn: 0 };
@@ -104,6 +105,8 @@ function buildBall(area: Area, open: () => void) {
   // Trough, with a small lip that holds the ball where it starts.
   area.solid({ box: [2.65, 0.06, 0.24], at: [-3.275, 0.87, -2.52], color: METAL_GREY });
   area.solid({ box: [0.02, 0.012, 0.2], at: [-2.4, 0.906, -2.52], color: TRIM });
+  // A step behind the ball, so that it can never end up against the end wall with no room for the staff behind it.
+  area.solid({ box: [0.31, 0.06, 0.2], at: [-2.005, 0.93, -2.52], color: METAL_GREY });
   // The cage: solid under the trough, bars by the bucket and above, and a slot along the trough for the staff.
   area.solid({ box: [2.72, 0.95, 0.04], at: [-3.19, 0.475, -2.4], color: 0x4b565c });
   area.solid({ box: [3.3, 0.03, 0.04], at: [-3.5, 1.105, -2.4], color: TRIM });
@@ -124,6 +127,13 @@ function buildBall(area: Area, open: () => void) {
   const staff = area.prop({ name: 'staff', tag: 'staff', box: [0.03, 0.03, 1.1], at: STAFF_HOME, color: 0xc9a25a, material: WOOD });
   for (const z of [-1.5, -0.7]) area.solid({ box: [0.12, 0.8, 0.06], at: [STAFF_HOME[0], 0.4, z], color: 0x4b565c });
   staff.onGrab = () => { if (!area.has('hub.ball_solved')) area.remark('staff'); };
+  area.physics.onTouch(ball.collider, ({ other }) => {
+    if (other !== staff) return;
+    area.sound.play('click', ball.mesh);
+    area.game.player.pulse(area.physics.handOf(staff), 0.6, 40);
+  });
+  const rolling = new Feel(area, ball.mesh, 'tick', 0.12); // one tick for every 12 cm it rolls
+  const was = new Vector3(...BALL_HOME);
 
   let caught = false;
   const catchBall = (sink: number) => {
@@ -144,7 +154,10 @@ function buildBall(area: Area, open: () => void) {
     if (!staff.held && staff.mesh.position.z < -2.42) area.physics.sendHome(staff);
     if (caught) return;
     const at = ball.mesh.position;
-    if (at.x < -4.62 && at.y < 0.75) {
+    rolling.moved(at.x - was.x, staff.held ? area.physics.handOf(staff) : null);
+    was.copy(at);
+    // A slow ball drops almost straight down off the end of the trough, so the bucket takes anything that falls there.
+    if (at.x < -4.45 && at.y < 0.8) {
       settle();
       area.sound.play('thud', bucket);
       void area.animate(1.4, (part) => catchBall(0.25 * part)).then(async () => {
@@ -154,7 +167,7 @@ function buildBall(area: Area, open: () => void) {
         open();
         await area.say('ball_in');
       });
-    } else if (at.y < 0.7 && at.x > -4.55) area.physics.sendHome(ball); // fell out of the trough the wrong way
+    } else if (at.y < 0.7) area.physics.sendHome(ball); // fell out of the trough the wrong way
   });
 }
 
@@ -170,20 +183,31 @@ function buildTotems(area: Area, open: () => void) {
   }
   let done = solved;
   let wasFull = false;
-  const sockets = STANDS.map((x, i) => {
+  let fitted = false;
+  const stands = STANDS.map((x, i) => {
     area.solid({ cylinder: [0.14, 1], at: [x, 0.5, -2.4], color: METAL_GREY });
     const word = glyphWall(ORDER[i].toUpperCase(), 0.8, 0.22);
     word.position.set(x, 2, -2.98);
     area.scene.add(word);
-    return area.socket({ name: `stand_${i + 1}`, at: [x, 1.112, -2.4], accepts: 'totem', locked: solved, holds: solved ? totems[ORDER[i]] : undefined });
+    // Turned about, so that the animal faces the player once it has been twisted half a turn home.
+    const socket = area.socket({
+      name: `stand_${i + 1}`, at: [x, 1.112, -2.4], turn: [0, 180, 0], accepts: 'totem',
+      holds: solved ? totems[ORDER[i]] : undefined,
+      onFill: () => {
+        if (!fitted) area.remark('wiggles');
+        fitted = true;
+      },
+    });
+    // It clicks on loose, and is seated by twisting it clockwise. Twisting it back frees it again.
+    const thread = area.screw({ name: `seat_${i + 1}`, socket, turns: 0.5, rise: 0.035 });
+    return { socket, thread };
   });
   if (solved) open();
   area.onUpdate(() => {
-    const full = sockets.every((s) => s.prop);
+    const full = stands.every((s) => s.socket.prop && s.thread.tight);
     if (full && !wasFull && !done) {
-      if (sockets.every((s, i) => s.prop === totems[ORDER[i]])) {
+      if (stands.every((s, i) => s.socket.prop === totems[ORDER[i]])) {
         done = true;
-        for (const s of sockets) s.locked = true;
         area.set('hub.totems_solved');
         area.check('core_gate');
         area.sound.play('good', totems.frog.mesh);
