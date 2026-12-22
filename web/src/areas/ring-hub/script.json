@@ -1,0 +1,38 @@
+{
+  "arrive": [
+    { "who": "wally", "text": "It's warm. Caves aren't supposed to be warm." },
+    { "who": "machine", "text": "Welcome, visitor. Please do not lick the walls." },
+    { "who": "wally", "text": "Who's been licking the walls?" }
+  ],
+  "mural": [
+    { "who": "wally", "text": "A monk, a trapper, a lady with a parasol. They all found this place." },
+    { "who": "wally", "text": "The last picture is blank. I don't love that." }
+  ],
+  "tall": [
+    { "who": "machine", "text": "Correction. Nobody here recognised you." }
+  ],
+  "straight": [
+    { "who": "machine", "text": "Accurate. You would be surprised how rare that is." }
+  ],
+  "mender": [
+    { "who": "wally", "text": "Excuse me. Which way to whoever's in charge?" },
+    { "who": "wally", "text": "Nothing. Same service as the motel." }
+  ],
+  "gate": [
+    { "who": "wally", "text": "No handle. Something else has to lift it." }
+  ],
+  "staff": [
+    { "who": "wally", "text": "A long stick. Finally, technology I understand." }
+  ],
+  "ball_in": [
+    { "who": "wally", "text": "In the bucket! Tell me somebody saw that." },
+    { "who": "machine", "text": "Somebody saw that." }
+  ],
+  "wrong_order": [
+    { "who": "machine", "text": "That is not the order in which you left the water." },
+    { "who": "wally", "text": "I left it when my fingers got wrinkly." }
+  ],
+  "totems_in": [
+    { "who": "wally", "text": "Fish, frog, deer. Out of the lake, one at a time." }
+  ]
+}

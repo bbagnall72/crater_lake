@@ -1,0 +1,18 @@
+{
+ "VO_machine_arrive_02": "bf_isabella 0.9 Welcome, visitor. Please do not lick the walls.",
+ "VO_machine_ball_in_02": "bf_isabella 0.9 Somebody saw that.",
+ "VO_machine_straight_01": "bf_isabella 0.9 Accurate. You would be surprised how rare that is.",
+ "VO_machine_tall_01": "bf_isabella 0.9 Correction. Nobody here recognised you.",
+ "VO_machine_wrong_order_01": "bf_isabella 0.9 That is not the order in which you left the water.",
+ "VO_wally_arrive_01": "am_puck 1.05 It's warm. Caves aren't supposed to be warm.",
+ "VO_wally_arrive_03": "am_puck 1.05 Who's been licking the walls?",
+ "VO_wally_ball_in_01": "am_puck 1.05 In the bucket! Tell me somebody saw that.",
+ "VO_wally_gate_01": "am_puck 1.05 No handle. Something else has to lift it.",
+ "VO_wally_mender_01": "am_puck 1.05 Excuse me. Which way to whoever's in charge?",
+ "VO_wally_mender_02": "am_puck 1.05 Nothing. Same service as the motel.",
+ "VO_wally_mural_01": "am_puck 1.05 A monk, a trapper, a lady with a parasol. They all found this place.",
+ "VO_wally_mural_02": "am_puck 1.05 The last picture is blank. I don't love that.",
+ "VO_wally_staff_01": "am_puck 1.05 A long stick. Finally, technology I understand.",
+ "VO_wally_totems_in_01": "am_puck 1.05 Fish, frog, deer. Out of the lake, one at a time.",
+ "VO_wally_wrong_order_02": "am_puck 1.05 I left it when my fingers got wrinkly."
+}
