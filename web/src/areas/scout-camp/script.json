@@ -1,0 +1,35 @@
+{
+  "arrive": [ { "who": "wally", "text": "Camp Tall Pines. Closed in 1961, and by the look of it, in a hurry." } ],
+  "bridge_up": [ { "who": "wally", "text": "Drawbridge is up, and the lever is over there. Whoever built this hated visitors." } ],
+  "bow": [ { "who": "wally", "text": "A scout bow. I had a merit badge in this. Well, I saw one." } ],
+  "miss": [ { "who": "wally", "text": "Those were warning shots. The board has been warned." } ],
+  "not_thrown": [ { "who": "wally", "text": "Nice try. It needs a sharper argument, from further away." } ],
+  "bridge_down": [ { "who": "wally", "text": "Bullseye! And nobody filmed it. Of course nobody filmed it." } ],
+  "dock": [ { "who": "wally", "text": "Something on the end of the dock." } ],
+  "hat": [
+    { "who": "wally", "text": "That's Theo's hat. He'd leave without his socks, but never without the hat." }
+  ],
+  "gas_lamp": [ { "who": "wally", "text": "Still lit. Somebody's been paying the gas bill since 1961." } ],
+  "torch": [ { "who": "wally", "text": "A rag on a stick. All it needs is a flame." } ],
+  "net": [ { "who": "wally", "text": "Old fishing net over the whole front. Dry as toast. I'm just saying." } ],
+  "net_burned": [
+    { "who": "wally", "text": "Whoosh! Sorry, scouts. I'll put it on the list with my other arson." },
+    { "who": "wally", "text": "Sunlight straight through that window, onto a little panel. Fancy." }
+  ],
+  "locked": [ { "who": "wally", "text": "Locked. The sign says the panel keeps it shut as long as it gets light." } ],
+  "my_shadow": [ { "who": "wally", "text": "Red goes green when I block the light. But I can't stand here and be over there too." } ],
+  "opened": [ { "who": "wally", "text": "Lights out, lock open. I am a genius, and you may quote me." } ],
+  "logbook": [
+    { "who": "wally", "text": "June twelfth. The new counsellors do not eat. That's the last page." }
+  ],
+  "dot_calls": [
+    { "who": "dot", "text": "Wally, it's Dot. Tell me you've got something." }
+  ],
+  "dot_tall": [
+    { "who": "dot", "text": "Man-eating counsellors. Gorgeous. I don't believe a syllable. Send me the thumbnail." }
+  ],
+  "dot_straight": [
+    { "who": "dot", "text": "They skipped lunch? Wally, that's not a story, that's my Tuesday." }
+  ],
+  "not_yet": [ { "who": "wally", "text": "The tower can wait. This camp is hiding something, and I want it." } ]
+}
