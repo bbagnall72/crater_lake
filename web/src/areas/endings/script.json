@@ -1,0 +1,103 @@
+{
+  "b_arrive": [
+    { "who": "elder", "text": "Out on the water. One stone, very old. Record what you wish to tell them." },
+    { "who": "wally", "text": "Tripod and everything. You people think of everything." }
+  ],
+  "b_wobbly": [
+    { "who": "wally", "text": "Wobbly. Screw it down, Wally. You've dropped enough cameras." }
+  ],
+  "b_video": [
+    { "who": "wally", "text": "Aaand we're rolling. Hello, True-ish Tales. It's Wally Finch." },
+    { "who": "wally", "text": "I went to Crater Lake. Nice people. Nothing to see." }
+  ],
+  "b_smaller": [
+    { "who": "keeper", "text": "You left out the lizards." },
+    { "who": "wally", "text": "First time I ever made one smaller than it was." }
+  ],
+  "b_rise": [
+    { "who": "elder", "text": "Now hold the rail. Or do not. It will not matter, it is very smooth." },
+    { "who": "wally", "text": "Hold the rail for what?" }
+  ],
+  "b_risen": [
+    { "who": "wally", "text": "The stone. The whole stone is the ship. I did my video on the ship!" }
+  ],
+  "b_lever": [
+    { "who": "keeper", "text": "One lever left. We would like you to pull it." }
+  ],
+  "b_not_yet": [
+    { "who": "wally", "text": "Not yet. I've got a video to make." }
+  ],
+  "b_elder": [
+    { "who": "elder", "text": "Take your time. It is one of the few things we have plenty of." }
+  ],
+  "b_keeper": [
+    { "who": "keeper", "text": "I will watch your new video. I expect I will not cry." }
+  ],
+  "b_lake": [
+    { "who": "wally", "text": "There's the lake. Perfectly round. Look how little the town is." }
+  ],
+  "b_earth": [
+    { "who": "wally", "text": "Oh. That's everybody. That's everybody I ever exaggerated to." }
+  ],
+  "b_galaxy": [
+    { "who": "elder", "text": "All those stars. Your friend on the mountain asked where everybody is." }
+  ],
+  "b_others": [
+    { "who": "wally", "text": "Lights. Out there, in the dark. Those aren't stars, are they?" },
+    { "who": "keeper", "text": "No." },
+    { "who": "wally", "text": "Huge. There's a huge number of... No. Some. There are some." }
+  ],
+  "a_welcome": [
+    { "who": "host", "text": "He's here! The most believed man in the world! Wally Finch!" },
+    { "who": "wally", "text": "Is this for me? How did I get here?" },
+    { "who": "host", "text": "You sent the video! And every word of it checks out!" }
+  ],
+  "a_true_none": [
+    { "who": "host", "text": "You never stretched a thing. So we stretched it for you, and that's true too!" }
+  ],
+  "a_true_some": [
+    { "who": "host", "text": "Those little extras you added? All true! Every one! Look at the board!" }
+  ],
+  "a_true_many": [
+    { "who": "host", "text": "The bigger you told it, the truer it got! We're running out of board!" },
+    { "who": "wally", "text": "I made most of those up." },
+    { "who": "host", "text": "And then they happened!" }
+  ],
+  "a_dot": [
+    { "who": "dot", "text": "Wally... I always believed you." },
+    { "who": "wally", "text": "Dot. Are you crying?" },
+    { "who": "dot", "text": "Take your award, sweetheart. You earned it." }
+  ],
+  "a_dot_again": [
+    { "who": "dot", "text": "I always believed you." }
+  ],
+  "a_host": [
+    { "who": "host", "text": "Have an award! Have a marshmallow! Have another viewer!" }
+  ],
+  "a_award": [
+    { "who": "wally", "text": "Heavy. Shiny. I've wanted one of these my whole life." },
+    { "who": "host", "text": "Now relax by the fire! Toast a marshmallow!" }
+  ],
+  "a_marshmallow": [
+    { "who": "wally", "text": "It isn't browning. It's right in the flame and it isn't browning." },
+    { "who": "wally", "text": "And that's Ed, Bea and Lou. And Ed, Bea and Lou again. And again." },
+    { "who": "host", "text": "Don't look at them! Look at the number!" }
+  ],
+  "a_flicker": [
+    { "who": "wally", "text": "Everything just blinked. There's light behind that curtain." }
+  ],
+  "a_curtain_stuck": [
+    { "who": "wally", "text": "Curtain's stuck. It's a very good show. No reason to look." }
+  ],
+  "a_window": [
+    { "who": "wally", "text": "Glass. All fogged up, like somebody's been breathing on it." },
+    { "who": "dot", "text": "Don't, Wally. Stay. I always believed you." }
+  ],
+  "a_glass": [
+    { "who": "wally", "text": "Pods. That's the pod room. And that label... that's my name." }
+  ],
+  "a_inside": [
+    { "who": "wally", "text": "I'm in it. I never sent anything. I've been asleep the whole time." },
+    { "who": "host", "text": "Welcome back to True-ish Tales Live! Viewers: one!" }
+  ]
+}

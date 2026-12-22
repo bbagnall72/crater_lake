@@ -183,7 +183,11 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **As built†:** He walks in and they speak. His tall or straight is "why did you come?", then two piles of stones and a board show the count (a total of one or none has its own line). The Keeper has seen the Moose Man video, and cried. His camera, notepad and photo lie on a stone table. A thing put on the scale clicks into place and pulls off again, and only the camera makes them answer; it then stays there. The two choice levers are heavy and pulled toward you, squeak and buzz as they move, and stay locked until the offer is made. A third, warm seat is not explained.
 
 ### 17. Two endings · `endings`
-**Status: not started**
+**Status: playable**
 - **Ending A, false fame** (`choice.expose`): A TV studio. The `host`, cheers, a counter of viewers that only goes up, Dot in tears: "I always believed you." Every line he told tall comes back as true. The player can pick up awards. Then details repeat: the same three faces in the audience, a marshmallow that never browns. A flicker. Through the studio wall, the glass of the pod. The last view is from inside, with the label `WALLY`.
 - **Ending B, the starship** (not `choice.expose`): He records a last video: "I went to Crater Lake. Nice people. Nothing to see." The first time he makes a story *smaller* than it was. Then the ship rises through the ring, and the player pulls the last lever. The lake, the earth, the Milky Way, and a dark sky that is not empty.
 - **Both:** a short closing screen with the number of tall and straight answers. **Sets** `game.finished`.
+- **As built†:** One area, two scenes, picked by the lever in 16. The closing screen offers "See the other ending", so both can be played in one sitting (the debug menu alone always gives B).
+  - **A, false fame:** Pick up an award. Toast a marshmallow by holding it in the flame: it never browns, Ed, Bea and Lou repeat, and the set flickers. Pull back the curtain, then wipe the fogged glass with Dot's handkerchief. Then he is inside the pod. The game does not record which lines were told tall, so the "confirmed true" board lists stock boasts, one for each tall answer.
+  - **B, the starship:** On a stone disc in the lake, click the camera onto the tripod, wind the knob under it two turns, twist off the lens cap and pull it away. After the video the disc turns out to be the ship and the lake drops away. Pull the last heavy lever: lake, earth, Milky Way, and other lights.
+
