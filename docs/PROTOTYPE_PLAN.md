@@ -69,11 +69,12 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **As built†:** The plate wants 12 kg: Theo's cooler and one log, or four logs. `campers.odd` is set on taking the map. The way to main street (north) opens once Theo has been met and the map taken. Once `town.explored` is set, Theo's tent is empty and only his boots are left.
 
 ### 4. Main street · `main-street`
-**Status: not started**
+**Status: playable**
 - **Story:** The hub of Act II. Sunny, 1950s, spotless. Shop fronts: diner (**Peggy**), grocer (**Mr. Lindqvist**), sheriff (**Hale**). Golf carts pass on a fixed loop. Everybody has a bland excuse for the pulse: "Swamp gas", "The fair", "Lovely evening, though."
 - **Puzzle:** Three questions in the notepad: What was the light? Who are they? Why is nobody old? Each person answers one badly. Show the 1958 photo to Peggy: she smiles for two seconds too long. The town clock stands still; push the stuck hand with a broom from the grocer's to set it going, and for one second everybody on the street stops too†.
 - **Exits:** a signpost to the motel, campground, scout camp, fire tower and Amos's place. Once something is done there, its sign gets a tick.
 - **Tall or straight:** the sheriff asks what he is doing in town. **Sets** `town.explored` after three conversations.
+- **As built†:** The photo is held up to Peggy by hand. The broom stands by the grocer's door. Only the motel sign waits for the three conversations; the other signs always work, and a sign is ticked from that area's story flag. Golf carts and a strolling local stop for the clock's one second.
 
 ### 5. Motel · `motel`
 **Status: not started**

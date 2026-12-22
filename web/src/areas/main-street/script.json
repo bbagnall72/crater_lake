@@ -1,0 +1,68 @@
+{
+  "arrive": [
+    { "who": "wally", "text": "Main Street, Crater Lake. Not a pothole, not a weed, not one scrap of litter. I've never been so frightened of a town." },
+    { "who": "wally", "text": "The whole sky lit up and nobody's mentioned it. Somebody here knows something. Time to ask around." }
+  ],
+  "peggy_light": [
+    { "who": "waitress", "text": "Hi there, hon! That light? Oh, that's swamp gas." },
+    { "who": "wally", "text": "Do you have a swamp?" },
+    { "who": "waitress", "text": "We have pie." }
+  ],
+  "peggy_again": [
+    { "who": "waitress", "text": "Still swamp gas, hon. Lovely evening, though." }
+  ],
+  "peggy_photo": [
+    { "who": "wally", "text": "Is this you? Nineteen fifty-eight?" },
+    { "who": "waitress", "text": "..." },
+    { "who": "waitress", "text": "That's my grandmother. We all look like our grandmothers here. It saves on photographs." },
+    { "who": "wally", "text": "She smiled for two whole seconds too long. I counted." }
+  ],
+  "grocer_who": [
+    { "who": "grocer", "text": "Good afternoon! Who are they? They who?" },
+    { "who": "wally", "text": "You tell me. They're the ones who don't like noise." },
+    { "who": "grocer", "text": "Nobody here likes noise. Would you care for a peach? They are all exactly ripe." }
+  ],
+  "grocer_again": [
+    { "who": "grocer", "text": "The clock has been stuck a while. You may borrow my broom. I never seem to need it." }
+  ],
+  "sheriff_old": [
+    { "who": "sheriff", "text": "New face. We like new faces. What brings you to town?" }
+  ],
+  "sheriff_tall": [
+    { "who": "wally", "text": "I'm with a major network. Twelve million viewers. Possibly thirteen." },
+    { "who": "sheriff", "text": "Thirteen million. My. Then you'll want to film the flower beds." }
+  ],
+  "sheriff_straight": [
+    { "who": "wally", "text": "I run a small video channel. I saw something in the sky." },
+    { "who": "sheriff", "text": "A small channel. That's nice. Small things are safe." }
+  ],
+  "sheriff_answer": [
+    { "who": "wally", "text": "Here's one for you. I haven't seen a single old person. Why is nobody old?" },
+    { "who": "sheriff", "text": "Fresh air. Also, we don't allow it." }
+  ],
+  "sheriff_again": [
+    { "who": "sheriff", "text": "Drive safe. Or walk safe. Just generally be safe." }
+  ],
+  "local_hello": [
+    { "who": "local", "text": "Lovely evening, though." },
+    { "who": "wally", "text": "It's two in the afternoon." },
+    { "who": "local", "text": "Lovely afternoon, though." }
+  ],
+  "explored": [
+    { "who": "wally", "text": "Swamp gas, a peach, and no old people allowed. I need somewhere to sit down. The sign says there's a motel." }
+  ],
+  "clock_look": [
+    { "who": "wally", "text": "Five to four, and not moving. The big hand is jammed. I could poke it loose with something long." }
+  ],
+  "clock_go": [
+    { "who": "wally", "text": "There she goes." }
+  ],
+  "clock_after": [
+    { "who": "local", "text": "Lovely day!" },
+    { "who": "wally", "text": "Every one of them stopped. One whole second, like somebody paused the town. And now they're pretending they didn't." },
+    { "who": "wally", "text": "Was my camera on? Of course it wasn't." }
+  ],
+  "no_motel": [
+    { "who": "wally", "text": "Not yet. I came here for a story. I should talk to the diner, the grocer and the sheriff first." }
+  ]
+}
