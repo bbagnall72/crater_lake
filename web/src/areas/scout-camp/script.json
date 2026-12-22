@@ -18,7 +18,9 @@
   ],
   "locked": [ { "who": "wally", "text": "Locked. The sign says the panel keeps it shut as long as it gets light." } ],
   "my_shadow": [ { "who": "wally", "text": "Red goes green when I block the light. But I can't stand here and be over there too." } ],
-  "opened": [ { "who": "wally", "text": "Lights out, lock open. I am a genius, and you may quote me." } ],
+  "opened": [ { "who": "wally", "text": "Clunk! Lights out, lock off. Now to lift that lid myself, like an animal." } ],
+  "pilot": [ { "who": "wally", "text": "That little flame couldn't light a birthday candle. There's a valve on the post." } ],
+  "valve_open": [ { "who": "wally", "text": "Now that is a flame." } ],
   "logbook": [
     { "who": "wally", "text": "June twelfth. The new counsellors do not eat. That's the last page." }
   ],

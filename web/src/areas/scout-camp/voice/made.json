@@ -18,6 +18,8 @@
  "VO_wally_net_burned_02": "am_puck 1.05 Sunlight straight through that window, onto a little panel. Fancy.",
  "VO_wally_not_thrown_01": "am_puck 1.05 Nice try. It needs a sharper argument, from further away.",
  "VO_wally_not_yet_01": "am_puck 1.05 The tower can wait. This camp is hiding something, and I want it.",
- "VO_wally_opened_01": "am_puck 1.05 Lights out, lock open. I am a genius, and you may quote me.",
- "VO_wally_torch_01": "am_puck 1.05 A rag on a stick. All it needs is a flame."
+ "VO_wally_opened_01": "am_puck 1.05 Clunk! Lights out, lock off. Now to lift that lid myself, like an animal.",
+ "VO_wally_pilot_01": "am_puck 1.05 That little flame couldn't light a birthday candle. There's a valve on the post.",
+ "VO_wally_torch_01": "am_puck 1.05 A rag on a stick. All it needs is a flame.",
+ "VO_wally_valve_open_01": "am_puck 1.05 Now that is a flame."
 }

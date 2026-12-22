@@ -30,6 +30,7 @@ export default function build(area: Area) {
   buildExits(area);
 
   if (!area.has('scout.bridge_down')) area.note('scout_bridge', 'Get the drawbridge down.');
+  if (!area.has('scout.cache_open')) area.note('scout_cache', 'Get the boathouse lock open.');
   if (!area.has('scout.cache_open')) void area.wait(1.5).then(() => area.remark('arrive'));
 }
 
@@ -166,9 +167,32 @@ function buildFarBank(area: Area) {
   // The gas lamp, still burning.
   area.solid({ cylinder: [0.06, 1.1], at: [1.5, 0.55, -6], color: 0x3a3f42 });
   area.solid({ cylinder: [0.14, 0.04], at: [1.5, 1.12, -6], color: 0x3a3f42 });
-  const flame = area.prop({ name: 'gas_flame', tag: 'fire', ball: 0.07, at: [1.5, 1.22, -6], color: 0xffa030, glow: 1, heavy: true });
+  // Only a pilot light until someone opens the valve. A torch catches from the full flame.
+  const flame = area.prop({ name: 'gas_flame', ball: 0.07, at: [1.5, 1.22, -6], color: 0xffa030, glow: 1, heavy: true });
   area.physics.fix(flame, Infinity);
+  flame.mesh.scale.setScalar(0.35);
   area.lamp([1.5, 1.5, -6], { color: 0xffa050, strength: 3, reach: 5 });
+  const valve = area.crank({
+    name: 'valve', at: [1.5, 0.9, -5.9], axis: 'z', turns: 1.25, heavy: 0.5,
+    onTurn: (value) => {
+      flame.mesh.scale.setScalar(0.35 + 0.65 * value);
+      flame.tag = value > 0.9 ? 'fire' : '';
+    },
+    onOpen: () => {
+      area.sound.play('splash', flame.mesh);
+      area.remark('valve_open');
+    },
+  });
+  area.solid({ parent: valve.part, box: [0.24, 0.035, 0.03], at: [0, 0, 0], color: 0xb5483c });
+  area.solid({ parent: valve.part, box: [0.035, 0.24, 0.03], at: [0, 0, 0], color: 0xb5483c });
+  area.solid({ parent: valve.part, box: [0.05, 0.05, 0.07], at: [0.1, 0, 0.03], color: DARK });
+  let tried = false;
+  area.onUpdate(() => {
+    if (tried || flame.tag === 'fire') return;
+    if (!area.physics.props.some((p) => p.held && p.tag === 'torch' && p.mesh.position.distanceTo(flame.mesh.position) < 0.45)) return;
+    tried = true;
+    area.remark('pilot');
+  });
   area.selectable({ name: 'gas_lamp', object: flame.mesh, label: 'Look at the lamp', action: () => area.remark('gas_lamp') });
 
   area.solid({ box: [0.9, 0.45, 0.35], at: [2.7, 0.225, -6], color: WOODEN });
@@ -195,9 +219,31 @@ function buildBoathouse(area: Area) {
     for (let i = 0; i <= 12; i++) net.push(area.decor({ box: [0.02, 2, 0.02], at: [-4.8 + i * 0.26, 1.05, -6.86], color: ROPE }));
     for (let i = 0; i <= 7; i++) net.push(area.decor({ box: [3.16, 0.02, 0.02], at: [-3.24, 0.15 + i * 0.27, -6.855], color: ROPE }));
     const shut = barrier(area, 1.1, 0.1, -2.3, -6.95);
+    const smoulder = area.decor({ ball: 0.1, at: [-3.35, 1.15, -6.82], color: 0xff8a2a, glow: 1 });
+    smoulder.visible = false;
+    let caught = 0;
+    let crackled = 0;
+    let since = 1;
+    area.onUpdate((dt) => {
+      since += dt;
+      if (since > 0.2) smoulder.visible = false; // the flame was taken away
+    });
     area.toolSpot({
-      name: 'net', at: [-3.35, 1.15, -6.8], tool: 'fire', reach: 0.25,
+      name: 'net', at: [-3.35, 1.15, -6.8], tool: 'fire', reach: 0.25, seconds: 2,
+      onProgress: (part) => {
+        since = 0;
+        smoulder.visible = true;
+        smoulder.scale.setScalar(0.4 + part * 1.4);
+        if (part < caught) crackled = 0;
+        caught = part;
+        if (part < crackled) return;
+        crackled = part + 0.15;
+        area.sound.play('tick', smoulder, 0.6 + part);
+        for (const torch of area.physics.props) if (torch.held && torch.tag === 'fire') area.game.player.pulse(area.physics.handOf(torch), 0.2 + part * 0.5, 30);
+      },
       onDone: () => {
+        smoulder.visible = false;
+        since = 1;
         area.physics.removeCollider(shut);
         const flames = [-4.3, -3.3, -2.3].map((x) => area.decor({ ball: 0.18, at: [x, 1.1, -6.8], color: 0xff8a2a, glow: 1 }));
         void area.animate(1.5, (part) => {
@@ -226,8 +272,16 @@ function buildBoathouse(area: Area) {
   const STEEL = 0x66706a;
   for (const y of [0.845, 1.3]) area.solid({ box: [0.4, 0.05, 0.66], at: [-1.075, y, -9.6], color: STEEL });
   for (const z of [-9.915, -9.285]) area.solid({ box: [0.4, 0.4, 0.03], at: [-1.075, 1.07, z], color: STEEL });
-  const door = area.slider({ name: 'cache', at: [-1.29, 1.07, -9.6], slide: [0, 0.42, 0], locked: true, start: open ? 1 : 0, onLocked: () => area.remark('locked') });
+  const door = area.slider({
+    name: 'cache', at: [-1.29, 1.07, -9.6], slide: [0, 0.42, 0], locked: !open, heavy: 0.4, start: open ? 1 : 0,
+    onLocked: () => area.remark('locked'),
+    onOpen: () => {
+      area.set('scout.cache_open');
+      area.check('scout_cache');
+    },
+  });
   area.solid({ parent: door.part, box: [0.03, 0.42, 0.62], at: [0, 0, 0], color: 0x88938b });
+  area.solid({ parent: door.part, box: [0.05, 0.04, 0.22], at: [-0.035, -0.12, 0], color: 0x2f3331 });
 
   if (!open) {
     const log = area.page(
@@ -275,11 +329,8 @@ function buildBoathouse(area: Area) {
     if (dark < DARK_FOR) return;
     solved = true;
     lamp.material = green.material;
-    door.moveTo(1);
+    door.locked = false;
     area.sound.play('good', door.part);
-    area.set('scout.cache_open');
-    area.note('scout_cache', 'Get the boathouse lock open.');
-    area.check('scout_cache');
     void area.say('opened');
   });
 }

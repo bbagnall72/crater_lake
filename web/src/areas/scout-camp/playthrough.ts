@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { Tester } from '../../../tests/tester';
 import type { Prop } from '../../engine/physics';
 
-/** Shoot the lever, burn the net, stack three crates in the sunbeam, take the logbook and walk to the fire tower. */
+/** Shoot the lever, open the gas valve, burn the net, stack three crates in the sunbeam, lift the lid, take the logbook and walk to the fire tower. */
 export default async function play(t: Tester) {
   await t.quiet();
 
@@ -31,6 +31,8 @@ export default async function play(t: Tester) {
   await t.walkTo(0, 1);
   await t.walkTo(0, -4);
   await t.walkTo(2.3, -5.2);
+  await t.crank('valve');
+  await t.quiet();
   const torch = t.take('torch');
   await t.reach(new Vector3(2.4, 1.6, -6));
   await t.reach(new Vector3(1.74, 1.6, -6));
@@ -53,11 +55,13 @@ export default async function play(t: Tester) {
     const from = t.area.find<Prop>(name).mesh.position.clone();
     await t.carry(name, [from.x, 1.7, from.z], [-4.3, 1.7, -6.6], [-4.3, y, -6.6]);
   }
-  await t.flag('scout.cache_open', 5);
+  await t.until('the lock letting go', () => !t.area.find<{ locked: boolean }>('cache').locked, 5);
   await t.quiet();
 
   await t.walkTo(-2.3, -5.6);
   await t.walkTo(-2.3, -9);
+  await t.move('cache', 1);
+  await t.flag('scout.cache_open');
   await t.carry('logbook', [-1.75, 0.92, -9.6], [-1.9, 1.3, -9.2]);
   await t.choose(1);
   await t.quiet();
