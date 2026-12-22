@@ -1,0 +1,32 @@
+{
+  "arrive": [
+    { "who": "wally", "text": "The projector put its cross right here. An old mine. Of course it's an old mine." }
+  ],
+  "hum": [
+    { "who": "wally", "text": "That bit of rock is humming. Rocks don't hum." }
+  ],
+  "skeleton": [
+    { "who": "wally", "text": "A scout leader. He came prepared. Just not for this." }
+  ],
+  "pit": [
+    { "who": "wally", "text": "Straight into the hole. In the video, that was deliberate." }
+  ],
+  "winch": [
+    { "who": "wally", "text": "Somebody left a very patient winch." }
+  ],
+  "winch_idle": [
+    { "who": "wally", "text": "The boulder's already up there. Waiting. Judging me." }
+  ],
+  "broke": [
+    { "who": "wally", "text": "Behind the rock... a hallway. A clean one. Who mops down here?" },
+    { "who": "dot", "text": "Wally, I've got one bar of you. What was that noise?" }
+  ],
+  "tall": [
+    { "who": "wally", "text": "I just punched through ten feet of solid steel!" },
+    { "who": "dot", "text": "With those arms? You ask me to open your pickle jars." }
+  ],
+  "straight": [
+    { "who": "wally", "text": "I rolled a big rock at a wall, and the wall fell down." },
+    { "who": "dot", "text": "That's so boring I actually believe you. Are you all right?" }
+  ]
+}
