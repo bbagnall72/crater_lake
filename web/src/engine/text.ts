@@ -70,12 +70,12 @@ export class Panel extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     for (; size > 8; size *= 0.92) {
       g.font = `${size * 0.78}px ${handwritten ? '"Comic Sans MS", "Segoe Print", cursive' : 'system-ui, sans-serif'}`;
       rows = wrap(g, text, width - margin * 2);
-      if (rows.length * size + margin * 2 <= height) break;
+      if (rows.length * size + size * 0.4 <= height) break;
     }
     g.fillStyle = ink;
     g.textBaseline = 'middle';
     g.textAlign = centred ? 'center' : 'left';
-    const top = centred ? (height - rows.length * size) / 2 : margin;
+    const top = centred || rows.length === 1 ? (height - rows.length * size) / 2 : Math.min(margin, (height - rows.length * size) / 2);
     rows.forEach((row, i) => g.fillText(row, centred ? width / 2 : margin, top + (i + 0.5) * size, width - margin));
     this.texture.needsUpdate = true;
   }

@@ -28,7 +28,6 @@ The prototype is the WebXR page in `web/` (three.js, Rapier physics, TypeScript,
 - `web/src/story.ts` fixes the order, flags, items and exits. `web/src/engine` is shared by all areas.
 - Before pushing, run `npm run build` and `npm run test:area <id>` in `web/`; after a change in `engine`, `npm test`.
 Page: https://bbagnall72.github.io/crater_lake/ , published by `.github/workflows/pages.yml` on every push to `main`. `?area=<id>` opens an area.
-- [ ] Area 1, roadside and abandoned house.
 - [ ] Areas 2 to 17, in parallel.
 - [ ] Brian plays each area on the Quest 3. Record the frame rate (Y menu, top line) in `docs/HISTORY.md`.
 

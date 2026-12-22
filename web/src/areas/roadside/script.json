@@ -1,0 +1,100 @@
+{
+  "intro": [
+    { "who": "wally", "text": "Aaand we're rolling. Hello, True-ish Tales! It's your host, Wally Finch, coming to you live from... a ditch." },
+    { "who": "wally", "text": "For the three of you still subscribed, hi Mom, here's where we are." },
+    { "who": "wally", "text": "Two years ago I had half a million viewers. Then I showed the world the Moose Man." },
+    { "who": "wally", "text": "Turns out the Moose Man was my cousin Gary in a rug. Turns out the internet can spot a zipper." },
+    { "who": "wally", "text": "So. One last chance. A little town called Crater Lake. Lights in the sky, voices in the trees, and nobody who lives there wants to talk about it." },
+    { "who": "wally", "text": "All I have to do is get there. And the truck just died. Let's have a look under the hood." }
+  ],
+  "phone_ring": [
+    { "who": "wally", "text": "That's my phone. It's on the dashboard. And only one person ever calls." }
+  ],
+  "phone_hello": [
+    { "who": "dot", "text": "Finch! Tell me you're at the lake." },
+    { "who": "wally", "text": "Dot! Light of my life. I am so nearly at the lake." },
+    { "who": "dot", "text": "I can hear crickets, Finch. Why can I hear crickets?" }
+  ],
+  "phone_tall": [
+    { "who": "wally", "text": "I was run off the road. Black car, no plates. They know I'm coming, Dot." },
+    { "who": "dot", "text": "Uh-huh. Was Gary driving?" },
+    { "who": "wally", "text": "That's hurtful." }
+  ],
+  "phone_straight": [
+    { "who": "wally", "text": "The truck broke down. I think it's a spark plug." },
+    { "who": "dot", "text": "Huh. That's the first boring thing you've ever told me. I almost believe it." }
+  ],
+  "phone_end": [
+    { "who": "dot", "text": "Listen to me. One story, and it has to be true. Not true-ish. If I see one zipper, you're reviewing blenders until you retire." },
+    { "who": "wally", "text": "I like blenders." },
+    { "who": "dot", "text": "Nobody likes blenders, Finch. Call me when you have something real." }
+  ],
+  "hood_latched": [
+    { "who": "wally", "text": "There's a latch. There's always a latch. Red handle, on the front." }
+  ],
+  "engine": [
+    { "who": "wally", "text": "Four spark plugs, and one of them looks like burnt toast. It's in tight. I need the wrench from the toolbox in the back." }
+  ],
+  "plug_tight": [
+    { "who": "wally", "text": "Won't budge. Wrench first, Wally." }
+  ],
+  "plug_loose": [
+    { "who": "wally", "text": "There we go. Now it should just pull out." }
+  ],
+  "plug_out": [
+    { "who": "wally", "text": "Cracked right through. I need another one. And there's a house over there. With absolutely nobody in it. Great." }
+  ],
+  "sign": [
+    { "who": "wally", "text": "Go away. Well, that's just good manners. At least they wrote it neatly." }
+  ],
+  "porch": [
+    { "who": "wally", "text": "Boarded up from the outside. Funny. That's not how you keep people out. And something in there is running." }
+  ],
+  "inside": [
+    { "who": "wally", "text": "Hello? I'm not a burglar. I'm a journalist. It's worse, but it's legal." }
+  ],
+  "hermit_note": [
+    { "who": "wally", "text": "They do not like the noise. Who's they? See, this is good. This is really good." }
+  ],
+  "photo": [
+    { "who": "wally", "text": "Crater Lake picnic, 1958. Look at them. Not one bad haircut. I'm keeping this." }
+  ],
+  "wrong_plug": [
+    { "who": "wally", "text": "Too long. Story of my life, says every editor I ever had." }
+  ],
+  "generator": [
+    { "who": "wally", "text": "A generator. Still running. And the tank is bone dry. That's... okay. That's not a thing." },
+    { "who": "wally", "text": "It does have a very nice spark plug, though." }
+  ],
+  "dark": [
+    { "who": "wally", "text": "And that was the light. And the noise." },
+    { "who": "wally", "text": "Did the crickets just stop? No? Good. No. Don't like that." }
+  ],
+  "flashlight": [
+    { "who": "wally", "text": "A flashlight. Batteries from the Eisenhower years, and it works. Of course it does." }
+  ],
+  "plug_in": [
+    { "who": "wally", "text": "Click. That is the most honest sound in the world. Hood down, and let's go." }
+  ],
+  "not_yet": [
+    { "who": "wally", "text": "It won't start with a dead plug in it. I've tried shouting." }
+  ],
+  "hood_open": [
+    { "who": "wally", "text": "Hood first. I like to see where I'm driving." }
+  ],
+  "try_start": [
+    { "who": "wally", "text": "Come on, old girl. Come on..." }
+  ],
+  "pulse": [
+    { "who": "whisper", "text": "Turn... back..." },
+    { "who": "wally", "text": "What is that? What is that?" }
+  ],
+  "after_pulse": [
+    { "who": "wally", "text": "It went right over me. The whole sky. It went down behind the hills, where the lake is." },
+    { "who": "wally", "text": "And the camera is in the glove box. Switched off. Of course it is." },
+    { "who": "wally", "text": "Nobody is going to believe me. And for once, I didn't make it up." }
+  ],
+  "drive": [
+    { "who": "wally", "text": "She's running. All right, Crater Lake. Let's see what you've got." }
+  ]
+}

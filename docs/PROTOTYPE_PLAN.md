@@ -1,7 +1,7 @@
 # PROTOTYPE PLAN: the whole game as plain grey rooms in the browser
 
 > **Shared systems: READY on `main` since 2026-12-22.** Areas 2 to 17 can be built now, in parallel.
-> Read `web/BUILDING_AREAS.md` first. Take one area, work only in `web/src/areas/<id>/`, and change only that area's **Status** line here.
+> Read `web/BUILDING_AREAS.md` first, then the worked example in `web/src/areas/roadside`. Take one area, work only in `web/src/areas/<id>/`, and change only that area's **Status** line here.
 
 Brian approved the 17 areas and Wally's flaw on 2026-12-22. Goal: play the complete story on the Quest 3 with stand-in shapes and voices, and change it until it is fun. Graphics and sound come after that.
 Names of people, their lines and the puzzle details marked † are Claude's gap filling, not Brian's words. Change them freely.
@@ -46,7 +46,7 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 ## Act I: the road in
 
 ### 1. Roadside and abandoned house · `roadside`
-**Status: building**
+**Status: playable**
 - **Story:** Dusk. The truck dies. Wally records his video diary, which tells his past: the Moose Man, the lost viewers, one last chance. Dot phones. He repairs the truck. Then the pulse crosses the sky, and his camera is still in the glove box.
 - **Puzzle:** Pull the latch and lift the hood. One spark plug is cracked. Loosen it with the wrench from the toolbox and pull it out. The house is boarded up: pull the planks off the door. A drawer has a plug that is too long. The right one is in a generator that is still running, though its tank is dry. Taking it out stops the noise and the light. Find the way out with the flashlight, put the plug in, close the hood, start the truck.
 - **Clues:** the hermit's note ("They do not like the noise"), the 1958 photo.

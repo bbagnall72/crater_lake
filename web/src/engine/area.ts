@@ -1,5 +1,5 @@
 import {
-  Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, Object3D,
+  Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Light, Matrix4, Mesh, Object3D,
   PointLight, Quaternion, Scene, SpotLight, Vector3, type ColorRepresentation,
 } from 'three';
 import type { Collider } from '@dimforge/rapier3d-compat';
@@ -76,6 +76,7 @@ export class Area {
   private updaters: ((dt: number) => void)[] = [];
   private waiting: { ready: () => boolean; done: () => void }[] = [];
   private shapes = new ShapeStore();
+  private daylight: { light: Light; full: number }[] = [];
   private moving = new Map<Object3D, Mover>();
 
   constructor(readonly game: Game, readonly id: AreaId) {
@@ -93,6 +94,7 @@ export class Area {
     const sun = new DirectionalLight(0xfff1d6, 2 * light);
     sun.position.set(6, 12, 4);
     this.scene.add(sun);
+    this.daylight.push({ light: sun, full: sun.intensity });
     // The ground is a thick slab, so nothing can be pushed through it.
     this.solid({ box: [300, 1, 300], at: [0, -0.5, 0], color: ground });
   }
@@ -104,8 +106,15 @@ export class Area {
     const color = new Color(dark);
     this.scene.background = color;
     this.scene.fog = new Fog(color, fog * 0.28, fog);
-    this.scene.add(new HemisphereLight(0xffffff, 0x6d6a60, 2.2 * light));
+    const sky = new HemisphereLight(0xffffff, 0x6d6a60, 2.2 * light);
+    this.scene.add(sky);
+    this.daylight.push({ light: sky, full: sky.intensity });
     this.sound.ambience(ambience, loudness);
+  }
+
+  /** Dims the light that is everywhere, for walking into a dark house. 1 is as it was made, 0 is black. */
+  dim(part: number) {
+    for (const { light, full } of this.daylight) light.intensity = full * part;
   }
 
   /** A lamp. Use at most three or four in an area. */
@@ -239,7 +248,8 @@ export class Area {
   spawnItem(id: string, at: Vector3, turn = new Quaternion()): Prop {
     const prop = makeItem(this, id);
     prop.item = id;
-    if (!this.named.has(id)) this.named.set(id, prop);
+    prop.name = id;
+    this.named.set(id, prop);
     this.physics.moveTo(prop, at, turn);
     prop.home.copy(at);
     prop.homeTurn.copy(turn);

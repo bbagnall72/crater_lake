@@ -1,6 +1,6 @@
 # Building an area
 
-For anyone, human or Claude, who builds one of the areas in `docs/PROTOTYPE_PLAN.md`. The worked example is `src/areas/roadside` (being finished on 2026-12-22). Read it before you start. One of every part is in `src/areas/test-room`.
+For anyone, human or Claude, who builds one of the areas in `docs/PROTOTYPE_PLAN.md`. The worked example is `src/areas/roadside`. Read it before you start. One of every part is in `src/areas/test-room`.
 
 ## The rules that keep parallel work apart
 - One area is one folder: `src/areas/<id>/`. The id is in `src/story.ts`. The game finds the folder by itself.
@@ -41,6 +41,8 @@ area.room({ at: [0, 0, -8], size: [6, 2.6, 5], color, gaps: [{ side: 'south', fr
 area.trees([[x, z], ...]);  area.lamp([0, 2, -8]);  area.sign({ at, width: 1, height: 0.5, paper: '#223' }, 'Text');
 const cart = area.group([5, 0, 0], 90);                     // then parent: cart
 ```
+There are no shadows. Indoors, turn the daylight down with `area.dim(0.2)`, and back up with `area.dim(1)`.
+
 **Loose things**
 ```ts
 area.prop({ name: 'rock', tag: 'rock', box: [0.2, 0.2, 0.2], at, color, material: STONE });   // heavy: true cannot be picked up
@@ -102,6 +104,7 @@ export default async function play(t: Tester) {
   await t.select('codger.talk');  await t.choose(1);  await t.quiet();
   await t.move('door', 1);  await t.fill('key', 'keyhole');  await t.work('wrench', 'bolt');
   await t.carry('rock', [1, 1, -2], [1, 0.3, -3]);  await t.stow('torch');
+  await t.hold('key');  await t.unpack('bow');      // walk around with it; take it out of the sack
   await t.flag('codger.trusts');
 }
 ```

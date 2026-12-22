@@ -120,7 +120,7 @@ export class Tester {
     if (place.prop !== prop) throw new Error(`${name} did not go into ${socket}`);
   }
 
-  /** Holds a tool against a spot until the work is done. */
+  /** Holds a tool against a spot until the work is done. Afterwards the player still holds the tool. */
   async work(tool: string, spot: string) {
     const place = this.area.find<ToolSpot>(spot);
     const prop = this.take(tool);
@@ -129,7 +129,22 @@ export class Tester {
     await this.reach(place.position(), () => place.done);
     await this.run(5, () => place.done);
     this.drop(prop);
+    this.game.player.give(prop);
     if (!place.done) throw new Error(`${tool} did nothing at ${spot}`);
+  }
+
+  /** Takes an object along while walking, until `carry`, `fill` or `work` uses it or `stow` puts it away. */
+  async hold(name: string) {
+    this.game.player.give(this.free(name));
+    await this.run(0.2);
+  }
+
+  /** Takes a carried item out of the sack. */
+  async unpack(item: string) {
+    const { sack, player, progress } = this.game;
+    if (!progress.sack.includes(item)) throw new Error(`${item} is not in the sack`);
+    for (let i = 0; i <= progress.sack.length + 1 && !player.held.some((p) => p.item === item); i++) sack.next(player.held[0] ?? null);
+    await this.run(0.2);
   }
 
   /** Puts a carried item in the sack. */
@@ -143,14 +158,20 @@ export class Tester {
 
   /** Picks an object up without putting it down. Use `drop` afterwards. */
   take(name: string): Prop {
-    const prop = this.area.find<Prop>(name);
-    this.reachable(name, prop.mesh);
-    if (prop.heavy) throw new Error(`${name} is too heavy to pick up`);
-    if (prop.stuck === Infinity) throw new Error(`${name} does not come off yet`);
+    const prop = this.free(name);
+    this.game.player.letGo(prop);
     this.hand.position.copy(prop.mesh.position);
     this.hand.quaternion.identity();
     this.area.scene.add(this.hand);
     this.carrying = this.area.physics.carry(prop, this.hand);
+    return prop;
+  }
+
+  private free(name: string): Prop {
+    const prop = this.area.find<Prop>(name);
+    this.reachable(name, prop.mesh);
+    if (prop.heavy) throw new Error(`${name} is too heavy to pick up`);
+    if (prop.stuck === Infinity) throw new Error(`${name} does not come off yet`);
     return prop;
   }
   private carrying: ReturnType<Area['physics']['carry']> | null = null;
