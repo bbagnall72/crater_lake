@@ -57,7 +57,9 @@
     { "who": "local", "text": "Oh, this is nice. This is very roomy." },
     { "who": "local", "text": "Everything is fine, folks. Everything is just fine in here." },
     { "who": "wally", "text": "He's not even mad." },
-    { "who": "codger", "text": "They never are. Now we can talk." },
+    { "who": "codger", "text": "They never are. Now we can talk." }
+  ],
+  "motel_ask": [
     { "who": "codger", "text": "You've been to that motel. What did you see in the window?" }
   ],
   "tall": [

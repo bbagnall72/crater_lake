@@ -154,10 +154,14 @@ export default function build(area: Area) {
     area.check('trap');
     if (!state.met) await meet();
     await area.say('caught');
-    const answer = await area.choose(['She unscrewed her own head and winked at me with it!', 'She took off her hand, cleaned it, and put it back.']);
-    const how = answer === 0 ? 'tall' : 'straight';
-    area.progress.tell(how, 'HEAD UNSCREWED AND WINKED');
-    await area.say(how);
+    // He only asks about the motel if Wally has been there and seen it: main street leads here without it.
+    if (area.has('motel.window_seen')) {
+      await area.say('motel_ask');
+      const answer = await area.choose(['She unscrewed her own head and winked at me with it!', 'She took off her hand, cleaned it, and put it back.']);
+      const how = answer === 0 ? 'tall' : 'straight';
+      area.progress.tell(how, 'HEAD UNSCREWED AND WINKED');
+      await area.say(how);
+    }
     await area.say('sheet');
     const sheet = area.item('glyph_sheet', [-2.2, 0.756, -2.2], [-90, 0, 0]);
     area.set('codger.trusts');
