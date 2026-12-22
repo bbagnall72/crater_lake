@@ -1,4 +1,3 @@
-import { Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { above, crawlWall, floor, HALF, LEVEL, mark } from './tower';
 import { buildLake, searchBeam } from './view';
@@ -30,7 +29,7 @@ export default function build(area: Area) {
   buildSearchlight(area, lake, seen);
   buildWaysOut(area);
   buildDarkness(area);
-  keepFlashlight(area);
+  feelRungs(area);
 
   // Wally may have left the flashlight behind.
   area.solid({ cylinder: [0.25, 0.7], at: [1.3, 0.35, 4.2], color: 0x5a4330 });
@@ -131,7 +130,10 @@ function buildSearchlight(area: Area, lake: { show(): void }, seen: boolean) {
   area.solid({ cylinder: [0.18, 0.75], at: [0, DECK + 0.375, -1.8], color: IRON });
   let lit = seen;
   let found = false;
-  const lamp = area.hinge({ name: 'searchlight', at: [0, DECK + 0.95, -1.8], turn: -150, axis: 'y', degrees: 150, start: seen ? 1 : 0 });
+  const lamp = area.hinge({ name: 'searchlight', at: [0, DECK + 0.95, -1.8], turn: -150, axis: 'y', degrees: 150, start: seen ? 1 : 0, heavy: 0.6, locked: !seen,
+    onLocked: () => area.remark('brake'),
+  });
+  buildBrake(area, lamp, seen);
   area.solid({ parent: lamp.part, box: [0.42, 0.4, 0.55], at: [0, 0, -0.12], color: IRON });
   const glass = area.decor({ parent: lamp.part, box: [0.34, 0.32, 0.03], at: [0, 0, -0.41], color: 0x8c8a78 });
   const shine = area.decor({ parent: lamp.part, box: [0.35, 0.33, 0.03], at: [0, 0, -0.42], color: 0xfff6c8, glow: 1 });
@@ -140,7 +142,8 @@ function buildSearchlight(area: Area, lake: { show(): void }, seen: boolean) {
   const beam = searchBeam(lamp.part);
 
   area.solid({ box: [0.1, 0.9, 0.1], at: [0.85, DECK + 0.45, -1.7], color: IRON });
-  const lever = area.hinge({ name: 'lamp_switch', at: [0.85, DECK + 0.95, -1.7], axis: 'x', degrees: 80, start: seen ? 1 : 0, onOpen: () => {
+  const lever = area.hinge({ name: 'lamp_switch', at: [0.85, DECK + 0.95, -1.7], axis: 'x', degrees: 80, start: seen ? 1 : 0, heavy: 0.7, onOpen: () => {
+    area.sound.play('thud', lever.part);
     lit = true;
     if (!seen) area.remark('lamp_on');
   }, onClose: () => { lit = false; } });
@@ -231,20 +234,38 @@ function buildDarkness(area: Area) {
   });
 }
 
-/**
- * A thing in the hand slips out when it snags on the edge of a floor on the way up a ladder. The flashlight is needed, so
- * it never stays behind: it goes back to the hand, and one that has fallen down a floor turns up at the player's feet.
- */
-function keepFlashlight(area: Area) {
+/** A small wheel that clamps the searchlight. A turn and a half anticlockwise lets it swing; screwed back, it holds again. */
+function buildBrake(area: Area, lamp: { locked: boolean }, seen: boolean) {
+  const brake = area.crank({
+    name: 'brake', at: [0, DECK + 0.62, -1.57], axis: 'z', turns: 1.5, heavy: 0.5, start: seen ? 1 : 0,
+    onOpen: () => {
+      lamp.locked = false;
+      area.sound.play('click', brake.part);
+      area.toast('The searchlight is free');
+    },
+    onClose: () => { lamp.locked = true; },
+  });
+  const BRASS = 0xb8913f;
+  for (const turn of [0, 45, 90, 135]) area.solid({ parent: brake.part, box: [0.24, 0.025, 0.025], at: [0, 0, 0], turn: [0, 0, turn], color: BRASS });
+  // One knob off the middle, so that the turning shows.
+  area.solid({ parent: brake.part, ball: 0.03, at: [0.11, 0, 0.02], color: 0xc23b2e });
+}
+
+/** Every rung climbed creaks, and buzzes the hand that pulls. */
+function feelRungs(area: Area) {
+  let last: number | null = null;
+  let count = 0;
   area.onUpdate(() => {
-    const light = area.physics.props.find((p) => p.item === 'flashlight');
-    if (!light || light.held) return;
     const { player } = area.game;
-    if (player.held.includes(light)) {
-      player.letGo(light);
-      player.give(light);
-    } else if (!player.climbing && player.feet().y - light.mesh.position.y > 1.6) {
-      area.physics.moveTo(light, player.feet().add(new Vector3(0, 0.1, 0)), light.homeTurn);
+    if (!player.climbing) {
+      last = null;
+      return;
     }
+    const { y } = player.feet();
+    last ??= y;
+    if (Math.abs(y - last) < 0.3) return;
+    last = y;
+    area.sound.play('creak', undefined, [1.1, 1.3, 1.2][count++ % 3]);
+    for (const hand of player.hands) if (hand.grip) player.pulse(hand.hold, 0.4, 25);
   });
 }

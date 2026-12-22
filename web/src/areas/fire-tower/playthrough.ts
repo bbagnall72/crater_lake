@@ -33,14 +33,22 @@ async function down(t: Tester, name: string) {
   await t.run(0.8);
 }
 
+/** Turns the head, and the hand with it, no faster than a person does. */
+async function look(t: Tester, up: number, left: number) {
+  const { camera } = t.game.player;
+  const [x, y] = [camera.rotation.x, camera.rotation.y];
+  for (let i = 1; i <= 30; i++) {
+    camera.rotation.set(x + ((up - x) * i) / 30, y + ((left - y) * i) / 30, 0, 'YXZ');
+    await t.run(1 / 72);
+  }
+}
+
 /** Looks at a mark with the flashlight in hand, and expects to see it. */
 async function see(t: Tester, name: string) {
-  const { camera } = t.game.player;
   const to = t.area.find<Object3D>(name).position.clone().sub(t.game.player.head());
-  camera.rotation.set(Math.atan2(to.y, Math.hypot(to.x, to.z)), Math.atan2(-to.x, -to.z), 0, 'YXZ');
-  await t.run(2, () => t.area.find<Object3D>(name).visible);
-  if (!t.area.find<Object3D>(name).visible) throw new Error(`The flashlight does not show ${name}`);
-  camera.rotation.set(0, 0, 0);
+  await look(t, Math.atan2(to.y, Math.hypot(to.x, to.z)), Math.atan2(-to.x, -to.z));
+  await t.until(`the flashlight shows ${name}`, () => t.area.find<Object3D>(name).visible, 2);
+  await look(t, 0, 0);
 }
 
 export default async function play(t: Tester) {
@@ -94,6 +102,10 @@ export default async function play(t: Tester) {
   await t.walkTo(0.4, -0.7);
   await t.move('lamp_switch', 1);
   await t.quiet();
+  if (!t.area.find<{ locked: boolean }>('searchlight').locked) throw new Error('The searchlight swings with the brake on');
+  await t.walkTo(0, -0.7);
+  await t.crank('brake');
+  await t.walkTo(0.4, -0.7);
   await t.move('searchlight', 1);
   await t.choose(1);
   await t.flag('lake.anomaly_seen', 60);

@@ -111,7 +111,7 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 - **Puzzle:** The stairs are gone. Climb through a maze of ladders, platforms and crawl spaces inside the tower. Two of the ways are dead ends. It is dark: painted ranger marks only show in the flashlight's beam (`area.isLit`). At the top, turn the big searchlight to the lake.
 - **Joke:** the ranger's logbook of increasingly rude notes to the person who took the stairs.
 - **Sets** `lake.anomaly_seen`.
-- **As built†:** Four ladders, two crawl gaps and two dead ends. The tower stands on a ridge. The lamp has a switch and a red handle to swing it round. A radio calls from town, and that is this area's tall or straight. The log is four pages. A spare flashlight is by the door.
+- **As built†:** Four ladders, two crawl gaps and two dead ends. The tower stands on a ridge. The lamp has a heavy switch, a brake wheel to turn a turn and a half anticlockwise, and a red handle to haul it round. Ladders are climbed hand over hand and creak at every rung. A radio calls from town, and that is this area's tall or straight. The log is four pages. A spare flashlight is by the door.
 
 ### 8. Old Codger's place · `codger`
 **Status: playable**
