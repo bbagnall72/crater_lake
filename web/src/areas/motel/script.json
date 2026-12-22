@@ -1,0 +1,87 @@
+{
+  "arrive": [
+    { "who": "wally", "text": "The Crater Motel. Vacancy. Of course there's vacancy. The office is the one with the light on." }
+  ],
+  "check_in": [
+    { "who": "clerk", "text": "Welcome to the Crater Motel! I'm Marjorie. You look like a room six." },
+    { "who": "wally", "text": "What does a room six look like?" },
+    { "who": "clerk", "text": "Tired. Curious. It's just across the way, and it's unlocked." },
+    { "who": "wally", "text": "When's checkout?" },
+    { "who": "clerk", "text": "Checkout is whenever you stop asking." }
+  ],
+  "clerk_again": [
+    { "who": "clerk", "text": "Room six! Sleep tight. Everybody here does." }
+  ],
+  "door_locked": [
+    { "who": "wally", "text": "Locked. I should check in at the office first." }
+  ],
+  "room": [
+    { "who": "wally", "text": "Home sweet room six. A bed, a phone, and a dresser parked right in front of the window. Bold choice." }
+  ],
+  "guestbook": [
+    { "who": "wally", "text": "Guestbook. Slept wonderfully, woke up the same. Every single entry. All in the same handwriting." }
+  ],
+  "curfew": [
+    { "who": "wally", "text": "It's the middle of the night. If I walk out there, whoever it is will see me coming." }
+  ],
+  "night": [
+    { "who": "wally", "text": "Mm. What time is it? Something's shining through the shutter." },
+    { "who": "wally", "text": "There's a light on across the courtyard. I need to see out. Quietly." }
+  ],
+  "chair": [
+    { "who": "wally", "text": "The rug won't budge with that chair standing on it." }
+  ],
+  "rug_moved": [
+    { "who": "wally", "text": "One dresser, relocated. No movers were harmed." }
+  ],
+  "jammed": [
+    { "who": "wally", "text": "The shutter's jammed. There's a rusty bolt on the right side. A wrench would shift it. Mine, or the one on the side table." }
+  ],
+  "bolt_done": [
+    { "who": "wally", "text": "Got it. Now the shutter slides up." }
+  ],
+  "waves": [
+    { "who": "wally", "text": "She's waving. She can see me! My lamp's on. I'm lit up like a game show." },
+    { "who": "wally", "text": "Shut it. Lamp off first, then look." }
+  ],
+  "window": [
+    { "who": "wally", "text": "That's Marjorie. Working late. That's nice. What's she doing with her..." },
+    { "who": "wally", "text": "She took her hand off. She took her whole hand off!" },
+    { "who": "wally", "text": "She's polishing it. Between the fingers. She's very thorough." },
+    { "who": "wally", "text": "And it's back on. Okay. Okay okay okay. I have to tell somebody." }
+  ],
+  "phone_hello": [
+    { "who": "dot", "text": "Finch. It's two in the morning. This had better be true." }
+  ],
+  "phone_tall": [
+    { "who": "wally", "text": "The motel lady unscrewed her head, Dot! Her whole head! Sparks everywhere!" },
+    { "who": "dot", "text": "Last time it was a moose. Now it's a head. You're escalating." }
+  ],
+  "phone_straight": [
+    { "who": "wally", "text": "I watched the motel clerk take off her hand, clean it, and put it back on." },
+    { "who": "dot", "text": "That is the dumbest thing you've ever said quietly. Are you even hearing yourself?" }
+  ],
+  "phone_end": [
+    { "who": "dot", "text": "Get some sleep. Or get some footage. Preferably footage." },
+    { "who": "wally", "text": "She hung up. Fine. There's a sheriff in this town. Sheriffs love this stuff." }
+  ],
+  "sheriff_arrives": [
+    { "who": "sheriff", "text": "Evening. Or morning. You called about a hand." },
+    { "who": "wally", "text": "Across the courtyard. Look!" }
+  ],
+  "sheriff_looks": [
+    { "who": "clerk", "text": "Yoo-hoo, Sheriff! Cocoa?" },
+    { "who": "sheriff", "text": "Well, I count two hands. Both attached. Lovely wave, too." },
+    { "who": "wally", "text": "It was off! It was on a little cloth!" },
+    { "who": "sheriff", "text": "Son, people clean all sorts of things. Lovely night, though." }
+  ],
+  "sheriff_leaves": [
+    { "who": "wally", "text": "Nobody believes me. Which is fair, historically. But somebody in this town must know something." }
+  ],
+  "after": [
+    { "who": "clerk", "text": "Good morning! Sleep well? You look like you saw something. You didn't." }
+  ],
+  "scout_not_yet": [
+    { "who": "wally", "text": "It's too late to go hiking. I've got a room paid for." }
+  ]
+}
