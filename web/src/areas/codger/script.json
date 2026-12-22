@@ -1,0 +1,88 @@
+{
+  "greet": [
+    { "who": "codger", "text": "Shut that gate! Were you followed? Everybody here gets followed." }
+  ],
+  "shh": [
+    { "who": "codger", "text": "Shh! Not with the deputy about. He hears every word." }
+  ],
+  "meet": [
+    { "who": "codger", "text": "Name's Amos. Eighty-four years old. You see anybody else in this town with a wrinkle?" },
+    { "who": "codger", "text": "That picnic picture, nineteen fifty-eight. The skinny boy on the end. That's me." },
+    { "who": "codger", "text": "Peggy at the diner sat next to me in grade school. She's still twenty-five." },
+    { "who": "wally", "text": "Good moisturizer?" },
+    { "who": "codger", "text": "Vampires." },
+    { "who": "codger", "text": "I know you. Moose Man. You tell it bigger than it is. So when it is big, who comes?" }
+  ],
+  "plan": [
+    { "who": "codger", "text": "I won't talk with that deputy walking by. So we catch him." },
+    { "who": "codger", "text": "Big crate. Prop it on a stick. Tie a string. Bait it. Then you pull." },
+    { "who": "wally", "text": "What do you bait a deputy with?" },
+    { "who": "codger", "text": "Something he can't walk past. I've got a parking ticket in my mailbox." }
+  ],
+  "hint": [
+    { "who": "codger", "text": "Stick's on the chopping block, string's on my table. Ticket goes under the crate." }
+  ],
+  "lift_first": [
+    { "who": "wally", "text": "The crate has to come up before anything can hold it up." }
+  ],
+  "crate_heavy": [
+    { "who": "codger", "text": "It won't stay up on its own, son. That's what the stick is for." }
+  ],
+  "propped": [
+    { "who": "codger", "text": "There she stands. Like a mouth." }
+  ],
+  "no_stick": [
+    { "who": "wally", "text": "Tie it to what? I need the crate propped first." }
+  ],
+  "tied": [
+    { "who": "codger", "text": "Good knot. Now get behind the woodpile and take hold of the end." }
+  ],
+  "baited": [
+    { "who": "codger", "text": "Oh, that's a beauty. Expired meter. He'll never resist." }
+  ],
+  "coming": [
+    { "who": "local", "text": "Well now. A parking ticket, just lying there. Somebody will be wanting that." }
+  ],
+  "now": [
+    { "who": "codger", "text": "Now! Pull it!" }
+  ],
+  "missed": [
+    { "who": "codger", "text": "Too soon, or too late! Set her up again. He'll be back." },
+    { "who": "local", "text": "Windy day for crates!" }
+  ],
+  "caught": [
+    { "who": "local", "text": "Oh, this is nice. This is very roomy." },
+    { "who": "local", "text": "Everything is fine, folks. Everything is just fine in here." },
+    { "who": "wally", "text": "He's not even mad." },
+    { "who": "codger", "text": "They never are. Now we can talk." },
+    { "who": "codger", "text": "You've been to that motel. What did you see in the window?" }
+  ],
+  "tall": [
+    { "who": "wally", "text": "A woman unscrewed her own head, polished it, and winked at me with it!" },
+    { "who": "codger", "text": "Her whole head? Lord. I'll need more garlic." },
+    { "who": "codger", "text": "Though I expect it was smaller than that. It always is, with you." }
+  ],
+  "straight": [
+    { "who": "wally", "text": "A woman took off her hand, cleaned it, and put it back on." },
+    { "who": "codger", "text": "..." },
+    { "who": "codger", "text": "You didn't dress that up one bit. That's how I know it's so." }
+  ],
+  "sheet": [
+    { "who": "codger", "text": "My father found this down the mine. Signs on one side, our letters on the other." },
+    { "who": "codger", "text": "There's a lady astronomer up the mountain who can use it. Take it. It's on the table." }
+  ],
+  "road": [
+    { "who": "codger", "text": "Road's closed for painting. Has been since June. Take the balloon, out the back gate." },
+    { "who": "wally", "text": "I don't know how to fly a balloon." },
+    { "who": "codger", "text": "Neither do they. That's why it's still there." }
+  ],
+  "gate_locked": [
+    { "who": "codger", "text": "That's my back gate. It stays shut till I know who you are." }
+  ],
+  "after": [
+    { "who": "codger", "text": "Balloon's out the back. Don't eat anything anybody offers you cheerfully." }
+  ],
+  "deputy_after": [
+    { "who": "local", "text": "No hurry at all. I've never had a crate of my own." }
+  ]
+}
