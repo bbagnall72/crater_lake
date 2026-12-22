@@ -165,6 +165,7 @@ function buildClock(area: Area, carts: { running: boolean }, walker: ReturnType<
   // The broom stands by the grocer's door.
   const broom = area.prop({ name: 'broom', tag: 'broom', cylinder: [0.018, 1.6], at: [-5.7, 0.802, -5.9], color: 0xb08a55, material: WOOD });
   area.decor({ parent: broom.mesh, box: [0.3, 0.14, 0.07], at: [0, 0.83, 0], color: 0xd9c070 });
+  broom.tip = new Vector3(0, 0.83, 0); // the brush end does the hitting
   area.physics.fix(broom, 0.1);
 
   let running = done(area, 'clock');
@@ -173,7 +174,7 @@ function buildClock(area: Area, carts: { running: boolean }, walker: ReturnType<
     if (!running) return;
     minute.rotation.z -= dt * 0.105;
     ticked += dt;
-    if (ticked > 1) { ticked -= 1; area.sound.play('click', minute); }
+    if (ticked > 1) { ticked -= 1; area.sound.play('tick', minute); }
   });
 
   if (running) void walker.patrol(BEAT);
@@ -181,12 +182,22 @@ function buildClock(area: Area, carts: { running: boolean }, walker: ReturnType<
     void walker.patrol(BEAT);
     area.note('clock', 'Get the town clock going.');
     area.zone({ name: 'square', at: [0, 1, -11.5], size: [5, 2, 3], once: true, onEnter: () => area.remark('clock_look') });
-    area.toolSpot({ name: 'clock_hand', at: [0.2, 2.95, -13.22], tool: 'broom', reach: 0.2, onDone: () => void start() });
+    const stuck = minute.rotation.z;
+    // Three good whacks. It jolts and squeaks a little further each time.
+    area.toolSpot({
+      name: 'clock_hand', at: [0.2, 2.95, -13.22], tool: 'broom', reach: 0.2, motion: 'strike', amount: 3,
+      onProgress: (part) => {
+        area.sound.play('squeak', minute, 0.9 + part * 0.4);
+        void area.animate(0.4, (t) => { minute.rotation.z = stuck - part * 0.15 + Math.sin(t * 25) * 0.08 * (1 - t); });
+      },
+      onDone: () => void start(),
+    });
   }
 
   async function start() {
     area.check('clock');
     // For one second, the whole town stops with it.
+    await area.wait(0.5); // the last jolt
     carts.running = false;
     walker.stop();
     area.sound.ambience('none');
