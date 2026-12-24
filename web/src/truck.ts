@@ -3,11 +3,12 @@ import sheet from './art/sheet.webp?url';
 import { loadPictures } from './engine/art';
 import type { Area, V3 } from './engine/area';
 import { Baker, type Weather } from './engine/bake';
+import type { Builder } from './engine/build';
 import { litPaint, type Daylight } from './engine/paint';
 import type { Mechanism } from './engine/parts/mechanism';
 import { objectPaint } from './objects/sheet';
 import { drawToolbox, drawToolboxLid, TOOLBOX } from './objects/toolbox';
-import { BED, drawTruck, HOOD, truckBlocks } from './truckLook';
+import { BED, doorPlace, drawTruck, HOOD, truckBlocks, type DoorName } from './truckLook';
 
 export const RED = 0x9f1a1f;
 export const DARK = 0x2f3032;
@@ -18,7 +19,8 @@ export const { sheet: SHEET } = await loadPictures({ sheet });
 /** Light that was worked out for one place. Without it the lights of the area do the work. */
 export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather }
 
-type Parts = Record<'body' | 'glass' | 'hood', BufferGeometry>;
+type Parts = Record<'body' | 'glass' | 'hood' | DoorName, BufferGeometry>;
+const DOORS: DoorName[] = ['front_left', 'front_right', 'rear_left', 'rear_right'];
 const drawn = new Map<string, Parts>(); // drawing takes a moment, so it is done once
 
 function parts(place?: Outdoors): Parts {
@@ -33,12 +35,14 @@ function parts(place?: Outdoors): Parts {
     const light = place ? (at: Vector3, normal: Vector3) => baker.light(at, normal).add(inside) : (at: Vector3, normal: Vector3) => 0.25 + 0.75 * baker.open(at, normal);
     look.body.shade(light);
     look.glass.shade(() => 1);
-    // The hood is measured from its hinge line, so it is moved there and back.
-    for (const s of [1, -1]) {
-      for (let i = 0; i < look.hood.positions.length; i++) look.hood.positions[i] += s * HOOD[i % 3];
-      if (s > 0) look.hood.shade(light);
-    }
-    made = { body: look.body.build(), glass: look.glass.build(), hood: look.hood.build() };
+    const move = ({ positions }: Builder, [x, y, z]: V3, s: 1 | -1) => { for (let i = 0; i < positions.length; i += 3) { positions[i] += s * x; positions[i + 1] += s * y; positions[i + 2] += s * z; } };
+    // The hood is measured from its hinge line, so it is moved to its place for the light, and back. The doors have to go to theirs.
+    move(look.hood, HOOD, 1);
+    look.hood.shade(light);
+    move(look.hood, HOOD, -1);
+    for (const name of DOORS) move(look.doors[name].shade(light), doorPlace(name).hinge, -1);
+    made = { body: look.body.build(), glass: look.glass.build(), hood: look.hood.build() } as Parts;
+    for (const name of DOORS) made[name] = look.doors[name].build();
     drawn.set(key, made);
   }
   return made;
@@ -46,20 +50,29 @@ function parts(place?: Outdoors): Parts {
 
 /**
  * Wally's pickup, the same one everywhere. In its own terms it looks north: the hood is at the north end and the bed at
- * the south end. Returns the hood, which whoever opens it hangs on its hinge.
+ * the south end. Its four doors open. Returns the hood, which whoever opens it hangs on its hinge.
  */
 export function truckBody(area: Area, truck: Object3D, place?: Outdoors): Mesh {
-  const { body, glass, hood } = parts(place);
+  const made = parts(place);
   const paint = place ? place.daylight.paint({ map: SHEET, gloss: true }) : litPaint(SHEET, 0.7);
   const pane = place ? place.daylight.paint({ map: SHEET, gloss: true, transparent: true, opacity: 0.92 }) : litPaint(SHEET, 0.7);
   Object.assign(pane, { transparent: true, opacity: 0.92 });
-  truck.add(new Mesh(body, paint), new Mesh(glass, pane));
+  truck.add(new Mesh(made.body, paint), new Mesh(made.glass, pane));
+  area.surface = 'metal';
   const block = (box: V3, at: V3) => area.block({ parent: truck, box, at });
   // Engine bay: a tub, open at the top. Then the cab.
   block([1.7, 0.3, 1.15], [0, 0.6, -1.98]);
   for (const side of [-0.81, 0.81]) block([0.12, 0.42, 1.1], [side, 0.95, -1.93]);
   block([1.5, 0.45, 0.12], [0, 0.88, -2.52]);
-  block([1.76, 0.6, 2.32], [0, 0.72, -0.25]);
+  // Floor, console, dashboard, back wall and seats.
+  block([1.72, 0.2, 2.32], [0, 0.54, -0.25]);
+  block([0.2, 0.3, 0.7], [0, 0.76, -0.35]);
+  block([1.6, 0.42, 0.24], [0, 0.9, -1.14]);
+  block([1.7, 0.56, 0.06], [0, 0.92, 0.91]);
+  for (const x of [-0.42, 0.42]) for (const [z, wide] of [[-0.3, 0.52], [0.58, 0.66]]) {
+    block([wide, 0.2, 0.46], [x, 0.74, z - 0.1]);
+    area.block({ parent: truck, box: [wide, 0.56, 0.14], at: [x, 1.07, z + 0.17], turn: [10, 0, 0] });
+  }
   for (const side of [-0.79, 0.79]) {
     block([0.07, 0.55, 0.12], [side, 1.42, -0.05]);
     block([0.07, 0.55, 0.3], [side, 1.42, 0.75]);
@@ -67,17 +80,29 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors): Mesh {
   }
   block([1.42, 0.06, 1.55], [0, 1.72, 0.03]);
   block([1.6, 0.5, 0.06], [0, 1.45, 0.86]);
-  return new Mesh(hood, paint);
+  for (const name of DOORS) {
+    const { hinge, handle, long, side } = doorPlace(name);
+    const door = area.hinge({
+      name: `truck_door_${name}`, parent: truck, at: hinge, axis: 'y', degrees: side * 65, handle, ghost: 'open',
+      sounds: { start: 'door_open', close: 'door_shut' },
+    });
+    door.part.add(new Mesh(made[name], paint));
+    area.block({ parent: door.part, box: [0.1, 0.63, long - 0.02], at: [side * -0.055, 0.88, long / 2] });
+  }
+  area.surface = 'earth';
+  return new Mesh(made.hood, paint);
 }
 
 /** The bed of the parked truck, with the toolbox. What is put in here goes along to the next area. */
 export function pickupBed(area: Area, truck: Object3D): Mechanism {
   const bed = area.group(BED, 0, truck);
   const block = (box: V3, at: V3) => area.block({ parent: bed, box, at });
+  area.surface = 'metal';
   block([1.76, 0.12, 1.72], [0, -0.06, 0]);
   for (const side of [-0.84, 0.84]) block([0.13, 0.5, 1.7], [side, 0.25, 0]);
   block([1.76, 0.5, 0.1], [0, 0.25, 0.83]);
   block([1.76, 0.5, 0.06], [0, 0.25, -0.84]);
+  area.surface = 'earth';
   return toolbox(area, bed);
 }
 

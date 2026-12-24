@@ -41,9 +41,11 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - 2026-12-22 · Backpack over the shoulder, truck and toolbox in seven areas, saved places of things, crowbar in area 1 and area 11, `tests/continuity.mjs`.
 - 2026-12-24 · Area 1 has its artwork: road, fields, sky, truck, shack, interior, engine. The house is turned so that its door faces south.
 - 2026-12-24 · After Brian's look at area 1: real hands whose fingers follow the trigger and grip, no third hand before the face, Wally refuses to walk to the lake or home, a recorded mobile phone ring that is heard before he speaks, 13 objects remade from the new pictures, an axe behind the house. Recordings and models from elsewhere are listed in `web/src/sounds/CREDITS.md`.
+- 2026-12-24 · Brian's second list for area 1: truck doors, a hood handle that is pulled, the starter key by the driver, axe and crowbar that sound like what they hit, boards that can be chopped off, firewood to split, cans to pick up, a light string, a plain black toolbox inside, an axe with bare and rusty metal, and 18 objects remade from his new pictures. Fixed: a loose thing taken out of the backpack was in the hand but not drawn. Eleven recordings, all CC0.
 
 ## Measurements
 (record headset build times, frame rates, and playtest results here with dates)
 - **2026-12-22 · All 17 areas playable.** The whole story plays in the simulated Quest 3 from the roadside to both endings (`npm run test:story`). Not yet played through on the headset.
 - **2026-12-24 · Area 1, cost per eye before and after the artwork**, widest 100 degree view at five spots: draws 100, 149, 97, 101, 81 became 72, 109, 71, 73, 69; triangles about 11,000 became 97,000 at most; about 31 MB of pictures on the headset, 1.6 MB to download. Not yet measured on the Quest 3.
 - **2026-12-24 · The same after the new objects and hands:** draws 56, 79, 55, 57, 55; triangles 110,000 at most, plus 5,000 for the hands; about 41 MB of pictures.
+- **2026-12-24 · The same after the second list:** draws 78, 107, 75, 79, 65; triangles 124,000 at the widest view; one more set of three pictures of 512 by 1024 for the axe. More draws because the doors, cans and logs are loose things of their own. Still not measured on the Quest 3.

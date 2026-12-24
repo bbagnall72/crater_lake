@@ -1,15 +1,18 @@
-import { Mesh } from 'three';
+import { Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Prop } from '../../engine/physics';
 import type { Hinge, Screw, Socket } from '../../engine/parts';
-import { draw, objectPaint } from '../../objects/sheet';
+import { draw, OBJECTS, objectPaint, spot } from '../../objects/sheet';
 import { drawPlug } from '../../objects/tools';
+import { drawHoodLever, drawHoodPlate, drawPhone, HOOD_HINGE, PHONE } from '../../objects/truckParts';
 import { pickupBed, truckBody, type Outdoors } from '../../truck';
 import { BED, HOOD } from '../../truckLook';
 import { drawEngine } from './engine';
 import { addSteam } from './steam';
 
 const ENGINE_TOP = 0.94;
+/** Where the plate of the red hood lever touches the grille. */
+const LEVER: V3 = [0.24, 1.05, -2.638];
 /** Which of the four plug holes is the bad one. */
 const BAD = 2;
 /** Two pulls with the wrench, about two twists by hand, and it runs out by itself. Brian found the real 7.5 turns far too many. */
@@ -35,6 +38,7 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   let seen = false;
   const hood = area.hinge({
     name: 'hood', parent: truck, at: HOOD, axis: 'x', degrees: 62, locked: true, heavy: 0.35,
+    sounds: { close: 'hood_shut' },
     onLocked: () => area.remark('hood_latched'),
     onOpen: () => {
       if (seen) return;
@@ -44,16 +48,32 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
     },
   });
   hood.part.add(hoodLook);
+  let pops = false;
+  area.onUpdate(() => {
+    // Shut again, the latch holds it.
+    if (hood.value > 0.05) pops = false;
+    else if (!pops && !hood.held && hood.value < 0.002) hood.locked = true;
+  });
   area.block({ parent: hood.part, box: [1.44, 0.04, 1.12], at: [0, -0.035, -0.6], turn: [5, 0, 0] });
   const latch = area.hinge({
-    name: 'hood_latch', parent: truck, at: [0.24, 1.075, -2.6], axis: 'x', degrees: 60, returns: true,
+    name: 'hood_latch', parent: truck, at: [LEVER[0], LEVER[1], LEVER[2] - HOOD_HINGE], axis: 'x', degrees: 40, returns: true,
+    // A short pull toward you. The latch clicks, and then the hood jumps up a hand's breadth.
+    pull: [0, 0, -0.055], sounds: {},
     onOpen: () => {
       if (!hood.locked) return;
-      hood.locked = false;
-      hood.moveTo(0.12);
+      area.sound.play('hood_open', latch.part);
+      pops = true;
+      void area.wait(0.3).then(() => { hood.locked = false; hood.moveTo(0.12); });
     },
   });
-  area.solid({ parent: latch.part, box: [0.13, 0.022, 0.1], at: [0, 0, -0.05], color: 0xf03a1c });
+  const lever = new Mesh(drawHoodLever().build(), place.daylight.paint({ map: OBJECTS, gloss: true }));
+  lever.rotation.y = Math.PI;
+  latch.part.add(lever);
+  area.block({ parent: latch.part, box: [0.055, 0.17, 0.04], at: [0, -0.08, -0.015] });
+  const plate = new Mesh(drawHoodPlate().build(), lever.material);
+  plate.position.set(...LEVER);
+  plate.rotation.y = Math.PI;
+  truck.add(plate);
 
   // Three good plugs and the hole for the fourth.
   const good = draw();
@@ -103,8 +123,16 @@ const PAUSE = 1.4;
 
 /** Rings on the dashboard until Wally answers. It is silent while somebody speaks. */
 function addPhone(area: Area, [x, , z]: V3) {
-  const phone = area.decor({ box: [0.08, 0.02, 0.15], at: [x + 0.5, 1.185, z - 1.13], turn: [14, 0, 0], color: 0x1b1f24 });
-  const screen = area.decor({ box: [0.07, 0.004, 0.13], at: [x + 0.5, 1.197, z - 1.127], turn: [14, 0, 0], color: 0x57e08a, glow: 1 });
+  const phone = area.group([x + 0.5, 1.212, z - 1.16]);
+  phone.rotation.set(-0.3, 0.6, 0, 'YXZ');
+  phone.add(new Mesh(drawPhone().build(), objectPaint()));
+  area.decor({ parent: phone, box: [0.05, 0.03, 0.035], at: [0, -0.078, -0.012], color: 0x17181a }); // its stand
+  const glass = new PlaneGeometry(PHONE[0] - 0.003, PHONE[1] - 0.003);
+  const { uv } = glass.attributes;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, ...spot('phone_lit', uv.getX(i), 1 - uv.getY(i)));
+  const screen = new Mesh(glass, new MeshBasicMaterial({ map: OBJECTS }));
+  screen.position.z = PHONE[2] / 2 + 0.001;
+  phone.add(screen);
   const state = { ringing: false };
   area.register('phone_state', state);
   let next = 0;

@@ -2,12 +2,16 @@ import { Group, Quaternion, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../area';
 import type { Grip, Handle } from '../hands';
 import type { Mover } from '../physics';
+import type { Effect } from '../sound';
 import { Feel } from './motion';
 
 const SPEED = 1.6; // full movements a second when it moves by itself
 const FOLLOW = 5; // and at most when a hand pulls it
 const OPEN_AT = 0.9;
 const CLOSED_AT = 0.1;
+/** Further than this and it is no longer shut. */
+const AJAR = 0.03;
+const HANDLE_REACH = 0.05;
 
 export interface MechanismOptions {
   name: string;
@@ -27,6 +31,12 @@ export interface MechanismOptions {
   onClose?(): void;
   /** Someone tried it while it was locked. */
   onLocked?(): void;
+  /** While it is shut only this place on `part` can be taken hold of. */
+  handle?: V3;
+  /** Its own sounds instead of the usual ones: when it leaves its place, is all the way open, and is shut again. */
+  sounds?: { start?: Effect; open?: Effect; close?: Effect; move?: Effect };
+  /** The player walks through it: `open` when it is not shut, as with a car door that swings toward them. */
+  ghost?: 'open' | 'always';
 }
 
 /**
@@ -43,9 +53,10 @@ export abstract class Mechanism implements Handle {
   protected speed = SPEED;
   protected wish: number | null = null;
   private wasOpen: boolean;
+  private ajar: boolean;
   protected base = new Group();
   private mover: Mover;
-  private feel: Feel;
+  private feel: Feel | null;
 
   constructor(protected area: Area, protected options: MechanismOptions) {
     this.base.position.set(...options.at);
@@ -55,8 +66,11 @@ export abstract class Mechanism implements Handle {
     this.locked = options.locked ?? false;
     this.value = options.start ?? 0;
     this.wasOpen = this.value > 0.5;
+    this.ajar = this.value > AJAR;
     this.mover = area.mover(this.part);
-    this.feel = new Feel(area, this.part, options.heavy ? 'squeak' : 'tick', options.heavy ? 0.12 : 0.25);
+    const { sounds } = options;
+    this.feel = sounds && !sounds.move ? null : new Feel(area, this.part, sounds?.move ?? (options.heavy ? 'squeak' : 'tick'), options.heavy ? 0.12 : 0.25);
+    if (options.ghost) void area.until(() => true).then(() => area.physics.setGhost(this.mover, options.ghost === 'always' || this.ajar));
     area.handles.push(this);
     area.register(options.name, this);
     area.onUpdate((dt) => this.update(dt));
@@ -70,6 +84,7 @@ export abstract class Mechanism implements Handle {
   }
 
   distance(at: Vector3) {
+    if (this.options.handle && !this.ajar) return Math.max(0, at.distanceTo(this.part.localToWorld(new Vector3(...this.options.handle))) - HANDLE_REACH);
     return Math.min(Infinity, ...this.mover.colliders.map((c) => at.distanceTo(c.projectPoint(at, true)!.point as Vector3)));
   }
 
@@ -90,11 +105,11 @@ export abstract class Mechanism implements Handle {
         const step = Math.max(-most, Math.min(most, this.wrap(from + this.measure(hand) - this.value)));
         const before = this.value;
         this.value = Math.max(0, Math.min(1, before + step));
-        this.feel.moved(this.value - before, hand);
+        this.feel?.moved(this.value - before, hand);
       },
       release: () => {
         this.held = false;
-        if (this.options.returns) this.moveTo(0);
+        if (this.options.returns || (this.options.handle && this.value < CLOSED_AT)) this.moveTo(0);
       },
     };
   }
@@ -118,13 +133,20 @@ export abstract class Mechanism implements Handle {
       if (Math.abs(left) < 1e-4) this.wish = null;
     }
     this.show(this.value);
+    const { sounds, ghost } = this.options;
+    if (this.ajar !== this.value > (this.ajar ? AJAR / 3 : AJAR)) {
+      this.ajar = !this.ajar;
+      const effect = this.ajar ? sounds?.start : sounds?.close;
+      if (effect) this.area.sound.play(effect, this.part);
+      if (ghost === 'open') this.area.physics.setGhost(this.mover, this.ajar);
+    }
     if (!this.wasOpen && this.value > OPEN_AT) {
       this.wasOpen = true;
-      this.area.sound.play('creak', this.part);
+      if (!sounds || sounds.open) this.area.sound.play(sounds?.open ?? 'creak', this.part);
       this.options.onOpen?.();
     } else if (this.wasOpen && this.value < CLOSED_AT) {
       this.wasOpen = false;
-      this.area.sound.play('thud', this.part);
+      if (!sounds) this.area.sound.play('thud', this.part);
       this.options.onClose?.();
     }
   }
@@ -135,6 +157,8 @@ export interface HingeOptions extends MechanismOptions {
   axis: 'x' | 'y' | 'z';
   /** Degrees from closed to open. Negative turns the other way. */
   degrees: number;
+  /** For a short lever that is pulled: the way and the distance the hand has to go, however it goes round. */
+  pull?: V3;
 }
 
 export class Hinge extends Mechanism {
@@ -144,7 +168,12 @@ export class Hinge extends Mechanism {
   }
 
   protected measure(hand: Object3D) {
-    const { x, y, z } = this.base.worldToLocal(hand.getWorldPosition(new Vector3()));
+    const at = this.base.worldToLocal(hand.getWorldPosition(new Vector3()));
+    const { x, y, z } = at;
+    if (this.hinge.pull) {
+      const way = new Vector3(...this.hinge.pull);
+      return at.dot(way) / way.lengthSq();
+    }
     const angle = { x: Math.atan2(z, y), y: Math.atan2(x, z), z: Math.atan2(y, x) }[this.hinge.axis];
     return (angle * 180) / Math.PI / this.hinge.degrees;
   }

@@ -3,11 +3,12 @@ import type { Area, V3 } from '../../engine/area';
 import { Baker } from '../../engine/bake';
 import { Builder } from '../../engine/build';
 import { onSheet, PLAIN, STEEL } from '../../truckLook';
+import { BENCH as BENCH_LOOK, drawBed, drawBench, drawDresser, drawStove, STOVE as STOVE_LOOK } from '../../objects/furniture';
 import { objectPaint } from '../../objects/sheet';
 import { LAYOUT } from './layout';
 import { DOOR, EAST, FLOOR, NORTH, SIDE_WINDOW, SOUTH, THICK, wall, WEST, type Opening } from './shack';
 import { board, siding } from './wood';
-import { drawGasCan, drawHose, drawOilCan, drawSocket, drawVise } from './workshop';
+import { drawHose, drawSocket, drawVise } from './workshop';
 
 const { house } = LAYOUT;
 export const HEIGHT = house.eave - FLOOR;
@@ -47,8 +48,8 @@ export function addInterior(area: Area, woodPaint: Material, sheetPaint: Materia
   // Boards nailed over the front window from within, and skirting.
   for (let i = 0; i < 6; i++) board(wood, [1.15, 0.19, 0.025], [WEST + 5.72 + (i % 2) * 0.05, 1.18 + i * 0.205, s - 0.02], { turn: [0, 0, (i % 3) - 1], color: 0xd6c2aa });
   for (const dz of [n + 0.012, s - 0.012]) board(wood, [e - w, 0.1, 0.02], [x, FLOOR + 0.05, dz], { color: 0x9b8874 });
-  livingRoom(wood, rest);
-  generatorRoom(wood, tools);
+  livingRoom(wood, rest, tools);
+  generatorRoom(tools);
 
   const baker = new Baker([0, 1, 0], {} as never);
   baker.block([width, 0.1, depth], [x, FLOOR - 0.05, z]).block([width, 0.1, depth], [x, top + 0.05, z]);
@@ -68,13 +69,13 @@ export function addInterior(area: Area, woodPaint: Material, sheetPaint: Materia
 
 /** Large things that make corners dark. */
 const FURNITURE: [V3, V3][] = [
-  [[1.1, 0.05, 0.7], [-1.9, 0.73, -1.5]], [[0.5, 0.88, 1], [0.55, 0.44, -2.2]], [[0.8, 0.5, 0.6], [2.25, 0.35, -0.6]], [[0.95, 0.5, 1.95], [-3.0, 0.25, 1.75]],
+  [[1.1, 0.05, 0.7], [-1.9, 0.73, -1.5]], [[0.42, 0.76, 1.05], [0.6, 0.4, -2.12]], [[0.8, 0.5, 0.6], [2.25, 0.35, -0.6]], [[0.88, 0.4, 1.85], [-2.96, 0.3, 1.72]], [[1.5, 0.05, 0.45], [2.45, 0.8, -2.42]], [[0.55, 0.36, 0.3], [-3.05, 0.4, -2.27]],
 ];
 
 /** Where the table stands: the loose things on it are placed by house.ts. */
 export const TABLE: V3 = [-1.9, 0.73, -1.5];
 
-function livingRoom(wood: Builder, rest: Builder) {
+function livingRoom(wood: Builder, rest: Builder, tools: Builder) {
   const [tx, , tz] = TABLE;
   for (let i = 0; i < 5; i++) board(wood, [1.1, 0.035, 0.136], inHouse(tx, 0.7375, tz - 0.28 + i * 0.14), { color: SHABBY });
   for (const dx of [-0.48, 0.48]) for (const dz of [-0.28, 0.28]) board(wood, [0.06, 0.72, 0.06], inHouse(tx + dx, 0.36, tz + dz), { color: 0xa9927a });
@@ -88,59 +89,33 @@ function livingRoom(wood: Builder, rest: Builder) {
     board(wood, [0.04, 0.95, 0.04], [cx + dx, cy + 0.475, cz + 0.18], { color: 0xa48c74 });
   }
   for (const y of [0.6, 0.74, 0.88]) board(wood, [0.36, 0.07, 0.018], [cx, cy + y, cz + 0.18], { color: SHABBY });
-  // An iron bed with a thin mattress and a blanket, in the south-west corner.
-  const [bx, by, bz] = inHouse(-3.0, 0, 1.75);
-  for (const [end, high] of [[-0.95, 0.72], [0.95, 0.95]]) {
-    for (const dx of [-0.44, 0.44]) rest.rod(0.02, high, [bx + dx, by + high / 2, bz + end], { sides: 7, color: 0x5c5650, uv: onSheet(STEEL) });
-    for (const y of [high - 0.03, 0.4]) rest.rod(0.015, 0.88, [bx, by + y, bz + end], { sides: 6, turn: [0, 0, 90], color: 0x5c5650, uv: onSheet(STEEL) });
-    for (const dx of [-0.22, 0, 0.22]) rest.rod(0.01, high - 0.42, [bx + dx, by + 0.2 + high / 2, bz + end], { sides: 5, color: 0x5c5650 });
-  }
-  const soft = (wide: number, high: number, long: number, at: V3, color: number, dent = 0.02) => rest.surface(10, 14, (u, v) => {
-    const [a, c] = [(u - 0.5) * 2, (0.5 - v) * 2];
-    const drop = Math.max(Math.abs(a) ** 9, Math.abs(c) ** 14);
-    return [at[0] + (a * wide) / 2, at[1] + high * (1 - drop) - dent * Math.sin(u * 9 + v * 5) * Math.sin(v * 13), at[2] + (c * long) / 2];
-  }, { color });
-  rest.box([0.88, 0.1, 1.84], [bx, by + 0.38, bz], { color: 0x8d8573 });
-  soft(0.9, 0.12, 1.86, [bx, by + 0.34, bz], 0xaaa18b);
-  soft(0.94, 0.16, 1.2, [bx, by + 0.33, bz - 0.36], 0x5a3330, 0.012);
-  soft(0.6, 0.13, 0.36, [bx, by + 0.44, bz + 0.68], 0xb7b09e, 0.01);
-  // A worn rug, a stove with its pipe, and a shelf with tins.
+  // An iron bed with a crumpled sheet, in the south-west corner, and a chest of drawers against the wall of the generator room.
+  tools.join(drawBed(), inHouse(...BED));
+  tools.join(drawDresser(), inHouse(...DRESSER), [0, -90, 0]);
+  // A worn rug, a stove with its pipe, and a shelf for tins.
   rest.quad([inHouse(-2.5, 0.01, 0.55), inHouse(-0.6, 0.01, 0.42), inHouse(-0.68, 0.01, -0.62), inHouse(-2.56, 0.01, -0.5)], { color: 0x5e3a30, cells: [6, 4], tintAt: (u, v) => (Math.min(u, 1 - u, v, 1 - v) < 0.1 ? 1.9 : 0.9 + 0.25 * Math.sin(u * 19)) });
-  const [sx, sy, sz] = inHouse(-3.05, 0, -2.25);
-  rest.lathe([[0.24, 0.12], [0.27, 0.2], [0.27, 0.62], [0.3, 0.66], [0.3, 0.69], [0, 0.7]], [sx, sy, sz], { sides: 18, color: 0x39342f, uv: onSheet(STEEL) });
-  for (const a of [0.6, 2.7, 4.8]) rest.box([0.05, 0.14, 0.05], [sx + Math.cos(a) * 0.2, sy + 0.07, sz + Math.sin(a) * 0.2], { color: 0x2a2623 });
-  rest.box([0.2, 0.16, 0.02], [sx, sy + 0.42, sz + 0.268], { color: 0x4a443e }).rod(0.012, 0.07, [sx + 0.06, sy + 0.42, sz + 0.29], { turn: [90, 0, 0], sides: 6, color: 0x9a938a });
-  rest.rod(0.065, HEIGHT - 0.68, [sx, sy + 0.68 + (HEIGHT - 0.68) / 2, sz], { sides: 12, color: 0x453f39, uv: onSheet(STEEL) });
-  board(wood, [1.2, 0.03, 0.2], inHouse(-1.5, 1.55, -2.57), { color: SHABBY });
+  const [sx, sy, sz] = inHouse(...STOVE);
+  tools.join(drawStove(), [sx, sy, sz]);
+  const [pipe, long] = [sz + STOVE_LOOK.pipe[1], HEIGHT - STOVE_LOOK.high];
+  rest.rod(0.068, long, [sx, sy + STOVE_LOOK.high + long / 2, pipe], { sides: 14, color: 0x453f39, uv: onSheet(STEEL) });
+  board(wood, SHELF.size, inHouse(...SHELF.at), { color: SHABBY });
   for (const dx of [-2.0, -1.0]) board(wood, [0.03, 0.16, 0.16], inHouse(dx, 1.46, -2.6), { color: 0xa48c74 });
-  for (const [dx, r, h, color] of [[-1.98, 0.045, 0.11, 0x9c4a38], [-1.86, 0.04, 0.12, 0x7f8a6d], [-1.66, 0.05, 0.09, 0xb5a27a], [-1.3, 0.045, 0.13, 0x54697a], [-1.18, 0.04, 0.1, 0xa58a55]]) {
-    const at = inHouse(dx, 1.565 + h / 2, -2.56);
-    rest.rod(r, h, at, { sides: 12, color, uv: onSheet(STEEL) }).rod(r * 1.03, 0.008, [at[0], at[1] + h / 2, at[2]], { sides: 12, color: 0xa9a59b });
-  }
-  // Chest of drawers, without its two drawers.
-  const [dx, dy, dz] = DRAWERS;
-  board(wood, [0.54, 0.035, 1.06], inHouse(dx, dy + 0.882, dz), { color: SHABBY });
-  board(wood, [0.025, 0.84, 1], inHouse(dx + 0.235, 0.42, dz), { color: 0xa9927a });
-  for (const side of [-0.49, 0.49]) for (const i of [0, 1, 2]) board(wood, [0.166, 0.84, 0.025], inHouse(dx - 0.167 + i * 0.167, 0.43, dz + side), { color: 0xa9927a });
-  for (const y of [0.05, 0.19, 0.5, 0.83]) board(wood, [0.03, y === 0.19 ? 0.02 : 0.03, 0.96], inHouse(dx - 0.225, y, dz), { color: 0xb8a188 });
-  board(wood, [0.02, 0.14, 0.96], inHouse(dx - 0.235, 0.11, dz), { color: 0xb8a188 });
 }
 
-/** The middle of the chest of drawers, on the floor. */
-export const DRAWERS: V3 = [0.55, 0, -2.2];
+/** Where the furniture stands: its middle, on the floor. */
+export const STOVE: V3 = [-3.05, 0, -2.25];
+export const BED: V3 = [-2.96, 0, 1.72];
+export const DRESSER: V3 = [0.59, 0, -2.12];
+export const BENCH: V3 = [2.45, 0, -2.42];
+export const SHELF = { size: [1.2, 0.03, 0.2] as V3, at: [-1.5, 1.55, -2.57] as V3 };
 
 /** The middle of the light bulb. */
 export const LIGHT: V3 = [2.25, HEIGHT - 0.68, 0.5];
 
-function generatorRoom(wood: Builder, tools: Builder) {
-  // A workbench along the north wall, with a vice and oil cans; gas cans on the floor and a hose on the wall.
-  for (let i = 0; i < 3; i++) board(wood, [1.6, 0.045, 0.165], inHouse(2.45, 0.86, -2.58 + i * 0.17), { color: 0xb39c82 });
-  for (const dx of [1.7, 3.2]) for (const dz of [-2.6, -2.22]) board(wood, [0.08, 0.84, 0.08], inHouse(dx, 0.42, dz), { color: 0x99836d });
-  board(wood, [1.5, 0.03, 0.4], inHouse(2.45, 0.25, -2.4), { color: 0x8f7a66 });
-  const bench = (dx: number, dz: number) => inHouse(dx, 0.883, dz);
-  tools.join(drawVise(), bench(1.86, -2.3));
-  for (const [dx, dz, turn] of [[2.3, -2.5, -25], [2.6, -2.42, 40], [2.98, -2.5, 200]]) tools.join(drawOilCan(), bench(dx, dz), [0, turn, 0]);
-  for (const [dx, dz, turn] of [[3.12, -1.28, -82], [3.14, -0.9, -100]]) tools.join(drawGasCan(), inHouse(dx, 0.002, dz), [0, turn, 0]);
+function generatorRoom(tools: Builder) {
+  // The workbench along the north wall with its vice, a hose on the wall, and the lamp.
+  tools.join(drawBench(), inHouse(...BENCH));
+  tools.join(drawVise(), inHouse(1.86, BENCH_LOOK.high, -2.3));
   tools.join(drawHose(), inHouse(3.48, 1.32, 0.7));
   tools.join(drawSocket(HEIGHT - LIGHT[1] - 0.17), inHouse(...LIGHT));
 }

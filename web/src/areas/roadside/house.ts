@@ -1,18 +1,21 @@
-import { AdditiveBlending, CanvasTexture, LatheGeometry, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial, Vector2, Vector3, type Material, type Object3D } from 'three';
+import { AdditiveBlending, CanvasTexture, LatheGeometry, Mesh, MeshBasicMaterial, Quaternion, Sprite, SpriteMaterial, Vector2, Vector3, type Material, type Object3D } from 'three';
 import { plug } from './index';
 import { PLUG_THREAD } from './truck';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import { litPaint } from '../../engine/paint';
-import { WOOD } from '../../engine/physics';
+import { CLOTH, METAL, TIN, WOOD, type Prop } from '../../engine/physics';
+import type { Shape } from '../../engine/shapes';
+import { BED as BED_LOOK, BENCH as BENCH_LOOK, drawDrawer, DRAWERS, DRESSER as DRESSER_LOOK, STOVE as STOVE_LOOK } from '../../objects/furniture';
 import { objectPaint } from '../../objects/sheet';
+import { LOG } from '../../objects/timber';
 import { SHEET } from '../../truck';
 import { onSheet, PLAIN, STEEL } from '../../truckLook';
 import { drawGenerator } from './generator';
-import { addInterior, DRAWERS, HEIGHT, inHouse as at, LIGHT, TABLE, WALL_X, WAY } from './interior';
+import { addInterior, BED, BENCH, DRESSER, HEIGHT, inHouse as at, LIGHT, SHELF, STOVE, TABLE, WALL_X, WAY } from './interior';
 import { LAYOUT } from './layout';
 import { PICTURES } from './pictures';
-import { BULB } from './workshop';
+import { BULB, drawString, KNOB } from './workshop';
 import { DOOR, FLOOR, NORTH, PORCH, shackSolids, SOUTH, THICK, WEST } from './shack';
 import { board } from './wood';
 
@@ -28,6 +31,7 @@ const LAMP = 7;
 export function buildHouse(area: Area) {
   const wood = litPaint(PICTURES.boards);
   const sheet = litPaint(SHEET);
+  area.surface = 'wood';
   shackSolids((box, place, turn) => area.block({ box, at: place, turn }));
   addInterior(area, wood, sheet);
   const [north, south] = [-house.depth / 2, house.depth / 2];
@@ -36,8 +40,9 @@ export function buildHouse(area: Area) {
   area.block({ box: [0.12, HEIGHT - 2.05, 1], at: at(WALL_X, (HEIGHT + 2.05) / 2, (WAY[0] + WAY[1]) / 2) });
   addDoor(area, wood, sheet);
   addWoodpile(area, wood);
-  addLivingRoom(area, wood);
+  addLivingRoom(area);
   addGenerator(area);
+  area.surface = 'earth';
 }
 
 function addDoor(area: Area, paint: Material, metal: Material) {
@@ -58,15 +63,15 @@ function addDoor(area: Area, paint: Material, metal: Material) {
   fittings.box([0.05, 0.16, 0.056], [-0.8, 1.0, 0], { color: 0x5a4a30 });
   door.part.add(new Mesh(fittings.shade(() => 0.7).build(), metal));
 
-  // Three boards, nailed on. They need the crowbar; once they are off they stay off.
+  // Three boards, nailed on. The crowbar pries them off and the axe knocks them off; once they are off they stay off.
   let nailed = 0;
   let tried = false;
   const open = area.marked('door_free');
   door.locked = !open;
   for (const [i, [height, tilt]] of (open ? [] : [[0.7, -6], [1.25, 8], [1.7, -4]]).entries()) {
     const place: V3 = [DOOR_X, FLOOR + height, SOUTH + 0.085];
-    const plank = area.prop({ name: `plank_${i + 1}`, tag: 'plank', box: [1.3, 0.15, 0.035], at: place, turn: [0, 0, tilt], color: 0xa08c70, material: WOOD });
-    dress(plank.mesh, paint, [1.3, 0.15, 0.035], i * 5 + 2);
+    const plank = area.prop({ name: `plank_${i + 1}`, tag: 'plank', box: [1.3, 0.15, 0.035], at: place, turn: [0, 0, tilt], color: 0xa08c70, material: WOOD, knocks: 'board' });
+    cover(plank.mesh, paint, [1.3, 0.15, 0.035], i * 5 + 2);
     for (const end of [-0.55, 0.55]) area.decor({ parent: plank.mesh, box: [0.022, 0.022, 0.01], at: [end, 0.02, 0.02], color: 0x2b2622 });
     area.physics.fix(plank, Infinity);
     nailed++;
@@ -80,27 +85,34 @@ function addDoor(area: Area, paint: Material, metal: Material) {
     // The claw goes behind the end of the board, and the handle sticks out toward the player.
     const [x, y, z] = place;
     const turn = plank.mesh.quaternion.clone();
-    area.pry({
+    const pry = area.pry({
       name: `nails_${i + 1}`, at: [x + 0.5, y, z + 0.03], axis: [1, 0, 0], tool: 'crowbar', degrees: 25,
       onPush: (part) => { if (plank.stuck) area.physics.moveTo(plank, new Vector3(x, y, z + 0.05 * part), turn); },
-      onDone: () => {
-        area.physics.free(plank);
-        plank.onRefuse = undefined;
-        plank.body.setLinvel(new Vector3(0.3, 0.6, 1.2), true);
-        if (--nailed) return;
-        door.locked = false;
-        area.mark('door_free');
-        area.check('crowbar');
-        area.remark('planks_off');
-      },
+      onDone: () => loose([0.3, 0.6, 1.2], [0, 0, 1.5]),
     });
+    area.chop({
+      name: `chop_${i + 1}`, target: () => (plank.stuck === Infinity ? plank : null),
+      onChop: () => { pry.done = true; loose([0.15, 0.3, 1.1], [2, 0.6, tilt > 0 ? -2.5 : 2.5]); },
+    });
+    const loose = (way: V3, spin: V3) => {
+      if (plank.stuck !== Infinity) return;
+      area.physics.free(plank);
+      plank.onRefuse = undefined;
+      plank.body.setLinvel(new Vector3(...way), true);
+      plank.body.setAngvel(new Vector3(...spin), true);
+      if (--nailed) return;
+      door.locked = false;
+      area.mark('door_free');
+      area.check('crowbar');
+      area.remark('planks_off');
+    };
   }
   area.zone({ name: 'porch', at: [DOOR_X, FLOOR + 1, PORCH - 0.9], size: [2.6, 2, 2], once: true, onEnter: () => area.remark('porch') });
   area.zone({ name: 'inside', at: at(-1.5, 1, 0), size: [4, 2, 5.2], once: true, onEnter: () => area.remark('inside') });
 }
 
 /** Covers a loose object that is a plain box for the physics with a board from the picture. */
-function dress(object: Object3D, paint: Material, size: V3, row: number, tint = 0xe6d2ba) {
+function cover(object: Object3D, paint: Material, size: V3, row: number, tint = 0xe6d2ba) {
   const mesh = object as Mesh;
   mesh.geometry = board(new Builder(), size, [0, 0, 0], { row, color: tint }).shade(() => 0.8).build();
   mesh.material = paint;
@@ -116,64 +128,120 @@ function addWoodpile(area: Area, paint: Material) {
       uv: (p, f) => (Math.abs(f.y) > 0.9 ? [0.3 + p.x * 0.3, (4.6 + p.z * 1.2) / 16] : [shift + p.y * 0.26, (Math.floor(shift * 13) + 0.42 + 0.26 * (1 + Math.sin(Math.atan2(f.z, f.x) * 2))) / 16]),
     });
   };
-  const rows = [6, 5, 4, 3];
-  rows.forEach((count, row) => {
+  [6, 5].forEach((count, row) => {
     for (let i = 0; i < count; i++) {
       const r = 0.098 + ((i * 7 + row * 5) % 4) * 0.006;
       log(r, 0.82 + ((i * 3 + row) % 4) * 0.05, [x + ((i + row) % 3) * 0.03, 0.1 + row * 0.175, z - 0.55 + (i + row / 2) * 0.215], [i * 40, 0, 90], (i * 0.19 + row * 0.37) % 1);
     }
   });
-  area.block({ box: [0.9, 0.36, 1.25], at: [x, 0.18, z] });
-  area.block({ box: [0.9, 0.34, 0.75], at: [x, 0.5, z + 0.05] });
+  area.block({ box: [0.9, 0.37, 1.25], at: [x, 0.185, z] });
   const block: V3 = [x + 0.2, 0, z + 1.55];
   log(0.24, 0.5, [block[0], 0.25, block[2]], [0, 0, 0], 0.4);
   area.block({ cylinder: [0.24, 0.5], at: [block[0], 0.25, block[2]] });
   for (let i = 0; i < 9; i++) board(look, [0.05, 0.02, 0.16 + (i % 3) * 0.04], [block[0] + Math.sin(i * 2.4) * (0.35 + i * 0.03), 0.02, block[2] + Math.cos(i * 2.4) * (0.35 + i * 0.03)], { turn: [0, i * 70, 0], color: 0xf0d8b4 });
   look.shade((p, n) => (0.42 + 0.4 * Math.max(0, n.y) + 0.12 * n.x) * Math.min(1, 0.55 + p.y));
   area.scene.add(new Mesh(look.build(), paint));
+  addFirewood(area, [x, 0.37, z], block);
   // The axe still stands in the block, and the crowbar leans against it.
-  const axe = area.prop({ name: 'axe', tag: 'axe', dress: 'axe', box: [0.03, 0.045, 0.66], at: [block[0] + 0.130, 0.685, block[2] + 0.067], turn: [-18, 62, 0], color: 0x9a7448, material: WOOD });
+  const axe = area.prop({
+    name: 'axe', tag: 'axe', dress: 'axe', box: [0.03, 0.045, 0.66], at: [block[0] + 0.130, 0.685, block[2] + 0.067], turn: [-18, 62, 0], color: 0x9a7448, material: WOOD,
+    knocks: 'axe', head: { box: [0.03, 0.154, 0.1], at: [0, -0.045, -0.302] }, tip: [0, -0.115, -0.302],
+  });
+  axe.slip = 1.5; // it may lag behind a good swing
   area.physics.fix(axe, 0.08);
   axe.onGrab = () => { axe.onGrab = undefined; area.remark('axe'); };
   const bar = area.item('crowbar', [block[0] + 0.1, 0.515, block[2] + 0.06], [0, 65, 90]);
   if (bar) bar.onGrab = () => { bar.onGrab = undefined; area.remark('crowbar'); };
 }
 
-function addLivingRoom(area: Area, paint: Material) {
+/** Loose pieces on top of the pile. One that is put on the block can be split. */
+function addFirewood(area: Area, [x, top, z]: V3, block: V3) {
+  const { radius, long } = LOG;
+  const below: Prop[] = [];
+  for (let i = 0; i < 7; i++) {
+    const upper = i > 3;
+    const at: V3 = [x + [0.02, -0.05, 0.04, -0.02, 0.05, -0.03, 0.01][i], top + radius + (upper ? 0.17 : 0), z + (upper ? (i - 5) : (i - 1.5)) * 0.198];
+    const log = area.prop({ name: `firewood_${i + 1}`, tag: 'firewood', dress: 'log', cylinder: [radius, long], at, turn: [i * 50, 0, 90], color: 0xb08f70, material: WOOD, knocks: 'log' });
+    area.physics.fix(log, 0.03);
+    // The upper ones roll off when one is pulled out from under them.
+    if (upper) log.onGrab = () => { log.onGrab = undefined; if (!area.marked('split')) area.remark('firewood'); };
+    else {
+      below.push(log);
+      log.onFree = () => { for (const other of area.physics.props) if (other.tag === 'firewood' && !below.includes(other) && other.stuck === 0.03) area.physics.free(other); };
+    }
+  }
+  const stump = area.socket({ name: 'stump', at: [block[0], 0.5 + long / 2, block[2]], accepts: 'firewood', reach: 0.24 });
+  area.chop({
+    name: 'split', target: () => stump.prop,
+    onChop: (log) => {
+      const { player } = area.game;
+      area.physics.free(log);
+      area.remove(log);
+      area.sound.play('split', stump.place);
+      // The halves fall to the left and the right of whoever swings the axe.
+      const away = stump.position().sub(player.head()).setY(0).normalize();
+      const right = new Vector3(-away.z, 0, away.x);
+      for (const side of [1, -1]) {
+        const way = right.clone().multiplyScalar(side);
+        const half = area.prop({ tag: 'kindling', dress: 'half_log', box: [radius * 0.95, long, radius * 1.85], at: stump.position().addScaledVector(way, radius * 0.55).toArray(), color: 0xc79a66, material: WOOD, knocks: 'log' });
+        area.physics.moveTo(half, half.mesh.position, new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), way));
+        half.body.setLinvel(way.clone().multiplyScalar(1.3).addScaledVector(away, 0.2).setY(0.7), true);
+        half.body.setAngvel(away.clone().multiplyScalar(side * 4), true);
+      }
+      if (area.marked('split')) return;
+      area.mark('split');
+      void area.wait(0.8).then(() => area.remark('split'));
+    },
+  });
+}
+
+function addLivingRoom(area: Area) {
   // Table with one place laid, as if somebody had just got up.
   const [tx, , tz] = TABLE;
   area.block({ box: [1.1, 0.05, 0.7], at: at(tx, 0.73, tz) });
   for (const [dx, dz] of [[-0.48, -0.28], [0.48, -0.28], [-0.48, 0.28], [0.48, 0.28]]) area.block({ box: [0.06, 0.7, 0.06], at: at(tx + dx, 0.35, tz + dz) });
   area.block({ box: [0.42, 0.45, 0.42], at: at(tx, 0.225, tz + 0.72) });
   area.block({ box: [0.42, 0.5, 0.05], at: at(tx, 0.7, tz + 0.9) });
-  area.block({ box: [0.95, 0.5, 1.95], at: at(-3.0, 0.25, 1.75) });
-  area.block({ cylinder: [0.3, 0.7], at: at(-3.05, 0.35, -2.25) });
-  area.prop({ name: 'plate', tag: 'plate', cylinder: [0.12, 0.02], at: at(tx, 0.767, tz + 0.15), color: 0xd8dcd6 });
-  area.prop({ name: 'cup', tag: 'cup', cylinder: [0.04, 0.09], at: at(tx + 0.28, 0.803, tz), color: 0xa8b7c0 });
+  area.block({ box: [BED_LOOK.wide, BED_LOOK.top, BED_LOOK.long], at: at(BED[0], BED_LOOK.top / 2, BED[2]) });
+  area.prop({ name: 'pillow', tag: 'pillow', dress: 'pillow', box: [0.54, 0.11, 0.29], at: at(BED[0], BED_LOOK.top + 0.06, BED[2] + 0.7), color: 0xd8ceb4, material: CLOTH });
+  area.surface = 'metal';
+  area.block({ box: [0.68, STOVE_LOOK.high - 0.05, 0.42], at: at(STOVE[0], (STOVE_LOOK.high - 0.05) / 2, STOVE[2]) });
+  area.surface = 'wood';
+  // The hermit's tins, on the shelf.
+  area.block({ box: SHELF.size, at: at(...SHELF.at) });
+  const shelf = SHELF.at[1] + SHELF.size[1] / 2;
+  for (const [i, [look, dx, turn]] of ([['beans', -0.5, 20], ['beans', -0.4, -35], ['corn', -0.27, 10], ['ham', -0.1, 6], ['tuna', 0.1, -12], ['tuna', 0.22, 30], ['corn', 0.4, -20]] as const).entries()) {
+    const shape: Shape = look === 'ham' ? { box: [0.115, 0.17, 0.06] } : { cylinder: look === 'tuna' ? [0.043, 0.054] : [0.037, 0.112] };
+    const high = shape.box?.[1] ?? shape.cylinder![1];
+    const tin = area.prop({ name: `tin_${i + 1}`, tag: 'tin', dress: look, ...shape, at: at(SHELF.at[0] + dx, shelf + high / 2 + 0.002, SHELF.at[2] + 0.02), turn: [0, turn, 0], color: 0xb0aca0, material: METAL, knocks: 'tin' });
+    tin.onGrab = () => { if (area.marked('tins')) return; area.mark('tins'); area.remark('tins'); };
+  }
+  area.prop({ name: 'plate', tag: 'plate', dress: 'plate', cylinder: [0.11, 0.036], at: at(tx, 0.775, tz + 0.15), color: 0xd8dcd6 });
+  area.prop({ name: 'cup', tag: 'cup', dress: 'cup', cylinder: [0.041, 0.0785], at: at(tx + 0.28, 0.797, tz), turn: [0, 60, 0], color: 0xa8b7c0, material: TIN, knocks: 'tin' });
   const note = area.page({ name: 'hermit_note', at: at(tx - 0.33, 0.76, tz), turn: [-90, 0, 0] },
     'Nov 2, 1958\n\nThey do not like the noise.\nAs long as it runs they walk right past the house.\n\nTook the good plug out of the Ford and put it in the generator.\n\nTank went dry in March. It has not stopped. I have stopped asking.');
   note.onGrab = () => { note.onGrab = undefined; void area.say('hermit_note'); };
 
   // Chest of drawers with a spark plug that does not fit.
-  const [cx, cy, cz] = at(...DRAWERS);
-  area.block({ box: [0.5, 0.06, 1], at: [cx, cy + 0.87, cz] });
-  area.block({ box: [0.03, 0.84, 1], at: [cx + 0.23, cy + 0.42, cz] });
-  for (const side of [-0.49, 0.49]) area.block({ box: [0.5, 0.84, 0.03], at: [cx, cy + 0.42, cz + side] });
-  [0.65, 0.35].forEach((height, i) => {
-    const drawer = area.slider({ name: `drawer_${i + 1}`, at: [cx - 0.24, cy + height, cz], slide: [-0.32, 0, 0] });
-    area.block({ parent: drawer.part, box: [0.03, 0.26, 0.92], at: [0, 0, 0] });
-    area.block({ parent: drawer.part, box: [0.4, 0.02, 0.9], at: [0.2, -0.11, 0] });
-    const look = new Builder();
-    for (const dy of [-0.065, 0.065]) board(look, [0.03, 0.128, 0.92], [0, dy, 0], { color: 0xc9b39a });
-    for (const dz of [-0.33, 0, 0.33]) board(look, [0.4, 0.02, 0.3], [0.2, -0.11, dz * 0.92], { color: 0xb8a28a });
-    for (const dz of [-0.44, 0.44]) board(look, [0.38, 0.13, 0.015], [0.2, -0.04, dz], { color: 0xb8a28a });
-    drawer.part.add(new Mesh(look.shade((p, n) => (p.x > 0.02 ? 0.3 + 0.2 * n.y : 0.6)).build(), paint));
-    area.decor({ parent: drawer.part, box: [0.03, 0.03, 0.14], at: [-0.03, 0, 0], color: 0x8a7038 });
+  const { wide, high, deep } = DRESSER_LOOK;
+  const chest = area.group(at(...DRESSER), -90);
+  area.block({ parent: chest, box: [wide, 0.03, deep], at: [0, high - 0.015, 0] });
+  area.block({ parent: chest, box: [wide, 0.7, 0.02], at: [0, 0.43, -deep / 2 + 0.02] });
+  for (const side of [-1, 1]) area.block({ parent: chest, box: [0.05, 0.78, deep], at: [side * 0.52, 0.39, 0] });
+  const paint = objectPaint();
+  DRAWERS.forEach(([middle, tall], i) => {
+    const drawer = area.slider({ name: `drawer_${i + 1}`, parent: chest, at: [0, middle, 0.213], slide: [0, 0, 0.3] });
+    drawer.part.add(new Mesh(drawDrawer(i).shade((p, n) => (p.z < -0.02 ? 0.35 + 0.15 * n.y : 0.75)).build(), paint));
+    const block = (box: V3, place: V3) => area.block({ parent: drawer.part, box, at: place });
+    block([0.95, tall - 0.01, 0.022], [0, 0, 0]);
+    block([0.93, 0.02, 0.38], [0, -tall / 2 + 0.008, -0.2]);
+    for (const side of [-1, 1]) block([0.02, tall - 0.05, 0.38], [side * 0.46, -0.014, -0.2]);
+    block([0.93, tall - 0.05, 0.02], [0, -0.014, -0.385]);
   });
-  const long = plug(area, 'long_plug', 'long_plug', 'long_plug', new Vector3(cx - 0.05, cy + 0.56, cz + 0.15));
+  const long = plug(area, 'long_plug', 'long_plug', 'long_plug', chest.localToWorld(new Vector3(0.15, DRAWERS[0][0] - 0.05, 0.05)));
   area.physics.moveTo(long, long.mesh.position, long.mesh.quaternion.clone().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2));
 
-  const photo = area.item('picnic_photo', at(0.55, 0.99, -2.45), [-8, -90, 0]);
+  const photo = area.item('picnic_photo', at(DRESSER[0], high + 0.09, -2.42), [-8, -90, 0]);
   if (photo) {
     area.physics.fix(photo, 0.03);
     photo.onGrab = () => { photo.onGrab = undefined; area.remark('photo'); area.note('photo', 'Crater Lake picnic, 1958. Who are these people?'); };
@@ -206,8 +274,21 @@ function addGenerator(area: Area) {
   const generator = area.group(place);
   area.block({ parent: generator, box: [0.95, 0.5, 0.6], at: [0, 0.3, 0] });
   area.block({ parent: generator, box: [0.88, 0.2, 0.32], at: [0, 0.66, -0.095] });
-  area.block({ box: [1.65, 0.9, 0.5], at: at(2.45, 0.45, -2.42) });
-  area.block({ box: [0.3, 0.22, 0.85], at: at(3.13, 0.11, -1.1) });
+  // The workbench, and what can be taken from it.
+  const top = BENCH_LOOK.high;
+  area.block({ box: [BENCH_LOOK.wide, 0.1, BENCH_LOOK.deep], at: at(BENCH[0], top - 0.05, BENCH[2]) });
+  area.block({ box: [1.32, 0.04, 0.4], at: at(BENCH[0], 0.255, BENCH[2]) });
+  for (const dx of [-0.65, 0.65]) area.block({ box: [0.09, top, 0.46], at: at(BENCH[0] + dx, top / 2, BENCH[2]) });
+  area.surface = 'metal';
+  area.block({ box: [0.13, 0.16, 0.32], at: at(1.86, top + 0.08, -2.3) });
+  area.surface = 'wood';
+  for (const [i, [dx, dz, turn]] of ([[2.3, -2.5, -25], [2.6, -2.42, 40], [2.98, -2.5, 200]] as const).entries()) {
+    area.prop({ name: `oil_can_${i + 1}`, tag: 'oil_can', dress: 'oil_can', cylinder: [0.05, 0.1], at: at(dx, top + 0.052, dz), turn: [0, turn, 0], color: 0x8e231c, material: TIN, knocks: 'tin' });
+  }
+  for (const [i, [dx, dz, turn]] of ([[3.12, -1.28, -82], [3.14, -0.9, -100]] as const).entries()) {
+    const can = area.prop({ name: `gas_can_${i + 1}`, tag: 'gas_can', dress: 'gas_can', box: [0.368, 0.212, 0.262], at: at(dx, 0.11, dz), turn: [0, turn, 0], color: 0x9c2a1c, material: { ...TIN, density: 90 }, knocks: 'tin' });
+    can.onGrab = () => { if (area.marked('gas')) return; area.mark('gas'); area.remark('gas'); };
+  }
   generator.add(new Mesh(drawGenerator().shade((p, n) => 0.5 + 0.2 * n.y + 0.3 * Math.min(1, p.y)).build(), objectPaint()));
   area.sign({ parent: generator, at: [-0.14, 0.668, 0.068], width: 0.24, height: 0.11, paper: '#d8cdb0', ink: '#222', line: 0.04, centred: true }, 'FUEL: EMPTY\nsince 1958');
   const glass = new MeshBasicMaterial({ transparent: true, depthWrite: false });
@@ -223,21 +304,38 @@ function addGenerator(area: Area) {
 
   const good = plug(area, 'good_plug', 'plug', 'plug');
   let running = true;
+  let switched = true;
   power(true);
   const hole = area.socket({ name: 'generator_socket', parent: generator, at: [0.26, 0.66, 0.2], accepts: 'plug', holds: good });
   function power(on: boolean) {
     running = on;
+    eerie.visible = on;
+    light();
+  }
+  function light() {
+    const on = running && switched;
     lamp.intensity = on ? LAMP : 0;
-    eerie.visible = halo.visible = on;
+    halo.visible = on;
     glass.color.set(on ? 0xffdf9e : 0x8d9694);
     glass.opacity = on ? 0.94 : 0.22;
-  };
+  }
+  // The string beside the bulb: a tug puts the light out, and another tug puts it on again.
+  const string = area.slider({
+    name: 'light_string', at: at(LIGHT[0] + KNOB[0], LIGHT[1] + KNOB[1], LIGHT[2] + KNOB[2]), slide: [0, -0.06, 0], returns: true, ghost: 'always', handle: [0, -0.02, 0], sounds: {},
+    onOpen: () => {
+      switched = !switched;
+      area.sound.play('pull', string.part);
+      light();
+    },
+  });
+  string.part.add(new Mesh(drawString().build(), objectPaint()));
+  area.block({ parent: string.part, box: [0.03, 0.05, 0.03], at: [0, -0.02, 0] });
   area.screw({
     name: 'generator_thread', socket: hole, ...PLUG_THREAD,
     onStiff: () => area.remark('plug_tight'),
     onLoose: () => area.remark('plug_loose'),
     // The light flickers more the looser the plug gets.
-    onTurn: (part) => { if (running) lamp.intensity = LAMP * (0.35 + 0.65 * part + (part < 0.8 ? Math.sin(part * 90) * 0.2 : 0)); },
+    onTurn: (part) => { if (running && switched) lamp.intensity = LAMP * (0.35 + 0.65 * part + (part < 0.8 ? Math.sin(part * 90) * 0.2 : 0)); },
     onOut: () => {
       if (!running) return;
       power(false);
@@ -256,7 +354,7 @@ function addGenerator(area: Area) {
   area.onUpdate((dt) => {
     const eyes = area.game.player.head();
     const indoors = Math.abs(eyes.x - house.x) < house.width / 2 && Math.abs(eyes.z - house.z) < house.depth / 2;
-    const wish = !indoors ? 1 : running ? 0.45 : 0.1;
+    const wish = !indoors ? 1 : running && switched ? 0.45 : 0.1;
     if (daylight !== wish) area.dim(daylight += Math.max(-dt, Math.min(dt, wish - daylight)));
     if (!running) return;
     generator.position.y = chug + Math.abs(Math.sin(area.time * 22)) * 0.004;

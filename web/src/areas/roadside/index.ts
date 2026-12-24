@@ -5,14 +5,16 @@ import { Builder } from '../../engine/build';
 import { Daylight } from '../../engine/paint';
 import { METAL, type Prop } from '../../engine/physics';
 import { SHEET } from '../../truck';
-import { onSheet, PLAIN } from '../../truckLook';
+import { LOCK, onSheet, PLAIN } from '../../truckLook';
+import { drawKey, drawLock } from '../../objects/truckParts';
+import { OBJECTS, objectPaint } from '../../objects/sheet';
 import { addGround } from './ground';
 import { buildHouse } from './house';
 import { HAZE, LAYOUT, SUN, WEATHER } from './layout';
 import { PICTURES } from './pictures';
 import { addPlants } from './plants';
 import { skyPulse } from './pulse';
-import { drawShack, shackBlocks } from './shack';
+import { drawShack, meter, shackBlocks } from './shack';
 import { addSky } from './sky';
 import { buildTruck, RING } from './truck';
 import { addVerge } from './verge';
@@ -32,11 +34,13 @@ export default function build(area: Area) {
   const truck = buildTruck(area, [tx, 0, tz], old, { daylight, sun: SUN, weather: WEATHER });
   buildHouse(area);
 
-  // The key, on the steering column. Turn it clockwise; it springs back.
-  const lock: V3 = [tx + 0.5, 1.06, tz - 0.915];
-  area.decor({ cylinder: [0.032, 0.03], at: [lock[0], lock[1], lock[2] - 0.01], turn: [90, 0, 0], color: 0xb9bcbe });
+  // The key, right of the steering wheel, for whoever opens the driver's door. Turn it clockwise; it springs back.
+  const lock: V3 = [tx + LOCK[0], LOCK[1], tz + LOCK[2]];
+  const slot = new Mesh(drawLock().build(), objectPaint());
+  slot.position.set(...lock);
+  area.scene.add(slot);
   const key = area.crank({
-    name: 'ignition_key', at: lock, axis: 'z', turns: -0.25, returns: true,
+    name: 'ignition_key', at: [lock[0], lock[1], lock[2] + 0.01], axis: 'z', turns: -0.25, returns: true,
     onOpen: () => {
       if (area.has('truck.fixed') || area.game.player.locked) return;
       if (!truck.plugHole.prop || truck.plugHole.prop === old) return area.remark('not_yet');
@@ -46,7 +50,8 @@ export default function build(area: Area) {
       void leave(area, truck.shake, daylight);
     },
   });
-  area.solid({ parent: key.part, box: [0.012, 0.05, 0.05], at: [0, 0, 0.025], color: 0xd9b26a });
+  key.part.add(new Mesh(drawKey().build(), objectPaint()));
+  area.block({ parent: key.part, box: [0.022, 0.048, 0.1], at: [0, 0, 0.055] });
   // The page was closed between starting the engine and leaving: drive on.
   if (area.has('truck.fixed')) void area.wait(1).then(() => area.go('lake-road'));
   else void opening(area);
@@ -138,6 +143,8 @@ function buildSurroundings(area: Area): Daylight {
   drawShack(wood, tin, sheet, baker);
   addVerge(area, wood, sheet, baker, daylight);
   for (const [builder, map] of [[wood, PICTURES.boards], [tin, PICTURES.tin], [sheet, SHEET]] as const) area.scene.add(new Mesh(builder.build(), daylight.paint({ map, side: map === PICTURES.tin ? DoubleSide : FrontSide })));
+  const [works, glass] = meter(baker);
+  area.scene.add(new Mesh(works.build(), daylight.paint({ map: OBJECTS, gloss: true })), new Mesh(glass.build(), daylight.paint({ map: OBJECTS, gloss: true, transparent: true, opacity: 0.28 })));
   // The painted board on the gable comes into view on the way to the house.
   area.zone({ name: 'path', at: [6.2, 1, -3], size: [2.4, 2, 9], once: true, onEnter: () => area.remark('sign') });
   return daylight;

@@ -17,6 +17,7 @@ export default async function play(t: Tester) {
   await t.walkTo(1.9, -3.6);
   await t.walkTo(1.3, -4.8);
   await t.move('hood_latch', 1);
+  await t.run(0.8); // it clicks and jumps up
   await t.move('hood', 1);
   await t.unscrew('plug_thread', 'wrench');
   await t.carry('old_plug', [0.6, 1.4, -3.6], [1.4, 1, -3.8]);
@@ -30,11 +31,19 @@ export default async function play(t: Tester) {
   await t.walkTo(17, -1.4);
   await t.walkTo(17.6, -6.2);
   await t.stow('crowbar');
+  // A piece of firewood goes on the block, and the axe through it. Then the axe comes along.
+  await t.walkTo(17.6, -7.6);
+  await t.fill('firewood_6', 'stump');
+  await t.chop('axe', 'split');
+  await t.quiet();
+  await t.walkTo(17.6, -6.1);
   await t.walkTo(17, -1.4);
   await t.walkTo(12.2, -1.6);
   await t.walkTo(12.2, -3.4);
+  await t.chop('axe', 'chop_3');
+  t.game.player.letGoOfAll();
   await t.unpack('crowbar');
-  for (const board of [1, 2, 3]) await t.pry('crowbar', `nails_${board}`);
+  for (const board of [1, 2]) await t.pry('crowbar', `nails_${board}`);
   await t.stow('crowbar');
   await t.move('house_door', 1);
   await t.walkTo(11.9, -5.6);
@@ -49,6 +58,10 @@ export default async function play(t: Tester) {
   await t.stow('flashlight');
   await t.walkTo(13.9, -6.1);
   await t.walkTo(14.7, -6.9);
+  // Light off, light on.
+  await t.move('light_string', 1);
+  await t.run(1);
+  await t.move('light_string', 1);
   await t.unpack('wrench');
   await t.unscrew('generator_thread', 'wrench');
   await t.stow('wrench');
@@ -63,8 +76,10 @@ export default async function play(t: Tester) {
   await t.stow('wrench');
   await t.quiet();
   await t.move('hood', 0);
-  await t.walkTo(2, -3.6);
-  await t.walkTo(1.7, -2.2);
+  // The key is on the driver's side.
+  await t.walkTo(-1.3, -4.8);
+  await t.walkTo(-1.35, -2.1);
+  await t.move('truck_door_front_left', 1);
   await t.crank('ignition_key');
   await t.flag('truck.fixed', 90);
   await t.until('driving off', () => t.leftFor === 'lake-road');

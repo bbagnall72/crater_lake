@@ -1,12 +1,18 @@
-import type { BufferGeometry, Mesh } from 'three';
-import type { Builder } from './engine/build';
+import type { BufferGeometry, Material, Mesh } from 'three';
+import { Builder } from './engine/build';
+import { axePaint, drawAxe } from './objects/axe';
+import { drawGasCan, drawOilCan } from './objects/cans';
+import { drawBeans, drawCorn, drawCup, drawHam, drawPillow, drawPlate, drawTuna } from './objects/pantry';
 import { objectPaint } from './objects/sheet';
-import { drawAxe, drawCrowbar, drawFlashlight, drawFrame, drawPlug, drawWrench } from './objects/tools';
+import { drawHalfLog, drawLog } from './objects/timber';
+import { drawCrowbar, drawFlashlight, drawFrame, drawPlug, drawWrench } from './objects/tools';
 
 const tinted = (builder: Builder, tint: [number, number, number]) => {
   for (let i = 0; i < builder.colors.length; i++) builder.colors[i] *= tint[i % 3];
   return builder;
 };
+/** For drawings that stand on 0: the middle of the solid shape has to be at 0. */
+const lowered = (builder: Builder, by: number) => new Builder().join(builder, [0, -by, 0]);
 
 /** What loose things look like. For the physics they are a plain box or tube, so they can be made again by name anywhere. */
 const LOOKS = {
@@ -19,15 +25,36 @@ const LOOKS = {
   long_plug: () => drawPlug(true),
   /** Cracked, and black with soot. */
   burnt_plug: () => tinted(drawPlug(), [0.3, 0.24, 0.2]),
+  oil_can: () => lowered(drawOilCan(), 0.05),
+  gas_can: () => lowered(drawGasCan(), 0.106),
+  beans: drawBeans,
+  corn: drawCorn,
+  tuna: drawTuna,
+  ham: drawHam,
+  cup: drawCup,
+  plate: drawPlate,
+  pillow: drawPillow,
+  log: drawLog,
+  half_log: drawHalfLog,
 };
 export type LookName = keyof typeof LOOKS;
-const GLOSS: Partial<Record<LookName, number>> = { axe: 0.5, picnic_photo: 0.3 };
+const GLOSS: Partial<Record<LookName, number>> = { picnic_photo: 0.3 };
+const PAINTS: Partial<Record<LookName, () => Material>> = { axe: axePaint };
 const drawn = new Map<LookName, BufferGeometry>();
 
 /** Puts a drawing in the place of the plain shape. */
 export function dress(mesh: Mesh, name: LookName) {
-  const geometry = drawn.get(name) ?? LOOKS[name]().build();
-  drawn.set(name, geometry);
+  let geometry = drawn.get(name);
+  if (!geometry) {
+    const look = LOOKS[name]();
+    geometry = look instanceof Builder ? look.build() : look;
+    drawn.set(name, geometry);
+  }
   mesh.geometry = geometry;
-  mesh.material = objectPaint(GLOSS[name]);
+  mesh.material = PAINTS[name]?.() ?? objectPaint(GLOSS[name]);
+  // What mirrors the sky does so less when the light is turned down.
+  if ('envMapIntensity' in mesh.material) {
+    const paint = mesh.material as Material & { envMapIntensity: number };
+    mesh.onBeforeRender = (_, scene) => { paint.envMapIntensity = scene.userData.daylight ?? 1; };
+  }
 }

@@ -144,5 +144,17 @@
   ],
   "drive": [
     { "who": "wally", "text": "She's running. All right, Crater Lake. Let's see what you've got." }
+  ],
+  "firewood": [
+    { "who": "wally", "text": "Firewood. Never split by hand. Well, by my hand. There's a block, and there's an axe. What could go wrong?" }
+  ],
+  "split": [
+    { "who": "wally", "text": "Did you see that? One swing! Somebody clip that. That's going in the intro." }
+  ],
+  "tins": [
+    { "who": "wally", "text": "Canned food, 1958. It's older than my parents, and it's still not the worst thing I've eaten on the road." }
+  ],
+  "gas": [
+    { "who": "wally", "text": "Light as a feather. Empty. Of course it's empty. Everything here ran dry in 1958, except the generator." }
   ]
 }

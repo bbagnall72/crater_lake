@@ -108,29 +108,3 @@ export function drawFrame(): Builder {
   b.quad([[-0.018, 0.03, -0.0085], [0.018, 0.03, -0.0085], [0.03, -h / 2 + 0.002, -0.045], [-0.03, -h / 2 + 0.002, -0.045]].reverse() as [V3, V3, V3, V3], { color: 0x7c5434 });
   return b;
 }
-
-/** A felling axe of 68 cm. The head is at -z and its edge looks down (-y). */
-export function drawAxe(): Builder {
-  const b = draw();
-  // The handle, oval, with a slight bend and a knob at the end.
-  const bend = (t: number) => -0.012 * Math.sin(t * Math.PI) - 0.022 * t ** 6;
-  b.surface(10, 18, (u, v) => {
-    const a = u * Math.PI * 2;
-    const thick = 0.0125 + 0.004 * v ** 8 + 0.002 * (1 - v) ** 4;
-    return [Math.sin(a) * thick * 0.8, bend(v) + Math.cos(a) * thick * 1.45, -0.335 + v * 0.67];
-  }, { color: 0xb98a58, uv: grain('z'), tintAt: (_, v) => (v < 0.12 ? 0.6 : 0.85 + 0.15 * v) });
-  b.rod(0.014, 0.004, [0, bend(1), 0.336], { turn: [90, 0, 0], scale: [0.8, 1, 1.4], sides: 10, color: 0xc9a273, uv: PLAIN });
-  // The head: seen from the side a wedge that gets wider toward the edge, and from above it is thin in front.
-  const side = new Shape([[-0.028, 0.032], [0.03, 0.032], [0.027, 0.012], [0.026, -0.02], [0.034, -0.07], [0.052, -0.112], [0.02, -0.122], [-0.02, -0.122], [-0.046, -0.112], [-0.034, -0.07], [-0.027, -0.02], [-0.027, 0.012]].map((p) => new Vector2(...p)));
-  const head = along(extrude(side, 0.034, 0.003), Z, Y, X.clone().negate());
-  const from = b.corners;
-  b.add(head, { at: [0, 0, -0.302], gloss: 0.25 });
-  for (let i = from; i < b.corners; i++) {
-    const y = b.positions[i * 3 + 1];
-    b.positions[i * 3] *= y > -0.02 ? 1 : Math.max(0.03, 1 - ((-0.02 - y) / 0.1) ** 0.8);
-    const bright = y < -0.092;
-    const color = bright ? [0.62, 0.63, 0.64] : [0.11, 0.09, 0.08];
-    for (const k of [0, 1, 2]) b.colors[i * 3 + k] = color[k];
-  }
-  return b.project(ROUGH, from);
-}

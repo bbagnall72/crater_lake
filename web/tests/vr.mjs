@@ -103,6 +103,22 @@ const result = await page.evaluate(async () => {
   out.unpacked = carrying?.prop.item === 'wrench' && !sack.open && !progress.sack.includes('wrench');
   right.updateButtonValue('squeeze', 0);
   await wait(200);
+  // Something loose that is no story item comes out again too, and can be seen.
+  sack.stow(prop);
+  await bring(inWorld, shoulder());
+  right.updateButtonValue('squeeze', 1);
+  await wait(200);
+  right.updateButtonValue('squeeze', 0);
+  await wait(300);
+  await bring(inWorld, sack.cells.find((c) => c.key.startsWith('loose')).holder.getWorldPosition(new V()));
+  await wait(200);
+  right.updateButtonValue('squeeze', 1);
+  await wait(300);
+  let top = prop.mesh;
+  while (top.parent) top = top.parent;
+  out.looseBack = prop.held && prop.mesh.visible && top === room.scene;
+  right.updateButtonValue('squeeze', 0);
+  await wait(200);
   player.placeAt(new V(0, 0, 0.2), 0);
   await wait(200);
   const z = player.rig.position.z;
@@ -154,6 +170,7 @@ check('grip picks up a prop', result.held && result.lifted > 0.3, JSON.stringify
 check('letting go drops it back on the bench', result.dropped);
 check('the wrench snaps onto a bolt, turns it with the wrist, and comes off when pulled away', result.gotWrench && result.fitted && result.boltTurned > 0.15 && result.boltTurned < 0.3 && result.cameOff);
 check('letting go behind the shoulder stows, gripping there opens the backpack, and things come out of it', result.packed && result.packOpen === 4 && result.unpacked);
+check('a loose thing from the backpack can be seen in the hand', result.looseBack);
 check('there are two hands and no third, and the fingers close as far as the grip is pressed', result.twoHands && result.fingers[0] > 0.3 && result.fingers[1] > result.fingers[0] + 0.3, JSON.stringify(result.fingers));
 check('messages come nearer than the wall behind them', result.wordsFar > 1 && result.wordsNear < 0.7 && result.wordsNear > 0.3, JSON.stringify([result.wordsFar, result.wordsNear]));
 check('left stick walks forward', result.walked > 0.3);

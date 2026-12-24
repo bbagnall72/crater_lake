@@ -1,8 +1,9 @@
 import { Color, Vector3 } from 'three';
 import type { Baker } from '../../engine/bake';
-import type { Builder } from '../../engine/build';
+import { Builder } from '../../engine/build';
 import type { V3 } from '../../engine/shapes';
-import { GO_AWAY, METER, onSheet, PLY, spread, STEEL } from '../../truckLook';
+import { GO_AWAY, onSheet, PLY, spread, STEEL } from '../../truckLook';
+import { drawMeter, drawMeterGlass } from '../../objects/furniture';
 import { dice, LAYOUT } from './layout';
 import { board, siding } from './wood';
 
@@ -241,13 +242,19 @@ function fittings(b: Builder, sheet: Builder) {
   for (let i = 0; i < 6; i++) board(b, [0.05, 0.05, 0.36], [x - 0.045, 3.56 + i * 0.066, house.z], { turn: [0, 0, -35], color: 0xb09b88 });
   for (const s of [-1, 1]) board(b, [0.05, 0.5, 0.06], [x - 0.04, 3.72, house.z + s * 0.21], { color: 0xc9b5a1 });
   for (const s of [-1, 1]) board(b, [0.05, 0.06, 0.48], [x - 0.04, 3.72 + s * 0.24, house.z], { color: 0xc9b5a1 });
-  // Meter and conduit up to where the wire arrives.
-  const mz = NORTH + 0.62;
-  sheet.box([0.12, 0.34, 0.24], [x - 0.07, 1.38, mz], { color: 0xb5b7b3, uv: onSheet(STEEL) });
-  sheet.rod(0.085, 0.06, [x - 0.15, 1.42, mz], { turn: [0, 0, 90], sides: 16, color: 0x8b8f8e });
-  sheet.quad([[x - 0.182, 1.35, mz - 0.07], [x - 0.182, 1.35, mz + 0.07], [x - 0.182, 1.49, mz + 0.07], [x - 0.182, 1.49, mz - 0.07]], { uvAt: spread(METER) });
+  // The pipe up to where the wire arrives, past the meter (see `meter`).
+  const mz = METER[2];
+  board(b, [0.03, 0.42, 0.34], [x - 0.012, METER[1] - 0.03, mz], { color: 0xa5937f });
   sheet.rod(0.022, 1.55, [x - 0.05, 2.32, mz], { sides: 6, color: 0x9a9d9b }).rod(0.022, 1.2, [x - 0.05, 0.62, mz], { sides: 6, color: 0x8a8d8b });
   sheet.pipe([[x - 0.05, 3.08, mz], [x - 0.12, 3.3, mz + 0.25], [x - 0.3, 3.75, house.z - 0.4], [x - 0.25, 4.08, house.z - 0.2]], 0.012, { color: 0x2b2a29 });
+}
+
+/** The electric meter on the west wall: its middle, on a board. */
+const METER: V3 = [WEST - 0.027, 1.42, NORTH + 0.62];
+/** The meter and the glass over it. */
+export function meter(baker: Baker): [Builder, Builder] {
+  const thrown = new Color(0.1, 0.09, 0.075);
+  return [drawMeter(), drawMeterGlass()].map((part) => new Builder().join(part, METER, [0, -90, 0]).shade((at, normal) => baker.light(at, normal).add(thrown))) as [Builder, Builder];
 }
 
 /** Boards that fell off, on the ground beside the house and by the porch. */

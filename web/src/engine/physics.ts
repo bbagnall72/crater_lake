@@ -29,6 +29,8 @@ const LOOSE_GROUP = groups(LOOSE, 0xffff);
 const MOVING_GROUP = groups(MOVING, 0xffff);
 /** The player is stopped by walls, floors and doors, but walks through loose objects. */
 const PLAYER_GROUP = groups(PLAYER, SOLID | MOVING);
+/** A door that stands open, and things as thin as a cord: only loose things bump into them. */
+const GHOST_GROUP = groups(MOVING, 0xffff & ~PLAYER);
 const PLAYER_RADIUS = 0.2;
 /** Steps and kerbs up to this height are walked over without jumping. */
 const STEP_HEIGHT = 0.35;
@@ -36,6 +38,9 @@ const FOOT = 0.1;
 const FAR_DOWN = 60;
 /** Someone crawling cannot step as high. */
 const stepHeight = (height: number) => Math.min(STEP_HEIGHT, height * 0.25);
+
+/** What something sounds like when it is hit. */
+export type Surface = 'wood' | 'metal' | 'tin' | 'earth';
 
 export interface Material {
   /** Kilograms per cubic metre. */
@@ -84,6 +89,10 @@ export interface Prop {
   onRelease?(): void;
   /** While set, a hand that grabs it works this instead, such as a screw thread or a knot. */
   worked?: Handle;
+  /** A second solid part, such as the head of an axe. */
+  head?: Collider;
+  /** Metres it can lag behind the hand before it slips out. For things to swing hard. */
+  slip?: number;
   /** Where the business end of a tool is, measured from its middle. */
   tip?: Vector3;
   /** While set, a held tool sits here, on whatever it has been fitted to, instead of in the hand. */
@@ -100,7 +109,7 @@ export interface Mover {
 }
 
 /** `other` is null when the thing that touched is not a loose object. `push` is its weight times its speed. */
-export type Touched = (touch: { other: Prop | null; speed: number; push: number }) => void;
+export type Touched = (touch: { other: Prop | null; speed: number; push: number; surface: Surface }) => void;
 
 /** What a hand is holding, and where the object sits relative to the hand. */
 export interface Carry {
@@ -131,6 +140,7 @@ export class Physics {
   private movers: Mover[] = [];
   private events = new RAPIER.EventQueue(true);
   private listeners = new Map<number, Touched>();
+  private surfaces = new Map<number, Surface>();
   private propByCollider = new Map<number, Prop>();
   private walker = this.world.createCharacterController(0.02);
   private playerShape = this.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, PLAYER_RADIUS).setCollisionGroups(0));
@@ -154,7 +164,18 @@ export class Physics {
 
   removeCollider(collider: Collider) {
     this.listeners.delete(collider.handle);
+    this.surfaces.delete(collider.handle);
     this.world.removeCollider(collider, true);
+  }
+
+  /** Says what something solid is made of. Without this it sounds like earth and stone. */
+  setSurface(collider: Collider, surface: Surface) {
+    this.surfaces.set(collider.handle, surface);
+  }
+
+  /** Whether the player walks through the parts of a mover. */
+  setGhost(mover: Mover, ghost: boolean) {
+    for (const collider of mover.colliders) collider.setCollisionGroups(ghost ? GHOST_GROUP : MOVING_GROUP);
   }
 
   /** From now on the physics follows this object wherever the game moves it. */
@@ -196,6 +217,13 @@ export class Physics {
     this.props.push(prop);
     this.propByCollider.set(prop.collider.handle, prop);
     return prop;
+  }
+
+  /** Adds a second solid part to a prop, at a place measured from its middle. */
+  addHead(prop: Prop, shape: ColliderDesc, at: Vector3, material: Material) {
+    shape.setTranslation(at.x, at.y, at.z).setDensity(material.density).setRestitution(material.bounce).setFriction(material.friction).setCollisionGroups(LOOSE_GROUP);
+    prop.head = this.world.createCollider(shape, prop.body);
+    this.propByCollider.set(prop.head.handle, prop);
   }
 
   propOf(collider: Collider): Prop | undefined {
@@ -295,8 +323,12 @@ export class Physics {
   removeProp(prop: Prop) {
     this.carries = this.carries.filter((c) => c.prop !== prop);
     this.props = this.props.filter((p) => p !== prop);
-    this.listeners.delete(prop.collider.handle);
-    this.propByCollider.delete(prop.collider.handle);
+    for (const collider of [prop.collider, prop.head]) {
+      if (!collider) continue;
+      this.listeners.delete(collider.handle);
+      this.propByCollider.delete(collider.handle);
+      this.surfaces.delete(collider.handle);
+    }
     this.world.removeRigidBody(prop.body);
   }
 
@@ -357,7 +389,7 @@ export class Physics {
 
   /** Sets a held tool on something. It leaves the hand's movement and touches nothing until `fit(tool, null)`. */
   fit(tool: Prop, pose: { at: Vector3; turn: Quaternion } | null) {
-    if (!tool.fitted !== !pose) tool.collider.setSensor(!!pose);
+    if (!tool.fitted !== !pose) for (const collider of [tool.collider, tool.head]) collider?.setSensor(!!pose);
     tool.fitted = pose ?? undefined;
     if (pose) this.moveTo(tool, pose.at, pose.turn);
   }
@@ -433,7 +465,7 @@ export class Physics {
         const [me, prop] = [this.propByCollider.get(own), this.propByCollider.get(other) ?? null];
         const speed = new Vector3().subVectors(speeds.get(prop!) ?? new Vector3(), speeds.get(me!) ?? new Vector3()).length();
         if (speed < SOFT_TOUCH) continue;
-        touches.push(() => listener({ other: prop, speed, push: speed * (prop ?? me)!.body.mass() }));
+        touches.push(() => listener({ other: prop, speed, push: speed * (prop ?? me)!.body.mass(), surface: this.surfaces.get(other) ?? 'earth' }));
       }
     });
     // Afterwards, because a listener may remove things.
@@ -461,7 +493,7 @@ export class Physics {
       else if (carry.prop.stuck >= LEAST_GIVE && carry.prop.stuck !== Infinity) body.setTranslation(carry.from.clone().addScaledVector(pulled, GIVE), true);
       return;
     }
-    if (gap.length() > SLIP_DISTANCE || (this.keepHeld && gap.length() > SNAG_DISTANCE)) {
+    if (gap.length() > (carry.prop.slip ?? SLIP_DISTANCE) || (this.keepHeld && gap.length() > SNAG_DISTANCE)) {
       if (!this.keepHeld) return this.release(carry);
       const target = this.target(carry);
       body.setTranslation(target.at, true);

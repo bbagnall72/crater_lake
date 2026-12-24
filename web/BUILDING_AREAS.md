@@ -87,7 +87,13 @@ area.toolSpot({ name: 'peg', at, tool: 'hammer', motion: 'strike', amount: 3, on
 area.hinge({ ..., heavy: 0.7 });  area.slider({ ..., heavy: 0.5 });                        // slow, squeaking, buzzing
 area.physics.fix(plank, 0.25);                                                            // pulled loose: it bends, creaks, then gives
 tool.tip = new Vector3(0, 0, -0.3);                                                       // the end of a tool that does the work, from its middle
+// A blow with an axe. `target` is what has to be hit, or null while there is nothing. The boards on the roadside door, the log on the block.
+area.chop({ name: 'split', target: () => stump.prop, onChop: (log) => { ... } });
 ```
+**Doors of cars, latches, light strings.** Hinges and sliders take `handle` (the only place to take hold of while it is shut), `sounds: { start, open, close }` (its own instead of the usual ones), `ghost: 'open'` (the player walks through it while it stands open) and, for a short lever, `pull` (which way and how far the hand has to go).
+
+**Knocks.** `area.prop({ ..., knocks: 'axe' | 'bar' | 'board' | 'log' | 'tin' })` lets a thing be heard when it hits something. What it hits is wood, metal or tin after the `material` of a loose thing; for solids set `area.surface = 'wood'` before making them, and back to `'earth'` afterwards. A tool with a head takes `head` and `tip`. An mp3 in `src/sounds` with the name of an effect in `engine/sound.ts` takes the place of the made-up sound. Only use recordings that are free to use, and list them in `CREDITS.md` there.
+
 A tool lies along its z axis with the working end at -z. For your own movements use `TurnTracker` and `Feel` in `engine/parts/motion.ts`.
 
 **Vehicles.** `const boat = area.group(at); area.mover(boat);` then add solids with `parent: boat`, move `boat.position` in `area.onUpdate`, and `area.game.player.ride(boat)` until `ride(null)`.
@@ -139,7 +145,7 @@ export default async function play(t: Tester) {
   await t.move('door', 1);  await t.fill('key', 'keyhole');  await t.unscrew('thread', 'wrench');
   await t.carry('rock', [1, 1, -2], [1, 0.3, -3]);  await t.stow('torch');
   await t.hold('key');  await t.unpack('bow');      // walk around with it; take it out of the backpack
-  await t.screw('thread', 'wrench');  await t.crank('winch');  await t.pry('crowbar', 'lid');  await t.tie('rope', 'cleat');  await t.untie('cleat');
+  await t.screw('thread', 'wrench');  await t.crank('winch');  await t.pry('crowbar', 'lid');  await t.tie('rope', 'cleat');  await t.untie('cleat');  await t.chop('axe', 'split');
   await t.work('saw', 'cut');       // tool spots, whatever their motion
   await t.flag('codger.trusts');
 }

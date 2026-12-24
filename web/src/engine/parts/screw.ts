@@ -399,7 +399,7 @@ export class Pry extends Screw {
   private turned = 0;
   private from: Vector3 | null = null;
   private lean = new Quaternion();
-  private creak = new Feel(this.area, this.head, 'creak', 0.12);
+  private creak = new Feel(this.area, this.head, 'pry', 0.12);
 
   constructor(area: Area, readonly pry: PryOptions) {
     const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...pry.axis).normalize());
@@ -464,7 +464,7 @@ export class Pry extends Screw {
     this.pry.onPush?.(part);
     if (part < 0.999) return;
     this.done = true;
-    this.area.sound.play('crack', this.head);
+    this.area.sound.play('pry_off', this.head);
     this.area.game.player.pulse(hand, 1, 100);
     this.takeOff();
     this.pry.onDone();

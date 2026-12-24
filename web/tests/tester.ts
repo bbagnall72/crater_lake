@@ -3,7 +3,7 @@ import type { Area, V3 } from '../src/engine/area';
 import type { Game } from '../src/engine/game';
 import type { Selectable } from '../src/engine/hands';
 import type { Mechanism } from '../src/engine/parts/mechanism';
-import type { Crank, Pry, Screw, Socket, Tie, ToolSpot } from '../src/engine/parts';
+import type { Chop, Crank, Pry, Screw, Socket, Tie, ToolSpot } from '../src/engine/parts';
 import type { Prop } from '../src/engine/physics';
 import type { StoryFlag } from '../src/story';
 
@@ -228,6 +228,33 @@ export class Tester {
     this.drop(prop);
     this.game.player.give(prop);
     await this.run(0.1);
+  }
+
+  /** Swings an axe at something, from above and in front of it, until the blow lands. */
+  async chop(tool: string, spot: string) {
+    const place = this.area.find<Chop>(spot);
+    const target = place.options.target();
+    if (!target) throw new Error(`There is nothing to chop at ${spot}`);
+    this.reachable(spot, target.mesh);
+    const prop = this.take(tool);
+    const at = place.position();
+    const back = this.game.player.head().sub(at).setY(0).normalize();
+    await this.reach(this.hand.position.clone().setY(at.y + 0.9), undefined, 1);
+    // The head points away from the player, and the edge down.
+    const wish = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), back);
+    this.hand.quaternion.copy(wish.multiply(prop.mesh.quaternion.clone().invert()));
+    await this.run(0.3);
+    const tip = () => prop.mesh.localToWorld(prop.tip!.clone()).sub(this.hand.position);
+    const landed = () => place.options.target() !== target;
+    for (let i = 0; i < 4 && !landed(); i++) {
+      const start = at.clone().sub(tip()).addScaledVector(back, 0.35);
+      await this.reach(start.clone().setY(start.y + 0.5));
+      await this.reach(at.clone().sub(tip()), landed, 4);
+    }
+    this.drop(prop);
+    if (!landed()) throw new Error(`${tool} did not split ${spot}: its tip is ${prop.mesh.localToWorld(prop.tip!.clone()).distanceTo(at).toFixed(2)} m away`);
+    this.game.player.give(prop);
+    await this.run(0.2);
   }
 
   /** Fits a bar and pushes its other end until the thing gives way. */

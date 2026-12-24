@@ -1,5 +1,4 @@
 import { AudioListener, PositionalAudio, type Object3D } from 'three';
-import ring from '../sounds/ring.mp3?url';
 
 /** Stand-in sound effects made from tones and noise, so that the prototype needs no recordings. */
 const EFFECTS = {
@@ -16,14 +15,29 @@ const EFFECTS = {
   bad: { noise: 0, tone: 240, end: 150, seconds: 0.3 },
   twang: { noise: 0.1, tone: 420, end: 180, seconds: 0.3 },
   ring: { noise: 0, tone: 1250, end: 1250, seconds: 0.7 },
+  /** Metal on wood, on metal, and wood on wood. */
+  chop: { noise: 0.8, tone: 190, end: 80, seconds: 0.2 },
+  hit_wood: { noise: 0.7, tone: 160, end: 90, seconds: 0.15 },
+  split: { noise: 0.9, tone: 260, end: 70, seconds: 0.35 },
+  clang: { noise: 0.2, tone: 1700, end: 1500, seconds: 0.4 },
+  boards: { noise: 0.6, tone: 140, end: 70, seconds: 0.3 },
+  /** A nail that is being pulled, and the moment it lets go. */
+  pry: { noise: 0.1, tone: 700, end: 1100, seconds: 0.3 },
+  pry_off: { noise: 0.6, tone: 500, end: 120, seconds: 0.5 },
+  pull: { noise: 0.3, tone: 1300, end: 900, seconds: 0.04 },
+  hood_open: { noise: 0.5, tone: 300, end: 120, seconds: 0.2 },
+  hood_shut: { noise: 0.8, tone: 100, end: 45, seconds: 0.4 },
+  door_open: { noise: 0.4, tone: 400, end: 200, seconds: 0.12 },
+  door_shut: { noise: 0.7, tone: 110, end: 50, seconds: 0.25 },
   splash: { noise: 0.7, tone: 500, end: 200, seconds: 0.5 },
   engine: { noise: 0.4, tone: 70, end: 55, seconds: 1.4 },
   pulse: { noise: 0.35, tone: 34, end: 58, seconds: 6 },
 } as const;
 export type Effect = keyof typeof EFFECTS;
 
-/** Recordings that take the place of a stand-in. Where they come from is in src/sounds/CREDITS.md. */
-const RECORDED: Partial<Record<Effect, string>> = { ring };
+/** Recordings that take the place of a stand-in: src/sounds/<effect>.mp3. Where they come from is in src/sounds/CREDITS.md. */
+const FILES = import.meta.glob<string>('../sounds/*.mp3', { eager: true, query: '?url', import: 'default' });
+const RECORDED = Object.fromEntries(Object.entries(FILES).map(([path, url]) => [path.match(/([^/]+)\.mp3$/)![1], url])) as Partial<Record<Effect, string>>;
 
 /** `wind` is the default outdoors. `hum` is machinery. Loudness goes from 0 to 1. */
 export type Ambience = 'wind' | 'hum' | 'water' | 'cave' | 'none';
@@ -52,17 +66,17 @@ export class Sound {
     void this.context.resume().catch(() => {});
   }
 
-  /** `pitch` 2 is an octave up. Returns a function that stops it, which only recordings need. */
-  play(effect: Effect, from?: Object3D, pitch = 1): () => void {
+  /** `pitch` 2 is an octave up and `loud` 1 is as loud as it gets. Returns a function that stops it, which only recordings need. */
+  play(effect: Effect, from?: Object3D, pitch = 1, loud = 1): () => void {
     this.played.push(effect);
     if (this.context.state !== 'running') return () => {};
     const recording = this.clips.get(RECORDED[effect] ?? '');
-    if (recording) return this.speak(recording, from);
+    if (recording) return this.speak(recording, from, pitch, loud);
     const { noise, tone, end, seconds } = EFFECTS[effect];
     const now = this.context.currentTime;
     const gain = this.context.createGain();
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.5, now + Math.min(0.02, seconds / 5) + (seconds > 3 ? 1.5 : 0));
+    gain.gain.exponentialRampToValueAtTime(0.5 * loud, now + Math.min(0.02, seconds / 5) + (seconds > 3 ? 1.5 : 0));
     gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
     const note = this.context.createOscillator();
     note.type = seconds > 0.5 ? 'sawtooth' : 'triangle';
@@ -112,13 +126,15 @@ export class Sound {
   }
 
   /** Plays a voice clip, from a character when one is given. Returns a function that stops it. */
-  speak(clip: AudioBuffer, from?: Object3D): () => void {
+  speak(clip: AudioBuffer, from?: Object3D, pitch = 1, loud = 1): () => void {
     if (this.context.state !== 'running') return () => {};
     const source = this.context.createBufferSource();
     source.buffer = clip;
+    source.playbackRate.value = pitch;
     const gain = this.context.createGain();
+    gain.gain.value = loud;
     source.connect(gain);
-    this.output(gain, from, clip.duration, 4);
+    this.output(gain, from, clip.duration / pitch, 4);
     source.start();
     return () => { try { source.stop(); } catch { /* already over */ } };
   }

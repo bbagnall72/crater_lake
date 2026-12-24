@@ -4,11 +4,12 @@ import sheet from '../art/objects.webp?url';
 import { loadPictures } from '../engine/art';
 import { Builder, type Uv } from '../engine/build';
 import { litPaint } from '../engine/paint';
+import type { V3 } from '../engine/shapes';
 
 /** The reference pictures of all small objects on one sheet. tools/art/objects.py makes it. */
 export const { sheet: OBJECTS } = await loadPictures({ sheet });
 
-type View = keyof typeof objects.cuts;
+export type View = keyof typeof objects.cuts;
 const cuts = objects.cuts as unknown as Record<View, [number, number, number, number]>;
 const inside = (n: number) => Math.max(0.006, Math.min(0.994, n));
 
@@ -25,6 +26,15 @@ export const slide = (view: View, u: (p: Vector3) => number, v: (p: Vector3) => 
 export const threeWays = (x: Uv, y: Uv, z: Uv): Uv => (p, n) => {
   const [a, b, c] = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
   return (a >= b && a >= c ? x : b >= c ? y : z)(p, n);
+};
+
+/** A part of a picture: left, top, right and bottom, from 0 to 1. */
+export type Part = [view: View, left: number, top: number, right: number, bottom: number];
+/** Lays parts of pictures on the sides of a box: `x` is both ends, `y` top and bottom, `z` front and back. */
+export const faces = ([w, h, d]: V3, { x, y, z }: { x: Part; y: Part; z: Part }): Uv => (p, n) => {
+  const [a, b, c] = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
+  const [[view, left, top, right, bottom], u, v] = a >= b && a >= c ? [x, 0.5 - (p.z / d) * Math.sign(n.x), 0.5 - p.y / h] as const : b >= c ? [y, 0.5 + p.x / w, 0.5 + p.z / d] as const : [z, 0.5 + (p.x / w) * Math.sign(n.z), 0.5 - p.y / h] as const;
+  return spot(view, left + (right - left) * u, top + (bottom - top) * v);
 };
 
 const fold = (a: number) => Math.abs((((a % 2) + 2) % 2) - 1);

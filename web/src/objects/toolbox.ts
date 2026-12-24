@@ -8,6 +8,8 @@ export const TOOLBOX = { deep: 0.27, low: 0.155, lid: 0.09, long: 0.48 };
 const { deep, low, lid, long } = TOOLBOX;
 const HIGH = low + lid;
 const STEEL = 0x8d8c86;
+/** How light the plastic is. */
+const BLACK = 0.015;
 
 /** The pictures of the box, laid on so that the latches look along x. `floor` is where its underside is. */
 const pictures = (floor: number) => {
@@ -35,10 +37,11 @@ export function drawToolbox(): Builder {
     // The rim that the lid closes on.
     b.box([0.012, 0.014, long], [s * (deep / 2 - 0.006), low - 0.012, 0]).box([deep - 0.024, 0.014, 0.012], [0, low - 0.012, s * (long / 2 - 0.006)]);
   }
-  b.project(pictures(0));
-  b.box([x * 2 - wall * 2, 0.006, z * 2 - wall * 2], [0, 0.004, 0], { color: 0x17181a, uv: PLAIN });
-  // Inside it is dark.
-  return b.shade((p, n) => (Math.abs(p.x) < x - 0.008 && Math.abs(p.z) < z - 0.008 && n.y < 0.5 ? 0.35 : 1));
+  // Inside, and on the edge that the lid closes on, it is plain black plastic.
+  const plain = (p: Vector3, n: Vector3) => Math.abs(n.y) > 0.5 || (Math.abs(n.x) > 0.5 ? n.x * p.x : n.z * p.z) < 0;
+  const outside = pictures(0);
+  b.project((p, n) => (plain(p, n) ? PLAIN : outside)(p, n)).shade((p, n) => (plain(p, n) ? BLACK : 1));
+  return b.box([x * 2 - wall * 2, 0.006, z * 2 - wall * 2], [0, 0.004, 0], { color: 0x212224, uv: PLAIN });
 }
 
 /** The lid, with its handle and latches. Its hinge is at 0: the lid lies toward x. */
@@ -46,7 +49,9 @@ export function drawToolboxLid(): Builder {
   const b = draw();
   b.add(new BoxGeometry(deep, lid * 0.55, long), { at: [0, low + lid * 0.275, 0], gloss: 0.1 });
   b.add(tapered([deep, lid * 0.45, long], [0.84, 0.92]), { at: [0, low + lid * 0.775, 0], gloss: 0.1 });
-  b.project(pictures(0));
+  const outside = pictures(0);
+  const under = (n: Vector3) => n.y < -0.5;
+  b.project((p, n) => (under(n) ? PLAIN : outside)(p, n)).shade((_, n) => (under(n) ? BLACK : 1));
   // Handle.
   for (const z of [-0.075, 0.075]) b.box([0.03, 0.022, 0.018], [0, HIGH + 0.006, z], { color: 0x1a1b1d, uv: PLAIN });
   b.rod(0.011, 0.14, [0, HIGH + 0.013, 0], { turn: [90, 0, 0], sides: 10, color: 0x141516, uv: PLAIN });

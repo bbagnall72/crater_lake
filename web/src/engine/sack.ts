@@ -85,6 +85,9 @@ export class Sack {
   private bring(key: string): Prop {
     const { area, player, progress } = this.game;
     let prop = this.inside.get(key);
+    // What was shown can be the thing itself, so it leaves the backpack before it goes back into the world.
+    this.shown.get(key)?.removeFromParent();
+    this.shown.delete(key);
     if (prop) {
       this.inside.delete(key);
       prop.mesh.scale.setScalar(1);
@@ -92,7 +95,6 @@ export class Sack {
       area.physics.unshelve(prop);
       area.physics.moveTo(prop, player.head());
     } else prop = area.spawnItem(key, player.head());
-    this.shown.get(key)?.removeFromParent();
     progress.takeFromSack(key);
     return prop;
   }

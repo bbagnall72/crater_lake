@@ -10,9 +10,10 @@ import type { Game } from './game';
 import type { Handle, Selectable, WorkSpot } from './hands';
 import { makeItem } from './items';
 import type { Made, Thing } from './progress';
-import { cylinder, Physics, WOOD, type Material, type Mover, type Prop } from './physics';
-import { Breakable, Character, Crank, Hinge, Ladder, Pad, Pry, Screw, Slider, Socket, Tie, ToolSpot, Zone } from './parts';
-import type { BreakableOptions, CharacterOptions, CrankOptions, HingeOptions, LadderOptions, PadOptions, PryOptions, ScrewOptions, SliderOptions, SocketOptions, TieOptions, ToolSpotOptions, ZoneOptions } from './parts';
+import { box, cylinder, METAL, Physics, TIN, WOOD, type Material, type Mover, type Prop, type Surface } from './physics';
+import { listen, type Knocks } from './knock';
+import { Breakable, Character, Chop, Crank, Hinge, Ladder, Pad, Pry, Screw, Slider, Socket, Tie, ToolSpot, Zone } from './parts';
+import type { BreakableOptions, CharacterOptions, ChopOptions, CrankOptions, HingeOptions, LadderOptions, PadOptions, PryOptions, ScrewOptions, SliderOptions, SocketOptions, TieOptions, ToolSpotOptions, ZoneOptions } from './parts';
 import { ShapeStore, solidShape, turnOf, type Shape, type V3 } from './shapes';
 import type { Ambience } from './sound';
 import { Panel, type PanelLook } from './text';
@@ -39,6 +40,12 @@ export interface PropLook extends Look {
   heavy?: boolean;
   /** A drawing from src/looks.ts instead of the plain shape. */
   dress?: LookName;
+  /** What it sounds like when it hits something: an axe or a bar in the hand, a board or a tin that falls. */
+  knocks?: Knocks;
+  /** A second solid part, for a tool with a head. */
+  head?: { box: V3; at: V3 };
+  /** Where the business end is. */
+  tip?: V3;
 }
 
 export interface OutdoorOptions {
@@ -50,6 +57,8 @@ export interface OutdoorOptions {
   light?: number;
   ambience?: Ambience;
 }
+
+const SURFACES = new Map<Material, Surface>([[WOOD, 'wood'], [METAL, 'metal'], [TIN, 'tin']]);
 
 /** What src/areas/<id>/index.ts has to export. It fills the area once, each time the player arrives. */
 export type BuildArea = (area: Area) => void;
@@ -75,6 +84,9 @@ export class Area {
   sockets: Socket[] = [];
   workSpots: WorkSpot[] = [];
   characters: Character[] = [];
+  chops: Chop[] = [];
+  /** What the solid things that are made from now on are made of, for the sound of an axe on them. */
+  surface: Surface = 'earth';
   /** The bed of the truck, when the truck is here. What lies in it travels along. */
   truck: Object3D | null = null;
 
@@ -83,6 +95,7 @@ export class Area {
   private waiting: { ready: () => boolean; done: () => void }[] = [];
   private shapes = new ShapeStore();
   private daylight: { light: Light; full: number }[] = [];
+  private brightness = 1;
   private moving = new Map<Object3D, Mover>();
   private madeOf = new Map<Object3D, Made>();
 
@@ -110,6 +123,7 @@ export class Area {
   indoors({ dark = 0x101416, fog = 40, light = 0.6, ambience = 'none', loudness }: {
     dark?: ColorRepresentation; fog?: number; light?: number; ambience?: Ambience; loudness?: number;
   } = {}) {
+    this.brightness = this.scene.userData.daylight = light;
     const color = new Color(dark);
     this.scene.background = color;
     this.scene.fog = new Fog(color, fog * 0.28, fog);
@@ -122,6 +136,7 @@ export class Area {
   /** Dims the light that is everywhere, for walking into a dark house. 1 is as it was made, 0 is black. */
   dim(part: number) {
     for (const { light, full } of this.daylight) light.intensity = full * part;
+    this.scene.userData.daylight = this.brightness * part;
   }
 
   /** A lamp. Use at most three or four in an area. */
@@ -171,9 +186,14 @@ export class Area {
   makeSolid(object: Object3D, shape: Shape): Collider {
     for (let above: Object3D | null = object; above; above = above.parent) {
       const mover = this.moving.get(above);
-      if (mover) return this.physics.addToMover(mover, object, solidShape(shape));
+      if (mover) return this.sounding(this.physics.addToMover(mover, object, solidShape(shape)));
     }
-    return this.physics.addFixed(object, solidShape(shape));
+    return this.sounding(this.physics.addFixed(object, solidShape(shape)));
+  }
+
+  private sounding(collider: Collider) {
+    if (this.surface !== 'earth') this.physics.setSurface(collider, this.surface);
+    return collider;
   }
 
   /** Four walls round a rectangle, with gaps. Each gap is a door or window in the wall on that side. */
@@ -247,6 +267,11 @@ export class Area {
     if (look.dress) dress(prop.mesh as Mesh, look.dress);
     prop.tag = look.tag ?? '';
     prop.heavy = look.heavy;
+    if (look.tip) prop.tip = new Vector3(...look.tip);
+    if (look.head) this.physics.addHead(prop, box(...look.head.box), new Vector3(...look.head.at), METAL);
+    const surface = SURFACES.get(look.material ?? WOOD);
+    if (surface) for (const collider of [prop.collider, prop.head]) if (collider) this.physics.setSurface(collider, surface);
+    if (look.knocks) listen(this, prop, look.knocks);
     const { parent: _, ...bare } = look;
     prop.made = { look: bare, parts: [] };
     this.madeOf.set(prop.mesh, prop.made);
@@ -340,6 +365,8 @@ export class Area {
   crank(options: CrankOptions) { return new Crank(this, options); }
   /** A place for a crowbar or a branch: fit it and push. */
   pry(options: PryOptions) { return new Pry(this, options); }
+  /** Something that a blow with an axe takes apart. */
+  chop(options: ChopOptions) { return new Chop(this, options); }
   /** A post to wind a rope round, or to unwind it from. */
   tie(options: TieOptions) { return new Tie(this, options); }
   toolSpot(options: ToolSpotOptions) { return new ToolSpot(this, options); }

@@ -19,7 +19,7 @@ export interface Piece {
 }
 
 const color = new Color();
-const [P, N, Q] = [new Vector3(), new Vector3(), new Vector3()];
+const [P, N, Q, S] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 const NOWHERE: Uv = () => [0, 0];
 
 /**
@@ -137,6 +137,9 @@ export class Builder {
         const dv = v < 0.5 ? E : -E;
         P.set(...point(u + du, v)).sub(at).multiplyScalar(Math.sign(du));
         Q.set(...point(u, v + dv)).sub(at).multiplyScalar(Math.sign(dv));
+        // Where a whole edge comes together in one point, the slope just inside it counts.
+        if (P.lengthSq() < 1e-16) P.set(...point(u + du, v + dv)).sub(S.set(...point(u, v + dv))).multiplyScalar(Math.sign(du));
+        if (Q.lengthSq() < 1e-16) Q.set(...point(u + du, v + dv)).sub(S.set(...point(u + du, v))).multiplyScalar(Math.sign(dv));
         N.crossVectors(P, Q).normalize();
         this.positions.push(at.x, at.y, at.z);
         this.normals.push(N.x, N.y, N.z);
