@@ -3,6 +3,7 @@ import {
   PointLight, Quaternion, Scene, SpotLight, Sprite, Vector3, type ColorRepresentation,
 } from 'three';
 import type { Collider } from '@dimforge/rapier3d-compat';
+import { dress, type LookName } from '../looks';
 import { storyArea, type AreaId, type ItemId, type StoryFlag } from '../story';
 import type { Script } from './dialogue';
 import type { Game } from './game';
@@ -36,6 +37,8 @@ export interface PropLook extends Look {
   material?: Material;
   /** Too big to pick up, but it falls and rolls. */
   heavy?: boolean;
+  /** A drawing from src/looks.ts instead of the plain shape. */
+  dress?: LookName;
 }
 
 export interface OutdoorOptions {
@@ -241,6 +244,7 @@ export class Area {
   /** A loose object that falls, collides and can be picked up. */
   prop(look: PropLook): Prop {
     const prop = this.physics.addProp(this.decor({ ...look, parent: this.scene }), solidShape(look), look.material ?? WOOD);
+    if (look.dress) dress(prop.mesh as Mesh, look.dress);
     prop.tag = look.tag ?? '';
     prop.heavy = look.heavy;
     const { parent: _, ...bare } = look;

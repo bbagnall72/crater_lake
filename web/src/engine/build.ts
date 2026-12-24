@@ -96,12 +96,17 @@ export class Builder {
   /** A hose, wire or bent pipe through these points. */
   pipe(points: V3[], radius: number, { sides = 5, ...piece }: Piece & { sides?: number } = {}) {
     const p = points.map((q) => new Vector3(...q));
-    const ring = (i: number, v: number) => {
+    // Each ring is turned as little as possible from the one before, so that the pipe is not wrung out where it bends.
+    const rings: [Vector3, Vector3][] = [];
+    p.forEach((_, i) => {
       const along = p[Math.min(i + 1, p.length - 1)].clone().sub(p[Math.max(i - 1, 0)]).normalize();
-      const side = new Vector3(0, 1, 0).cross(along);
-      if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+      const side = i ? rings[i - 1][0].clone() : new Vector3(0, 1, 0).cross(along);
+      if (side.addScaledVector(along, -side.dot(along)).lengthSq() < 1e-4) side.set(1, 0, 0).addScaledVector(along, -along.x);
       side.normalize();
-      const up = along.clone().cross(side);
+      rings.push([side, along.clone().cross(side)]);
+    });
+    const ring = (i: number, v: number) => {
+      const [side, up] = rings[i];
       const a = v * Math.PI * 2;
       return p[i].clone().addScaledVector(side, Math.cos(a) * radius).addScaledVector(up, -Math.sin(a) * radius);
     };
@@ -155,6 +160,14 @@ export class Builder {
   quad(corners: [V3, V3, V3, V3], piece: Pick<Piece, 'color' | 'gloss' | 'uv'> & { uvAt?: (u: number, v: number) => [number, number]; tintAt?: (u: number, v: number) => number; cells?: [number, number] } = {}) {
     const [a, b, c, d] = corners.map((p) => new Vector3(...p));
     return this.surface(piece.cells?.[0] ?? 1, piece.cells?.[1] ?? 1, (u, v) => a.clone().lerp(b, u).lerp(d.clone().lerp(c, u), v).toArray(), piece);
+  }
+
+  /** Lays a picture over everything from `from` on, by where each corner has ended up. For things drawn after a photograph. */
+  project(place: Uv, from = 0) {
+    for (let i = from; i < this.corners; i++) {
+      [this.uvs[i * 2], this.uvs[i * 2 + 1]] = place(P.fromArray(this.positions, i * 3), N.fromArray(this.normals, i * 3));
+    }
+    return this;
   }
 
   /** Works the light out for every corner from `from` on, and mixes it into the colours. */

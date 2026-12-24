@@ -29,6 +29,30 @@
     { "who": "wally", "text": "I like blenders." },
     { "who": "dot", "text": "Nobody likes blenders, Finch. Call me when you have something real." }
   ],
+  "too_far_lake_1": [
+    { "who": "wally", "text": "Nine miles to Crater Lake. On foot. In these shoes. No. I'm not walking all the way there." }
+  ],
+  "too_far_lake_2": [
+    { "who": "wally", "text": "Nope. I have a truck. A dead truck, but a truck. Let's go and fix it." }
+  ],
+  "too_far_lake_3": [
+    { "who": "wally", "text": "I once told my viewers I ran a marathon. I took the bus. This is as far as these legs go." }
+  ],
+  "too_far_lake_4": [
+    { "who": "wally", "text": "Still nine miles. The sign hasn't changed its mind, and neither have I." }
+  ],
+  "too_far_home_1": [
+    { "who": "wally", "text": "Home is four hundred miles that way. I could be there by spring. And then I'd have to explain it to my mom." }
+  ],
+  "too_far_home_2": [
+    { "who": "wally", "text": "Walking home? Great video. Man gives up, on foot, in real time. Zero likes." }
+  ],
+  "too_far_home_3": [
+    { "who": "wally", "text": "That way lies my couch, my mother, and a job reviewing blenders. Back to the truck." }
+  ],
+  "too_far_home_4": [
+    { "who": "wally", "text": "If I walk home now, the internet wins. And the internet already has my dignity." }
+  ],
   "hood_latched": [
     { "who": "wally", "text": "There's a latch. There's always a latch. Red handle, on the front." }
   ],
@@ -58,6 +82,9 @@
   ],
   "planks_short": [
     { "who": "wally", "text": "Not with my bare hands. Crowbar first. Round the back." }
+  ],
+  "axe": [
+    { "who": "wally", "text": "An axe. In a block. Behind an empty house. I have seen this movie, and the guy with the camera goes first." }
   ],
   "crowbar": [
     { "who": "wally", "text": "A crowbar. Whoever nailed that door shut didn't even put his tools away." }

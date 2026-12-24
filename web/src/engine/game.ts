@@ -1,9 +1,11 @@
 import { Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type Object3D, type WebGLRenderer } from 'three';
 import { STORY, storyArea, titleOf, type AreaId } from '../story';
 import { Area, type BuildArea } from './area';
+import { Clearance } from './clearance';
 import { Dialogue, type Script } from './dialogue';
 import type { Selectable } from './hands';
 import { Menu, type MenuRow } from './menu';
+import { Messages } from './messages';
 import { Player } from './player';
 import { Progress } from './progress';
 import { Sack } from './sack';
@@ -56,16 +58,24 @@ export class Game {
   });
   private subtitles = new Panel({ width: 1.1, height: 0.2, paper: '#0b1114', centred: true, onTop: true, line: 0.05 });
   private toasts = new Panel({ width: 0.75, height: 0.12, paper: '#5a4312', centred: true, onTop: true, line: 0.04 });
+  private clearance = new Clearance(this);
+  /** Everything that hangs before the eyes. */
+  readonly messages = new Messages(this.clearance);
   private notepad = new Panel({ width: 0.34, height: 0.44, paper: '#f4eaa8', ink: '#2b2b55', line: 0.032, handwritten: true, onTop: true });
 
   constructor(renderer: WebGLRenderer) {
     this.player = new Player(renderer, this);
     const { camera } = this.player;
-    camera.add(this.sound.listener, this.curtain, this.subtitles, this.toasts, ...this.bars);
+    camera.add(this.sound.listener, this.curtain, this.messages);
     this.curtain.position.z = -0.3;
     this.curtain.renderOrder = 995;
     this.subtitles.position.set(0, -0.42, -1.3);
     this.toasts.position.set(0, 0.4, -1.3);
+    this.messages.show(this.subtitles).show(this.toasts);
+    this.bars.forEach((bar, i) => {
+      bar.visible = false;
+      this.messages.show(bar, [-0.6, 0.6].map((x) => new Vector3(x, i ? -0.75 : 0.75, -1)));
+    });
     addEventListener('pagehide', () => { if (this.area && !this.changing) this.things.save(); });
     this.notepad.visible = this.curtain.visible = this.subtitles.visible = this.toasts.visible = false;
   }
@@ -157,6 +167,7 @@ export class Game {
     (hand ?? this.player.camera).add(this.notepad);
     this.notepad.position.set(...(hand ? [0.05, 0.2, -0.12] : [-0.32, 0, -0.75]) as [number, number, number]);
     this.notepad.rotation.set(hand ? -0.5 : 0, 0, 0);
+    this.notepad.material.depthTest = !!hand; // on a normal screen nothing may cover it
     this.sound.play('scribble');
   }
 
@@ -206,6 +217,7 @@ export class Game {
       this.showToast(text, seconds);
     }
     this.toasts.visible = this.toastLeft > 0;
+    this.messages.update(dt);
     if (this.notepad.visible) {
       const { notes } = this.progress;
       this.notepad.write(notes.length ? notes.map((n) => `${n.done ? '✓' : '○'} ${n.text}`).join('\n') : 'Nothing written yet.');
@@ -225,7 +237,7 @@ export class Game {
   private openMenu(rows: MenuRow[], title = '') {
     this.closeMenu();
     this.menuIsDebug = false;
-    this.menu = new Menu(rows, this.player, title);
+    this.menu = new Menu(rows, this.player, this.clearance, title);
     this.area.scene.add(this.menu);
   }
 

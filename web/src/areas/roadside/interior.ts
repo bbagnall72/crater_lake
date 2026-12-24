@@ -3,9 +3,11 @@ import type { Area, V3 } from '../../engine/area';
 import { Baker } from '../../engine/bake';
 import { Builder } from '../../engine/build';
 import { onSheet, PLAIN, STEEL } from '../../truckLook';
+import { objectPaint } from '../../objects/sheet';
 import { LAYOUT } from './layout';
 import { DOOR, EAST, FLOOR, NORTH, SIDE_WINDOW, SOUTH, THICK, wall, WEST, type Opening } from './shack';
 import { board, siding } from './wood';
+import { drawGasCan, drawHose, drawOilCan, drawSocket, drawVise } from './workshop';
 
 const { house } = LAYOUT;
 export const HEIGHT = house.eave - FLOOR;
@@ -20,11 +22,11 @@ const PAPER = 0xb9ae9c;
 const SHABBY = 0xcdb79d;
 
 /**
- * Both rooms with everything in them that does not move, in two drawings: wood and the rest. Lamps, the flashlight and
+ * Both rooms with everything in them that does not move, in three drawings: wood, tools and the rest. Lamps, the flashlight and
  * `area.dim` light them; how closed-in each corner is, is in the colours.
  */
 export function addInterior(area: Area, woodPaint: Material, sheetPaint: Material) {
-  const [wood, rest] = [new Builder(), new Builder(onSheet(PLAIN))];
+  const [wood, rest, tools] = [new Builder(), new Builder(onSheet(PLAIN)), new Builder()];
   const { width, depth, x, z } = house;
   const [w, e, n, s] = [WEST + THICK, EAST - THICK, NORTH + THICK, SOUTH - THICK];
   const top = FLOOR + HEIGHT;
@@ -46,7 +48,7 @@ export function addInterior(area: Area, woodPaint: Material, sheetPaint: Materia
   for (let i = 0; i < 6; i++) board(wood, [1.15, 0.19, 0.025], [WEST + 5.72 + (i % 2) * 0.05, 1.18 + i * 0.205, s - 0.02], { turn: [0, 0, (i % 3) - 1], color: 0xd6c2aa });
   for (const dz of [n + 0.012, s - 0.012]) board(wood, [e - w, 0.1, 0.02], [x, FLOOR + 0.05, dz], { color: 0x9b8874 });
   livingRoom(wood, rest);
-  generatorRoom(wood, rest);
+  generatorRoom(wood, tools);
 
   const baker = new Baker([0, 1, 0], {} as never);
   baker.block([width, 0.1, depth], [x, FLOOR - 0.05, z]).block([width, 0.1, depth], [x, top + 0.05, z]);
@@ -55,7 +57,7 @@ export function addInterior(area: Area, woodPaint: Material, sheetPaint: Materia
   baker.block([0.11, HEIGHT, depth / 2 + WAY[0]], inHouse(WALL_X, HEIGHT / 2, (WAY[0] - depth / 2) / 2)).block([0.11, HEIGHT, 1], inHouse(WALL_X, HEIGHT / 2, 2.3));
   for (const [size, at] of FURNITURE) baker.block(size, inHouse(...at));
   const shade = (at: Parameters<typeof baker.open>[0], normal: Parameters<typeof baker.open>[1]) => 0.12 + 0.62 * baker.open(at, normal, 1.1);
-  for (const [builder, paint] of [[wood, woodPaint], [rest, sheetPaint]] as const) area.scene.add(new Mesh(builder.shade(shade).build(), paint));
+  for (const [builder, paint] of [[wood, woodPaint], [rest, sheetPaint], [tools, objectPaint()]] as const) area.scene.add(new Mesh(builder.shade(shade).build(), paint));
 
   // Daylight that falls in through the broken window.
   const patch = new Mesh(new PlaneGeometry(1, 0.62), new MeshBasicMaterial({ color: 0x4a3b26, transparent: true, blending: AdditiveBlending, depthWrite: false }));
@@ -127,24 +129,18 @@ function livingRoom(wood: Builder, rest: Builder) {
 /** The middle of the chest of drawers, on the floor. */
 export const DRAWERS: V3 = [0.55, 0, -2.2];
 
-function generatorRoom(wood: Builder, rest: Builder) {
-  // A workbench along the north wall, with a vice, oil cans and a coil of hose; jerrycans on the floor.
+/** The middle of the light bulb. */
+export const LIGHT: V3 = [2.25, HEIGHT - 0.68, 0.5];
+
+function generatorRoom(wood: Builder, tools: Builder) {
+  // A workbench along the north wall, with a vice and oil cans; gas cans on the floor and a hose on the wall.
   for (let i = 0; i < 3; i++) board(wood, [1.6, 0.045, 0.165], inHouse(2.45, 0.86, -2.58 + i * 0.17), { color: 0xb39c82 });
   for (const dx of [1.7, 3.2]) for (const dz of [-2.6, -2.22]) board(wood, [0.08, 0.84, 0.08], inHouse(dx, 0.42, dz), { color: 0x99836d });
   board(wood, [1.5, 0.03, 0.4], inHouse(2.45, 0.25, -2.4), { color: 0x8f7a66 });
-  const bench = (dx: number, y: number, dz: number) => inHouse(dx, 0.883 + y, dz);
-  rest.box([0.1, 0.12, 0.2], bench(1.85, 0.06, -2.4), { color: 0x4a5a63, uv: onSheet(STEEL) }).rod(0.01, 0.2, bench(1.85, 0.07, -2.27), { sides: 6, turn: [0, 0, 90], color: 0x9a9a96 });
-  for (const [dx, r, h, color] of [[2.3, 0.06, 0.17, 0x7a3a2a], [2.46, 0.05, 0.13, 0x51604a], [2.95, 0.07, 0.2, 0x8a7a52]]) {
-    rest.rod(r, h, bench(dx, h / 2, -2.5), { sides: 14, color, uv: onSheet(STEEL) });
-    // A cone on top with a long bent spout, so that it reads as an oil can and not as a candle.
-    rest.rod(r, r * 0.8, bench(dx, h + r * 0.4, -2.5), { top: 0.014, sides: 14, color, uv: onSheet(STEEL) });
-    const neck = h + r * 0.75;
-    rest.pipe([bench(dx, neck, -2.5), bench(dx + 0.01, neck + 0.05, -2.5), bench(dx + 0.05, neck + 0.1, -2.495), bench(dx + 0.12, neck + 0.13, -2.49)], 0.007, { color: 0x8d877c, sides: 6 });
-    rest.pipe([bench(dx - r, h * 0.85, -2.5), bench(dx - r - 0.045, h * 0.75, -2.5), bench(dx - r - 0.045, h * 0.35, -2.5), bench(dx - r, h * 0.25, -2.5)], 0.006, { color: 0x4b4640, sides: 5 });
-  }
-  for (const [dx, dz, color, turn] of [[3.15, -1.2, 0x5d6b45, 8], [3.12, -0.92, 0x7d3528, -6]]) {
-    rest.box([0.17, 0.44, 0.24], inHouse(dx, 0.22, dz), { turn: [0, turn, 0], color, uv: onSheet(STEEL) }).box([0.03, 0.03, 0.16], inHouse(dx, 0.47, dz), { turn: [0, turn, 0], color });
-  }
-  rest.pipe([...Array(70)].map((_, i) => inHouse(3.45 - (i % 23) * 0.001, 1.19 + Math.sin(i * 0.3) * (0.15 + i * 0.0008), 0.7 + Math.cos(i * 0.3) * (0.14 + i * 0.0006))), 0.011, { color: 0x4f7044 });
-  board(wood, [0.1, 0.03, 0.04], inHouse(3.43, 1.32, 0.7), { color: 0xc8b49c });
+  const bench = (dx: number, dz: number) => inHouse(dx, 0.883, dz);
+  tools.join(drawVise(), bench(1.86, -2.3));
+  for (const [dx, dz, turn] of [[2.3, -2.5, -25], [2.6, -2.42, 40], [2.98, -2.5, 200]]) tools.join(drawOilCan(), bench(dx, dz), [0, turn, 0]);
+  for (const [dx, dz, turn] of [[3.12, -1.28, -82], [3.14, -0.9, -100]]) tools.join(drawGasCan(), inHouse(dx, 0.002, dz), [0, turn, 0]);
+  tools.join(drawHose(), inHouse(3.48, 1.32, 0.7));
+  tools.join(drawSocket(HEIGHT - LIGHT[1] - 0.17), inHouse(...LIGHT));
 }
