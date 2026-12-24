@@ -19,7 +19,7 @@ function rise(x: number, z: number) {
   return (9.5 * right ** 1.35 + 7 * left ** 1.4) * roll;
 }
 
-/** Stones and straw over a picture of the ground from above: stones where it is grey, straw where it is golden. */
+/** Stones and straw over a picture of the ground from above: loose stones where it is grey, grit where it is brown, straw where it is golden. */
 function withDetail(material: MeshBasicMaterial, detail: Texture) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.detail = { value: detail };
@@ -28,12 +28,16 @@ function withDetail(material: MeshBasicMaterial, detail: Texture) {
     shader.fragmentShader = `uniform sampler2D detail; varying vec2 vPlace;\n${shader.fragmentShader}`
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 fine = texture2D(detail, vPlace * 0.52).rgb;
+        float grit = texture2D(detail, vec2(vPlace.y - vPlace.x * 0.4, vPlace.x + vPlace.y * 0.4) * 1.37).r;
         vec3 broad = texture2D(detail, vPlace.yx * 0.147 + 0.37).rgb;
         float most = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
         float least = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
-        float stony = smoothstep(0.68, 0.45, (most - least) / (most + 0.001));
-        float grain = mix(fine.g + broad.g, fine.r + 0.7 * broad.r, stony) - mix(1.0, 0.85, stony);
-        diffuseColor.rgb *= 1.0 + grain * mix(1.1, 1.45, stony) + (broad.b - 0.5) * 0.14;`);
+        float strong = (most - least) / (most + 0.001);
+        float bare = smoothstep(0.72, 0.6, strong);
+        float loose = smoothstep(0.52, 0.38, strong); // between the wheel tracks
+        float straw = (fine.g + broad.g - 1.0) * 1.1;
+        float stones = (grit - 0.5) * 0.75 + (fine.r - 0.5) * mix(0.45, 2.1, loose);
+        diffuseColor.rgb *= 1.0 + mix(straw, stones, bare) + (broad.b - 0.5) * 0.1;`);
   };
   material.customProgramCacheKey = () => 'ground';
   return material;

@@ -42,4 +42,4 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 ## Measurements
 (record headset build times, frame rates, and playtest results here with dates)
 - **2026-12-22 · All 17 areas playable.** The whole story plays in the simulated Quest 3 from the roadside to both endings (`npm run test:story`). Not yet played through on the headset.
-- **2026-12-24 · Area 1, cost per eye before and after the artwork**, widest 100 degree view at five spots: draws 100, 149, 97, 101, 81 became 72, 107, 71, 74, 69; triangles about 11,000 became 88,000 at most; about 31 MB of pictures on the headset, 1.6 MB to download. Not yet measured on the Quest 3.
+- **2026-12-24 · Area 1, cost per eye before and after the artwork**, widest 100 degree view at five spots: draws 100, 149, 97, 101, 81 became 72, 109, 71, 73, 69; triangles about 11,000 became 97,000 at most; about 31 MB of pictures on the headset, 1.6 MB to download. Not yet measured on the Quest 3.

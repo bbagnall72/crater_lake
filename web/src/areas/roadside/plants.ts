@@ -32,7 +32,7 @@ export function addPlants(area: Area, daylight: Daylight) {
         piece.positions.push(x + ox + dx * s + lx * t, y - 0.03 + high * t, z + oz + dz * s + lz * t);
         piece.normals.push(0, 1, 0);
         piece.uvs.push(u0 + (((flip ? -s : s) + 1) / 2) * 0.5, v0 + (1 - t) * 0.496 + 0.002);
-        const shade = tint * (0.62 + 0.38 * t);
+        const shade = tint * (0.74 + 0.26 * t);
         piece.colors.push(shade * warm, shade, shade / warm);
         piece.gloss.push(0);
       }
@@ -52,7 +52,7 @@ export function addPlants(area: Area, daylight: Daylight) {
     return Math.max(0, Math.min(1, Math.min(x < west + 3 ? path : 9, porch, back, cars) - 0.75));
   };
   const patch = (x: number, z: number) => Math.sin(x * 0.9 + Math.sin(z * 0.6) * 1.7) * Math.sin(z * 0.75 + Math.sin(x * 0.5) * 1.3);
-  for (let i = 0; i < 9000; i++) {
+  for (let i = 0; i < 15000; i++) {
     const right = roll() < 0.8;
     const z = -44 + roll() * 72;
     const away = roll();
@@ -64,7 +64,7 @@ export function addPlants(area: Area, daylight: Daylight) {
     const kind: Kind = p > 0.36 ? 'green' : roll() < 0.2 ? 'seed' : 'dry';
     const edge = Math.min(1, 0.4 + away * 4); // short at the edge of the road
     const high = (kind === 'seed' ? 0.75 + roll() * 0.35 : 0.3 + roll() * 0.42) * edge;
-    clump(kind, x, z, 0.85 + roll() * 0.7, high, near < 11 ? 2 : 1);
+    clump(kind, x, z, near < 12 ? 0.4 + roll() * 0.6 : 0.8 + roll() * 0.7, high, near < 9 ? 2 : 1);
   }
   // Taller weeds against the walls and at the corner of the porch.
   for (let i = 0; i < 90; i++) {

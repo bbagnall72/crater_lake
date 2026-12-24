@@ -109,7 +109,7 @@ function buildSurroundings(area: Area): Daylight {
   [fog.near, fog.far] = [25, 620];
   for (const light of area.scene.children) if (light instanceof DirectionalLight) light.position.set(...SUN).multiplyScalar(20);
 
-  const daylight = new Daylight();
+  const daylight = new Daylight(1, new Vector3(...SUN));
   addGround(area, daylight);
   addSky(area, daylight);
   addPlants(area, daylight);

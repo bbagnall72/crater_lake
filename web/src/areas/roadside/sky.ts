@@ -10,7 +10,7 @@ const FAR = 246;
 export function addSky(area: Area, daylight: Daylight) {
   const ball = new SphereGeometry(FAR, 40, 40);
   const colors = new Float32Array(ball.attributes.position.count * 3);
-  const [low, mid, high, sun, c] = [new Color(HAZE), new Color(0xccd1d8), new Color(0x9dafc6), new Color(0xfff0d8), new Color()];
+  const [low, mid, high, sun, c] = [new Color(HAZE), new Color(0xdbe2e9), new Color(0xb4c4d6), new Color(0xfff0d8), new Color()];
   for (let i = 0; i < ball.attributes.position.count; i++) {
     const [x, y, z] = [0, 1, 2].map((k) => ball.attributes.position.array[i * 3 + k] / FAR);
     const up = Math.max(0, y);
@@ -34,7 +34,7 @@ function hills() {
   const bumps = (a: number, shift: number) => waves.reduce((sum, [n, at, size]) => sum + Math.sin(a * n + at + shift * n) * size, 0) / 2.6;
   const haze = new Color(HAZE);
   const c = new Color();
-  for (const [far, base, tall, shift, veil] of [[238, 7, 7, 2.1, 0.46], [224, 3.5, 5.5, 0, 0.25]]) {
+  for (const [far, base, tall, shift, veil] of [[238, 7, 7, 2.1, 0.36], [224, 3.5, 5.5, 0, 0.25]]) {
     const first = builder.corners;
     const crest = (a: number) => {
       const north = Math.max(0, Math.cos(a + 0.35)) ** 2; // higher to the north-west, where the lake is
@@ -50,7 +50,7 @@ function hills() {
       const [x, y, z] = builder.positions.slice(i * 3, i * 3 + 3);
       const a = Math.atan2(x, z);
       const wood = bumps(a * 7 + y * 0.12, 1) + bumps(a * 23, y * 0.05) * 0.6 + y * 0.045;
-      c.set(far > 230 ? (wood > 0.3 ? 0x6b7480 : 0x8b8f92) : wood > 0.8 ? 0x5d6552 : bumps(a * 5, y * 0.1) > 0 ? 0xb39f78 : 0xa3946f).lerp(haze, veil);
+      c.set(far > 230 ? (wood > 0.3 ? 0x5f6b7c : 0x8c95a1) : wood > 0.8 ? 0x5d6552 : bumps(a * 5, y * 0.1) > 0 ? 0xb39f78 : 0xa3946f).lerp(haze, veil);
       builder.colors.splice(i * 3, 3, c.r, c.g, c.b);
     }
   }

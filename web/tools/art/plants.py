@@ -12,7 +12,7 @@ def blade(draw, rng, x, base, tall, lean, width, colour, ear=None):
     points = [(x + lean * (i / n) ** 1.8, base - tall * (i / n) * (1 - 0.12 * abs(lean) / tall * (i / n))) for i in range(n + 1)]
     for i in range(n):
         part = i / n
-        shade = 0.5 + 0.62 * part
+        shade = 0.62 + 0.48 * part
         draw.line([points[i], points[i + 1]], fill=tuple(int(min(255, c * shade)) for c in colour) + (255,), width=max(3, int(width * (1 - 0.65 * part))))
     if ear:
         long, fat, tint = ear
@@ -30,7 +30,7 @@ def clump(rng, kind):
     image = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     gold = [(203, 172, 116), (183, 149, 94), (214, 188, 137), (160, 130, 80)]
-    green = [(142, 136, 78), (120, 121, 66), (160, 148, 88), (182, 158, 98)]
+    green = [(122, 122, 66), (104, 108, 56), (142, 138, 78), (176, 156, 94)]
     count = {'dry': 230, 'green': 230, 'wheat': 150, 'seed': 90}[kind]
     for i in range(count):
         x = w * (0.5 + np.clip(rng.normal(0, 0.2), -0.42, 0.42)) if kind != 'wheat' else rng.uniform(0.03, 0.97) * w
@@ -38,7 +38,7 @@ def clump(rng, kind):
         tall = h * rng.uniform(0.3, 0.93) * middle
         lean = rng.normal((x / w - 0.5) * 0.5, 0.22) * tall
         lean = np.clip(lean, 20 - x, w - 20 - x)
-        base = h * (1 - rng.random() ** 2 * 0.14 - 0.3 * (abs(x / w - 0.5) * 2) ** 2.5) if kind != 'wheat' else h
+        base = h * (1 - rng.random() * (0.05 + 0.25 * abs(x / w - 0.5) + 0.09)) if kind != 'wheat' else h
         if kind == 'dry':
             blade(draw, rng, x, base, tall * 0.95, lean, rng.uniform(9, 17), gold[rng.integers(4)])
         elif kind == 'green':

@@ -94,7 +94,7 @@ function addWires(area: Area, daylight: Daylight, ends: V3[][], fence: [V3, V3][
   };
   for (let i = 1; i < ends.length; i++) ends[i].forEach((b, j) => hang(ends[i - 1][j], b, 1.1));
   const { house } = LAYOUT;
-  hang([ends[1][2][0], TALL - 1.2, ends[1][2][2]], [house.x - house.width / 2 - 0.25, house.ridge - 0.45, house.z - 0.2], 0.55, 20, 0.12);
+  hang([ends[1][1][0] + 0.45, TALL - 1.2, ends[1][1][2]], [house.x - house.width / 2 - 0.25, house.ridge - 0.45, house.z - 0.2], 0.55, 20, 0.12);
   for (const [a, b] of fence) hang(a, b, 0.05, 2, 0.22);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3));

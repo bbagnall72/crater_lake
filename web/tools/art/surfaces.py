@@ -13,7 +13,7 @@ def boards(rng, n=1024):
     blotch = tile_noise(rng, n, n, 2, 14, 1.6)
     c = np.zeros((n, n, 3), np.float32)
     high = n // ROWS
-    tones = [(156, 139, 120), (138, 119, 101), (171, 156, 137), (124, 104, 86), (150, 130, 109), (164, 145, 123), (136, 121, 107), (145, 121, 97)]
+    tones = [(158, 146, 131), (134, 120, 106), (182, 171, 156), (112, 97, 84), (152, 137, 120), (170, 156, 139), (138, 128, 117), (143, 122, 101)]
     marks = Image.new('L', (n, n), 0)
     draw = ImageDraw.Draw(marks)
     for row in range(ROWS):
@@ -53,7 +53,7 @@ def tin(rng, width=2048, height=1024):
     which = np.floor(x * sheets).astype(int)
     tone = rng.uniform(0.9, 1.06, sheets)[which] * np.where(y > 0.52, rng.uniform(0.95, 1.05, sheets)[which], 1)
     cloud = tile_noise(rng, height, width, 3, 30)
-    c = np.array([186, 191, 196], np.float32) * (tone * (1 + 0.05 * cloud))[..., None]
+    c = np.array([200, 203, 206], np.float32) * (tone * (1 + 0.05 * cloud))[..., None]
     run = np.swapaxes(tile_noise(rng, width, height, 6, 90, 9), 0, 1)
     patch = np.swapaxes(tile_noise(rng, width, height, 2, 12, 2.2), 0, 1)
     dirt = step(0.2, 2.4, run + 0.8 * patch)
@@ -63,7 +63,7 @@ def tin(rng, width=2048, height=1024):
     c = mix(c, np.array([146, 88, 55]) * (1 + 0.12 * run)[..., None], rust * 0.88)
     whole = (which == 6) & (y > 0.5)  # one sheet has gone altogether
     c = np.where(whole[..., None], np.array([126, 74, 50]) * (1 + 0.14 * run + 0.1 * cloud)[..., None], c)
-    c *= (1 + 0.17 * ribs)[..., None]
+    c *= (1 + 0.12 * ribs)[..., None]
     seam = np.abs(x * sheets - np.round(x * sheets)) < 0.012
     c *= np.where(seam, 0.62, 1)[..., None]
     for line in (0.02, 0.27, 0.5, 0.52, 0.77, 0.98):  # nails along the battens, and where the upper sheets end

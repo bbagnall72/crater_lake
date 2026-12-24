@@ -81,6 +81,9 @@ def colour(l, fields, x, z):
     h = l['house']
     yard = np.exp(-(((x - h['x'] + 5.2) / 3.0) ** 2 + ((z - h['z'] - 3.5) / 5) ** 2))
     path = np.exp(-((z - (-1.6 - 0.12 * (x - 1.2))) / 0.8) ** 2) * step(0.5, 2, x) * step(14, 11.5, x)
+    # Between the plants, where plants.ts lets them grow, the ground lies in their shade.
+    grown = step(-0.9, 0.1, np.sin(x * 0.9 + np.sin(z * 0.6) * 1.7) * np.sin(z * 0.75 + np.sin(x * 0.5) * 1.3) + 0.25 * small)
+    c = mix(c, (122, 104, 64), grown * 0.6)
     bare = step(0.5, 1.9, small * 0.3 + mid * 0.55 + big * 0.25 + yard * 1.3 + path * 1.5)
     c = mix(c, dirt, bare * 0.9)
     # Under the wheat and in the far fields: straw.
@@ -93,11 +96,13 @@ def colour(l, fields, x, z):
     streak = fields[2].at(x * 2.3, z * 0.16)
     # Loose dark gravel, thrown up into low ridges between the tracks that the wheels have cleared.
     worn = l['road']['x'] + 0.07 * mid + 0.04 * np.sin(z * 0.19)
-    gravel = mix((122, 108, 91), (146, 129, 107), step(-1.6, 1.6, streak + fine * 0.5))
-    tracks = sum(w * np.exp(-(np.abs((x - worn - t) / wide) ** 2.6)) for t, wide, w in ((-2.35, 0.2, 0.7), (-0.85, 0.26, 1), (0.72, 0.23, 0.85), (2.25, 0.24, 0.75)))
-    gravel = mix(gravel, (172, 149, 120), np.clip(tracks * (0.76 + 0.1 * long + 0.1 * streak), 0, 0.92))
+    gravel = mix((128, 115, 100), (152, 138, 120), step(-1.6, 1.6, streak + fine * 0.5))
+    lines = fields[3].at(x * 1.3, z * 0.035)
+    gravel = gravel * (1 + 0.055 * np.clip(lines, -2, 2))[..., None]
+    tracks = sum(w * np.exp(-(np.abs((x - worn - t + 0.02 * lines) / (wide * 0.8)) ** 3)) for t, wide, w in ((-2.35, 0.2, 0.7), (-0.85, 0.26, 1), (0.72, 0.23, 0.85), (2.25, 0.24, 0.75)))
+    gravel = mix(gravel, (163, 140, 114), np.clip(tracks * (0.72 + 0.1 * long + 0.1 * streak), 0, 0.92))
     ridges = sum(np.exp(-((x - worn - t) / 0.24) ** 2) for t in (-3.0, -1.6, -0.1, 1.5, 2.95))
-    gravel = gravel * (1 - 0.13 * np.clip(ridges * (1 + 0.4 * streak), 0, 1.2)[..., None])
+    gravel = gravel * (1 - 0.08 * np.clip(ridges * (1 + 0.4 * streak), 0, 1.2)[..., None])
     lay = np.exp(-(((x - 1.6) / 1.6) ** 2 + ((z - 0.6) / 5.5) ** 2)) * 1.1  # gravel spread where cars pull over
     road = step(0.35, -0.45, off - l['road']['half'] + small * 0.3 + fine * 0.18 + mid * 0.2 - lay)
     c = mix(c, gravel, road)
