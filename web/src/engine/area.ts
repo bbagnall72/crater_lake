@@ -11,7 +11,7 @@ import type { Handle, Selectable, WorkSpot } from './hands';
 import { makeItem } from './items';
 import type { Made, Thing } from './progress';
 import { box, cylinder, METAL, Physics, TIN, WOOD, type Material, type Mover, type Prop, type Surface } from './physics';
-import { listen, type Knocks } from './knock';
+import { knocksOf, listen, type Knocks } from './knock';
 import { Breakable, Character, Chop, Crank, Hinge, Ladder, Pad, Pry, Screw, Slider, Socket, Tie, ToolSpot, Zone } from './parts';
 import type { BreakableOptions, CharacterOptions, ChopOptions, CrankOptions, HingeOptions, LadderOptions, PadOptions, PryOptions, ScrewOptions, SliderOptions, SocketOptions, TieOptions, ToolSpotOptions, ZoneOptions } from './parts';
 import { ShapeStore, solidShape, turnOf, type Shape, type V3 } from './shapes';
@@ -40,7 +40,7 @@ export interface PropLook extends Look {
   heavy?: boolean;
   /** A drawing from src/looks.ts instead of the plain shape. */
   dress?: LookName;
-  /** What it sounds like when it hits something: an axe or a bar in the hand, a board or a tin that falls. */
+  /** What it sounds like when it hits something. Without this its material decides. */
   knocks?: Knocks;
   /** A second solid part, for a tool with a head. */
   head?: { box: V3; at: V3 };
@@ -174,13 +174,23 @@ export class Area {
   }
 
   /** Solid but unseen: for things whose looks are part of one large drawing. */
-  block({ at, turn, parent, ...shape }: Shape & { at: V3; turn?: V3; parent?: Object3D }): Object3D {
+  block({ parent, ...shape }: Shape & { at: V3; turn?: V3; parent?: Object3D }): Object3D {
+    const place = this.place(shape.at, shape.turn, parent);
+    this.makeSolid(place, shape);
+    return place;
+  }
+
+  private place(at: V3, turn?: V3, parent: Object3D = this.scene): Object3D {
     const place = new Object3D();
     place.position.set(...at);
     place.quaternion.copy(turnOf(turn));
-    (parent ?? this.scene).add(place);
-    this.makeSolid(place, shape);
+    parent.add(place);
     return place;
+  }
+
+  /** An unseen wall in the open, where the playable part ends. Words that hang in the air do not come nearer because of it. */
+  edge(shape: Shape & { at: V3; turn?: V3 }) {
+    this.physics.markEdge(this.makeSolid(this.place(shape.at, shape.turn), shape));
   }
 
   makeSolid(object: Object3D, shape: Shape): Collider {
@@ -271,7 +281,7 @@ export class Area {
     if (look.head) this.physics.addHead(prop, box(...look.head.box), new Vector3(...look.head.at), METAL);
     const surface = SURFACES.get(look.material ?? WOOD);
     if (surface) for (const collider of [prop.collider, prop.head]) if (collider) this.physics.setSurface(collider, surface);
-    if (look.knocks) listen(this, prop, look.knocks);
+    listen(this, prop, look.knocks ?? knocksOf(look.material ?? WOOD));
     const { parent: _, ...bare } = look;
     prop.made = { look: bare, parts: [] };
     this.madeOf.set(prop.mesh, prop.made);
@@ -281,7 +291,7 @@ export class Area {
 
   /** A sheet of paper with writing, to pick up and read. */
   page({ name, at, turn, size = [0.21, 0.28], handwritten = true }: { name?: string; at: V3; turn?: V3; size?: [number, number]; handwritten?: boolean }, text: string): Prop {
-    const prop = this.prop({ name, tag: 'page', at, turn, box: [size[0], size[1], 0.006], color: 0xe9e2cc });
+    const prop = this.prop({ name, tag: 'page', at, turn, box: [size[0], size[1], 0.006], color: 0xe9e2cc, knocks: 'paper' });
     const writing = new Panel({ width: size[0], height: size[1], paper: '#e9e2cc', ink: '#2d2a26', line: 0.022, handwritten }, text);
     writing.position.z = 0.005;
     prop.mesh.add(writing);

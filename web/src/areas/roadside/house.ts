@@ -6,11 +6,12 @@ import { Builder } from '../../engine/build';
 import { litPaint } from '../../engine/paint';
 import { CLOTH, METAL, TIN, WOOD, type Prop } from '../../engine/physics';
 import type { Shape } from '../../engine/shapes';
-import { BED as BED_LOOK, BENCH as BENCH_LOOK, drawDrawer, DRAWERS, DRESSER as DRESSER_LOOK, STOVE as STOVE_LOOK } from '../../objects/furniture';
+import { BED as BED_LOOK, BENCH as BENCH_LOOK, BENCH_DRAWER, drawBenchDrawer, drawDrawer, DRAWERS, DRESSER as DRESSER_LOOK, STOVE as STOVE_LOOK } from '../../objects/furniture';
 import { objectPaint } from '../../objects/sheet';
 import { LOG } from '../../objects/timber';
 import { SHEET } from '../../truck';
 import { onSheet, PLAIN, STEEL } from '../../truckLook';
+import { addChime } from './chime';
 import { drawGenerator } from './generator';
 import { addInterior, BED, BENCH, DRESSER, HEIGHT, inHouse as at, LIGHT, SHELF, STOVE, TABLE, WALL_X, WAY } from './interior';
 import { LAYOUT } from './layout';
@@ -22,6 +23,7 @@ import { board } from './wood';
 const { house } = LAYOUT;
 const DOOR_X = WEST + (DOOR.from + DOOR.to) / 2;
 const LAMP = 7;
+const DRAWER_SOUNDS = { start: 'drawer_open', close: 'drawer_shut' } as const;
 
 /**
  * The hermit's house, behind the looks of shack.ts and interior.ts: everything in it that is solid, moves or can be taken.
@@ -43,6 +45,7 @@ export function buildHouse(area: Area) {
   addLivingRoom(area);
   addGenerator(area);
   area.surface = 'earth';
+  addChime(area, [13.43, 2.4, PORCH - 0.8]);
 }
 
 function addDoor(area: Area, paint: Material, metal: Material) {
@@ -216,7 +219,7 @@ function addLivingRoom(area: Area) {
     const tin = area.prop({ name: `tin_${i + 1}`, tag: 'tin', dress: look, ...shape, at: at(SHELF.at[0] + dx, shelf + high / 2 + 0.002, SHELF.at[2] + 0.02), turn: [0, turn, 0], color: 0xb0aca0, material: METAL, knocks: 'tin' });
     tin.onGrab = () => { if (area.marked('tins')) return; area.mark('tins'); area.remark('tins'); };
   }
-  area.prop({ name: 'plate', tag: 'plate', dress: 'plate', cylinder: [0.11, 0.036], at: at(tx, 0.775, tz + 0.15), color: 0xd8dcd6 });
+  area.prop({ name: 'plate', tag: 'plate', dress: 'plate', cylinder: [0.11, 0.036], at: at(tx, 0.775, tz + 0.15), color: 0xd8dcd6, knocks: 'dish' });
   area.prop({ name: 'cup', tag: 'cup', dress: 'cup', cylinder: [0.041, 0.0785], at: at(tx + 0.28, 0.797, tz), turn: [0, 60, 0], color: 0xa8b7c0, material: TIN, knocks: 'tin' });
   const note = area.page({ name: 'hermit_note', at: at(tx - 0.33, 0.76, tz), turn: [-90, 0, 0] },
     'Nov 2, 1958\n\nThey do not like the noise.\nAs long as it runs they walk right past the house.\n\nTook the good plug out of the Ford and put it in the generator.\n\nTank went dry in March. It has not stopped. I have stopped asking.');
@@ -230,7 +233,7 @@ function addLivingRoom(area: Area) {
   for (const side of [-1, 1]) area.block({ parent: chest, box: [0.05, 0.78, deep], at: [side * 0.52, 0.39, 0] });
   const paint = objectPaint();
   DRAWERS.forEach(([middle, tall], i) => {
-    const drawer = area.slider({ name: `drawer_${i + 1}`, parent: chest, at: [0, middle, 0.213], slide: [0, 0, 0.3] });
+    const drawer = area.slider({ name: `drawer_${i + 1}`, parent: chest, at: [0, middle, 0.213], slide: [0, 0, 0.3], sounds: DRAWER_SOUNDS });
     drawer.part.add(new Mesh(drawDrawer(i).shade((p, n) => (p.z < -0.02 ? 0.35 + 0.15 * n.y : 0.75)).build(), paint));
     const block = (box: V3, place: V3) => area.block({ parent: drawer.part, box, at: place });
     block([0.95, tall - 0.01, 0.022], [0, 0, 0]);
@@ -268,6 +271,28 @@ function roundGlow() {
   return new CanvasTexture(canvas);
 }
 
+/** The drawer of the workbench. A second wrench lies in it, for whoever left theirs in the truck. */
+function addBenchDrawer(area: Area) {
+  const { wide, high, deep, middle, front } = BENCH_DRAWER;
+  const bench = area.group(at(...BENCH));
+  const drawer = area.slider({ name: 'bench_drawer', parent: bench, at: [0, middle, front], slide: [0, 0, 0.24], sounds: DRAWER_SOUNDS });
+  drawer.part.add(new Mesh(drawBenchDrawer().shade((p, n) => (p.z < -0.02 ? 0.4 + 0.15 * n.y : 0.85)).build(), objectPaint()));
+  const block = (box: V3, place: V3) => area.block({ parent: drawer.part, box, at: place });
+  block([wide, high, 0.022], [0, 0, -0.011]);
+  block([wide - 0.02, 0.016, deep], [0, -high / 2 + 0.008, -deep / 2]);
+  for (const side of [-1, 1]) block([0.016, high - 0.03, deep], [side * (wide / 2 - 0.018), -0.012, -deep / 2]);
+  block([wide - 0.02, high - 0.03, 0.06], [0, -0.012, -deep - 0.015]); // thick, so that a jerk cannot pull it through what lies in here
+  const spare = area.prop({
+    name: 'spare_wrench', tag: 'wrench', dress: 'wrench', box: [0.035, 0.018, 0.24], tip: [0, 0, -0.15], color: 0xb9c2c9, material: METAL,
+    at: bench.localToWorld(new Vector3(0.012, middle - high / 2 + 0.028, front - deep * 0.68)).toArray(), turn: [0, 84, 0],
+  });
+  spare.onGrab = () => {
+    spare.onGrab = undefined;
+    const { sack } = area.game.progress;
+    if (!sack.includes('wrench')) area.remark('spare_wrench');
+  };
+}
+
 function addGenerator(area: Area) {
   const place: V3 = at(2.25, 0, -0.6);
   const [gx, gy, gz] = place;
@@ -279,6 +304,7 @@ function addGenerator(area: Area) {
   area.block({ box: [BENCH_LOOK.wide, 0.1, BENCH_LOOK.deep], at: at(BENCH[0], top - 0.05, BENCH[2]) });
   area.block({ box: [1.32, 0.04, 0.4], at: at(BENCH[0], 0.255, BENCH[2]) });
   for (const dx of [-0.65, 0.65]) area.block({ box: [0.09, top, 0.46], at: at(BENCH[0] + dx, top / 2, BENCH[2]) });
+  addBenchDrawer(area);
   area.surface = 'metal';
   area.block({ box: [0.13, 0.16, 0.32], at: at(1.86, top + 0.08, -2.3) });
   area.surface = 'wood';
@@ -286,7 +312,7 @@ function addGenerator(area: Area) {
     area.prop({ name: `oil_can_${i + 1}`, tag: 'oil_can', dress: 'oil_can', cylinder: [0.05, 0.1], at: at(dx, top + 0.052, dz), turn: [0, turn, 0], color: 0x8e231c, material: TIN, knocks: 'tin' });
   }
   for (const [i, [dx, dz, turn]] of ([[3.12, -1.28, -82], [3.14, -0.9, -100]] as const).entries()) {
-    const can = area.prop({ name: `gas_can_${i + 1}`, tag: 'gas_can', dress: 'gas_can', box: [0.368, 0.212, 0.262], at: at(dx, 0.11, dz), turn: [0, turn, 0], color: 0x9c2a1c, material: { ...TIN, density: 90 }, knocks: 'tin' });
+    const can = area.prop({ name: `gas_can_${i + 1}`, tag: 'gas_can', dress: 'gas_can', box: [0.368, 0.212, 0.262], at: at(dx, 0.11, dz), turn: [0, turn, 0], color: 0x9c2a1c, material: { ...TIN, density: 90 }, knocks: 'drum' });
     can.onGrab = () => { if (area.marked('gas')) return; area.mark('gas'); area.remark('gas'); };
   }
   generator.add(new Mesh(drawGenerator().shade((p, n) => 0.5 + 0.2 * n.y + 0.3 * Math.min(1, p.y)).build(), objectPaint()));

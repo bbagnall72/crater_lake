@@ -91,7 +91,7 @@ export function addGround(area: Area, daylight: Daylight) {
       if (b - a < 0.01) return;
       const [xa, xb] = [edgeAt(line, a), edgeAt(line, b)];
       const long = Math.hypot(xb - xa, b - a);
-      area.block({ box: [1, 8, long + 0.4], at: [(xa + xb) / 2 + side * 0.75, 4, (a + b) / 2], turn: [0, (Math.atan2(xb - xa, b - a) * 180) / Math.PI, 0] });
+      area.edge({ box: [1, 8, long + 0.4], at: [(xa + xb) / 2 + side * 0.75, 4, (a + b) / 2], turn: [0, (Math.atan2(xb - xa, b - a) * 180) / Math.PI, 0] });
     });
   }
 }

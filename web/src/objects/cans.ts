@@ -11,7 +11,7 @@ export function drawOilCan(): Builder {
   const step = 0.05 / 58; // metres for each point of the picture
   const at = (x: number, y: number, z = 0): V3 => [(x - 102) * step, (172 - y) * step, z];
   const b = draw();
-  b.lathe(([[0, 57], [3, 59], [44, 57], [47, 59], [51, 57], [66, 52], [78, 43], [87, 33], [89, 33], [108, 33], [110, 30]] as [number, number][]).map(([y, r]) => [r * step, y * step]), [0, 0, 0], { sides: 18, gloss: 0.25 });
+  b.lathe(([[0, 0], [0, 57], [3, 59], [44, 57], [47, 59], [51, 57], [66, 52], [78, 43], [87, 33], [89, 33], [108, 33], [110, 30]] as [number, number][]).map(([y, r]) => [r * step, y * step]), [0, 0, 0], { sides: 18, gloss: 0.25 });
   b.project(slide('oil', (p) => (102 + (p.x / step) * 0.88) / 280, (p) => 1 - p.y / step / 172));
   b.rod(0.027, 0.006, [0, 110 * step, 0], { sides: 14, color: BRASS, gloss: 0.4 });
   b.pipe([at(112, 62), at(130, 52), at(160, 38), at(205, 24), at(255, 10), at(264, 8)], 0.0052, { sides: 7, color: BRASS, gloss: 0.4 });

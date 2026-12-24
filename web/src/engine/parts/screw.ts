@@ -3,6 +3,7 @@ import type { Area, V3 } from '../area';
 import type { Grip, Handle, WorkSpot } from '../hands';
 import type { Prop } from '../physics';
 import type { Player } from '../player';
+import type { Effect } from '../sound';
 import { turnOf } from '../shapes';
 import { Feel, TurnTracker } from './motion';
 import type { Socket } from './socket';
@@ -65,6 +66,8 @@ export interface ScrewOptions {
   tool?: string;
   /** Metres it rises from tight to out. */
   rise?: number;
+  /** Its own sounds, instead of ticks and a click: for each bit that it turns, and when it comes out. */
+  sounds?: { turn?: Effect; out?: Effect };
   /** Starts tight. On by default for a bolt, and for a socket that is filled. */
   tight?: boolean;
   /** Loose enough to go on by hand. */
@@ -248,7 +251,7 @@ export class Screw implements WorkSpot, Handle {
     this.in = Math.max(0, Math.min(Math.max(most, before), before - radians / ROUND));
     const moved = this.in - before;
     if (!moved) return 0;
-    this.feel.effect = wasStiff ? 'squeak' : 'tick';
+    this.feel.effect = wasStiff ? 'squeak' : this.options.sounds?.turn ?? 'tick';
     this.feel.moved(moved * ROUND, hand);
     this.options.onTurn?.(this.in / this.turns);
     if (wasStiff && !this.stiff && moved < 0) {
@@ -269,7 +272,7 @@ export class Screw implements WorkSpot, Handle {
 
   private comeOut() {
     const { socket } = this.options;
-    this.area.sound.play('click', this.bolt);
+    this.area.sound.play(this.options.sounds?.out ?? 'click', this.bolt);
     if (this.tool) this.takeOff();
     if (socket) {
       if (socket.prop) socket.prop.worked = undefined;

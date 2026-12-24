@@ -11,6 +11,14 @@
 - `door_shut.mp3`: cut from ["Car_Door_Closing_Dull_04"](https://freesound.org/people/BlondPanda/sounds/778421/) by BlondPanda on Freesound. Public domain (CC0 1.0).
 - `pry.mp3`, `pry_off.mp3`: cut from ["Wood Creak Single V10"](https://freesound.org/people/Rudmer_Rotteveel/sounds/506665/) by Rudmer_Rotteveel on Freesound. Public domain (CC0 1.0).
 - `clang.mp3`: mixed from ["Car_Door_Hit"](https://freesound.org/people/mickyman5000/sounds/340539/) by mickyman5000 and ["Basic Metal Clang Free"](https://freesound.org/people/AardsReal/sounds/842171/) by AardsReal on Freesound. Both public domain (CC0 1.0).
+- `chime.mp3`: cut from ["Foley_Object_Chimes_Loop_Mono_01.wav"](https://freesound.org/people/Nox_Sound/sounds/558427/) by Nox_Sound on Freesound. Public domain (CC0 1.0).
+- `can.mp3`: cut from ["Metal Can Drop.wav"](https://freesound.org/people/ralph.whitehead/sounds/471593/) by ralph.whitehead on Freesound. Public domain (CC0 1.0).
+- `pillow.mp3`: cut from ["Pillow hit impact"](https://freesound.org/people/jhamelatejome/sounds/449443/) by jhamelatejome on Freesound. Public domain (CC0 1.0).
+- `dish.mp3`: cut from ["Ceramic Plate Impacts"](https://freesound.org/people/dbstein/sounds/700856/) by dbstein on Freesound. Public domain (CC0 1.0).
+- `tool.mp3`: cut from ["34 Wrench on concrete floor, indoor, 5 impacts.wav"](https://freesound.org/people/Bibow/sounds/426848/) by Bibow on Freesound. Public domain (CC0 1.0).
+- `drawer_open.mp3`, `drawer_shut.mp3`: cut from ["wood drawer slide open close pull push.flac"](https://freesound.org/people/kyles/sounds/455854/) by kyles on Freesound. Public domain (CC0 1.0).
+- `lid.mp3`, `lid_turn.mp3`: cut from ["SmallJarLidScrewUnscrew.wav"](https://freesound.org/people/SpliceSound/sounds/160444/) by SpliceSound on Freesound. Public domain (CC0 1.0).
+- `dipstick.mp3`: cut from ["Metal_Ruler_Slide.wav"](https://freesound.org/people/BeroundSound/sounds/696507/) by BeroundSound on Freesound. Public domain (CC0 1.0).
 - `../art/hand.glb`: the left "generic hand" of [@webxr-input-profiles/assets](https://github.com/immersive-web/webxr-input-profiles) 1.0.20. Its licence:
 
   > MIT License

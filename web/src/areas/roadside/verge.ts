@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, LineBasicMaterial, LineSegments, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Line, LineBasicMaterial, LineSegments, Vector3 } from 'three';
 import type { Area } from '../../engine/area';
 import type { Baker } from '../../engine/bake';
 import type { Builder } from '../../engine/build';
@@ -6,6 +6,7 @@ import type { Daylight } from '../../engine/paint';
 import type { V3 } from '../../engine/shapes';
 import { edgeAt, dice, LAYOUT, WHEAT_LEFT, WHEAT_RIGHT } from './layout';
 import { onSheet, PLAIN, STEEL } from '../../truckLook';
+import { gust } from './wind';
 import { board } from './wood';
 
 const TALL = 8.4;
@@ -94,10 +95,39 @@ function addWires(area: Area, daylight: Daylight, ends: V3[][], fence: [V3, V3][
   };
   for (let i = 1; i < ends.length; i++) ends[i].forEach((b, j) => hang(ends[i - 1][j], b, 1.1));
   const { house } = LAYOUT;
-  hang([ends[1][1][0] + 0.45, TALL - 1.2, ends[1][1][2]], [house.x - house.width / 2 - 0.25, house.ridge - 0.45, house.z - 0.2], 0.55, 20, 0.12);
+  addHouseWire(area, daylight, new Vector3(ends[1][1][0] + 0.45, TALL - 1.2, ends[1][1][2]), new Vector3(house.x - house.width / 2 - 0.25, house.ridge - 0.45, house.z - 0.2));
   for (const [a, b] of fence) hang(a, b, 0.05, 2, 0.22);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
   area.scene.add(new LineSegments(geometry, daylight.follow(new LineBasicMaterial({ vertexColors: true }))));
+}
+
+/** The wire from the pole to the house. It hangs loose, so the wind gets hold of it. */
+function addHouseWire(area: Area, daylight: Daylight, a: Vector3, b: Vector3) {
+  const pieces = 24;
+  const [sag, sway] = [0.55, 0.3];
+  const across = new Vector3().subVectors(b, a).cross(new Vector3(0, 1, 0)).normalize();
+  const points = new Float32BufferAttribute(new Float32Array((pieces + 1) * 3), 3);
+  const at = new Vector3();
+  const hang = () => {
+    const wind = gust(area.time);
+    // It hangs a little to leeward, and swings about that. The middle goes furthest, and a slow wave runs along it.
+    for (let i = 0; i <= pieces; i++) {
+      const t = i / pieces;
+      const belly = 4 * t * (1 - t);
+      const out = sway * wind * (0.35 + 0.65 * Math.sin(area.time * 1.7 - t * 1.4)) + 0.03 * Math.sin(area.time * 4.1 + t * 9);
+      at.lerpVectors(a, b, t).addScaledVector(across, belly * out);
+      points.setXYZ(i, at.x, at.y - belly * (sag - out * out * 0.6 + 0.02 * wind * Math.sin(area.time * 2.9)), at.z);
+    }
+    points.needsUpdate = true;
+  };
+  hang();
+  const geometry = new BufferGeometry().setAttribute('position', points);
+  geometry.computeBoundingSphere();
+  geometry.boundingSphere!.radius += sway;
+  const wire = new Line(geometry, daylight.follow(new LineBasicMaterial({ color: 0x24242a })));
+  area.scene.add(wire);
+  area.register('house_wire', wire);
+  area.onUpdate(hang);
 }

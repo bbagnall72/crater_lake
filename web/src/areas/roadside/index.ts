@@ -77,7 +77,7 @@ async function opening(area: Area) {
 function addLimits(area: Area) {
   for (const [name, z, inward] of [['too_far_lake', TO_LAKE, 1], ['too_far_home', TO_HOME, -1]] as const) {
     let times = 0;
-    area.block({ box: [40, 8, 1], at: [5, 4, z - inward * 0.5] });
+    area.edge({ box: [40, 8, 1], at: [5, 4, z - inward * 0.5] });
     const edge = area.zone({
       name, at: [5, 1, z + inward * 0.6], size: [40, 3, 1.2],
       onEnter: () => void area.until(() => !area.game.dialogue.busy).then(() => {

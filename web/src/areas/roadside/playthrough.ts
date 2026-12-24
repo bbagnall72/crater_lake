@@ -19,6 +19,8 @@ export default async function play(t: Tester) {
   await t.move('hood_latch', 1);
   await t.run(0.8); // it clicks and jumps up
   await t.move('hood', 1);
+  await t.unscrew('radiator_thread');
+  await t.fill('radiator_cap', 'radiator_neck');
   await t.unscrew('plug_thread', 'wrench');
   await t.carry('old_plug', [0.6, 1.4, -3.6], [1.4, 1, -3.8]);
   await t.quiet();
@@ -58,6 +60,12 @@ export default async function play(t: Tester) {
   await t.stow('flashlight');
   await t.walkTo(13.9, -6.1);
   await t.walkTo(14.7, -6.9);
+  // The drawer of the workbench, with the other wrench in it.
+  for (const [x, z] of [[15.3, -7], [15.3, -8.7], [14.7, -8.9]]) await t.walkTo(x, z);
+  await t.move('bench_drawer', 1);
+  await t.hold('spare_wrench');
+  t.game.player.letGoOfAll();
+  for (const [x, z] of [[15.3, -8.7], [15.3, -7], [14.7, -6.9]]) await t.walkTo(x, z);
   // Light off, light on.
   await t.move('light_string', 1);
   await t.run(1);

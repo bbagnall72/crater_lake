@@ -6,7 +6,7 @@ const MOST_CORNERS = 9000;
 const FRESH = 60;
 
 /**
- * How far one can see before something is in the way, solid or not. What the player holds does not count. Words that hang in
+ * How far one can see before something is in the way, solid or not. The unseen walls at the end of an area do not count. What the player holds does not count. Words that hang in
  * the air ask this, because words behind the thing they are drawn over make people cross-eyed.
  */
 export class Clearance {
@@ -20,7 +20,7 @@ export class Clearance {
   ahead(from: Vector3, way: Vector3, most: number): number {
     const { area, player } = this.game;
     if (this.seenIn !== area || ++this.age > FRESH) this.look();
-    const solid = area.physics.clearDistance(from, way, most);
+    const solid = area.physics.clearDistance(from, way, most, true);
     this.ray.set(from, way);
     this.ray.far = solid;
     const held = player.held.map((p) => p.mesh);

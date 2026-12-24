@@ -149,11 +149,26 @@ export function drawBench(): Builder {
     piece([0.045, 0.08, 0.3], [x, 0.7, 0], { x: ['bench_top', 0.1, 0.3, 0.4, 0.45] });
     piece([0.05, 0.075, 0.3], [x, 0.2, 0], { x: ['bench_top', 0.5, 0.6, 0.8, 0.75] });
   }
-  piece([1.22, 0.07, 0.035], [0, 0.752, 0.19], { z: ['bench_top', 0.1, 0.3, 0.9, 0.45] });
+  // The rail under its front edge stops at the drawer.
+  for (const s of [-1, 1]) piece([0.4, 0.07, 0.035], [s * 0.415, 0.752, 0.19], { z: ['bench_top', 0.1, 0.3, 0.45, 0.45] });
+  for (const s of [-1, 1]) piece([0.02, 0.1, 0.36], [s * 0.225, 0.738, 0], { x: ['bench_top', 0.1, 0.3, 0.4, 0.45] });
   piece([1.32, 0.04, 0.4], [0, 0.255, 0], { y: ['bench_top', 0.03, 0.52, 0.97, 0.98], z: ['bench_front', 0.11, 0.63, 0.89, 0.7] });
-  piece([0.42, 0.13, 0.3], [0, 0.72, 0.1], { z: ['bench_front', 0.372, 0.185, 0.628, 0.35] });
-  b.pipe([[-0.045, 0.725, 0.25], [-0.036, 0.722, 0.268], [0.036, 0.722, 0.268], [0.045, 0.725, 0.25]], 0.006, { sides: 6, color: 0x2f2b28, uv: PLAIN });
   return b;
+}
+
+/** The drawer of the bench: its size, the height of its middle, and where its front is. */
+export const BENCH_DRAWER = { wide: 0.42, high: 0.13, deep: 0.36, middle: 0.72, front: 0.25 };
+/** The drawer, open at the top. The middle of its front is at 0. */
+export function drawBenchDrawer(): Builder {
+  const { wide, high, deep } = BENCH_DRAWER;
+  const b = draw();
+  const inside: Part = ['bench_top', 0.1, 0.52, 0.6, 0.72];
+  const piece = (size: V3, at: V3, front: Part = inside) => b.box(size, at, { uv: faces(size, { x: inside, y: inside, z: front }) });
+  piece([wide, high, 0.022], [0, 0, -0.011], ['bench_front', 0.372, 0.185, 0.628, 0.35]);
+  piece([wide - 0.03, 0.012, deep], [0, -high / 2 + 0.008, -deep / 2]);
+  for (const s of [-1, 1]) piece([0.014, high - 0.03, deep], [s * (wide / 2 - 0.018), -0.012, -deep / 2]);
+  piece([wide - 0.04, high - 0.03, 0.014], [0, -0.012, -deep + 0.008]);
+  return b.pipe([[-0.045, 0.005, 0], [-0.036, 0.002, 0.018], [0.036, 0.002, 0.018], [0.045, 0.005, 0]], 0.006, { sides: 6, color: 0x2f2b28, uv: PLAIN });
 }
 
 // --- The electric meter ---------------------------------------------------------------------------------------------

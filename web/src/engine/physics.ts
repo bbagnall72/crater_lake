@@ -139,7 +139,9 @@ export class Physics {
   private carries: Carry[] = [];
   private movers: Mover[] = [];
   private events = new RAPIER.EventQueue(true);
-  private listeners = new Map<number, Touched>();
+  private listeners = new Map<number, Touched[]>();
+  /** Unseen walls where the playable part ends. */
+  private edges = new Set<number>();
   private surfaces = new Map<number, Surface>();
   private propByCollider = new Map<number, Prop>();
   private walker = this.world.createCharacterController(0.02);
@@ -165,6 +167,7 @@ export class Physics {
   removeCollider(collider: Collider) {
     this.listeners.delete(collider.handle);
     this.surfaces.delete(collider.handle);
+    this.edges.delete(collider.handle);
     this.world.removeCollider(collider, true);
   }
 
@@ -233,7 +236,7 @@ export class Physics {
   /** Calls back whenever something bumps into this. */
   onTouch(collider: Collider, touched: Touched) {
     collider.setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
-    this.listeners.set(collider.handle, touched);
+    this.listeners.set(collider.handle, [...(this.listeners.get(collider.handle) ?? []), touched]);
   }
 
   /** Ties two props together so that they can never be further apart than this. */
@@ -276,9 +279,13 @@ export class Physics {
     prop.body.setAngvel(new Vector3(), true);
   }
 
+  /** Marks something solid as a wall that stands in the open and is not seen. */
+  markEdge(collider: Collider) { this.edges.add(collider.handle); }
+
   /** How far a straight line gets before it hits a wall, a floor or a door. */
-  clearDistance(from: Vector3, direction: Vector3, most: number): number {
-    return this.world.castRay(new RAPIER.Ray(from, direction), most, true, undefined, PLAYER_GROUP)?.timeOfImpact ?? most;
+  clearDistance(from: Vector3, direction: Vector3, most: number, throughEdges = false): number {
+    const counts = throughEdges ? (collider: Collider) => !this.edges.has(collider.handle) : undefined;
+    return this.world.castRay(new RAPIER.Ray(from, direction), most, true, undefined, PLAYER_GROUP, undefined, undefined, counts)?.timeOfImpact ?? most;
   }
 
   /**
@@ -460,12 +467,13 @@ export class Physics {
     this.events.drainCollisionEvents((first, second, started) => {
       if (!started) return;
       for (const [own, other] of [[first, second], [second, first]]) {
-        const listener = this.listeners.get(own);
-        if (!listener) continue;
+        const listeners = this.listeners.get(own);
+        if (!listeners) continue;
         const [me, prop] = [this.propByCollider.get(own), this.propByCollider.get(other) ?? null];
         const speed = new Vector3().subVectors(speeds.get(prop!) ?? new Vector3(), speeds.get(me!) ?? new Vector3()).length();
         if (speed < SOFT_TOUCH) continue;
-        touches.push(() => listener({ other: prop, speed, push: speed * (prop ?? me)!.body.mass(), surface: this.surfaces.get(other) ?? 'earth' }));
+        const touch = { other: prop, speed, push: speed * (prop ?? me)!.body.mass(), surface: this.surfaces.get(other) ?? 'earth' };
+        for (const listener of listeners) touches.push(() => listener(touch));
       }
     });
     // Afterwards, because a listener may remove things.

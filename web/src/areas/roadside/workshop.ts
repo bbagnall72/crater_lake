@@ -81,13 +81,14 @@ export function drawSocket(cord: number): Builder {
   }
   // The switch at the side, and the upper end of the string to pull.
   b.rod(0.0045, 0.012, [0.03, y(178), 0], { turn: [0, 0, 90], sides: 6, color: BRASS });
-  b.pipe([[0.036, y(178), 0], [0.045, y(182), 0], [0.052, y(200), 0], [STRING, y(230), 0], [STRING, y(340) - 0.02, 0]], 0.0013, { sides: 4, color: 0xb9a78a, uv: PLAIN });
+  b.pipe([[0.036, y(178), 0], [0.045, y(182), 0], [0.052, y(200), 0], [STRING, y(230), 0], [STRING, KNOB_DOWN + 0.004, 0]], 0.0013, { sides: 4, color: 0xb9a78a, uv: PLAIN });
   return b;
 }
 /** How far the string hangs beside the middle of the bulb, and how far below it the knob is. */
 const STRING = 0.056;
-export const KNOB: V3 = [STRING, -0.125, 0];
-/** The lower end of the string with its knob. The top of the knob is at 0. */
+const KNOB_DOWN = -0.125;
+export const KNOB: V3 = [STRING, KNOB_DOWN, 0];
+/** The lower end of the string with its knob. The top of the knob is at 0. The upper end hangs down to it, so that no gap opens when it is pulled. */
 export function drawString(): Builder {
   return draw().pipe([[0, 0, 0], [0, 0.06, 0], [0, 0.125, 0]], 0.0014, { sides: 4, color: 0xb9a78a, uv: PLAIN })
     .lathe([[0, -0.036], [0.007, -0.035], [0.0105, -0.026], [0.008, -0.01], [0.003, 0]], [0, 0, 0], { sides: 10, color: 0x7a4a2c, uv: grain('y') });

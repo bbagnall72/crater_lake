@@ -156,5 +156,17 @@
   ],
   "gas": [
     { "who": "wally", "text": "Light as a feather. Empty. Of course it's empty. Everything here ran dry in 1958, except the generator." }
+  ],
+  "oil": [
+    { "who": "wally", "text": "Oil looks good. Right between the lines, nice and brown. That makes one of us." }
+  ],
+  "oil_again": [
+    { "who": "wally", "text": "Still good. Oil doesn't do much when you're not looking." }
+  ],
+  "coolant": [
+    { "who": "wally", "text": "Radiator's full, right to the top. So it isn't that. Never open one of these when it's hot, folks. Ask me how I know." }
+  ],
+  "spare_wrench": [
+    { "who": "wally", "text": "Another wrench. Same as mine. I left mine in the truck, and the hermit left his in a drawer. Teamwork." }
   ]
 }

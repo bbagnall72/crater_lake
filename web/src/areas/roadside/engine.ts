@@ -9,6 +9,9 @@ import { onSheet, PLAIN, STEEL } from '../../truckLook';
 
 const RUBBER = 0x202122;
 const ALLOY = 0x9a9d9f;
+/** The rim of the radiator's neck, and the tube of the dipstick (x and z). */
+export const RADIATOR: V3 = [0.32, 1.119, -2.41];
+export const DIPSTICK = [0.315, -1.895];
 /** What these two stand on. */
 const BATTERY: V3 = [0.56, 0.85, -1.66];
 const WASHER: V3 = [-0.6, 0.87, -2.2];
@@ -27,7 +30,10 @@ export function drawEngine(truck: Object3D, daylight: Daylight, top: number, plu
   b.box([1.05, 0.42, 0.05], [0, 0.88, -2.41], { color: 0x2c2e30, uv: steel });
   for (let i = 0; i < 13; i++) b.box([1.0, 0.006, 0.012], [0, 0.71 + i * 0.027, -2.382], { color: 0x5a5d60 });
   b.box([1.08, 0.03, 0.08], [0, 1.1, -2.41], { color: 0x3a3c3e, uv: steel });
-  b.rod(0.035, 0.03, [0.32, 1.125, -2.41], { color: ALLOY, gloss: 0.5 });
+  // The neck that the cap goes on, with green coolant up to its rim.
+  const [cx, cy, cz] = RADIATOR;
+  b.lathe([[0.026, -0.02], [0.026, -0.002], [0.029, 0], [0.029, 0.003], [0.023, 0.003], [0.022, -0.004]], [cx, cy, cz], { sides: 20, color: ALLOY, gloss: 0.5 });
+  b.rod(0.0225, 0.001, [cx, cy - 0.003, cz], { sides: 18, color: 0x2f7a26, gloss: 0.3 });
   for (const [x, y, r] of [[0.05, 0.74, 0.1], [-0.2, 0.84, 0.055], [0.25, 0.78, 0.05]]) b.rod(r, 0.04, [x, y, -2.355], { turn: [90, 0, 0], sides: 18, color: 0x707376, uv: steel });
   b.pipe([[0.05, 0.845, -2.355], [-0.2, 0.9, -2.355], [-0.255, 0.84, -2.355], [-0.04, 0.68, -2.355], [0.1, 0.66, -2.355], [0.29, 0.75, -2.355], [0.27, 0.83, -2.355], [0.05, 0.845, -2.355]], 0.012, { color: RUBBER });
   b.pipe([[0.4, 1.02, -2.36], [0.42, 1.03, -2.25], [0.38, 1.0, -2.1], [0.3, top - 0.1, -1.98]], 0.028, { sides: 8, color: RUBBER });
@@ -94,9 +100,9 @@ export function drawV8(top: number, plugs: V3[]): Builder {
   // The bronze exhaust below the right-hand cover: four pipes that run together at the back.
   for (const [, , z] of plugs) b.pipe([[0.24, top - 0.09, z], [0.32, top - 0.1, z + 0.02], [0.36, top - 0.17, z + 0.07], [0.345, top - 0.24, z + 0.12]], 0.027, { sides: 8, color: 0x7d6656, gloss: 0.3 });
   b.pipe([[0.345, top - 0.24, front + 0.12], [0.35, top - 0.25, middle], [0.345, top - 0.26, back - 0.06], [0.33, top - 0.36, back]], 0.034, { sides: 9, color: 0x745c4d, gloss: 0.3 });
-  // The yellow dipstick, the oil cap, and the alternator with its slots.
-  b.pipe([[0.31, top - 0.12, middle + 0.06], [0.315, top + 0.02, middle + 0.055], [0.315, top + 0.045, middle + 0.05]], 0.0045, { color: 0xc09a12, uv: SMOOTH });
-  b.pipe([...Array(11)].map((_, i): V3 => [0.315, top + 0.062 + Math.sin(i * 0.628) * 0.017, middle + 0.05 + Math.cos(i * 0.628) * 0.017]), 0.004, { color: 0xd8ad14, uv: SMOOTH });
+  // The tube of the dipstick, the oil cap, and the alternator with its slots.
+  b.pipe([[DIPSTICK[0] - 0.004, top - 0.32, DIPSTICK[1]], [DIPSTICK[0], top - 0.03, DIPSTICK[1]], [DIPSTICK[0], top + 0.018, DIPSTICK[1]]], 0.0065, { sides: 8, color: 0x6e7072, gloss: 0.4, uv: SMOOTH });
+  b.rod(0.0085, 0.006, [DIPSTICK[0], top + 0.016, DIPSTICK[1]], { sides: 10, color: 0x8a8c8e, gloss: 0.4, uv: SMOOTH });
   b.rod(0.028, 0.022, [0.13, top + 0.012, front + 0.03], { sides: 10, color: 0x161718, gloss: 0.3, uv: SMOOTH });
   b.rod(0.075, 0.11, [0.37, top - 0.02, front + 0.02], { turn: [90, 0, 0], sides: 16, color: 0xa9abab, gloss: 0.4 });
   for (let i = 0; i < 10; i++) b.box([0.012, 0.004, 0.075], [0.37 + Math.sin(i * 0.4 - 1.8) * 0.075, top - 0.02 + Math.cos(i * 0.4 - 1.8) * 0.075, front + 0.02], { turn: [0, 0, -(i * 0.4 - 1.8) * 57.3], color: 0x1c1c1c, uv: SMOOTH });

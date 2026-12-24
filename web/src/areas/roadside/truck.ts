@@ -1,13 +1,13 @@
-import { Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
+import { Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
-import type { Prop } from '../../engine/physics';
+import { METAL, type Prop } from '../../engine/physics';
 import type { Hinge, Screw, Socket } from '../../engine/parts';
 import { draw, OBJECTS, objectPaint, spot } from '../../objects/sheet';
 import { drawPlug } from '../../objects/tools';
 import { drawHoodLever, drawHoodPlate, drawPhone, HOOD_HINGE, PHONE } from '../../objects/truckParts';
 import { pickupBed, truckBody, type Outdoors } from '../../truck';
-import { BED, HOOD } from '../../truckLook';
-import { drawEngine } from './engine';
+import { BED, HOOD, HOOD_GRIP } from '../../truckLook';
+import { DIPSTICK, drawEngine, RADIATOR } from './engine';
 import { addSteam } from './steam';
 
 const ENGINE_TOP = 0.94;
@@ -48,6 +48,8 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
     },
   });
   hood.part.add(hoodLook);
+  // The grip is a small thing high up, so the hand need not hit it exactly.
+  area.block({ parent: hood.part, box: [0.24, 0.07, 0.07], at: [HOOD_GRIP[0], HOOD_GRIP[1] + 0.02, HOOD_GRIP[2]] });
   let pops = false;
   area.onUpdate(() => {
     // Shut again, the latch holds it.
@@ -106,6 +108,8 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
     },
   });
 
+  addDipstick(area, truck);
+  addRadiatorCap(area, truck);
   addPhone(area, at);
 
   let shaking = false;
@@ -115,6 +119,53 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
     truck.rotation.z = shaking ? Math.sin(area.time * 60) * 0.004 : 0;
   });
   return { hood, plugHole, thread, shake: (on) => { shaking = on; } };
+}
+
+/** Puts something back in its place that has been let go of, once it has lain somewhere for a while. */
+function comesBack(area: Area, prop: Prop, home: Socket, seconds: number, lost: () => boolean = () => true) {
+  prop.tethered = true; // it belongs to the truck, not in the backpack
+  let since = 0;
+  area.onUpdate((dt) => {
+    since = prop.held || home.prop || !lost() ? 0 : since + dt;
+    if (since > seconds) home.insert(prop);
+  });
+}
+
+/** Pull it out, look at the oil on its end, and put it back. */
+function addDipstick(area: Area, truck: Object3D) {
+  const { player } = area.game;
+  const stick = area.prop({ name: 'dipstick', tag: 'dipstick', dress: 'dipstick', cylinder: [0.018, 0.05], at: [0, 1, 0], color: 0xd8ad14, material: METAL });
+  const tube = area.socket({
+    name: 'dipstick_tube', parent: truck, at: [DIPSTICK[0], ENGINE_TOP + 0.062, DIPSTICK[1]], accepts: 'dipstick', reach: 0.09, holds: stick,
+    onEmpty: () => area.sound.play('dipstick', stick.mesh),
+    onFill: () => area.sound.play('dipstick', stick.mesh, 0.85, 0.7),
+  });
+  comesBack(area, stick, tube, 4);
+  // Wally says something once its lower end is held up to the eyes.
+  let looked = 0;
+  area.onUpdate((dt) => {
+    if (!stick.held || tube.prop) { looked = 0; return; }
+    const end = stick.mesh.localToWorld(new Vector3(0, -0.28, 0)).sub(player.head());
+    const near = end.length() < 0.75 && end.angleTo(player.camera.getWorldDirection(new Vector3())) < 0.45;
+    if (looked < 0 || !near || area.game.dialogue.busy) return;
+    looked += dt;
+    if (looked < 0.7) return;
+    looked = -1; // once each time it is pulled out
+    area.remark(area.marked('oil') ? 'oil_again' : 'oil');
+    area.mark('oil');
+  });
+}
+
+/** Half a turn and it is off. Under it is the coolant. */
+function addRadiatorCap(area: Area, truck: Object3D) {
+  const cap = area.prop({ name: 'radiator_cap', tag: 'radiator_cap', dress: 'radiator_cap', cylinder: [0.042, 0.024], at: [0, 1, 0], color: 0xb4b7b9, material: METAL });
+  const neck = area.socket({ name: 'radiator_neck', parent: truck, at: [RADIATOR[0], RADIATOR[1] + 0.009, RADIATOR[2]], accepts: 'radiator_cap', reach: 0.11, holds: cap });
+  area.screw({
+    name: 'radiator_thread', socket: neck, turns: 0.5, rise: 0.01, sounds: { turn: 'lid_turn', out: 'lid' },
+    onOut: () => { if (area.marked('coolant')) return; area.mark('coolant'); area.remark('coolant'); },
+  });
+  // It may lie on the engine for as long as the player likes, but not get lost in the grass.
+  comesBack(area, cap, neck, 5, () => cap.mesh.position.y < 0.5);
 }
 
 /** One ring, and the silence after it. */

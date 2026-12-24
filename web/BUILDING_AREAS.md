@@ -92,7 +92,7 @@ area.chop({ name: 'split', target: () => stump.prop, onChop: (log) => { ... } })
 ```
 **Doors of cars, latches, light strings.** Hinges and sliders take `handle` (the only place to take hold of while it is shut), `sounds: { start, open, close }` (its own instead of the usual ones), `ghost: 'open'` (the player walks through it while it stands open) and, for a short lever, `pull` (which way and how far the hand has to go).
 
-**Knocks.** `area.prop({ ..., knocks: 'axe' | 'bar' | 'board' | 'log' | 'tin' })` lets a thing be heard when it hits something. What it hits is wood, metal or tin after the `material` of a loose thing; for solids set `area.surface = 'wood'` before making them, and back to `'earth'` afterwards. A tool with a head takes `head` and `tip`. An mp3 in `src/sounds` with the name of an effect in `engine/sound.ts` takes the place of the made-up sound. Only use recordings that are free to use, and list them in `CREDITS.md` there.
+**Knocks.** Every loose thing is heard when it falls or bumps into something; its `material` decides how. `area.prop({ ..., knocks: 'dish' })` chooses another sound: the kinds are at the top of `engine/knock.ts`. What it hits is wood, metal or tin after the `material` of a loose thing; for solids set `area.surface = 'wood'` before making them, and back to `'earth'` afterwards. A tool with a head takes `head` and `tip`. An mp3 in `src/sounds` with the name of an effect in `engine/sound.ts` takes the place of the made-up sound. Only use recordings that are free to use, and list them in `CREDITS.md` there.
 
 A tool lies along its z axis with the working end at -z. For your own movements use `TurnTracker` and `Feel` in `engine/parts/motion.ts`.
 
@@ -117,7 +117,7 @@ Going to an area that is not built yet skips to the next one that is.
 
 ## Artwork
 Only when Brian asks for it; until then an area stays grey. The example is `src/areas/roadside`.
-- `Builder` (`engine/build.ts`) puts many shapes in one geometry, so in one draw. `area.block(...)` is a solid without looks: keep the solids simple and draw something finer over them.
+- `Builder` (`engine/build.ts`) puts many shapes in one geometry, so in one draw. `area.block(...)` is a solid without looks: keep the solids simple and draw something finer over them. For an unseen wall in the open use `area.edge(...)`, or words come right up to the player's eyes in front of it. `mirror(area, shape)` in `engine/mirror.ts` is a mirror that takes one picture of what is behind it.
 - `Baker` (`engine/bake.ts`) works out sun, sky and shadow once and stores them in the colours. Use `daylight.paint(...)` for things outdoors, `litPaint(...)` for whatever lamps, the flashlight or `area.dim` have to reach (`engine/paint.ts`).
 - Pictures: `loadPictures` (`engine/art.ts`), made by `python3 tools/art/make.py`. Powers of two, at most about 40 MB in memory for an area.
 - Small objects: `src/objects`. `sheet.ts` lays the reference photographs on simple shapes (`slide`, `threeWays`), and `python3 tools/art/make.py objects` cuts them out and packs them. Look at one from all sides before it goes in an area. Loose things get their drawing with `dress: 'axe'` on `area.prop` (`src/looks.ts`); the plain box or tube stays for the physics and tells the hand how to hold it.

@@ -29,6 +29,19 @@ const EFFECTS = {
   hood_shut: { noise: 0.8, tone: 100, end: 45, seconds: 0.4 },
   door_open: { noise: 0.4, tone: 400, end: 200, seconds: 0.12 },
   door_shut: { noise: 0.7, tone: 110, end: 50, seconds: 0.25 },
+  /** What small things sound like when they fall: a full tin, a plate, a steel tool, and a pillow. */
+  can: { noise: 0.3, tone: 900, end: 600, seconds: 0.2 },
+  dish: { noise: 0.15, tone: 2100, end: 1900, seconds: 0.25 },
+  tool: { noise: 0.25, tone: 1900, end: 1700, seconds: 0.25 },
+  pillow: { noise: 0.7, tone: 120, end: 70, seconds: 0.2 },
+  drawer_open: { noise: 0.5, tone: 220, end: 180, seconds: 0.4 },
+  drawer_shut: { noise: 0.6, tone: 150, end: 60, seconds: 0.2 },
+  /** A metal cap on its thread, and the moment it comes off. */
+  lid_turn: { noise: 0.3, tone: 1200, end: 1000, seconds: 0.06 },
+  lid: { noise: 0.3, tone: 1500, end: 1100, seconds: 0.12 },
+  /** Thin steel that slides through a tube. */
+  dipstick: { noise: 0.3, tone: 1300, end: 2200, seconds: 0.3 },
+  chime: { noise: 0, tone: 1760, end: 1760, seconds: 2 },
   splash: { noise: 0.7, tone: 500, end: 200, seconds: 0.5 },
   engine: { noise: 0.4, tone: 70, end: 55, seconds: 1.4 },
   pulse: { noise: 0.35, tone: 34, end: 58, seconds: 6 },

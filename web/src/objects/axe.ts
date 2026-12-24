@@ -1,11 +1,10 @@
-import {
-  BufferGeometry, DataTexture, EquirectangularReflectionMapping, LinearFilter, MeshStandardMaterial, Shape, SRGBColorSpace, Vector2, Vector3,
-} from 'three';
+import { Shape, Vector2, Vector3, type BufferGeometry } from 'three';
 import colors from '../art/axe.webp?url';
 import bumps from '../art/axe_bumps.webp?url';
 import surface from '../art/axe_surface.webp?url';
 import { loadPictures } from '../engine/art';
 import { Builder } from '../engine/build';
+import { metalPaint } from './metal';
 import { along, extrude } from './sheet';
 
 /** tools/art/axe.py makes these. The handle is on the left, the two sides of the head are on the right. */
@@ -41,29 +40,5 @@ export function drawAxe(): BufferGeometry {
   return b.build();
 }
 
-/** What bare metal mirrors: a hazy sky over dry fields, with the sun in it. Very small, because nothing is seen sharply in it. */
-function haze() {
-  const [w, h] = [64, 32];
-  const data = new Uint8Array(w * h * 4);
-  for (let j = 0; j < h; j++) {
-    const up = ((j + 0.5) / h - 0.5) * 2;
-    for (let i = 0; i < w; i++) {
-      const sun = Math.exp(-(((i - 40) / 3) ** 2 + ((j - 24) / 2.5) ** 2));
-      const [r, g, b] = up > 0 ? [230 - 90 * up, 224 - 66 * up, 214 - 32 * up] : [104 + 60 * up, 84 + 50 * up, 58 + 34 * up];
-      data.set([r + (255 - r) * sun, g + (255 - g) * sun, b + (250 - b) * sun, 255], (j * w + i) * 4);
-    }
-  }
-  const texture = new DataTexture(data, w, h);
-  texture.colorSpace = SRGBColorSpace;
-  texture.mapping = EquirectangularReflectionMapping;
-  texture.magFilter = texture.minFilter = LinearFilter;
-  texture.needsUpdate = true;
-  return texture;
-}
-const HAZE = haze();
-
 /** Shiny where the metal is bare and dull where it is rusty, with a grain that can be seen in the light. */
-export const axePaint = () => new MeshStandardMaterial({
-  map: LOOK.colors, normalMap: LOOK.bumps, roughnessMap: LOOK.surface, metalnessMap: LOOK.surface, metalness: 1, roughness: 1, normalScale: new Vector2(1.2, 1.2),
-  envMap: HAZE, vertexColors: false,
-});
+export const axePaint = () => metalPaint(LOOK);

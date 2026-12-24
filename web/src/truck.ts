@@ -4,11 +4,12 @@ import { loadPictures } from './engine/art';
 import type { Area, V3 } from './engine/area';
 import { Baker, type Weather } from './engine/bake';
 import type { Builder } from './engine/build';
+import { mirror } from './engine/mirror';
 import { litPaint, type Daylight } from './engine/paint';
 import type { Mechanism } from './engine/parts/mechanism';
 import { objectPaint } from './objects/sheet';
 import { drawToolbox, drawToolboxLid, TOOLBOX } from './objects/toolbox';
-import { BED, doorPlace, drawTruck, HOOD, truckBlocks, type DoorName } from './truckLook';
+import { BED, doorPlace, drawMirror, drawTruck, HOOD, MIRROR, truckBlocks, type DoorName } from './truckLook';
 
 export const RED = 0x9f1a1f;
 export const DARK = 0x2f3032;
@@ -88,6 +89,11 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors): Mesh {
     });
     door.part.add(new Mesh(made[name], paint));
     area.block({ parent: door.part, box: [0.1, 0.63, long - 0.02], at: [side * -0.055, 0.88, long / 2] });
+    if (name.startsWith('front')) {
+      const glass = mirror(area, drawMirror(side).build(), side > 0 ? 0 : 0.2, side > 0 ? -0.32 : 0.14);
+      glass.position.set(side * MIRROR[0] - hinge[0], MIRROR[1] - hinge[1], MIRROR[2] - hinge[2]);
+      door.part.add(glass);
+    }
   }
   area.surface = 'earth';
   return new Mesh(made.hood, paint);

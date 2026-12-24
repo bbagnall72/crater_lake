@@ -138,7 +138,7 @@ export class Player {
   private standAgain = 0;
   private frame = 0;
 
-  constructor(private renderer: WebGLRenderer, private game: Game) {
+  constructor(readonly renderer: WebGLRenderer, private game: Game) {
     this.rig.add(this.camera, ...this.hands.map((h) => h.hold));
     this.hands.forEach((hand, i) => {
       const grip = renderer.xr.getControllerGrip(i);

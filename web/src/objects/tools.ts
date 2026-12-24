@@ -1,6 +1,11 @@
 import { Shape, Vector2, Vector3 } from 'three';
-import type { Builder } from '../engine/build';
+import colors from '../art/wrench.webp?url';
+import bumps from '../art/wrench_bumps.webp?url';
+import surface from '../art/wrench_surface.webp?url';
+import { loadPictures } from '../engine/art';
+import type { Builder, Uv } from '../engine/build';
 import type { V3 } from '../engine/shapes';
+import { metalPaint } from './metal';
 import { along, draw, extrude, grain, plate, PLAIN, ROUGH, slide, threeWays } from './sheet';
 
 const X = new Vector3(1, 0, 0);
@@ -9,19 +14,29 @@ const Z = new Vector3(0, 0, 1);
 
 /** Tools lie along z with their working end at -z, as src/items places them. */
 
+/** tools/art/wrench.py makes these: the front, the back and the edge, one above the other. */
+const WRENCH = await loadPictures({ colors, bumps, surface }, ['bumps', 'surface']);
+const WRENCH_ROWS = { front: [0, 248], back: [248, 248], edge: [496, 80] };
+export const wrenchPaint = () => metalPaint(WRENCH);
+
 /** An adjustable wrench of 28 cm. A nut between its jaws is at z -0.15. */
 export function drawWrench(): Builder {
   const [long, high] = [0.285, 0.069];
   const middle: [number, number] = [0.59, 0.5];
   const b = draw().add(along(plate('wrench', [long, high], middle, 0.013, 0.0022, [[0.946, 0.5, 0.0095]]), Z, X, Y));
   const u = (p: Vector3) => p.z / long + middle[0];
-  const top = slide('wrench', u, (p) => middle[1] - p.x / high);
-  const edge = slide('wrench_edge', u, (p) => 0.5 - p.y / 0.02);
-  b.project(threeWays(edge, top, edge));
+  const on = (row: keyof typeof WRENCH_ROWS, v: (p: Vector3) => number): Uv => (p) => {
+    const [first, count] = WRENCH_ROWS[row];
+    return [Math.max(0.002, Math.min(0.998, u(p))), (first + Math.max(0.01, Math.min(0.99, v(p))) * count) / 576];
+  };
+  const front = on('front', (p) => middle[1] - p.x / high);
+  const back = on('back', (p) => middle[1] + p.x / high);
+  const edge = on('edge', (p) => 0.5 - p.y / 0.02);
+  b.project(threeWays(edge, (p, n) => (n.y > 0 ? front : back)(p, n), edge));
   // The worm that moves the lower jaw stands out on both sides.
   const from = b.corners;
   b.rod(0.0088, 0.017, [-0.0005, 0, (0.208 - middle[0]) * long], { turn: [0, 8, 90], sides: 10 });
-  return b.project(slide('wrench', u, (p) => middle[1] - p.x / high), from);
+  return b.project((p, n) => (n.y > 0 ? front : back)(p, n), from);
 }
 
 /** A crowbar of 62 cm: the flat tip in front, the bent claw at the back. */
@@ -38,6 +53,49 @@ export function drawCrowbar(): Builder {
   const side = slide('crowbar_side', u, (p) => middle[1] - p.y / high);
   const top = slide('crowbar_top', u, (p) => 0.5 + p.x / 0.05);
   return b.project(threeWays(side, top, side));
+}
+
+/**
+ * An oil dipstick of 34 cm: a yellow ring with a steel blade under it. The middle of the ring is at 0. The oil on its end
+ * comes up to just under the upper mark.
+ */
+export function drawDipstick(): Builder {
+  const b = draw();
+  const yellow = 0xd8ad14;
+  b.pipe([...Array(15)].map((_, i): V3 => [Math.sin(i * 0.4488) * 0.017, Math.cos(i * 0.4488) * 0.017, 0]), 0.004, { sides: 6, color: yellow, uv: PLAIN, gloss: 0.3 });
+  b.rod(0.0055, 0.022, [0, -0.028, 0], { sides: 9, color: yellow, uv: PLAIN, gloss: 0.3 }).rod(0.0075, 0.006, [0, -0.041, 0], { sides: 9, color: 0x222222, uv: PLAIN });
+  const strip = (from: number, to: number, wide: number, thick: number, color: number, gloss: number) => b.box([wide, from - to, thick], [0, (from + to) / 2, 0], { color, uv: PLAIN, gloss });
+  strip(-0.042, DIPSTICK_END, 0.0085, 0.0016, 0xa9abaa, 0.5);
+  const [full, low] = [-0.262, -0.302];
+  // Between the marks the steel is scored crosswise. Letters say which is full and which is low.
+  for (let i = 1; i < 9; i++) strip(full - i * 0.0044, full - i * 0.0044 - 0.0008, 0.0086, 0.0018, 0x5c5e5e, 0.2);
+  for (const y of [full, low]) strip(y + 0.0008, y - 0.0008, 0.0092, 0.0024, 0x151515, 0);
+  for (const s of [1, -1]) {
+    const stroke = (x: number, y: number, w: number, h: number) => b.box([w, h, 0.0004], [s * x, y, s * 0.0009], { color: 0x101010, uv: PLAIN });
+    stroke(-0.0018, full + 0.0075, 0.001, 0.0075);
+    stroke(0, full + 0.0108, 0.0045, 0.001);
+    stroke(-0.0004, full + 0.0078, 0.0035, 0.001);
+    stroke(-0.0018, low - 0.007, 0.001, 0.0075);
+    stroke(0, low - 0.0103, 0.0045, 0.001);
+  }
+  // A film of oil that is thicker toward the tip, with a drop that hangs there.
+  strip(full - 0.007, DIPSTICK_END - 0.0005, 0.0094, 0.0027, 0x5e3205, 0.45);
+  b.ball(0.0024, [0, DIPSTICK_END - 0.001, 0], { sides: 8, color: 0x5a3206, uv: PLAIN, gloss: 0.6 });
+  return b;
+}
+export const DIPSTICK_END = -0.325;
+
+/** The pressure cap of a radiator, 7 cm across, with two ears to turn it by. Its rubber seal is below. */
+export function drawRadiatorCap(): Builder {
+  const b = draw();
+  const steel = 0xb4b7b9;
+  b.lathe([[0, -0.004], [0.031, -0.004], [0.034, -0.007], [0.035, -0.005], [0.034, 0.003], [0.026, 0.006], [0.022, 0.0065], [0.02, 0.0095], [0, 0.011]], [0, 0, 0], { sides: 22, color: steel, uv: PLAIN, gloss: 0.6 });
+  for (const s of [-1, 1]) b.box([0.017, 0.008, 0.022], [s * 0.037, -0.0005, 0], { color: steel, uv: PLAIN, gloss: 0.6 });
+  // A black ring round a red warning, as on the real thing, but without letters nobody could read.
+  b.rod(0.0145, 0.0008, [0, 0.0112, 0], { sides: 18, color: 0x8e1c18, uv: PLAIN, gloss: 0.2 });
+  for (const turn of [0, 120, 240]) b.box([0.0022, 0.0006, 0.009], [Math.sin(turn / 57.3) * 0.0075, 0.0118, Math.cos(turn / 57.3) * 0.0075], { turn: [0, turn, 0], color: 0xe8e2d4, uv: PLAIN });
+  b.rod(0.021, 0.012, [0, -0.01, 0], { sides: 16, color: 0x8d8f90, uv: PLAIN, gloss: 0.4 }).rod(0.022, 0.003, [0, -0.0165, 0], { sides: 16, color: 0x1b1b1c, uv: PLAIN });
+  return b;
 }
 
 /** A tin flashlight for two large batteries. The switch is on top. Its glass is at z -0.135. */
