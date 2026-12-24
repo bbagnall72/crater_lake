@@ -1,4 +1,5 @@
 import { AudioListener, PositionalAudio, type Object3D } from 'three';
+import ring from '../sounds/ring.mp3?url';
 
 /** Stand-in sound effects made from tones and noise, so that the prototype needs no recordings. */
 const EFFECTS = {
@@ -21,6 +22,9 @@ const EFFECTS = {
 } as const;
 export type Effect = keyof typeof EFFECTS;
 
+/** Recordings that take the place of a stand-in. Where they come from is in src/sounds/CREDITS.md. */
+const RECORDED: Partial<Record<Effect, string>> = { ring };
+
 /** `wind` is the default outdoors. `hum` is machinery. Loudness goes from 0 to 1. */
 export type Ambience = 'wind' | 'hum' | 'water' | 'cave' | 'none';
 const AMBIENCES: Record<Exclude<Ambience, 'none'>, { filter: number; wobble: number; tone?: number }> = {
@@ -39,15 +43,21 @@ export class Sound {
   /** How many effects have been played, for tests. */
   played: Effect[] = [];
 
+  constructor() {
+    for (const url of Object.values(RECORDED)) void this.load(url);
+  }
+
   /** Browsers only allow sound after a click or a tap. */
   wake() {
     void this.context.resume().catch(() => {});
   }
 
-  /** `pitch` 2 is an octave up. */
-  play(effect: Effect, from?: Object3D, pitch = 1) {
+  /** `pitch` 2 is an octave up. Returns a function that stops it, which only recordings need. */
+  play(effect: Effect, from?: Object3D, pitch = 1): () => void {
     this.played.push(effect);
-    if (this.context.state !== 'running') return;
+    if (this.context.state !== 'running') return () => {};
+    const recording = this.clips.get(RECORDED[effect] ?? '');
+    if (recording) return this.speak(recording, from);
     const { noise, tone, end, seconds } = EFFECTS[effect];
     const now = this.context.currentTime;
     const gain = this.context.createGain();
@@ -72,6 +82,7 @@ export class Sound {
       source.start(now);
       source.stop(now + seconds);
     }
+    return () => {};
   }
 
   ambience(kind: Ambience, loudness = 0.25) {

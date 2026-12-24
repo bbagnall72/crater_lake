@@ -8,8 +8,8 @@ const BRIGHT = 60;
 export default {
   name: 'Flashlight',
   make(area) {
-    const light = area.prop({ tag: 'flashlight', box: [0.045, 0.045, 0.2], at: [0, 0, 0], color: 0xd9482b, material: TIN });
-    area.decor({ parent: light.mesh, box: [0.06, 0.06, 0.05], at: [0, 0, -0.11], color: 0xf2e6b8, glow: 0.4 });
+    const light = area.prop({ tag: 'flashlight', dress: 'flashlight', box: [0.055, 0.055, 0.22], at: [0, 0, 0], color: 0xd9482b, material: TIN });
+    const glass = area.decor({ parent: light.mesh, cylinder: [0.026, 0.001], at: [0, 0, -0.1362], turn: [90, 0, 0], color: 0xfff0c4, glow: 1 });
     light.hold = { offset: new Vector3(0, 0, -0.03), turn: new Quaternion() };
     let on = true;
     light.use = (pressed) => {
@@ -23,6 +23,7 @@ export default {
         return;
       }
       area.beam.userData.owner = light;
+      glass.visible = on && light.held;
       area.beam.intensity = on && light.held ? BRIGHT : 0;
       light.mesh.updateWorldMatrix(true, false);
       area.beam.position.copy(light.mesh.localToWorld(new Vector3(0, 0, -0.14)));

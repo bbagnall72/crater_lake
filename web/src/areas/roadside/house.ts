@@ -1,16 +1,18 @@
-import { Mesh, Vector3, type Material, type Object3D } from 'three';
+import { AdditiveBlending, CanvasTexture, LatheGeometry, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial, Vector2, Vector3, type Material, type Object3D } from 'three';
 import { plug } from './index';
 import { PLUG_THREAD } from './truck';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import { litPaint } from '../../engine/paint';
 import { WOOD } from '../../engine/physics';
+import { objectPaint } from '../../objects/sheet';
 import { SHEET } from '../../truck';
 import { onSheet, PLAIN, STEEL } from '../../truckLook';
 import { drawGenerator } from './generator';
-import { addInterior, DRAWERS, HEIGHT, inHouse as at, TABLE, WALL_X, WAY } from './interior';
+import { addInterior, DRAWERS, HEIGHT, inHouse as at, LIGHT, TABLE, WALL_X, WAY } from './interior';
 import { LAYOUT } from './layout';
 import { PICTURES } from './pictures';
+import { BULB } from './workshop';
 import { DOOR, FLOOR, NORTH, PORCH, shackSolids, SOUTH, THICK, WEST } from './shack';
 import { board } from './wood';
 
@@ -35,7 +37,7 @@ export function buildHouse(area: Area) {
   addDoor(area, wood, sheet);
   addWoodpile(area, wood);
   addLivingRoom(area, wood);
-  addGenerator(area, sheet);
+  addGenerator(area);
 }
 
 function addDoor(area: Area, paint: Material, metal: Material) {
@@ -129,7 +131,11 @@ function addWoodpile(area: Area, paint: Material) {
   for (let i = 0; i < 9; i++) board(look, [0.05, 0.02, 0.16 + (i % 3) * 0.04], [block[0] + Math.sin(i * 2.4) * (0.35 + i * 0.03), 0.02, block[2] + Math.cos(i * 2.4) * (0.35 + i * 0.03)], { turn: [0, i * 70, 0], color: 0xf0d8b4 });
   look.shade((p, n) => (0.42 + 0.4 * Math.max(0, n.y) + 0.12 * n.x) * Math.min(1, 0.55 + p.y));
   area.scene.add(new Mesh(look.build(), paint));
-  const bar = area.item('crowbar', [block[0], 0.52, block[2]], [0, 25, 0]);
+  // The axe still stands in the block, and the crowbar leans against it.
+  const axe = area.prop({ name: 'axe', tag: 'axe', dress: 'axe', box: [0.03, 0.045, 0.66], at: [block[0] + 0.130, 0.685, block[2] + 0.067], turn: [-18, 62, 0], color: 0x9a7448, material: WOOD });
+  area.physics.fix(axe, 0.08);
+  axe.onGrab = () => { axe.onGrab = undefined; area.remark('axe'); };
+  const bar = area.item('crowbar', [block[0] + 0.1, 0.515, block[2] + 0.06], [0, 65, 90]);
   if (bar) bar.onGrab = () => { bar.onGrab = undefined; area.remark('crowbar'); };
 }
 
@@ -164,7 +170,7 @@ function addLivingRoom(area: Area, paint: Material) {
     drawer.part.add(new Mesh(look.shade((p, n) => (p.x > 0.02 ? 0.3 + 0.2 * n.y : 0.6)).build(), paint));
     area.decor({ parent: drawer.part, box: [0.03, 0.03, 0.14], at: [-0.03, 0, 0], color: 0x8a7038 });
   });
-  const long = plug(area, 'long_plug', 'long_plug', 0xe8e4d4, new Vector3(cx - 0.05, cy + 0.56, cz + 0.15), true);
+  const long = plug(area, 'long_plug', 'long_plug', 'long_plug', new Vector3(cx - 0.05, cy + 0.56, cz + 0.15));
   area.physics.moveTo(long, long.mesh.position, long.mesh.quaternion.clone().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2));
 
   const photo = area.item('picnic_photo', at(0.55, 0.99, -2.45), [-8, -90, 0]);
@@ -182,28 +188,49 @@ function addLivingRoom(area: Area, paint: Material) {
   }
 }
 
-function addGenerator(area: Area, paint: Material) {
+/** Light around a lamp, fading outward. */
+function roundGlow() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext('2d')!;
+  const fade = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  for (const [at, light] of [[0, 0.75], [0.2, 0.42], [0.5, 0.12], [1, 0]]) fade.addColorStop(at, `rgba(255, 255, 255, ${light})`);
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 64, 64);
+  return new CanvasTexture(canvas);
+}
+
+function addGenerator(area: Area) {
   const place: V3 = at(2.25, 0, -0.6);
   const [gx, gy, gz] = place;
   const generator = area.group(place);
   area.block({ parent: generator, box: [0.95, 0.5, 0.6], at: [0, 0.3, 0] });
-  area.block({ parent: generator, cylinder: [0.13, 0.42], at: [-0.14, 0.78, -0.06], turn: [0, 0, 90] });
+  area.block({ parent: generator, box: [0.88, 0.2, 0.32], at: [0, 0.66, -0.095] });
   area.block({ box: [1.65, 0.9, 0.5], at: at(2.45, 0.45, -2.42) });
-  area.block({ box: [0.25, 0.46, 0.55], at: at(3.13, 0.23, -1.06) });
-  drawGenerator(generator, paint);
-  area.sign({ parent: generator, at: [-0.14, 0.79, 0.078], width: 0.26, height: 0.12, paper: '#d8cdb0', ink: '#222', line: 0.04, centred: true }, 'FUEL: EMPTY\nsince 1958');
-  area.decor({ box: [0.01, 0.64, 0.01], at: at(2.25, HEIGHT - 0.32, 0.5), color: 0x222222 });
-  const bulb = area.decor({ ball: 0.05, at: at(2.25, HEIGHT - 0.68, 0.5), color: 0xffe2a8, glow: 1 });
-  const lamp = area.lamp(at(1.95, HEIGHT - 0.75, 0.6), { strength: LAMP, reach: 9 });
-  const eerie = area.decor({ box: [0.012, 0.03, 0.3], at: [gx + 0.03, gy + 0.42, gz], color: 0x5ff0d0, glow: 0.9 });
+  area.block({ box: [0.3, 0.22, 0.85], at: at(3.13, 0.11, -1.1) });
+  generator.add(new Mesh(drawGenerator().shade((p, n) => 0.5 + 0.2 * n.y + 0.3 * Math.min(1, p.y)).build(), objectPaint()));
+  area.sign({ parent: generator, at: [-0.14, 0.668, 0.068], width: 0.24, height: 0.11, paper: '#d8cdb0', ink: '#222', line: 0.04, centred: true }, 'FUEL: EMPTY\nsince 1958');
+  const glass = new MeshBasicMaterial({ transparent: true, depthWrite: false });
+  const bulb = new Mesh(new LatheGeometry(BULB.map((p) => new Vector2(...p)), 16), glass);
+  bulb.position.set(...at(...LIGHT));
+  bulb.renderOrder = 2;
+  const halo = new Sprite(new SpriteMaterial({ map: roundGlow(), color: 0xffc070, blending: AdditiveBlending, depthWrite: false }));
+  halo.scale.setScalar(0.34);
+  halo.position.copy(bulb.position);
+  area.scene.add(bulb, halo);
+  const lamp = area.lamp(at(LIGHT[0] - 0.3, LIGHT[1] - 0.05, LIGHT[2] + 0.1), { strength: LAMP, reach: 9 });
+  const eerie = area.decor({ box: [0.3, 0.012, 0.004], at: [gx - 0.16, gy + 0.13, gz + 0.253], color: 0x5ff0d0, glow: 0.9 });
 
-  const good = plug(area, 'good_plug', 'plug', 0xf3efe0);
+  const good = plug(area, 'good_plug', 'plug', 'plug');
   let running = true;
+  power(true);
   const hole = area.socket({ name: 'generator_socket', parent: generator, at: [0.26, 0.66, 0.2], accepts: 'plug', holds: good });
-  const power = (on: boolean) => {
+  function power(on: boolean) {
     running = on;
     lamp.intensity = on ? LAMP : 0;
-    bulb.visible = eerie.visible = on;
+    eerie.visible = halo.visible = on;
+    glass.color.set(on ? 0xffdf9e : 0x8d9694);
+    glass.opacity = on ? 0.94 : 0.22;
   };
   area.screw({
     name: 'generator_thread', socket: hole, ...PLUG_THREAD,

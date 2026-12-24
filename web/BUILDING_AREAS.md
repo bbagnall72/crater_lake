@@ -114,6 +114,7 @@ Only when Brian asks for it; until then an area stays grey. The example is `src/
 - `Builder` (`engine/build.ts`) puts many shapes in one geometry, so in one draw. `area.block(...)` is a solid without looks: keep the solids simple and draw something finer over them.
 - `Baker` (`engine/bake.ts`) works out sun, sky and shadow once and stores them in the colours. Use `daylight.paint(...)` for things outdoors, `litPaint(...)` for whatever lamps, the flashlight or `area.dim` have to reach (`engine/paint.ts`).
 - Pictures: `loadPictures` (`engine/art.ts`), made by `python3 tools/art/make.py`. Powers of two, at most about 40 MB in memory for an area.
+- Small objects: `src/objects`. `sheet.ts` lays the reference photographs on simple shapes (`slide`, `threeWays`), and `python3 tools/art/make.py objects` cuts them out and packs them. Look at one from all sides before it goes in an area. Loose things get their drawing with `dress: 'axe'` on `area.prop` (`src/looks.ts`); the plain box or tube stays for the physics and tells the hand how to hold it.
 - Keep to at most 120,000 triangles in view and few see-through layers. `npm run look <id> "x,y,z,turn,up,wide"` shows it.
 
 ## Things that go wrong
@@ -121,6 +122,7 @@ Only when Brian asks for it; until then an area stays grey. The example is `src/
 - An area that can be reached by road parks the truck beside `area.start`: `parkTruck(area, at, turn)` from `src/truck.ts`. The player should see it on arrival, and its right side, with the toolbox, should be the near one. Leave 1 m to walk round it.
 - What would be impossible bare-handed needs a tool: nailed boards take the crowbar (`area.physics.fix(prop, Infinity)`, `prop.onRefuse` for a comment, and `area.pry`).
 - Flags, notes, the backpack and carried items wherever they were put down survive leaving and reloading. So does everything in the bed of the truck. Loose objects of an area do not: they start again with it. For a lasting change, such as a door that was pried open, use `area.mark('door_free')` and `area.marked('door_free')`. When the player can come back, let `build` look at `area.has(...)` and set the area up accordingly.
+- Words before the player's eyes go through `area.say`, `game.toast` or a menu, which keep them nearer than whatever is behind. Never hang a text of your own on the camera, or draw one over nearer things: it makes people cross-eyed.
 - Never use `setTimeout`, `Date` or `Math.random` for the game. Use `area.wait` and fixed numbers, or the test cannot follow.
 - Loose things that overlap at the start fly apart. Leave 1 cm between them, and set them exactly on their surface.
 - A solid must be added to a hinge's `part` where it is when closed.

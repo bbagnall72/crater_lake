@@ -24,6 +24,8 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-22 · Less turning than in real life.** Brian played the hands-on version: "WAY too many turns by hand", clumsy and fiddly. Threads now take two pulls and about two twists and then run by themselves, tools snap from further away, and hands reach further and light up near things.
 - **2026-12-22 · Backpack, continuity and plausible tools.** Brian: "This is an inventory item game after all", "CONTINUITY!", and nobody pries boards off by hand "unless they are the Incredible Hulk". So: a backpack over the shoulder, things stay where they are put, the truck with its toolbox is there on arrival, and nailed boards need a crowbar. Puzzles that are half done still start again when the page is reloaded.
 - **2026-12-24 · Graphics of area 1 after the reference art, ahead of the other areas.** Brian asked for the roadside to look as close to `docs/art_reference` as the Quest 3 allows. Light is worked out while the area is built and kept in the colours, so nothing is lit or shadowed at run time outdoors. The afternoon light of the art replaces dusk. The truck carries a plain badge instead of its maker's name.
+- **2026-12-24 · Words always hang in front of what is behind them.** Brian became cross-eyed when a message came up near the truck or a wall. The words were drawn over the thing but stood behind it, so the eyes were told two distances at once (known as a depth or occlusion-stereopsis conflict). `engine/messages.ts` now measures the room in front of the eyes and brings the words nearer, and smaller, so that they look the same size. Hands pass in front of them.
+- **2026-12-24 · Small objects wear their own reference picture.** The wrench, crowbar, flashlight, spark plug, picnic frame, oil can, gas can, vice, hose, bulb, generator, toolbox and V8 are simple shapes with Brian's photographs laid on (`tools/art/objects.py`, `src/objects`). The adjustable wrench and the others look the same in every area.
 
 ## Completed milestones
 - 2026-12-22 · Browser playtesting works. Brian entered the test room on the Quest 3: "It works and seems good." Frame rate not recorded.
@@ -38,8 +40,10 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - 2026-12-22 · "Quit the game" in the Y menu leaves VR.
 - 2026-12-22 · Backpack over the shoulder, truck and toolbox in seven areas, saved places of things, crowbar in area 1 and area 11, `tests/continuity.mjs`.
 - 2026-12-24 · Area 1 has its artwork: road, fields, sky, truck, shack, interior, engine. The house is turned so that its door faces south.
+- 2026-12-24 · After Brian's look at area 1: real hands whose fingers follow the trigger and grip, no third hand before the face, Wally refuses to walk to the lake or home, a recorded mobile phone ring that is heard before he speaks, 13 objects remade from the new pictures, an axe behind the house. Recordings and models from elsewhere are listed in `web/src/sounds/CREDITS.md`.
 
 ## Measurements
 (record headset build times, frame rates, and playtest results here with dates)
 - **2026-12-22 · All 17 areas playable.** The whole story plays in the simulated Quest 3 from the roadside to both endings (`npm run test:story`). Not yet played through on the headset.
 - **2026-12-24 · Area 1, cost per eye before and after the artwork**, widest 100 degree view at five spots: draws 100, 149, 97, 101, 81 became 72, 109, 71, 73, 69; triangles about 11,000 became 97,000 at most; about 31 MB of pictures on the headset, 1.6 MB to download. Not yet measured on the Quest 3.
+- **2026-12-24 · The same after the new objects and hands:** draws 56, 79, 55, 57, 55; triangles 110,000 at most, plus 5,000 for the hands; about 41 MB of pictures.

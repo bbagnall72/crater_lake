@@ -1,0 +1,136 @@
+import { Shape, Vector2, Vector3 } from 'three';
+import type { Builder } from '../engine/build';
+import type { V3 } from '../engine/shapes';
+import { along, draw, extrude, grain, plate, PLAIN, ROUGH, slide, threeWays } from './sheet';
+
+const X = new Vector3(1, 0, 0);
+const Y = new Vector3(0, 1, 0);
+const Z = new Vector3(0, 0, 1);
+
+/** Tools lie along z with their working end at -z, as src/items places them. */
+
+/** An adjustable wrench of 28 cm. A nut between its jaws is at z -0.15. */
+export function drawWrench(): Builder {
+  const [long, high] = [0.285, 0.069];
+  const middle: [number, number] = [0.59, 0.5];
+  const b = draw().add(along(plate('wrench', [long, high], middle, 0.013, 0.0022, [[0.946, 0.5, 0.0095]]), Z, X, Y));
+  const u = (p: Vector3) => p.z / long + middle[0];
+  const top = slide('wrench', u, (p) => middle[1] - p.x / high);
+  const edge = slide('wrench_edge', u, (p) => 0.5 - p.y / 0.02);
+  b.project(threeWays(edge, top, edge));
+  // The worm that moves the lower jaw stands out on both sides.
+  const from = b.corners;
+  b.rod(0.0088, 0.017, [-0.0005, 0, (0.208 - middle[0]) * long], { turn: [0, 8, 90], sides: 10 });
+  return b.project(slide('wrench', u, (p) => middle[1] - p.x / high), from);
+}
+
+/** A crowbar of 62 cm: the flat tip in front, the bent claw at the back. */
+export function drawCrowbar(): Builder {
+  const [long, high] = [0.62, 0.119];
+  const middle: [number, number] = [0.478, 0.41];
+  const b = draw().add(along(plate('crowbar_side', [long, high], middle, 0.024, 0.006), Z.clone().negate(), Y, X));
+  // Both ends are wider than the bar.
+  for (let i = 0; i < b.corners; i++) {
+    const z = b.positions[i * 3 + 2];
+    b.positions[i * 3] *= 1 + 0.9 * Math.max(0, (-0.2 - z) / 0.12) + 0.75 * Math.max(0, (z - 0.22) / 0.08);
+  }
+  const u = (p: Vector3) => middle[0] - p.z / long;
+  const side = slide('crowbar_side', u, (p) => middle[1] - p.y / high);
+  const top = slide('crowbar_top', u, (p) => 0.5 + p.x / 0.05);
+  return b.project(threeWays(side, top, side));
+}
+
+/** A tin flashlight for two large batteries. The switch is on top. Its glass is at z -0.135. */
+export function drawFlashlight(): Builder {
+  const step = 0.235 / 325; // metres for each point of the picture
+  const slim = 0.84;
+  const outline: [number, number][] = [
+    [0, 45], [0, 54], [4, 59], [12, 60], [14, 57], [20, 57], [22, 60], [36, 60], [38, 57], [50, 56], [58, 48], [66, 43], [78, 41], [96, 41], [272, 41], [273, 44], [286, 44], [288, 42], [292, 44], [304, 43], [310, 37], [311, 0],
+  ];
+  const b = draw();
+  b.lathe(outline.map(([z, r]) => [r * step * slim, z * step - 0.135]), [0, 0, 0], { turn: [90, 0, 0], sides: 20, gloss: 0.35 });
+  b.project(slide('flashlight', (p) => (p.z + 0.135) / 0.235, (p) => 0.5 - p.x / (134 * step * slim)));
+  let from = b.corners;
+  const cap = (r: number, z: number, way: number) => b.rod(r, 0.001, [0, 0, z], { turn: [90 * way, 0, 0], sides: 20 });
+  cap(47 * step * slim, -0.1345, -1);
+  b.project(slide('flashlight_lens', (p) => 0.5 + p.x / 0.066, (p) => 0.5 - p.y / 0.066), from);
+  from = b.corners;
+  cap(38 * step * slim, 0.0905, 1);
+  b.project(slide('flashlight_cap', (p) => 0.5 + p.x / 0.066, (p) => 0.5 - p.y / 0.066), from);
+  // The switch.
+  from = b.corners;
+  b.box([0.022, 0.006, 0.058], [0, 0.0255, -0.03], { gloss: 0.4 }).box([0.013, 0.005, 0.02], [0, 0.0305, -0.03], { gloss: 0.4 });
+  return b.project(slide('flashlight', (p) => (p.z + 0.135) / 0.235, (p) => 0.5 - p.x / (134 * step * slim)), from);
+}
+
+const PLUG_LINE: [number, number][] = [
+  [380, 0], [378, 7], [368, 9], [366, 21], [360, 33], [358, 38], [268, 38], [266, 46], [258, 50], [238, 50], [232, 45], [226, 50], [190, 50], [184, 39], [180, 25], [134, 25],
+  [130, 28], [124, 24], [118, 28], [112, 24], [104, 28], [96, 24], [88, 28], [80, 24], [70, 28], [62, 26], [57, 22], [56, 15], [36, 14], [28, 8], [20, 11], [4, 10], [0, 6], [0, 0],
+];
+/** A spark plug of 11 cm, or a long one of 20 cm with far more thread. It screws in with its lower end. */
+export function drawPlug(long = false): Builder {
+  const step = 0.11 / 390;
+  const extra = long ? 0.09 : 0;
+  // The long one is stretched only in its thread.
+  const down = (y: number) => 0.055 + extra / 2 - y * step - (extra * Math.max(0, Math.min(1, (y - 270) / 85)));
+  const b = draw();
+  b.lathe(PLUG_LINE.map(([y, r]) => [r * step, down(y)]), [0, 0, 0], { sides: 12, gloss: 0.3 });
+  const back = (y: number) => {
+    const under = 0.055 + extra / 2 - 270 * step;
+    if (y > under) return (0.055 + extra / 2 - y) / (390 * step);
+    const part = (under - y) / (85 * step + extra);
+    return (270 + (part < 1 ? (long ? (part * 3) % 1 : part) * 85 : (under - extra - y) / step)) / 390;
+  };
+  b.project(slide('plug', (p) => 0.5 + p.x / (118 * step), (p) => back(p.y)));
+  // The bent wire over which the spark jumps.
+  const end = -0.055 - extra / 2;
+  b.pipe([[0.0095, end + 0.008, 0], [0.0095, end + 0.002, 0], [0.007, end, 0], [-0.001, end, 0]], 0.0016, { sides: 4, color: 0x9a9a96, uv: PLAIN });
+  return b;
+}
+
+/** The town picnic in its frame, 24 cm wide. It is seen from +z and leans on the stand at its back. */
+export function drawFrame(): Builder {
+  const [w, h] = [0.24, 0.178];
+  const b = draw();
+  const [edge, deep] = [0.022, 0.016];
+  b.box([w - 0.03, h - 0.03, 0.006], [0, 0, 0]);
+  for (const s of [-1, 1]) {
+    b.box([w, edge, deep], [0, s * (h / 2 - edge / 2), 0]);
+    b.box([edge, h - edge * 2, deep], [s * (w / 2 - edge / 2), 0, 0]);
+  }
+  b.box([0.06, 0.014, 0.003], [0, -0.0785, deep / 2 + 0.001], { gloss: 0.3 });
+  const front = slide('frame_front', (p) => 0.5 + p.x / w, (p) => 0.5 - p.y / h);
+  const back = slide('frame_back', (p) => 0.5 - p.x / w, (p) => 0.5 - p.y / h);
+  const side = slide('frame_front', (p) => 0.5 + (p.x / w) * 0.97, (p) => 0.5 - (p.y / h) * 0.97);
+  b.project((p, n) => (n.z > 0.5 ? front : n.z < -0.5 ? back : side)(p, n));
+  // The cardboard leg.
+  b.quad([[0.018, 0.03, -0.0085], [-0.018, 0.03, -0.0085], [-0.03, -h / 2 + 0.002, -0.045], [0.03, -h / 2 + 0.002, -0.045]].reverse() as [V3, V3, V3, V3], { color: 0x9a6a42 });
+  b.quad([[-0.018, 0.03, -0.0085], [0.018, 0.03, -0.0085], [0.03, -h / 2 + 0.002, -0.045], [-0.03, -h / 2 + 0.002, -0.045]].reverse() as [V3, V3, V3, V3], { color: 0x7c5434 });
+  return b;
+}
+
+/** A felling axe of 68 cm. The head is at -z and its edge looks down (-y). */
+export function drawAxe(): Builder {
+  const b = draw();
+  // The handle, oval, with a slight bend and a knob at the end.
+  const bend = (t: number) => -0.012 * Math.sin(t * Math.PI) - 0.022 * t ** 6;
+  b.surface(10, 18, (u, v) => {
+    const a = u * Math.PI * 2;
+    const thick = 0.0125 + 0.004 * v ** 8 + 0.002 * (1 - v) ** 4;
+    return [Math.sin(a) * thick * 0.8, bend(v) + Math.cos(a) * thick * 1.45, -0.335 + v * 0.67];
+  }, { color: 0xb98a58, uv: grain('z'), tintAt: (_, v) => (v < 0.12 ? 0.6 : 0.85 + 0.15 * v) });
+  b.rod(0.014, 0.004, [0, bend(1), 0.336], { turn: [90, 0, 0], scale: [0.8, 1, 1.4], sides: 10, color: 0xc9a273, uv: PLAIN });
+  // The head: seen from the side a wedge that gets wider toward the edge, and from above it is thin in front.
+  const side = new Shape([[-0.028, 0.032], [0.03, 0.032], [0.027, 0.012], [0.026, -0.02], [0.034, -0.07], [0.052, -0.112], [0.02, -0.122], [-0.02, -0.122], [-0.046, -0.112], [-0.034, -0.07], [-0.027, -0.02], [-0.027, 0.012]].map((p) => new Vector2(...p)));
+  const head = along(extrude(side, 0.034, 0.003), Z, Y, X.clone().negate());
+  const from = b.corners;
+  b.add(head, { at: [0, 0, -0.302], gloss: 0.25 });
+  for (let i = from; i < b.corners; i++) {
+    const y = b.positions[i * 3 + 1];
+    b.positions[i * 3] *= y > -0.02 ? 1 : Math.max(0.03, 1 - ((-0.02 - y) / 0.1) ** 0.8);
+    const bright = y < -0.092;
+    const color = bright ? [0.62, 0.63, 0.64] : [0.11, 0.09, 0.08];
+    for (const k of [0, 1, 2]) b.colors[i * 3 + k] = color[k];
+  }
+  return b.project(ROUGH, from);
+}

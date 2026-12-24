@@ -83,7 +83,7 @@ export function addGround(area: Area, daylight: Daylight) {
   }
   add(far, PICTURES.far, 2);
 
-  // Nobody can walk or throw anything through the wheat, or walk out of the picture.
+  // Nobody can walk or throw anything through the wheat. index.ts closes the road.
   for (const [line, side] of [[WHEAT_RIGHT, 1], [WHEAT_LEFT, -1]] as const) {
     const near = [-62, ...line.map((p) => p[1]).filter((z) => z > -62 && z < 42), 42];
     near.slice(1).forEach((z, i) => {
@@ -94,6 +94,4 @@ export function addGround(area: Area, daylight: Daylight) {
       area.block({ box: [1, 8, long + 0.4], at: [(xa + xb) / 2 + side * 0.75, 4, (a + b) / 2], turn: [0, (Math.atan2(xb - xa, b - a) * 180) / Math.PI, 0] });
     });
   }
-  area.block({ box: [50, 8, 1], at: [5, 4, -60] });
-  area.block({ box: [50, 8, 1], at: [5, 4, 40] });
 }

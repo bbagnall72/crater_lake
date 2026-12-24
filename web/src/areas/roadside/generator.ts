@@ -1,37 +1,56 @@
-import { Mesh, type Material, type Object3D } from 'three';
-import { Builder } from '../../engine/build';
-import { onSheet, PLAIN, STEEL } from '../../truckLook';
+import type { Builder } from '../../engine/build';
+import type { V3 } from '../../engine/shapes';
+import { draw, PLAIN, slide, threeWays } from '../../objects/sheet';
 
-const GREEN = 0x5a6c4a;
-const IRON = 0x4c4a47;
+const [WIDE, HIGH, DEEP] = [0.96, 0.86, 0.6];
+const TUBE = 0x24272a;
+const IRON = 0x4f4d4a;
 
-/** An old one-cylinder generator on skids: engine with fins and flywheel to the right, dynamo to the left, tank on top. */
-export function drawGenerator(parent: Object3D, paint: Material) {
-  const b = new Builder(onSheet(PLAIN));
-  const steel = onSheet(STEEL, 0.45);
-  for (const z of [-0.24, 0.24]) b.box([0.95, 0.06, 0.07], [0, 0.04, z], { color: 0x2e2a27, uv: steel });
-  for (const x of [-0.4, 0.4]) b.box([0.05, 0.05, 0.55], [x, 0.09, 0], { color: 0x2e2a27, uv: steel });
-  // Dynamo, with its cooling slots and terminal box.
-  b.rod(0.19, 0.36, [-0.2, 0.32, 0], { turn: [0, 0, 90], sides: 20, color: GREEN, uv: steel });
-  b.rod(0.2, 0.03, [-0.03, 0.32, 0], { turn: [0, 0, 90], sides: 20, color: 0x47563a, uv: steel }).rod(0.2, 0.03, [-0.37, 0.32, 0], { turn: [0, 0, 90], sides: 20, color: 0x47563a, uv: steel });
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; b.box([0.006, 0.07, 0.022], [-0.387, 0.32 + Math.cos(a) * 0.12, Math.sin(a) * 0.12], { turn: [(a * 180) / Math.PI, 0, 0], color: 0x151412 }); }
-  b.box([0.2, 0.1, 0.12], [-0.2, 0.55, 0.02], { color: 0x3b3a38, uv: steel });
-  b.pipe([[-0.29, 0.55, 0.08], [-0.42, 0.5, 0.16], [-0.46, 0.25, 0.22], [-0.44, 0.02, 0.3]], 0.012, { color: 0x1c1b1a });
-  // Crankcase, and the cylinder with its fins. The plug sits on the head at [0.26, 0.66, 0.2].
-  b.box([0.34, 0.26, 0.34], [0.2, 0.26, 0], { color: GREEN, uv: steel });
-  b.rod(0.115, 0.28, [0.26, 0.5, 0.17], { sides: 16, color: IRON, uv: steel });
-  for (let i = 0; i < 6; i++) b.rod(0.15, 0.012, [0.26, 0.41 + i * 0.036, 0.17], { sides: 18, color: 0x5d5a55, uv: steel });
-  b.rod(0.13, 0.035, [0.26, 0.622, 0.17], { sides: 18, color: 0x6b6862, uv: steel });
-  b.rod(0.034, 0.018, [0.26, 0.642, 0.2], { sides: 6, color: 0x9a968d, uv: steel });
-  for (const [x, z] of [[0.17, 0.1], [0.35, 0.1], [0.18, 0.26], [0.34, 0.26]]) b.rod(0.012, 0.02, [x, 0.645, z], { sides: 6, color: 0xa39d92 });
-  b.pipe([[0.2, 0.67, 0.07], [0.1, 0.66, 0.0], [0.05, 0.5, 0.1], [0.06, 0.4, 0.17]], 0.009, { color: 0x7e2a1c });
-  // Flywheel, exhaust, tank on its straps, and the crank handle.
-  b.lathe([[0, -0.035], [0.05, -0.03], [0.06, -0.015], [0.17, -0.015], [0.18, -0.035], [0.21, -0.035], [0.215, 0.035], [0.18, 0.035], [0.17, 0.012], [0.05, 0.012], [0, 0.04]], [0.43, 0.3, 0], { turn: [0, 0, -90], sides: 26, color: 0x7d3f33, uv: steel });
-  b.pipe([[0.26, 0.45, 0.02], [0.27, 0.46, -0.14], [0.27, 0.55, -0.22], [0.27, 0.72, -0.22]], 0.026, { sides: 8, color: 0x5b4032 });
-  b.rod(0.055, 0.22, [0.27, 0.8, -0.22], { sides: 12, color: 0x62493b, uv: steel });
-  b.rod(0.13, 0.42, [-0.14, 0.78, -0.06], { turn: [0, 0, 90], sides: 18, color: 0x7d3f33, uv: steel });
-  b.rod(0.035, 0.035, [-0.2, 0.92, -0.06], { sides: 12, color: 0xb5b0a4 });
-  for (const x of [-0.28, 0.0]) { b.rod(0.134, 0.025, [x, 0.78, -0.06], { turn: [0, 0, 90], sides: 18, color: 0x33302d }); b.box([0.03, 0.2, 0.03], [x, 0.6, -0.12], { color: 0x33302d }); }
-  b.shade((at, normal) => 0.45 + 0.28 * normal.y + 0.3 * Math.min(1, at.y));
-  parent.add(new Mesh(b.build(), paint));
+/** The generator: a white tank and a red engine in a frame of black tube. It stands on 0 and is seen from +z. The spark plug goes in at [0.26, 0.66, 0.2]. */
+export function drawGenerator(): Builder {
+  const b = draw();
+  // Points on the picture of its front, 262 wide and 199 high.
+  const x = (px: number) => (px / 262 - 0.5) * WIDE;
+  const y = (py: number) => (1 - py / 199) * HIGH;
+  const box = (left: number, top: number, right: number, bottom: number, back: number, front: number, gloss = 0) => b.box([x(right) - x(left), y(top) - y(bottom), front - back], [(x(left) + x(right)) / 2, (y(top) + y(bottom)) / 2, (back + front) / 2], { gloss });
+  // The tank has round edges: two boxes and four tubes.
+  const [l, r, t, m] = [33, 232, 21, 60];
+  box(l + 6, t, r - 6, m, -0.24, 0.05, 0.35);
+  box(l, t + 6, r, m - 6, -0.255, 0.065, 0.35);
+  for (const z of [-0.243, 0.053]) b.rod(0.0225, x(r) - x(l) - 0.03, [(x(l) + x(r)) / 2, y(t) - 0.0225, z - Math.sign(z) * 0.01], { turn: [0, 0, 90], sides: 10, gloss: 0.35 });
+  box(34, 56, 116, 86, -0.2, 0.04);
+  // The grille over the silencer, the red cowls, the engine and the dynamo behind them.
+  box(31, 106, 135, 176, -0.05, 0.25, 0.2);
+  b.rod(0.115, 0.12, [x(26), y(140), 0.04], { turn: [0, 0, 90], sides: 18, gloss: 0.2 });
+  box(140, 95, 212, 182, -0.12, 0.1);
+  box(209, 80, 235, 172, -0.2, 0.15, 0.2);
+  box(40, 92, 210, 180, -0.24, -0.06);
+  box(60, 172, 200, 188, -0.2, 0.18);
+  const top = slide('generator_top', (p) => 0.5 + p.x / WIDE, (p) => 0.5 + p.z / DEEP * 0.94);
+  b.project(threeWays(
+    slide('generator_side', (p) => 0.5 - p.z / DEEP, (p) => 1 - p.y / HIGH),
+    (p, n) => (p.y > y(60) ? top(p, n) : PLAIN(p, n)),
+    slide('generator_front', (p) => 0.5 + p.x / WIDE, (p) => 1 - p.y / HIGH),
+  ));
+  // What lies under the tank is in its shadow.
+  b.shade((p, n) => (p.y < y(60) && Math.abs(n.y) > 0.6 ? 0.06 : 1));
+  // The cylinder with its fins, standing in front, so that a wrench can get at the plug.
+  b.rod(0.05, 0.3, [0.26, 0.49, 0.2], { sides: 14, color: IRON });
+  for (let i = 0; i < 7; i++) b.rod(0.078 - (i > 5 ? 0.01 : 0), 0.009, [0.26, 0.45 + i * 0.029, 0.2], { sides: 16, color: 0x6a6762 });
+  b.box([0.17, 0.12, 0.15], [0.26, 0.37, 0.185], { color: 0x8c2219 });
+  b.rod(0.034, 0.016, [0.26, 0.642, 0.2], { sides: 6, color: 0x9a968d, gloss: 0.3 });
+  b.pipe([[0.215, 0.655, 0.16], [0.17, 0.67, 0.13], [0.12, 0.6, 0.12], [0.1, 0.5, 0.11]], 0.007, { color: 0x191919 });
+  // The bent pipe of the exhaust, the cap of the tank, and the starter cord.
+  b.pipe([[0.19, 0.47, 0.2], [0.12, 0.49, 0.215], [0.06, 0.48, 0.21], [0.03, 0.42, 0.19], [0.02, 0.36, 0.17]], 0.026, { sides: 9, color: 0x9d9a92, gloss: 0.2 });
+  b.rod(0.045, 0.026, [-0.12, y(t) + 0.012, -0.1], { sides: 14, color: 0xa5a29a, gloss: 0.35 });
+  // The frame: a hoop at the front and one at the back, joined at the corners.
+  const [w, h, z, c] = [WIDE / 2 - 0.018, HIGH - 0.02, DEEP / 2 - 0.018, 0.06];
+  for (const side of [-z, z]) {
+    const hoop: V3[] = [[-w + c, 0.02], [w - c, 0.02], [w - 0.02, 0.04], [w, c + 0.02], [w, h - c], [w - 0.02, h - 0.02], [w - c, h], [-w + c, h], [-w + 0.02, h - 0.02], [-w, h - c], [-w, c + 0.02], [-w + 0.02, 0.04], [-w + c, 0.02]].map(([px, py]) => [px, py, side]);
+    b.pipe(hoop, 0.0165, { sides: 8, color: TUBE, gloss: 0.3 });
+  }
+  for (const [px, py] of [[-w, h - c], [w, h - c], [-w, c + 0.03], [w, c + 0.03], [-0.3, 0.02], [0.3, 0.02], [-0.02, h]]) b.rod(0.0145, z * 2, [px, py, 0], { turn: [90, 0, 0], sides: 8, color: TUBE, gloss: 0.3 });
+  b.rod(0.0145, w * 2, [0, y(50), -z], { turn: [0, 0, 90], sides: 8, color: TUBE });
+  for (const px of [-0.26, 0.24]) b.rod(0.035, 0.035, [px, 0.04, 0.08], { sides: 10, color: 0x151515, uv: PLAIN });
+  return b;
 }

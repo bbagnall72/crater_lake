@@ -12,7 +12,7 @@ export interface PanelLook {
   /** Scribbly handwriting instead of plain letters. */
   handwritten?: boolean;
   centred?: boolean;
-  /** Drawn in front of everything, for things the player must always be able to read. */
+  /** Drawn last and without fog, for words that belong to the game and not to the world. Things in front still cover it. */
   onTop?: boolean;
 }
 
@@ -47,7 +47,7 @@ export class Panel extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     this.canvas.height = Math.round(look.height * scale);
     this.texture.colorSpace = SRGBColorSpace;
     this.material = new MeshBasicMaterial({
-      map: this.texture, transparent: !look.paper || !!look.onTop, side: DoubleSide, fog: !look.onTop, depthTest: !look.onTop, depthWrite: !look.onTop,
+      map: this.texture, transparent: !look.paper || !!look.onTop, side: DoubleSide, fog: !look.onTop, depthWrite: !look.onTop,
     });
     if (look.onTop) this.renderOrder = 1000;
     this.write(text);

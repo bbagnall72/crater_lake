@@ -14,17 +14,21 @@ import { addPlants } from './plants';
 import { skyPulse } from './pulse';
 import { drawShack, shackBlocks } from './shack';
 import { addSky } from './sky';
-import { buildTruck } from './truck';
+import { buildTruck, RING } from './truck';
 import { addVerge } from './verge';
 
 const [tx, tz] = LAYOUT.truck;
+/** As far as Wally walks along the road: just past the green sign, and a little way back. */
+const TO_LAKE = LAYOUT.sign[1] - 1.5;
+const TO_HOME = 21;
+const REASONS = 4;
 
 /** Area 1. The truck dies on the way to Crater Lake, and the only spare spark plug is in a boarded-up house. */
 export default function build(area: Area) {
   const daylight = buildSurroundings(area);
   area.start = { at: [3.1, 0, 5.2], turn: -6 };
   // The truck's own plugs. The third one is cracked.
-  const old = plug(area, 'old_plug', 'plug', 0x2b2622);
+  const old = plug(area, 'old_plug', 'plug', 'burnt_plug');
   const truck = buildTruck(area, [tx, 0, tz], old, { daylight, sun: SUN, weather: WEATHER });
   buildHouse(area);
 
@@ -46,6 +50,7 @@ export default function build(area: Area) {
   // The page was closed between starting the engine and leaving: drive on.
   if (area.has('truck.fixed')) void area.wait(1).then(() => area.go('lake-road'));
   else void opening(area);
+  addLimits(area);
   void explainBackpack(area);
 }
 
@@ -55,9 +60,26 @@ async function opening(area: Area) {
   area.note('fix_truck', 'Find out what is wrong with the truck.');
   await area.say('intro');
   await area.wait(4);
-  if (!area.game.dialogue.busy) await area.say('phone_ring');
+  await area.until(() => !area.game.dialogue.busy);
   const phone = area.find<{ ringing: boolean }>('phone_state');
   phone.ringing = true;
+  // It is heard ringing before Wally says so.
+  await area.wait(RING + 0.3);
+  if (phone.ringing) area.remark('phone_ring');
+}
+
+/** Wally will not walk to the lake, and not home either. He has another reason each time. */
+function addLimits(area: Area) {
+  for (const [name, z, inward] of [['too_far_lake', TO_LAKE, 1], ['too_far_home', TO_HOME, -1]] as const) {
+    let times = 0;
+    area.block({ box: [40, 8, 1], at: [5, 4, z - inward * 0.5] });
+    const edge = area.zone({
+      name, at: [5, 1, z + inward * 0.6], size: [40, 3, 1.2],
+      onEnter: () => void area.until(() => !area.game.dialogue.busy).then(() => {
+        if (edge.inside.has('player')) void area.say(`${name}_${(times++ % REASONS) + 1}`);
+      }),
+    });
+  }
 }
 
 /** The first time the player picks up something worth keeping. The message above the view says the same in fewer words. */
@@ -93,11 +115,8 @@ async function leave(area: Area, shake: (on: boolean) => void, daylight: Dayligh
   area.go('lake-road');
 }
 
-export function plug(area: Area, name: string, tag: string, color: number, at = new Vector3(), long = false): Prop {
-  const height = long ? 0.2 : 0.11;
-  const prop = area.prop({ name, tag, cylinder: [0.016, height], at: at.toArray(), color, material: METAL });
-  area.decor({ parent: prop.mesh, cylinder: [0.024, 0.025], at: [0, -0.01, 0], color: 0xb9c2c9 });
-  return prop;
+export function plug(area: Area, name: string, tag: string, look: 'plug' | 'long_plug' | 'burnt_plug', at = new Vector3()): Prop {
+  return area.prop({ name, tag, dress: look, cylinder: [0.016, look === 'long_plug' ? 0.2 : 0.11], at: at.toArray(), color: 0xe8e4d4, material: METAL });
 }
 
 /** The road, the fields and the outside of the shack, on a hazy afternoon. Light and shadow are already in their colours. */

@@ -5,11 +5,12 @@ import type { Area, V3 } from './engine/area';
 import { Baker, type Weather } from './engine/bake';
 import { litPaint, type Daylight } from './engine/paint';
 import type { Mechanism } from './engine/parts/mechanism';
+import { objectPaint } from './objects/sheet';
+import { drawToolbox, drawToolboxLid, TOOLBOX } from './objects/toolbox';
 import { BED, drawTruck, HOOD, truckBlocks } from './truckLook';
 
 export const RED = 0x9f1a1f;
 export const DARK = 0x2f3032;
-const BLUE = 0x2c5794;
 
 /** Lamps, plates and plain metal: see truckLook.ts. */
 export const { sheet: SHEET } = await loadPictures({ sheet });
@@ -69,7 +70,7 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors): Mesh {
   return new Mesh(hood, paint);
 }
 
-/** The bed of the parked truck, with the blue toolbox. What is put in here goes along to the next area. */
+/** The bed of the parked truck, with the toolbox. What is put in here goes along to the next area. */
 export function pickupBed(area: Area, truck: Object3D): Mechanism {
   const bed = area.group(BED, 0, truck);
   const block = (box: V3, at: V3) => area.block({ parent: bed, box, at });
@@ -90,13 +91,19 @@ export function truckBed(area: Area, truck: Object3D, at: V3): Mechanism {
   return toolbox(area, bed);
 }
 
+/** The black toolbox with red corners. Its latches look east, to whoever stands beside the truck, and the lid opens westward. */
 function toolbox(area: Area, bed: Object3D) {
+  const { deep, low, lid: thick, long } = TOOLBOX;
   const box = area.group([0.5, 0, -0.3], 0, bed);
-  for (const side of [-0.23, 0.23]) area.solid({ parent: box, box: [0.02, 0.18, 0.3], at: [side, 0.1, 0], color: BLUE });
-  for (const end of [-0.15, 0.15]) area.solid({ parent: box, box: [0.48, 0.18, 0.02], at: [0, 0.1, end], color: BLUE });
-  const lid = area.hinge({ name: 'toolbox', parent: box, at: [-0.24, 0.2, 0], axis: 'z', degrees: 110 });
-  area.solid({ parent: lid.part, box: [0.48, 0.02, 0.32], at: [0.24, 0, 0], color: 0x3568ad });
-  area.decor({ parent: lid.part, box: [0.16, 0.025, 0.025], at: [0.24, 0.022, 0], color: 0xb9c2c9 });
+  const paint = objectPaint(0.4);
+  box.add(new Mesh(drawToolbox().build(), paint));
+  for (const side of [-1, 1]) {
+    area.block({ parent: box, box: [0.02, low, long], at: [side * (deep / 2 - 0.01), low / 2, 0] });
+    area.block({ parent: box, box: [deep, low, 0.02], at: [0, low / 2, side * (long / 2 - 0.01)] });
+  }
+  const lid = area.hinge({ name: 'toolbox', parent: box, at: [-deep / 2, low, 0], axis: 'z', degrees: 100 });
+  lid.part.add(new Mesh(drawToolboxLid().build(), paint));
+  area.block({ parent: lid.part, box: [deep, thick, long], at: [deep / 2, thick / 2 + 0.002, 0] });
   area.truck = bed;
   return lid;
 }

@@ -66,6 +66,19 @@ const result = await page.evaluate(async () => {
   right.position.y += 0.25;
   await wait(300);
   out.cameOff = !bolt.tool && wrench.held;
+  // The hands: two of them, whose fingers follow the buttons.
+  const looks = () => player.hands.map((h) => h.look);
+  const curl = (look) => look.fingers[1][2].bone.quaternion.clone();
+  out.twoHands = looks().every((l) => l?.fingers.length === 4) && looks()[0].side !== looks()[1].side && !player.flatHand.hold.visible;
+  const leftLook = looks().find((l) => l.side === 'left');
+  const open = curl(leftLook);
+  left.updateButtonValue('squeeze', 0.5);
+  await wait(400);
+  const half = open.angleTo(curl(leftLook));
+  left.updateButtonValue('squeeze', 1);
+  await wait(400);
+  out.fingers = [half, open.angleTo(curl(leftLook))];
+  left.updateButtonValue('squeeze', 0);
   // Over the shoulder into the backpack, open the backpack there, and take the wrench out again.
   const { sack, progress } = game;
   for (const other of ['torch', 'picnic_photo', 'flashlight']) progress.putInSack(other);
@@ -126,12 +139,23 @@ const result = await page.evaluate(async () => {
   right.updateButtonValue('trigger', 0);
   await wait(2500);
   out.restarted = game.area !== room && !game.menu;
+  // Words always hang in front of what is behind them.
+  const wordsAt = () => -game.toasts.position.z * game.messages.scale.x;
+  game.toast('Near or far, this can be read with both eyes', 60);
+  player.placeAt(new V(0, 0, 0), 0);
+  await wait(3500);
+  out.wordsFar = wordsAt();
+  game.area.block({ box: [3, 4, 0.2], at: [0, 1.6, -0.8] });
+  await wait(700);
+  out.wordsNear = wordsAt();
   return out;
 });
 check('grip picks up a prop', result.held && result.lifted > 0.3, JSON.stringify(result));
 check('letting go drops it back on the bench', result.dropped);
 check('the wrench snaps onto a bolt, turns it with the wrist, and comes off when pulled away', result.gotWrench && result.fitted && result.boltTurned > 0.15 && result.boltTurned < 0.3 && result.cameOff);
 check('letting go behind the shoulder stows, gripping there opens the backpack, and things come out of it', result.packed && result.packOpen === 4 && result.unpacked);
+check('there are two hands and no third, and the fingers close as far as the grip is pressed', result.twoHands && result.fingers[0] > 0.3 && result.fingers[1] > result.fingers[0] + 0.3, JSON.stringify(result.fingers));
+check('messages come nearer than the wall behind them', result.wordsFar > 1 && result.wordsNear < 0.7 && result.wordsNear > 0.3, JSON.stringify([result.wordsFar, result.wordsNear]));
 check('left stick walks forward', result.walked > 0.3);
 check('right stick turns 30 degrees, once', Math.abs(result.turned + Math.PI / 6) < 0.02);
 check('Y opens the menu, and pointing at a line and pressing the trigger chooses it', result.menu === 22 && result.pointed === 'restart' && result.restarted);

@@ -1,6 +1,9 @@
+import { Mesh } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Prop } from '../../engine/physics';
 import type { Hinge, Screw, Socket } from '../../engine/parts';
+import { draw, objectPaint } from '../../objects/sheet';
+import { drawPlug } from '../../objects/tools';
 import { pickupBed, truckBody, type Outdoors } from '../../truck';
 import { BED, HOOD } from '../../truckLook';
 import { drawEngine } from './engine';
@@ -27,7 +30,7 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   const plugs = [0, 1, 2, 3].map((i): V3 => [0.18, ENGINE_TOP + 0.05, -2.26 + i * 0.2]);
   const engine = drawEngine(truck, place.daylight, ENGINE_TOP, plugs);
   pickupBed(area, truck);
-  area.item('wrench', [at[0] + 0.5, 0.782, at[2] + BED[2] - 0.3], [0, 90, 0]);
+  area.item('wrench', [at[0] + 0.5, 0.782, at[2] + BED[2] - 0.32], [0, 8, 0]);
 
   let seen = false;
   const hood = area.hinge({
@@ -53,11 +56,12 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   area.solid({ parent: latch.part, box: [0.13, 0.022, 0.1], at: [0, 0, -0.05], color: 0xf03a1c });
 
   // Three good plugs and the hole for the fourth.
+  const good = draw();
   plugs.forEach((plug, i) => {
     if (i === BAD) return;
-    area.decor({ parent: truck, cylinder: [0.016, 0.11], at: plug, color: 0xe8e4d4 });
-    area.decor({ parent: truck, cylinder: [0.024, 0.025], at: [plug[0], plug[1] - 0.01, plug[2]], color: 0xb9c2c9 });
+    good.join(drawPlug(), plug, [0, i * 50, 0]);
   });
+  engine.add(new Mesh(good.build(), objectPaint()));
   const hole = plugs[BAD];
   const plugHole = area.socket({
     name: 'plug_socket', parent: truck, at: hole, accepts: 'plug', reach: 0.18, holds: oldPlug,
@@ -93,24 +97,30 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   return { hood, plugHole, thread, shake: (on) => { shaking = on; } };
 }
 
-/** Rings on the dashboard until Wally answers. */
+/** One ring, and the silence after it. */
+export const RING = 3.5;
+const PAUSE = 1.4;
+
+/** Rings on the dashboard until Wally answers. It is silent while somebody speaks. */
 function addPhone(area: Area, [x, , z]: V3) {
   const phone = area.decor({ box: [0.08, 0.02, 0.15], at: [x + 0.5, 1.185, z - 1.13], turn: [14, 0, 0], color: 0x1b1f24 });
   const screen = area.decor({ box: [0.07, 0.004, 0.13], at: [x + 0.5, 1.197, z - 1.127], turn: [14, 0, 0], color: 0x57e08a, glow: 1 });
   const state = { ringing: false };
   area.register('phone_state', state);
   let next = 0;
+  let hush = () => {};
   area.onUpdate(() => {
     screen.visible = state.ringing && Math.sin(area.time * 12) > -0.3;
-    if (state.ringing && area.time > next) {
-      next = area.time + 2;
-      area.sound.play('ring', phone);
+    if (state.ringing && area.time > next && !area.game.dialogue.busy) {
+      next = area.time + RING + PAUSE;
+      hush = area.sound.play('ring', phone);
     }
   });
   area.selectable({
     name: 'phone', object: phone, label: 'Answer the phone', range: 3.5, enabled: () => state.ringing,
     action: () => {
       state.ringing = false;
+      hush();
       void talkToDot(area);
     },
   });
