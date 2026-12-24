@@ -46,6 +46,3 @@ Thumbs.db
 
 # Voice model
 /web/tools/voices/node_modules/
-
-# Play log service, run locally by its test
-/web/log-service/.wrangler/

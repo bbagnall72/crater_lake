@@ -52,11 +52,6 @@ export class Progress {
   private saved = fresh();
   private written = '';
 
-  /** Whether somebody has played in this browser before. */
-  static exists() {
-    try { return localStorage.getItem(KEY) !== null; } catch { return false; }
-  }
-
   constructor() {
     try {
       this.saved = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
