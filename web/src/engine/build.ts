@@ -96,15 +96,20 @@ export class Builder {
   /** A hose, wire or bent pipe through these points. */
   pipe(points: V3[], radius: number, { sides = 5, ...piece }: Piece & { sides?: number } = {}) {
     const p = points.map((q) => new Vector3(...q));
-    return this.surface(points.length - 1, sides, (u, v) => {
-      const i = Math.min(points.length - 1, Math.round(u * (points.length - 1)));
+    const ring = (i: number, v: number) => {
       const along = p[Math.min(i + 1, p.length - 1)].clone().sub(p[Math.max(i - 1, 0)]).normalize();
       const side = new Vector3(0, 1, 0).cross(along);
       if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
       side.normalize();
       const up = along.clone().cross(side);
       const a = v * Math.PI * 2;
-      return p[i].clone().addScaledVector(side, Math.cos(a) * radius).addScaledVector(up, -Math.sin(a) * radius).toArray();
+      return p[i].clone().addScaledVector(side, Math.cos(a) * radius).addScaledVector(up, -Math.sin(a) * radius);
+    };
+    // Between the rings too, because the light needs the slope there.
+    return this.surface(points.length - 1, sides, (u, v) => {
+      const at = u * (points.length - 1);
+      const i = Math.max(0, Math.min(points.length - 2, Math.floor(at + 1e-6)));
+      return ring(i, v).lerp(ring(i + 1, v), at - i).toArray();
     }, piece);
   }
 

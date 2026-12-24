@@ -135,11 +135,16 @@ function generatorRoom(wood: Builder, rest: Builder) {
   const bench = (dx: number, y: number, dz: number) => inHouse(dx, 0.883 + y, dz);
   rest.box([0.1, 0.12, 0.2], bench(1.85, 0.06, -2.4), { color: 0x4a5a63, uv: onSheet(STEEL) }).rod(0.01, 0.2, bench(1.85, 0.07, -2.27), { sides: 6, turn: [0, 0, 90], color: 0x9a9a96 });
   for (const [dx, r, h, color] of [[2.3, 0.06, 0.17, 0x7a3a2a], [2.46, 0.05, 0.13, 0x51604a], [2.95, 0.07, 0.2, 0x8a7a52]]) {
-    rest.rod(r, h, bench(dx, h / 2, -2.5), { sides: 14, color, uv: onSheet(STEEL) }).rod(0.004, 0.12, bench(dx, h + 0.05, -2.5), { top: 0.012, sides: 6, color: 0xa5a29a });
+    rest.rod(r, h, bench(dx, h / 2, -2.5), { sides: 14, color, uv: onSheet(STEEL) });
+    // A cone on top with a long bent spout, so that it reads as an oil can and not as a candle.
+    rest.rod(r, r * 0.8, bench(dx, h + r * 0.4, -2.5), { top: 0.014, sides: 14, color, uv: onSheet(STEEL) });
+    const neck = h + r * 0.75;
+    rest.pipe([bench(dx, neck, -2.5), bench(dx + 0.01, neck + 0.05, -2.5), bench(dx + 0.05, neck + 0.1, -2.495), bench(dx + 0.12, neck + 0.13, -2.49)], 0.007, { color: 0x8d877c, sides: 6 });
+    rest.pipe([bench(dx - r, h * 0.85, -2.5), bench(dx - r - 0.045, h * 0.75, -2.5), bench(dx - r - 0.045, h * 0.35, -2.5), bench(dx - r, h * 0.25, -2.5)], 0.006, { color: 0x4b4640, sides: 5 });
   }
   for (const [dx, dz, color, turn] of [[3.15, -1.2, 0x5d6b45, 8], [3.12, -0.92, 0x7d3528, -6]]) {
     rest.box([0.17, 0.44, 0.24], inHouse(dx, 0.22, dz), { turn: [0, turn, 0], color, uv: onSheet(STEEL) }).box([0.03, 0.03, 0.16], inHouse(dx, 0.47, dz), { turn: [0, turn, 0], color });
   }
-  rest.pipe([...Array(26)].map((_, i) => inHouse(3.2, 1.35 + Math.sin(i * 0.5) * (0.17 + i * 0.0015), 0.7 + Math.cos(i * 0.5) * 0.17)), 0.014, { color: 0x2a2a28 });
-  board(wood, [0.03, 0.16, 0.05], inHouse(3.42, 1.35, 0.7), { color: 0x7d6a58 });
+  rest.pipe([...Array(70)].map((_, i) => inHouse(3.45 - (i % 23) * 0.001, 1.19 + Math.sin(i * 0.3) * (0.15 + i * 0.0008), 0.7 + Math.cos(i * 0.3) * (0.14 + i * 0.0006))), 0.011, { color: 0x4f7044 });
+  board(wood, [0.1, 0.03, 0.04], inHouse(3.43, 1.32, 0.7), { color: 0xc8b49c });
 }
