@@ -1,0 +1,11 @@
+{
+  "name": "crater-lake-log",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // The passphrase is not here: publish.mjs passes it on from the repository's secrets.
+  "vars": { "ORIGINS": "https://bbagnall72.github.io" },
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }]
+}

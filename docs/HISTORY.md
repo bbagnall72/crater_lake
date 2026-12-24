@@ -24,6 +24,7 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-22 · Less turning than in real life.** Brian played the hands-on version: "WAY too many turns by hand", clumsy and fiddly. Threads now take two pulls and about two twists and then run by themselves, tools snap from further away, and hands reach further and light up near things.
 - **2026-12-22 · Backpack, continuity and plausible tools.** Brian: "This is an inventory item game after all", "CONTINUITY!", and nobody pries boards off by hand "unless they are the Incredible Hulk". So: a backpack over the shoulder, things stay where they are put, the truck with its toolbox is there on arrival, and nailed boards need a crowbar. Puzzles that are half done still start again when the page is reloaded.
 - **2026-12-24 · Graphics of area 1 after the reference art, ahead of the other areas.** Brian asked for the roadside to look as close to `docs/art_reference` as the Quest 3 allows. Light is worked out while the area is built and kept in the colours, so nothing is lit or shadowed at run time outdoors. The afternoon light of the art replaces dusk. The truck carries a plain badge instead of its maker's name.
+- **2026-12-24 · Play log on Cloudflare's free plan.** Brian wants to see who plays, from where, for how long and which areas. GitHub Pages cannot store anything, so a small Cloudflare Worker does. It checks a passphrase itself, because the log holds internet addresses. Players see a notice. See `web/log-service/README.md`.
 
 ## Completed milestones
 - 2026-12-22 · Browser playtesting works. Brian entered the test room on the Quest 3: "It works and seems good." Frame rate not recorded.
@@ -43,3 +44,4 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 (record headset build times, frame rates, and playtest results here with dates)
 - **2026-12-22 · All 17 areas playable.** The whole story plays in the simulated Quest 3 from the roadside to both endings (`npm run test:story`). Not yet played through on the headset.
 - **2026-12-24 · Area 1, cost per eye before and after the artwork**, widest 100 degree view at five spots: draws 100, 149, 97, 101, 81 became 72, 109, 71, 73, 69; triangles about 11,000 became 97,000 at most; about 31 MB of pictures on the headset, 1.6 MB to download. Not yet measured on the Quest 3.
+- 2026-12-24 · Play log: `web/log-service`, `web/src/playLog.ts`, `web/log.html`. Off until two secrets are added on GitHub.

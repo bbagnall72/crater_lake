@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node tests/run.mjs",
     "test:area": "node tests/area.mjs",
+    "test:log": "node tests/log.mjs",
     "test:story": "node tests/story.mjs",
     "look": "node tests/look.mjs",
     "voices": "node tools/voices/voices.mjs"

@@ -8,7 +8,7 @@
 <style>
   html, body { margin: 0; height: 100%; background: #16242b; overflow: hidden; color: #eef3ee; font-family: system-ui, sans-serif; }
   canvas { display: block; }
-  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; background: rgba(16, 28, 34, .82); }
+  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow: auto; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; background: rgba(16, 28, 34, .82); }
   h1 { font-size: clamp(32px, 6vw, 68px); margin: 0; }
   p { margin: 0; max-width: 38em; line-height: 1.5; font-size: 18px; }
   button { font: inherit; font-size: 26px; padding: 16px 40px; min-width: 320px; border: 2px solid #f0c674; border-radius: 10px; background: #a5521f; color: #fff; cursor: pointer; }
@@ -19,6 +19,9 @@
   select { font: inherit; font-size: 17px; padding: 8px 12px; border-radius: 8px; background: #26404a; color: #fff; border: 1px solid #6f8f97; }
   #hint { position: fixed; left: 0; top: 0; pointer-events: none; font-size: 17px; text-shadow: 0 0 4px #000, 0 0 4px #000; }
   .small { font-size: 15px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; }
+  .row a { font-size: 17px; padding: 7px 16px; border: 1px solid #6f8f97; border-radius: 8px; background: #26404a; color: #fff; text-decoration: none; }
+  .row a:hover, .row a:focus-visible { filter: brightness(1.2); outline: 3px solid #ffe2a8; }
 </style>
 </head>
 <body>
@@ -26,7 +29,8 @@
   <h1>The Mystery of Crater Lake</h1>
   <button id="vr" disabled>Loading…</button>
   <button id="flat" class="alt" disabled>Look around on this screen</button>
-  <label>Start at <select id="area"></select></label>
+  <div class="row"><label>Start at <select id="area"></select></label> <a href="./log.html">Play log</a></div>
+  <p class="small" id="logged" hidden>Play is logged for the maker of the game: internet address and rough place, device and browser, areas and time played. Deleted after a year.</p>
   <p id="note"></p>
   <pre id="log"></pre>
   <p class="small"><b>In VR:</b> left stick walks, right stick turns, grip holds, right trigger uses or chooses, let go of things <b>behind your shoulder</b> to put them in your backpack, left trigger (or grip behind your shoulder) opens the backpack, A skips a line, B crouches, X notepad, Y menu with all areas and Quit.</p>

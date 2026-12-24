@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Play log: The Mystery of Crater Lake</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; padding: 24px; background: #16242b; color: #eef3ee; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 30px; }
+  a { color: #f0c674; }
+  [hidden] { display: none !important; }
+  form, #tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 20px 0; }
+  input:not([type=checkbox]), button { font: inherit; padding: 10px 16px; border-radius: 8px; border: 1px solid #6f8f97; background: #26404a; color: #fff; }
+  button { background: #a5521f; border-color: #f0c674; cursor: pointer; }
+  button:hover, :focus-visible { filter: brightness(1.2); outline: 3px solid #ffe2a8; }
+  #totals { display: flex; flex-wrap: wrap; gap: 10px 36px; margin: 20px 0; }
+  #totals div { color: #a9bcc0; }
+  #totals b { display: block; color: #fff; font-size: 26px; line-height: 1.2; }
+  #wide { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 900px; }
+  th { text-align: left; color: #a9bcc0; font-weight: 600; }
+  th, td { padding: 10px 14px 10px 0; border-bottom: 1px solid #34505a; vertical-align: top; overflow-wrap: anywhere; }
+  td div:not(:first-child) { color: #a9bcc0; font-size: 14px; }
+  .bad { color: #ffb09a !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Play log</h1>
+  <a href="./">Back to the game</a>
+  <form id="door">
+    <label for="passphrase">Passphrase</label>
+    <input id="passphrase" type="password" autocomplete="current-password" required>
+    <button>Open the log</button>
+  </form>
+  <p id="message" role="status"></p>
+  <section id="inside" hidden>
+    <div id="totals"></div>
+    <div id="tools">
+      <button id="refresh" type="button">Refresh</button>
+      <button id="close" type="button">Lock</button>
+      <label><input id="mine" type="checkbox"> Hide plays from my own internet address</label>
+    </div>
+    <div id="wide"><table>
+      <thead><tr><th>When</th><th>From</th><th>Played</th><th>Areas</th><th>With</th></tr></thead>
+      <tbody id="plays"></tbody>
+    </table></div>
+  </section>
+</main>
+<script type="module" src="/src/logPage.ts"></script>
+</body>
+</html>

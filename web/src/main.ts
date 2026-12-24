@@ -1,7 +1,9 @@
 import { WebGLRenderer } from 'three';
 import { Game, isBuilt } from './engine/game';
 import { loadPhysics } from './engine/physics';
+import { Progress } from './engine/progress';
 import { VrStart } from './engine/vrStart';
+import { PlayLog } from './playLog';
 import { STORY, type AreaId } from './story';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -56,7 +58,10 @@ async function boot() {
   renderer.xr.setFoveation(0.6);
   document.body.prepend(renderer.domElement);
 
+  element('logged').hidden = !__LOG_URL__;
+
   await loadPhysics();
+  const playedBefore = Progress.exists();
   const game = new Game(renderer);
   const { player } = game;
   game.hint = (text) => { hint.textContent = text; };
@@ -77,13 +82,16 @@ async function boot() {
   addEventListener('resize', resize);
   resize();
 
+  const playLog = new PlayLog(game, playedBefore);
   let playing = false;
   const play = () => {
     playing = true;
     start.style.display = 'none';
     game.sound.wake();
+    playLog.begin();
   };
-  const stop = () => {
+  const stop = (problem = '') => {
+    playLog.end(problem);
     playing = player.flat = false;
     start.style.display = 'flex';
     hint.textContent = '';
@@ -102,7 +110,7 @@ async function boot() {
     ended: (problem, details) => {
       player.switchView();
       resize();
-      stop();
+      stop(problem ?? '');
       vrButton.textContent = problem ? 'Try VR again (simple mode)' : 'Enter VR';
       if (problem) say(`${problem} Press the button to try again in simple mode. If that fails too, please send a photo of this page.`, details);
       else say(details ? `Last VR visit: ${details}.` : '');
@@ -116,6 +124,7 @@ async function boot() {
     const seconds = (time - last) / 1000;
     last = time;
     const dt = Math.min(0.05, Math.max(0.001, seconds));
+    playLog.frame(seconds, renderer.xr.isPresenting);
     const work = () => {
       game.update(playing ? dt : 0.001); // the story waits behind the start page
       renderer.render(game.area.scene, player.camera);
