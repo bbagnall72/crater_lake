@@ -1,9 +1,12 @@
 import type { Area, V3 } from '../../engine/area';
 import type { Prop } from '../../engine/physics';
 import type { Hinge, Screw, Socket } from '../../engine/parts';
-import { RED, truckBed, truckBody } from '../../truck';
+import { pickupBed, truckBody, type Outdoors } from '../../truck';
+import { BED, HOOD } from '../../truckLook';
+import { drawEngine } from './engine';
+import { addSteam } from './steam';
 
-const ENGINE_TOP = 0.86;
+const ENGINE_TOP = 0.94;
 /** Which of the four plug holes is the bad one. */
 const BAD = 2;
 /** Two pulls with the wrench, about two twists by hand, and it runs out by itself. Brian found the real 7.5 turns far too many. */
@@ -16,18 +19,19 @@ export interface Truck {
   shake(on: boolean): void;
 }
 
-/** Wally's old pickup. It looks north; the hood is at the north end and the bed at the south end. */
-export function buildTruck(area: Area, at: V3, oldPlug: Prop): Truck {
+/** Wally's pickup. It looks north; the hood is at the north end and the bed at the south end. */
+export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): Truck {
   const truck = area.group(at);
-  const solid = (box: V3, place: V3, color: number) => area.solid({ parent: truck, box, at: place, color });
-  truckBody(area, truck);
-  solid([0.6, 0.16, 0.9], [0, ENGINE_TOP - 0.08, -1.95], 0x6d7276);
-  truckBed(area, truck, [0, 0.77, 1.5]);
-  area.item('wrench', [at[0] + 0.5, 0.782, at[2] + 1.2], [0, 90, 0]);
+  const hoodLook = truckBody(area, truck, place);
+  area.block({ parent: truck, box: [0.62, 0.16, 0.88], at: [0.02, ENGINE_TOP - 0.08, -1.96] });
+  const plugs = [0, 1, 2, 3].map((i): V3 => [0.18, ENGINE_TOP + 0.05, -2.26 + i * 0.2]);
+  const engine = drawEngine(truck, place.daylight, ENGINE_TOP, plugs);
+  pickupBed(area, truck);
+  area.item('wrench', [at[0] + 0.5, 0.782, at[2] + BED[2] - 0.3], [0, 90, 0]);
 
   let seen = false;
   const hood = area.hinge({
-    name: 'hood', parent: truck, at: [0, 1.03, -1.02], axis: 'x', degrees: 62, locked: true, heavy: 0.35,
+    name: 'hood', parent: truck, at: HOOD, axis: 'x', degrees: 62, locked: true, heavy: 0.35,
     onLocked: () => area.remark('hood_latched'),
     onOpen: () => {
       if (seen) return;
@@ -36,22 +40,25 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop): Truck {
       void area.say('engine');
     },
   });
-  area.solid({ parent: hood.part, box: [1.72, 0.04, 1.52], at: [0, 0, -0.76], color: RED });
+  hood.part.add(hoodLook);
+  area.block({ parent: hood.part, box: [1.44, 0.04, 1.12], at: [0, -0.035, -0.6], turn: [5, 0, 0] });
   const latch = area.hinge({
-    name: 'hood_latch', parent: truck, at: [0.3, 0.86, -2.54], axis: 'x', degrees: 60, returns: true,
+    name: 'hood_latch', parent: truck, at: [0.24, 1.075, -2.6], axis: 'x', degrees: 60, returns: true,
     onOpen: () => {
       if (!hood.locked) return;
       hood.locked = false;
       hood.moveTo(0.12);
     },
   });
-  area.solid({ parent: latch.part, box: [0.16, 0.05, 0.14], at: [0, 0, -0.07], color: 0xe0261a });
+  area.solid({ parent: latch.part, box: [0.13, 0.022, 0.1], at: [0, 0, -0.05], color: 0xf03a1c });
 
   // Three good plugs and the hole for the fourth.
-  for (let i = 0; i < 4; i++) {
-    if (i !== BAD) area.decor({ parent: truck, cylinder: [0.016, 0.11], at: [0.18, ENGINE_TOP + 0.05, -2.3 + i * 0.2], color: 0xe8e4d4 });
-  }
-  const hole: V3 = [0.18, ENGINE_TOP + 0.05, -2.3 + BAD * 0.2];
+  plugs.forEach((plug, i) => {
+    if (i === BAD) return;
+    area.decor({ parent: truck, cylinder: [0.016, 0.11], at: plug, color: 0xe8e4d4 });
+    area.decor({ parent: truck, cylinder: [0.024, 0.025], at: [plug[0], plug[1] - 0.01, plug[2]], color: 0xb9c2c9 });
+  });
+  const hole = plugs[BAD];
   const plugHole = area.socket({
     name: 'plug_socket', parent: truck, at: hole, accepts: 'plug', reach: 0.18, holds: oldPlug,
     onEmpty: (prop) => {
@@ -77,16 +84,10 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop): Truck {
 
   addPhone(area, at);
 
-  // Steam from the hot engine.
-  const puffs = [0, 1, 2, 3].map(() => area.decor({ parent: truck, ball: 0.14, at: [0, 1, -2], color: 0xc9d2d6 }));
   let shaking = false;
+  addSteam(area, truck, () => area.time < 60 && !shaking);
   area.onUpdate(() => {
-    puffs.forEach((puff, i) => {
-      const age = (area.time * 0.35 + i / 4) % 1;
-      puff.visible = area.time < 60 && !shaking;
-      puff.position.set(-0.4 + i * 0.2, 1.05 + age * 1.3, -2.3 + age * 0.3);
-      puff.scale.setScalar(0.3 + age);
-    });
+    engine.visible = hood.value > 0.005;
     truck.rotation.z = shaking ? Math.sin(area.time * 60) * 0.004 : 0;
   });
   return { hood, plugHole, thread, shake: (on) => { shaking = on; } };
@@ -94,8 +95,8 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop): Truck {
 
 /** Rings on the dashboard until Wally answers. */
 function addPhone(area: Area, [x, , z]: V3) {
-  const phone = area.decor({ box: [0.08, 0.02, 0.15], at: [x + 0.55, 1.03, z - 0.72], color: 0x1b1f24 });
-  const screen = area.decor({ box: [0.07, 0.004, 0.13], at: [x + 0.55, 1.042, z - 0.72], color: 0x57e08a, glow: 1 });
+  const phone = area.decor({ box: [0.08, 0.02, 0.15], at: [x + 0.5, 1.185, z - 1.13], turn: [14, 0, 0], color: 0x1b1f24 });
+  const screen = area.decor({ box: [0.07, 0.004, 0.13], at: [x + 0.5, 1.197, z - 1.127], turn: [14, 0, 0], color: 0x57e08a, glow: 1 });
   const state = { ringing: false };
   area.register('phone_state', state);
   let next = 0;

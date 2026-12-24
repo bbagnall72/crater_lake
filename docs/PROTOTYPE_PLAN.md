@@ -72,10 +72,11 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 
 ### 1. Roadside and abandoned house · `roadside`
 **Status: playable**
-- **Story:** Dusk. The truck dies. Wally records his video diary, which tells his past: the Moose Man, the lost viewers, one last chance. Dot phones. He repairs the truck. Then the pulse crosses the sky, and his camera is still in the glove box.
+- **Story:** A hazy late afternoon. The truck dies. Wally records his video diary, which tells his past: the Moose Man, the lost viewers, one last chance. Dot phones. He repairs the truck. Then the pulse crosses the sky, and his camera is still in the glove box.
 - **Puzzle:** Pull the latch and lift the hood. One spark plug is cracked. Fit the wrench from the toolbox on it, loosen it stroke by stroke, spin it out with the fingers. The house is boarded up: find the crowbar on the chopping block behind the house and pry the three boards off the door (it stays open from then on). A drawer has a plug that is too long. The right one is in a generator that is still running, though its tank is dry. Taking it out stops the noise and the light. Find the way out with the flashlight, put the plug in, close the hood, start the truck.
 - **Clues:** the hermit's note ("They do not like the noise"), the 1958 photo.
 - **People:** Dot, by phone. **Tall or straight:** what he tells Dot about the breakdown.
+- **Looks (2026-12-24):** finished artwork after `docs/art_reference`: gravel road, wheat, poles, the red crew-cab pickup, the shack with its tin roof. The door and the porch face south; the gable with the painted GO AWAY board faces the road. The crowbar is on the chopping block at the east side. The pulse first darkens the day, as in an eclipse. The other 16 areas are still grey rooms, but the parked truck looks the same everywhere.
 
 ### 2. Lake road · `lake-road`
 **Status: playable**

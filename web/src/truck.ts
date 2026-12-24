@@ -1,46 +1,102 @@
-import type { Object3D } from 'three';
+import { Color, Mesh, type BufferGeometry, type Object3D, type Vector3 } from 'three';
+import sheet from './art/sheet.webp?url';
+import { loadPictures } from './engine/art';
 import type { Area, V3 } from './engine/area';
+import { Baker, type Weather } from './engine/bake';
+import { litPaint, type Daylight } from './engine/paint';
 import type { Mechanism } from './engine/parts/mechanism';
+import { BED, drawTruck, HOOD, truckBlocks } from './truckLook';
 
-export const RED = 0x9c4a35;
-export const DARK = 0x3a3a3c;
-const BLUE = 0x355a8a;
+export const RED = 0x9f1a1f;
+export const DARK = 0x2f3032;
+const BLUE = 0x2c5794;
 
-/**
- * Wally's old pickup, the same one everywhere. In its own terms it looks north: the hood is at the north end and the bed at
- * the south end. Everything here is solid; the parts that open are added by whoever needs them.
- */
-export function truckBody(area: Area, truck: Object3D) {
-  const solid = (box: V3, at: V3, color = RED) => area.solid({ parent: truck, box, at, color });
-  const decor = (box: V3, at: V3, color: number, glow = 0) => area.decor({ parent: truck, box, at, color, glow });
-  // Engine bay: a tub, open at the top.
-  solid([1.7, 0.3, 1.5], [0, 0.55, -1.75], DARK);
-  for (const side of [-0.82, 0.82]) solid([0.08, 0.42, 1.5], [side, 0.8, -1.75]);
-  solid([1.7, 0.42, 0.08], [0, 0.8, -2.48]);
-  for (const side of [-0.6, 0.6]) decor([0.24, 0.18, 0.04], [side, 0.82, -2.54], 0xf2e6b8, 0.5);
-  // Cab.
-  solid([1.7, 0.6, 1.5], [0, 0.7, -0.25]);
-  for (const side of [-0.8, 0.8]) for (const end of [-0.95, 0.45]) solid([0.08, 0.6, 0.08], [side, 1.3, end]);
-  solid([1.7, 0.08, 1.5], [0, 1.62, -0.25]);
-  decor([1.3, 0.12, 0.45], [0, 1.03, 0.2], 0x5a4632);
-  for (const side of [-0.85, 0.85]) for (const end of [-1.7, 1.6]) area.decor({ parent: truck, cylinder: [0.36, 0.24], at: [side, 0.36, end], turn: [0, 0, 90], color: 0x26272a });
-  decor([0.03, 0.5, 1.1], [0.87, 0.72, -0.2], 0xb0553d);
-  decor([0.03, 0.04, 0.14], [0.9, 0.85, 0.2], 0xd9d9d9);
+/** Lamps, plates and plain metal: see truckLook.ts. */
+export const { sheet: SHEET } = await loadPictures({ sheet });
+
+/** Light that was worked out for one place. Without it the lights of the area do the work. */
+export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather }
+
+type Parts = Record<'body' | 'glass' | 'hood', BufferGeometry>;
+const drawn = new Map<string, Parts>(); // drawing takes a moment, so it is done once
+
+function parts(place?: Outdoors): Parts {
+  const key = place ? place.sun.join() : 'lit';
+  let made = drawn.get(key);
+  if (!made) {
+    const look = drawTruck();
+    const baker = new Baker(place?.sun ?? [0, 1, 0], place?.weather ?? ({} as Weather));
+    truckBlocks((size, at) => baker.block(size, at));
+    baker.block([8, 0.1, 9], [0, -0.05, 0]);
+    const inside = new Color(0.19, 0.18, 0.165); // light that is thrown about under the roof and the hood
+    const light = place ? (at: Vector3, normal: Vector3) => baker.light(at, normal).add(inside) : (at: Vector3, normal: Vector3) => 0.25 + 0.75 * baker.open(at, normal);
+    look.body.shade(light);
+    look.glass.shade(() => 1);
+    // The hood is measured from its hinge line, so it is moved there and back.
+    for (const s of [1, -1]) {
+      for (let i = 0; i < look.hood.positions.length; i++) look.hood.positions[i] += s * HOOD[i % 3];
+      if (s > 0) look.hood.shade(light);
+    }
+    made = { body: look.body.build(), glass: look.glass.build(), hood: look.hood.build() };
+    drawn.set(key, made);
+  }
+  return made;
 }
 
-/** The bed, with the blue toolbox. `at` is the middle of its floor. What is put in here goes along to the next area. */
+/**
+ * Wally's pickup, the same one everywhere. In its own terms it looks north: the hood is at the north end and the bed at
+ * the south end. Returns the hood, which whoever opens it hangs on its hinge.
+ */
+export function truckBody(area: Area, truck: Object3D, place?: Outdoors): Mesh {
+  const { body, glass, hood } = parts(place);
+  const paint = place ? place.daylight.paint({ map: SHEET, gloss: true }) : litPaint(SHEET, 0.7);
+  const pane = place ? place.daylight.paint({ map: SHEET, gloss: true, transparent: true, opacity: 0.92 }) : litPaint(SHEET, 0.7);
+  Object.assign(pane, { transparent: true, opacity: 0.92 });
+  truck.add(new Mesh(body, paint), new Mesh(glass, pane));
+  const block = (box: V3, at: V3) => area.block({ parent: truck, box, at });
+  // Engine bay: a tub, open at the top. Then the cab.
+  block([1.7, 0.3, 1.15], [0, 0.6, -1.98]);
+  for (const side of [-0.81, 0.81]) block([0.12, 0.42, 1.1], [side, 0.95, -1.93]);
+  block([1.5, 0.45, 0.12], [0, 0.88, -2.52]);
+  block([1.76, 0.6, 2.32], [0, 0.72, -0.25]);
+  for (const side of [-0.79, 0.79]) {
+    block([0.07, 0.55, 0.12], [side, 1.42, -0.05]);
+    block([0.07, 0.55, 0.3], [side, 1.42, 0.75]);
+    block([0.07, 0.55, 0.12], [side, 1.42, -0.95]);
+  }
+  block([1.42, 0.06, 1.55], [0, 1.72, 0.03]);
+  block([1.6, 0.5, 0.06], [0, 1.45, 0.86]);
+  return new Mesh(hood, paint);
+}
+
+/** The bed of the parked truck, with the blue toolbox. What is put in here goes along to the next area. */
+export function pickupBed(area: Area, truck: Object3D): Mechanism {
+  const bed = area.group(BED, 0, truck);
+  const block = (box: V3, at: V3) => area.block({ parent: bed, box, at });
+  block([1.76, 0.12, 1.72], [0, -0.06, 0]);
+  for (const side of [-0.84, 0.84]) block([0.13, 0.5, 1.7], [side, 0.25, 0]);
+  block([1.76, 0.5, 0.1], [0, 0.25, 0.83]);
+  block([1.76, 0.5, 0.06], [0, 0.25, -0.84]);
+  return toolbox(area, bed);
+}
+
+/** A plain bed, for a truck that is only seen from the driver's seat. `at` is the middle of its floor. */
 export function truckBed(area: Area, truck: Object3D, at: V3): Mechanism {
   const bed = area.group(at, 0, truck);
   const solid = (box: V3, place: V3, color = RED) => area.solid({ parent: bed, box, at: place, color });
-  solid([1.7, 0.1, 2], [0, -0.05, 0]);
+  solid([1.7, 0.1, 2], [0, -0.05, 0], DARK);
   for (const side of [-0.81, 0.81]) solid([0.08, 0.4, 2], [side, 0.13, 0]);
   solid([1.7, 0.4, 0.08], [0, 0.13, 0.96]);
+  return toolbox(area, bed);
+}
 
+function toolbox(area: Area, bed: Object3D) {
   const box = area.group([0.5, 0, -0.3], 0, bed);
   for (const side of [-0.23, 0.23]) area.solid({ parent: box, box: [0.02, 0.18, 0.3], at: [side, 0.1, 0], color: BLUE });
   for (const end of [-0.15, 0.15]) area.solid({ parent: box, box: [0.48, 0.18, 0.02], at: [0, 0.1, end], color: BLUE });
   const lid = area.hinge({ name: 'toolbox', parent: box, at: [-0.24, 0.2, 0], axis: 'z', degrees: 110 });
-  area.solid({ parent: lid.part, box: [0.48, 0.02, 0.32], at: [0.24, 0, 0], color: 0x4a75ad });
+  area.solid({ parent: lid.part, box: [0.48, 0.02, 0.32], at: [0.24, 0, 0], color: 0x3568ad });
+  area.decor({ parent: lid.part, box: [0.16, 0.025, 0.025], at: [0.24, 0.022, 0], color: 0xb9c2c9 });
   area.truck = bed;
   return lid;
 }
@@ -48,9 +104,11 @@ export function truckBed(area: Area, truck: Object3D, at: V3): Mechanism {
 /** The truck, parked with the hood shut, with everything the player left in its bed. Its south end is the bed. */
 export function parkTruck(area: Area, at: V3, turn = 0) {
   const truck = area.group(at, turn);
-  truckBody(area, truck);
-  area.solid({ parent: truck, box: [1.72, 0.04, 1.52], at: [0, 1.03, -1.78], color: RED });
-  truckBed(area, truck, [0, 0.77, 1.5]);
+  const hood = truckBody(area, truck);
+  hood.position.set(...HOOD);
+  truck.add(hood);
+  area.block({ parent: truck, box: [1.5, 0.05, 1.15], at: [0, 1.18, -1.98] });
+  pickupBed(area, truck);
   void area.wait(0.4).then(() => area.sound.play('engine', truck, 0.8)); // it has only just stopped
   return truck;
 }

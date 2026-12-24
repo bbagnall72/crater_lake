@@ -1,5 +1,6 @@
 // Takes pictures of an area: node tests/look.mjs roadside "2,1.6,5,90" "0,8,12,0,-30"
-// Each view is x, y, z, then degrees to turn (0 is north, 90 is west) and to look up. Without views it shows the start.
+// Each view is x, y, z, then degrees to turn (0 is north, 90 is west) and to look up, and how wide to look (70). Without
+// views it shows the start.
 import { launch } from './lib.mjs';
 
 const [id, ...views] = process.argv.slice(2);
@@ -15,7 +16,9 @@ for (const [i, view] of (views.length ? views : ['']).entries()) {
     player.camera.getWorldPosition(camera.position);
     player.camera.getWorldQuaternion(camera.quaternion);
     if (view) {
-      const [x, y, z, turn = 0, up = 0] = view.split(',').map(Number);
+      const [x, y, z, turn = 0, up = 0, wide = 70] = view.split(',').map(Number);
+      camera.fov = wide;
+      camera.updateProjectionMatrix();
       camera.position.set(x, y, z);
       camera.rotation.set((up * Math.PI) / 180, (turn * Math.PI) / 180, 0, 'YXZ');
     }

@@ -1,56 +1,71 @@
-import { Vector3 } from 'three';
+import { Mesh, Vector3, type Material, type Object3D } from 'three';
 import { plug } from './index';
 import { PLUG_THREAD } from './truck';
 import type { Area, V3 } from '../../engine/area';
+import { Builder } from '../../engine/build';
+import { litPaint } from '../../engine/paint';
 import { WOOD } from '../../engine/physics';
+import { SHEET } from '../../truck';
+import { onSheet, PLAIN, STEEL } from '../../truckLook';
+import { drawGenerator } from './generator';
+import { addInterior, DRAWERS, HEIGHT, inHouse as at, TABLE, WALL_X, WAY } from './interior';
+import { LAYOUT } from './layout';
+import { PICTURES } from './pictures';
+import { DOOR, FLOOR, NORTH, PORCH, shackSolids, SOUTH, THICK, WEST } from './shack';
+import { board } from './wood';
 
-const WALL = 0x6f6a60;
-const INSIDE_FURNITURE = 0x7a6248;
-const [WIDTH, HEIGHT, DEPTH] = [7, 2.6, 6];
-const FLOOR = 0.2;
+const { house } = LAYOUT;
+const DOOR_X = WEST + (DOOR.from + DOOR.to) / 2;
 const LAMP = 7;
 
 /**
- * The hermit's house. The door is on the west side, toward the road. A wall splits it: the living room in front, and the
- * generator room behind it. The only light hangs on the generator.
+ * The hermit's house, behind the looks of shack.ts and interior.ts: everything in it that is solid, moves or can be taken.
+ * The door is on the south side, under the porch. A wall splits it: the living room to the west, toward the road, and the
+ * generator room to the east. The only light hangs on the generator.
  */
-export function buildHouse(area: Area, [x, , z]: V3) {
-  const at = (dx: number, y: number, dz: number): V3 => [x + dx, y + FLOOR, z + dz];
-  area.solid({ box: [WIDTH + 0.6, FLOOR, DEPTH + 0.4], at: [x, FLOOR / 2, z], color: 0x4f463b });
-  // The door is 3.8 m from the north end of the west wall, in line with the path.
-  area.room({
-    at: at(0, 0, 0), size: [WIDTH, HEIGHT, DEPTH], color: WALL,
-    gaps: [{ side: 'west', from: 3.35, width: 0.9 }, { side: 'west', from: 0.8, width: 1.2, low: 1, high: 1.9 }],
-  });
-  area.solid({ box: [1.8, FLOOR, 2.2], at: [x - WIDTH / 2 - 1.2, FLOOR / 2, z + 0.8], color: 0x5d5244 }); // porch
-  area.decor({ box: [WIDTH + 1, 0.1, DEPTH + 1], at: at(0, HEIGHT + 0.2, 0), color: 0x40382f });
-
-  addDoor(area, at);
-  addWoodpile(area, x + WIDTH / 2, z);
-  const wallX = 0.9;
-  area.solid({ box: [0.12, HEIGHT, 3.9], at: at(wallX, HEIGHT / 2, -1.05), color: WALL });
-  area.solid({ box: [0.12, HEIGHT, 1.1], at: at(wallX, HEIGHT / 2, 2.45), color: WALL });
-  area.solid({ box: [0.12, HEIGHT - 2.05, 1], at: at(wallX, (HEIGHT + 2.05) / 2, 1.4), color: WALL });
-  addLivingRoom(area, at);
-  addGenerator(area, at);
+export function buildHouse(area: Area) {
+  const wood = litPaint(PICTURES.boards);
+  const sheet = litPaint(SHEET);
+  shackSolids((box, place, turn) => area.block({ box, at: place, turn }));
+  addInterior(area, wood, sheet);
+  const [north, south] = [-house.depth / 2, house.depth / 2];
+  area.block({ box: [0.12, HEIGHT, WAY[0] - north], at: at(WALL_X, HEIGHT / 2, (north + WAY[0]) / 2) });
+  area.block({ box: [0.12, HEIGHT, south - WAY[1]], at: at(WALL_X, HEIGHT / 2, (south + WAY[1]) / 2) });
+  area.block({ box: [0.12, HEIGHT - 2.05, 1], at: at(WALL_X, (HEIGHT + 2.05) / 2, (WAY[0] + WAY[1]) / 2) });
+  addDoor(area, wood, sheet);
+  addWoodpile(area, wood);
+  addLivingRoom(area, wood);
+  addGenerator(area, sheet);
 }
 
-type Place = (dx: number, y: number, dz: number) => V3;
+function addDoor(area: Area, paint: Material, metal: Material) {
+  // Hinged on the east side; it swings into the house.
+  const door = area.hinge({ name: 'house_door', at: [WEST + DOOR.to - 0.02, FLOOR, SOUTH - 0.05], axis: 'y', degrees: -100, locked: true, heavy: 0.3, onLocked: () => area.remark('porch') });
+  area.block({ parent: door.part, box: [0.86, 2, 0.05], at: [-0.44, 1.02, 0] });
+  const look = new Builder();
+  const pale = 0xb5a08b;
+  for (let i = 0; i < 6; i++) board(look, [0.139, 1.08, 0.03], [-0.085 - i * 0.142, 0.56, 0], { color: i % 2 ? pale : 0xa8937e });
+  for (const y of [0.09, 1.1, 1.97]) board(look, [0.86, 0.13, 0.045], [-0.44, y, 0], { color: 0xc2ad97 });
+  for (const x of [-0.06, -0.82]) board(look, [0.1, 2, 0.045], [x, 1.02, 0], { color: 0xbca791 });
+  board(look, [0.05, 0.85, 0.04], [-0.44, 1.54, 0], { color: 0xbca791 });
+  look.shade((p) => 0.42 + 0.1 * p.y);
+  door.part.add(new Mesh(look.build(), paint));
+  const fittings = new Builder(onSheet(PLAIN));
+  fittings.box([0.7, 0.78, 0.008], [-0.44, 1.53, 0], { color: 0x14181a });
+  for (const z of [-0.045, 0.045]) fittings.ball(0.03, [-0.8, 1.0, z], { color: 0x9b7a42 });
+  fittings.box([0.05, 0.16, 0.056], [-0.8, 1.0, 0], { color: 0x5a4a30 });
+  door.part.add(new Mesh(fittings.shade(() => 0.7).build(), metal));
 
-function addDoor(area: Area, at: Place) {
-  const doorX = -WIDTH / 2;
-  const door = area.hinge({ name: 'house_door', at: at(doorX, 0, 0.36), axis: 'y', degrees: 100, locked: true, heavy: 0.3, onLocked: () => area.remark('porch') });
-  area.solid({ parent: door.part, box: [0.05, 2, 0.86], at: [0, 1.02, 0.44], color: 0x8a6d4a });
-  area.decor({ parent: door.part, ball: 0.035, at: [-0.06, 1, 0.78], color: 0xc9a25a });
   // Three boards, nailed on. They need the crowbar; once they are off they stay off.
   let nailed = 0;
   let tried = false;
   const open = area.marked('door_free');
   door.locked = !open;
-  for (const [i, [height, tilt]] of (open ? [] : [[0.7, 6], [1.25, -8], [1.7, 4]]).entries()) {
-    const place = at(doorX - 0.12, height, 0.8);
-    const plank = area.prop({ name: `plank_${i + 1}`, tag: 'plank', box: [0.035, 0.15, 1.3], at: place, turn: [tilt, 0, 0], color: 0xb39a6b, material: WOOD });
-    for (const end of [-0.55, 0.55]) area.decor({ parent: plank.mesh, box: [0.01, 0.025, 0.025], at: [-0.02, 0, end], color: 0x2b2622 });
+  for (const [i, [height, tilt]] of (open ? [] : [[0.7, -6], [1.25, 8], [1.7, -4]]).entries()) {
+    const place: V3 = [DOOR_X, FLOOR + height, SOUTH + 0.085];
+    const plank = area.prop({ name: `plank_${i + 1}`, tag: 'plank', box: [1.3, 0.15, 0.035], at: place, turn: [0, 0, tilt], color: 0xa08c70, material: WOOD });
+    dress(plank.mesh, paint, [1.3, 0.15, 0.035], i * 5 + 2);
+    for (const end of [-0.55, 0.55]) area.decor({ parent: plank.mesh, box: [0.022, 0.022, 0.01], at: [end, 0.02, 0.02], color: 0x2b2622 });
     area.physics.fix(plank, Infinity);
     nailed++;
     plank.onRefuse = () => {
@@ -64,12 +79,12 @@ function addDoor(area: Area, at: Place) {
     const [x, y, z] = place;
     const turn = plank.mesh.quaternion.clone();
     area.pry({
-      name: `nails_${i + 1}`, at: [x - 0.03, y, z + 0.5], axis: [0, 0, 1], tool: 'crowbar', degrees: 25,
-      onPush: (part) => { if (plank.stuck) area.physics.moveTo(plank, new Vector3(x - 0.05 * part, y, z), turn); },
+      name: `nails_${i + 1}`, at: [x + 0.5, y, z + 0.03], axis: [1, 0, 0], tool: 'crowbar', degrees: 25,
+      onPush: (part) => { if (plank.stuck) area.physics.moveTo(plank, new Vector3(x, y, z + 0.05 * part), turn); },
       onDone: () => {
         area.physics.free(plank);
         plank.onRefuse = undefined;
-        plank.body.setLinvel(new Vector3(-1.2, 0.6, 0.3), true);
+        plank.body.setLinvel(new Vector3(0.3, 0.6, 1.2), true);
         if (--nailed) return;
         door.locked = false;
         area.mark('door_free');
@@ -78,42 +93,76 @@ function addDoor(area: Area, at: Place) {
       },
     });
   }
-  area.zone({ name: 'porch', at: at(doorX - 1.2, 1, 0.8), size: [2, 2, 2.4], once: true, onEnter: () => area.remark('porch') });
-  area.zone({ name: 'inside', at: at(-1.6, 1, 0), size: [3, 2, 5.6], once: true, onEnter: () => area.remark('inside') });
+  area.zone({ name: 'porch', at: [DOOR_X, FLOOR + 1, PORCH - 0.9], size: [2.6, 2, 2], once: true, onEnter: () => area.remark('porch') });
+  area.zone({ name: 'inside', at: at(-1.5, 1, 0), size: [4, 2, 5.2], once: true, onEnter: () => area.remark('inside') });
+}
+
+/** Covers a loose object that is a plain box for the physics with a board from the picture. */
+function dress(object: Object3D, paint: Material, size: V3, row: number, tint = 0xe6d2ba) {
+  const mesh = object as Mesh;
+  mesh.geometry = board(new Builder(), size, [0, 0, 0], { row, color: tint }).shade(() => 0.8).build();
+  mesh.material = paint;
 }
 
 /** Behind the house: the hermit's firewood, and the crowbar he nailed the door up with. */
-function addWoodpile(area: Area, wall: number, z: number) {
-  const x = wall + 0.75;
-  for (const [i, [dy, dz]] of [[0.12, -0.5], [0.12, -0.25], [0.12, 0], [0.12, 0.25], [0.34, -0.38], [0.34, -0.12], [0.34, 0.13], [0.55, -0.25]].entries()) {
-    area.solid({ cylinder: [0.12, 0.9], at: [x, dy, z - 1.6 + dz], turn: [0, 0, 90], color: i % 3 ? 0x6b5138 : 0x7d6143 });
-  }
-  area.solid({ cylinder: [0.24, 0.5], at: [x + 0.25, 0.25, z + 0.3], color: 0x7d6143 }); // the chopping block
-  const bar = area.item('crowbar', [x + 0.25, 0.52, z + 0.3], [0, 25, 0]);
+function addWoodpile(area: Area, paint: Material) {
+  const [x, z] = [WEST + house.width + 0.75, NORTH + 1.5];
+  const look = new Builder();
+  const log = (radius: number, long: number, place: V3, turn: V3, shift: number) => {
+    look.rod(radius, long, place, {
+      turn, sides: 11, color: 0xb08f70,
+      uv: (p, f) => (Math.abs(f.y) > 0.9 ? [0.3 + p.x * 0.3, (4.6 + p.z * 1.2) / 16] : [shift + p.y * 0.26, (Math.floor(shift * 13) + 0.42 + 0.26 * (1 + Math.sin(Math.atan2(f.z, f.x) * 2))) / 16]),
+    });
+  };
+  const rows = [6, 5, 4, 3];
+  rows.forEach((count, row) => {
+    for (let i = 0; i < count; i++) {
+      const r = 0.098 + ((i * 7 + row * 5) % 4) * 0.006;
+      log(r, 0.82 + ((i * 3 + row) % 4) * 0.05, [x + ((i + row) % 3) * 0.03, 0.1 + row * 0.175, z - 0.55 + (i + row / 2) * 0.215], [i * 40, 0, 90], (i * 0.19 + row * 0.37) % 1);
+    }
+  });
+  area.block({ box: [0.9, 0.36, 1.25], at: [x, 0.18, z] });
+  area.block({ box: [0.9, 0.34, 0.75], at: [x, 0.5, z + 0.05] });
+  const block: V3 = [x + 0.2, 0, z + 1.55];
+  log(0.24, 0.5, [block[0], 0.25, block[2]], [0, 0, 0], 0.4);
+  area.block({ cylinder: [0.24, 0.5], at: [block[0], 0.25, block[2]] });
+  for (let i = 0; i < 9; i++) board(look, [0.05, 0.02, 0.16 + (i % 3) * 0.04], [block[0] + Math.sin(i * 2.4) * (0.35 + i * 0.03), 0.02, block[2] + Math.cos(i * 2.4) * (0.35 + i * 0.03)], { turn: [0, i * 70, 0], color: 0xf0d8b4 });
+  look.shade((p, n) => (0.42 + 0.4 * Math.max(0, n.y) + 0.12 * n.x) * Math.min(1, 0.55 + p.y));
+  area.scene.add(new Mesh(look.build(), paint));
+  const bar = area.item('crowbar', [block[0], 0.52, block[2]], [0, 25, 0]);
   if (bar) bar.onGrab = () => { bar.onGrab = undefined; area.remark('crowbar'); };
 }
 
-function addLivingRoom(area: Area, at: Place) {
+function addLivingRoom(area: Area, paint: Material) {
   // Table with one place laid, as if somebody had just got up.
-  area.solid({ box: [1.1, 0.05, 0.7], at: at(-1.6, 0.73, -1.6), color: INSIDE_FURNITURE });
-  for (const [dx, dz] of [[-0.48, -0.28], [0.48, -0.28], [-0.48, 0.28], [0.48, 0.28]]) area.solid({ box: [0.06, 0.7, 0.06], at: at(-1.6 + dx, 0.35, -1.6 + dz), color: INSIDE_FURNITURE });
-  area.solid({ box: [0.42, 0.45, 0.42], at: at(-1.6, 0.225, -0.95), color: 0x5e4a36 });
-  area.prop({ name: 'plate', tag: 'plate', cylinder: [0.12, 0.02], at: at(-1.6, 0.767, -1.45), color: 0xd8dcd6 });
-  area.prop({ name: 'cup', tag: 'cup', cylinder: [0.04, 0.09], at: at(-1.32, 0.803, -1.6), color: 0xa8b7c0 });
-  const note = area.page({ name: 'hermit_note', at: at(-1.95, 0.76, -1.6), turn: [-90, 0, 0] },
+  const [tx, , tz] = TABLE;
+  area.block({ box: [1.1, 0.05, 0.7], at: at(tx, 0.73, tz) });
+  for (const [dx, dz] of [[-0.48, -0.28], [0.48, -0.28], [-0.48, 0.28], [0.48, 0.28]]) area.block({ box: [0.06, 0.7, 0.06], at: at(tx + dx, 0.35, tz + dz) });
+  area.block({ box: [0.42, 0.45, 0.42], at: at(tx, 0.225, tz + 0.72) });
+  area.block({ box: [0.42, 0.5, 0.05], at: at(tx, 0.7, tz + 0.9) });
+  area.block({ box: [0.95, 0.5, 1.95], at: at(-3.0, 0.25, 1.75) });
+  area.block({ cylinder: [0.3, 0.7], at: at(-3.05, 0.35, -2.25) });
+  area.prop({ name: 'plate', tag: 'plate', cylinder: [0.12, 0.02], at: at(tx, 0.767, tz + 0.15), color: 0xd8dcd6 });
+  area.prop({ name: 'cup', tag: 'cup', cylinder: [0.04, 0.09], at: at(tx + 0.28, 0.803, tz), color: 0xa8b7c0 });
+  const note = area.page({ name: 'hermit_note', at: at(tx - 0.33, 0.76, tz), turn: [-90, 0, 0] },
     'Nov 2, 1958\n\nThey do not like the noise.\nAs long as it runs they walk right past the house.\n\nTook the good plug out of the Ford and put it in the generator.\n\nTank went dry in March. It has not stopped. I have stopped asking.');
   note.onGrab = () => { note.onGrab = undefined; void area.say('hermit_note'); };
 
   // Chest of drawers with a spark plug that does not fit.
-  const [cx, cy, cz] = at(0.55, 0, -2.2);
-  area.solid({ box: [0.5, 0.06, 1], at: [cx, cy + 0.87, cz], color: INSIDE_FURNITURE });
-  area.solid({ box: [0.03, 0.84, 1], at: [cx + 0.23, cy + 0.42, cz], color: INSIDE_FURNITURE });
-  for (const side of [-0.49, 0.49]) area.solid({ box: [0.5, 0.84, 0.03], at: [cx, cy + 0.42, cz + side], color: INSIDE_FURNITURE });
+  const [cx, cy, cz] = at(...DRAWERS);
+  area.block({ box: [0.5, 0.06, 1], at: [cx, cy + 0.87, cz] });
+  area.block({ box: [0.03, 0.84, 1], at: [cx + 0.23, cy + 0.42, cz] });
+  for (const side of [-0.49, 0.49]) area.block({ box: [0.5, 0.84, 0.03], at: [cx, cy + 0.42, cz + side] });
   [0.65, 0.35].forEach((height, i) => {
     const drawer = area.slider({ name: `drawer_${i + 1}`, at: [cx - 0.24, cy + height, cz], slide: [-0.32, 0, 0] });
-    area.solid({ parent: drawer.part, box: [0.03, 0.26, 0.92], at: [0, 0, 0], color: 0x9a7d59 });
-    area.solid({ parent: drawer.part, box: [0.4, 0.02, 0.9], at: [0.2, -0.11, 0], color: 0x9a7d59 });
-    area.decor({ parent: drawer.part, box: [0.03, 0.03, 0.14], at: [-0.03, 0, 0], color: 0xc9a25a });
+    area.block({ parent: drawer.part, box: [0.03, 0.26, 0.92], at: [0, 0, 0] });
+    area.block({ parent: drawer.part, box: [0.4, 0.02, 0.9], at: [0.2, -0.11, 0] });
+    const look = new Builder();
+    for (const dy of [-0.065, 0.065]) board(look, [0.03, 0.128, 0.92], [0, dy, 0], { color: 0xc9b39a });
+    for (const dz of [-0.33, 0, 0.33]) board(look, [0.4, 0.02, 0.3], [0.2, -0.11, dz * 0.92], { color: 0xb8a28a });
+    for (const dz of [-0.44, 0.44]) board(look, [0.38, 0.13, 0.015], [0.2, -0.04, dz], { color: 0xb8a28a });
+    drawer.part.add(new Mesh(look.shade((p, n) => (p.x > 0.02 ? 0.3 + 0.2 * n.y : 0.6)).build(), paint));
+    area.decor({ parent: drawer.part, box: [0.03, 0.03, 0.14], at: [-0.03, 0, 0], color: 0x8a7038 });
   });
   const long = plug(area, 'long_plug', 'long_plug', 0xe8e4d4, new Vector3(cx - 0.05, cy + 0.56, cz + 0.15), true);
   area.physics.moveTo(long, long.mesh.position, long.mesh.quaternion.clone().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2));
@@ -133,18 +182,20 @@ function addLivingRoom(area: Area, at: Place) {
   }
 }
 
-function addGenerator(area: Area, at: Place) {
-  const place: V3 = at(2.4, 0, -0.6);
+function addGenerator(area: Area, paint: Material) {
+  const place: V3 = at(2.25, 0, -0.6);
   const [gx, gy, gz] = place;
   const generator = area.group(place);
-  area.solid({ parent: generator, box: [0.8, 0.5, 0.6], at: [0, 0.35, 0], color: 0x5b6b4e });
-  area.solid({ parent: generator, cylinder: [0.18, 0.5], at: [0, 0.78, -0.1], turn: [0, 0, 90], color: 0x7d3f33 });
-  for (const side of [-0.3, 0.3]) area.solid({ parent: generator, box: [0.06, 0.1, 0.6], at: [side, 0.05, 0], color: 0x2b2622 });
-  area.sign({ parent: generator, at: [0, 0.45, 0.306], width: 0.34, height: 0.16, paper: '#d8cdb0', ink: '#222', line: 0.05, centred: true }, 'FUEL: EMPTY\nsince 1958');
-  area.decor({ box: [0.01, 0.9, 0.01], at: at(2.4, HEIGHT - 0.45, 0.6), color: 0x222222 });
-  const bulb = area.decor({ ball: 0.05, at: at(2.4, HEIGHT - 0.92, 0.6), color: 0xffe2a8, glow: 1 });
-  const lamp = area.lamp(at(1.9, HEIGHT - 0.95, 0.8), { strength: LAMP, reach: 9 });
-  const eerie = area.decor({ box: [0.5, 0.03, 0.02], at: [gx, gy + 0.2, gz + 0.31], color: 0x5ff0d0, glow: 0.9 });
+  area.block({ parent: generator, box: [0.95, 0.5, 0.6], at: [0, 0.3, 0] });
+  area.block({ parent: generator, cylinder: [0.13, 0.42], at: [-0.14, 0.78, -0.06], turn: [0, 0, 90] });
+  area.block({ box: [1.65, 0.9, 0.5], at: at(2.45, 0.45, -2.42) });
+  area.block({ box: [0.25, 0.46, 0.55], at: at(3.13, 0.23, -1.06) });
+  drawGenerator(generator, paint);
+  area.sign({ parent: generator, at: [-0.14, 0.79, 0.078], width: 0.26, height: 0.12, paper: '#d8cdb0', ink: '#222', line: 0.04, centred: true }, 'FUEL: EMPTY\nsince 1958');
+  area.decor({ box: [0.01, 0.64, 0.01], at: at(2.25, HEIGHT - 0.32, 0.5), color: 0x222222 });
+  const bulb = area.decor({ ball: 0.05, at: at(2.25, HEIGHT - 0.68, 0.5), color: 0xffe2a8, glow: 1 });
+  const lamp = area.lamp(at(1.95, HEIGHT - 0.75, 0.6), { strength: LAMP, reach: 9 });
+  const eerie = area.decor({ box: [0.012, 0.03, 0.3], at: [gx + 0.03, gy + 0.42, gz], color: 0x5ff0d0, glow: 0.9 });
 
   const good = plug(area, 'good_plug', 'plug', 0xf3efe0);
   let running = true;
@@ -169,7 +220,7 @@ function addGenerator(area: Area, at: Place) {
     },
     onTight: () => power(true),
   });
-  area.zone({ name: 'generator_room', at: at(2.3, 1, 0), size: [2.6, 2, 5.6], once: true, onEnter: () => void area.say('generator') });
+  area.zone({ name: 'generator_room', at: at(2.25, 1, 0), size: [2.5, 2, 5.2], once: true, onEnter: () => void area.say('generator') });
 
   // There are no shadows, so indoors the daylight is turned down by hand.
   let daylight = 1;
@@ -177,7 +228,7 @@ function addGenerator(area: Area, at: Place) {
   let next = 0;
   area.onUpdate((dt) => {
     const eyes = area.game.player.head();
-    const indoors = Math.abs(eyes.x - gx + 2.4) < WIDTH / 2 && Math.abs(eyes.z - gz - 0.6) < DEPTH / 2;
+    const indoors = Math.abs(eyes.x - house.x) < house.width / 2 && Math.abs(eyes.z - house.z) < house.depth / 2;
     const wish = !indoors ? 1 : running ? 0.45 : 0.1;
     if (daylight !== wish) area.dim(daylight += Math.max(-dt, Math.min(dt, wish - daylight)));
     if (!running) return;

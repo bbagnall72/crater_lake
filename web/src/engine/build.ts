@@ -1,0 +1,177 @@
+import {
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, LatheGeometry, Matrix3, Matrix4, SphereGeometry,
+  Vector2, Vector3, type ColorRepresentation,
+} from 'three';
+import { turnOf, type V3 } from './shapes';
+
+/** Where a point of a shape is on the picture. `face` is the direction the surface looks in, before the shape was turned. */
+export type Uv = (at: Vector3, face: Vector3) => [number, number];
+
+export interface Piece {
+  color?: ColorRepresentation;
+  at?: V3;
+  /** Degrees about x, y and z. */
+  turn?: V3;
+  scale?: V3;
+  uv?: Uv;
+  /** 0 to 1: how much it mirrors the sky. Only for materials that know about it. */
+  gloss?: number;
+}
+
+const color = new Color();
+const [P, N, Q] = [new Vector3(), new Vector3(), new Vector3()];
+const NOWHERE: Uv = () => [0, 0];
+
+/**
+ * Puts many shapes together into one geometry, so that the headset draws them in one go. The colour, and the light that has
+ * been worked out beforehand (`shade`), are stored in every corner.
+ */
+export class Builder {
+  positions: number[] = [];
+  normals: number[] = [];
+  uvs: number[] = [];
+  colors: number[] = [];
+  gloss: number[] = [];
+  indices: number[] = [];
+
+  /** Used for pieces that do not have their own. */
+  constructor(private uv: Uv = NOWHERE) {}
+
+  get corners() { return this.positions.length / 3; }
+
+  add(geometry: BufferGeometry, { color: tint = 0xffffff, at = [0, 0, 0], turn = [0, 0, 0], scale = [1, 1, 1], uv = this.uv, gloss = 0 }: Piece = {}) {
+    const place = new Matrix4().compose(new Vector3(...at), turnOf(turn), new Vector3(...scale));
+    const turned = new Matrix3().getNormalMatrix(place);
+    const { position, normal } = geometry.attributes;
+    const first = this.corners;
+    const size = new Vector3(...scale);
+    color.set(tint);
+    for (let i = 0; i < position.count; i++) {
+      P.fromBufferAttribute(position, i);
+      N.fromBufferAttribute(normal, i);
+      this.uvs.push(...uv(Q.copy(P).multiply(size), N));
+      this.positions.push(...P.applyMatrix4(place).toArray());
+      this.normals.push(...N.applyMatrix3(turned).normalize().toArray());
+      this.colors.push(color.r, color.g, color.b);
+      this.gloss.push(gloss);
+    }
+    if (geometry.index) for (const i of geometry.index.array) this.indices.push(first + i);
+    else for (let i = 0; i < position.count; i++) this.indices.push(first + i);
+    geometry.dispose();
+    return this;
+  }
+
+  /** Adds everything another builder has made. */
+  join(other: Builder, at: V3 = [0, 0, 0], turn: V3 = [0, 0, 0], mirrored = false) {
+    const way = turnOf(turn);
+    const first = this.corners;
+    const side = mirrored ? -1 : 1;
+    for (let i = 0; i < other.corners; i++) {
+      P.fromArray(other.positions, i * 3).applyQuaternion(way);
+      N.fromArray(other.normals, i * 3).applyQuaternion(way);
+      this.positions.push(P.x * side + at[0], P.y + at[1], P.z + at[2]);
+      this.normals.push(N.x * side, N.y, N.z);
+    }
+    for (const key of ['uvs', 'colors', 'gloss'] as const) for (const n of other[key]) this[key].push(n);
+    for (let i = 0; i < other.indices.length; i += 3) {
+      const [a, b, c] = other.indices.slice(i, i + 3);
+      this.indices.push(first + a, first + (mirrored ? c : b), first + (mirrored ? b : c));
+    }
+    return this;
+  }
+
+  box(size: V3, at: V3, piece: Piece = {}) { return this.add(new BoxGeometry(...size), { ...piece, at }); }
+  rod(radius: number, height: number, at: V3, piece: Piece & { sides?: number; top?: number } = {}) {
+    return this.add(new CylinderGeometry(piece.top ?? radius, radius, height, piece.sides ?? 12), { ...piece, at });
+  }
+  ball(radius: number, at: V3, piece: Piece & { sides?: number } = {}) {
+    const sides = piece.sides ?? 10;
+    return this.add(new SphereGeometry(radius, sides, Math.max(4, Math.round(sides * 0.7))), { ...piece, at });
+  }
+  /** Turned on a lathe: [distance from the middle, height] from bottom to top. */
+  lathe(outline: [number, number][], at: V3, piece: Piece & { sides?: number } = {}) {
+    return this.add(new LatheGeometry(outline.map((p) => new Vector2(...p)), piece.sides ?? 16), { ...piece, at });
+  }
+
+  /** A hose, wire or bent pipe through these points. */
+  pipe(points: V3[], radius: number, { sides = 5, ...piece }: Piece & { sides?: number } = {}) {
+    const p = points.map((q) => new Vector3(...q));
+    return this.surface(points.length - 1, sides, (u, v) => {
+      const i = Math.min(points.length - 1, Math.round(u * (points.length - 1)));
+      const along = p[Math.min(i + 1, p.length - 1)].clone().sub(p[Math.max(i - 1, 0)]).normalize();
+      const side = new Vector3(0, 1, 0).cross(along);
+      if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+      side.normalize();
+      const up = along.clone().cross(side);
+      const a = v * Math.PI * 2;
+      return p[i].clone().addScaledVector(side, Math.cos(a) * radius).addScaledVector(up, -Math.sin(a) * radius).toArray();
+    }, piece);
+  }
+
+  /**
+   * A curved sheet. `point` gives the place for u and v from 0 to 1; seen from outside, u goes right and v goes up. `uvAt`
+   * gives the place on the picture from the same u and v, and `tint` can colour each corner.
+   */
+  surface(across: number, up: number, point: (u: number, v: number) => V3, { color: tint = 0xffffff, gloss = 0, uvAt, uv = this.uv, tintAt }: Pick<Piece, 'color' | 'gloss' | 'uv'> & {
+    uvAt?: (u: number, v: number) => [number, number]; tintAt?: (u: number, v: number) => number;
+  } = {}) {
+    const first = this.corners;
+    const E = 1e-3;
+    color.set(tint);
+    for (let j = 0; j <= up; j++) {
+      for (let i = 0; i <= across; i++) {
+        const [u, v] = [i / across, j / up];
+        const at = new Vector3(...point(u, v));
+        // Two differences toward the inside, so that a sheet can have sharp ends.
+        const du = u < 0.5 ? E : -E;
+        const dv = v < 0.5 ? E : -E;
+        P.set(...point(u + du, v)).sub(at).multiplyScalar(Math.sign(du));
+        Q.set(...point(u, v + dv)).sub(at).multiplyScalar(Math.sign(dv));
+        N.crossVectors(P, Q).normalize();
+        this.positions.push(at.x, at.y, at.z);
+        this.normals.push(N.x, N.y, N.z);
+        this.uvs.push(...(uvAt?.(u, v) ?? uv(at, N)));
+        const part = tintAt?.(u, v) ?? 1;
+        this.colors.push(color.r * part, color.g * part, color.b * part);
+        this.gloss.push(gloss);
+      }
+    }
+    const row = across + 1;
+    for (let j = 0; j < up; j++) {
+      for (let i = 0; i < across; i++) {
+        const a = first + j * row + i;
+        this.indices.push(a, a + 1, a + row + 1, a, a + row + 1, a + row);
+      }
+    }
+    return this;
+  }
+
+  /** A flat four-cornered piece: bottom left, bottom right, top right, top left, as seen from outside. */
+  quad(corners: [V3, V3, V3, V3], piece: Pick<Piece, 'color' | 'gloss' | 'uv'> & { uvAt?: (u: number, v: number) => [number, number]; tintAt?: (u: number, v: number) => number; cells?: [number, number] } = {}) {
+    const [a, b, c, d] = corners.map((p) => new Vector3(...p));
+    return this.surface(piece.cells?.[0] ?? 1, piece.cells?.[1] ?? 1, (u, v) => a.clone().lerp(b, u).lerp(d.clone().lerp(c, u), v).toArray(), piece);
+  }
+
+  /** Works the light out for every corner from `from` on, and mixes it into the colours. */
+  shade(light: (at: Vector3, normal: Vector3) => Color | number, from = 0) {
+    for (let i = from; i < this.corners; i++) {
+      const l = light(P.fromArray(this.positions, i * 3), N.fromArray(this.normals, i * 3));
+      const [r, g, b] = typeof l === 'number' ? [l, l, l] : [l.r, l.g, l.b];
+      this.colors[i * 3] *= r;
+      this.colors[i * 3 + 1] *= g;
+      this.colors[i * 3 + 2] *= b;
+    }
+    return this;
+  }
+
+  build(): BufferGeometry {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute('normal', new Float32BufferAttribute(this.normals, 3));
+    geometry.setAttribute('uv', new Float32BufferAttribute(this.uvs, 2));
+    geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
+    if (this.gloss.some((g) => g)) geometry.setAttribute('gloss', new Float32BufferAttribute(this.gloss, 1));
+    geometry.setIndex(this.corners > 65535 ? new BufferAttribute(new Uint32Array(this.indices), 1) : new BufferAttribute(new Uint16Array(this.indices), 1));
+    return geometry;
+  }
+}

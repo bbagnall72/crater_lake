@@ -1,36 +1,48 @@
-import { Vector3 } from 'three';
-import type { Area } from '../../engine/area';
+import { DirectionalLight, DoubleSide, FrontSide, Mesh, Vector3, type Fog } from 'three';
+import type { Area, V3 } from '../../engine/area';
+import { Baker } from '../../engine/bake';
+import { Builder } from '../../engine/build';
+import { Daylight } from '../../engine/paint';
 import { METAL, type Prop } from '../../engine/physics';
+import { SHEET } from '../../truck';
+import { onSheet, PLAIN } from '../../truckLook';
+import { addGround } from './ground';
 import { buildHouse } from './house';
-import { buildTruck } from './truck';
+import { HAZE, LAYOUT, SUN, WEATHER } from './layout';
+import { PICTURES } from './pictures';
+import { addPlants } from './plants';
 import { skyPulse } from './pulse';
+import { drawShack, shackBlocks } from './shack';
+import { addSky } from './sky';
+import { buildTruck } from './truck';
+import { addVerge } from './verge';
 
-const ROAD_X = 0;
+const [tx, tz] = LAYOUT.truck;
 
 /** Area 1. The truck dies on the way to Crater Lake, and the only spare spark plug is in a boarded-up house. */
 export default function build(area: Area) {
-  area.outdoors({ sky: 0x5a6a86, ground: 0x565e4c, fog: 80, light: 0.62 });
-  area.start = { at: [2.6, 0, -4.6], turn: 125 };
-  buildSurroundings(area);
+  const daylight = buildSurroundings(area);
+  area.start = { at: [3.1, 0, 5.2], turn: -6 };
   // The truck's own plugs. The third one is cracked.
   const old = plug(area, 'old_plug', 'plug', 0x2b2622);
-  const truck = buildTruck(area, [0.2, 0, -1.5], old);
-  buildHouse(area, [15, 0, -9]);
+  const truck = buildTruck(area, [tx, 0, tz], old, { daylight, sun: SUN, weather: WEATHER });
+  buildHouse(area);
 
   // The key, on the steering column. Turn it clockwise; it springs back.
-  area.decor({ box: [0.07, 0.2, 0.05], at: [0.86, 1.1, -2.15], color: 0x3a3a3c });
+  const lock: V3 = [tx + 0.5, 1.06, tz - 0.915];
+  area.decor({ cylinder: [0.032, 0.03], at: [lock[0], lock[1], lock[2] - 0.01], turn: [90, 0, 0], color: 0xb9bcbe });
   const key = area.crank({
-    name: 'ignition_key', at: [0.86, 1.14, -2.1], axis: 'z', turns: -0.25, returns: true,
+    name: 'ignition_key', at: lock, axis: 'z', turns: -0.25, returns: true,
     onOpen: () => {
       if (area.has('truck.fixed') || area.game.player.locked) return;
       if (!truck.plugHole.prop || truck.plugHole.prop === old) return area.remark('not_yet');
       if (!truck.thread.tight) return area.remark('not_tight');
       if (truck.hood.open) return area.remark('hood_open');
       key.locked = true;
-      void leave(area, truck.shake);
+      void leave(area, truck.shake, daylight);
     },
   });
-  area.solid({ parent: key.part, box: [0.02, 0.07, 0.05], at: [0, 0, 0.03], color: 0xd9b26a });
+  area.solid({ parent: key.part, box: [0.012, 0.05, 0.05], at: [0, 0, 0.025], color: 0xd9b26a });
   // The page was closed between starting the engine and leaving: drive on.
   if (area.has('truck.fixed')) void area.wait(1).then(() => area.go('lake-road'));
   else void opening(area);
@@ -57,7 +69,7 @@ async function explainBackpack(area: Area) {
   if (!area.progress.marked('hint.stowed')) await area.say('backpack');
 }
 
-async function leave(area: Area, shake: (on: boolean) => void) {
+async function leave(area: Area, shake: (on: boolean) => void, daylight: Daylight) {
   await area.cutscene(async () => {
     area.sound.play('engine');
     shake(true);
@@ -65,7 +77,7 @@ async function leave(area: Area, shake: (on: boolean) => void) {
     shake(false);
     area.sound.ambience('none');
     await area.wait(1.5);
-    await skyPulse(area);
+    await skyPulse(area, daylight);
     area.set('pulse.seen');
     area.note('pulse', 'What was that light in the sky?');
     area.note('noise', 'Who are "they", and why do they hate noise?');
@@ -88,26 +100,26 @@ export function plug(area: Area, name: string, tag: string, color: number, at = 
   return prop;
 }
 
-function buildSurroundings(area: Area) {
-  area.decor({ box: [6, 0.02, 220], at: [ROAD_X - 1.6, 0, 0], color: 0x7c7466 });
-  // Dirt path from the truck to the porch.
-  area.decor({ box: [6.6, 0.02, 1.4], at: [4.6, 0.002, -5.2], color: 0x72695a });
-  area.decor({ box: [4.4, 0.02, 1.3], at: [9.2, 0.003, -6.7], turn: [0, -42, 0], color: 0x72695a });
-  // Wheat on the other side of the road, and hills toward the lake.
-  area.decor({ box: [40, 0.7, 90], at: [-26, 0.35, -10], color: 0x9c8b52 });
-  for (const [x, z, size] of [[-60, -95, 46], [5, -120, 60], [70, -100, 50]]) area.decor({ ball: size, at: [x, -size * 0.62, z], color: 0x3c4759 });
-  const trees: [number, number][] = [];
-  for (let i = 0; i < 70; i++) {
-    const x = 6 + ((i * 7.3) % 46);
-    const z = -46 + ((i * 11.9) % 78);
-    if (Math.hypot(x - 15, z + 9) > 11 && Math.abs(z + 5.2) > 3) trees.push([x, z]);
-  }
-  area.trees(trees, { color: 0x46543f });
+/** The road, the fields and the outside of the shack, on a hazy afternoon. Light and shadow are already in their colours. */
+function buildSurroundings(area: Area): Daylight {
+  area.outdoors({ sky: HAZE, light: 0.8 });
+  // The ground of the engine stays for the physics; the picture of the ground takes its place.
+  for (const object of [...area.scene.children]) if (object instanceof Mesh) object.visible = false;
+  const fog = area.scene.fog as Fog;
+  [fog.near, fog.far] = [25, 620];
+  for (const light of area.scene.children) if (light instanceof DirectionalLight) light.position.set(...SUN).multiplyScalar(20);
 
-  area.solid({ box: [0.09, 1.3, 0.09], at: [5.2, 0.65, -7], color: 0x6a5a45 });
-  area.sign({ at: [5.2, 1.35, -6.94], turn: 20, width: 0.9, height: 0.45, paper: '#d8cdb0', ink: '#7a1f14', line: 0.13, handwritten: true, centred: true }, 'GO AWAY\nplease');
-  area.zone({ name: 'path', at: [6, 1, -5.2], size: [2, 2, 5], once: true, onEnter: () => area.remark('sign') });
-
-  area.solid({ box: [0.12, 1.4, 0.12], at: [-5.4, 0.7, -9], color: 0x6a5a45 });
-  area.sign({ at: [-5.4, 1.6, -8.9], width: 1.5, height: 0.5, paper: '#2d5a3c', line: 0.16, centred: true }, 'CRATER LAKE 9 mi');
+  const daylight = new Daylight();
+  addGround(area, daylight);
+  addSky(area, daylight);
+  addPlants(area, daylight);
+  const baker = new Baker(SUN, WEATHER);
+  shackBlocks(baker);
+  const [wood, tin, sheet] = [new Builder(), new Builder(), new Builder(onSheet(PLAIN))];
+  drawShack(wood, tin, sheet, baker);
+  addVerge(area, wood, sheet, baker, daylight);
+  for (const [builder, map] of [[wood, PICTURES.boards], [tin, PICTURES.tin], [sheet, SHEET]] as const) area.scene.add(new Mesh(builder.build(), daylight.paint({ map, side: map === PICTURES.tin ? DoubleSide : FrontSide })));
+  // The painted board on the gable comes into view on the way to the house.
+  area.zone({ name: 'path', at: [6.2, 1, -3], size: [2.4, 2, 9], once: true, onEnter: () => area.remark('sign') });
+  return daylight;
 }

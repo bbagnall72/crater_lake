@@ -1,6 +1,6 @@
 import {
-  Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Light, Matrix4, Mesh, Object3D,
-  PointLight, Quaternion, Scene, SpotLight, Vector3, type ColorRepresentation,
+  Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Light, Line, Matrix4, Mesh, Object3D,
+  PointLight, Quaternion, Scene, SpotLight, Sprite, Vector3, type ColorRepresentation,
 } from 'three';
 import type { Collider } from '@dimforge/rapier3d-compat';
 import { storyArea, type AreaId, type ItemId, type StoryFlag } from '../story';
@@ -153,6 +153,16 @@ export class Area {
     const mesh = this.decor(look);
     this.makeSolid(mesh, look);
     return mesh;
+  }
+
+  /** Solid but unseen: for things whose looks are part of one large drawing. */
+  block({ at, turn, parent, ...shape }: Shape & { at: V3; turn?: V3; parent?: Object3D }): Object3D {
+    const place = new Object3D();
+    place.position.set(...at);
+    place.quaternion.copy(turnOf(turn));
+    (parent ?? this.scene).add(place);
+    this.makeSolid(place, shape);
+    return place;
   }
 
   makeSolid(object: Object3D, shape: Shape): Collider {
@@ -444,7 +454,7 @@ export class Area {
   dispose() {
     this.physics.dispose();
     this.scene.traverse((object) => {
-      if (!(object instanceof Mesh)) return;
+      if (!(object instanceof Mesh || object instanceof Line || object instanceof Sprite)) return;
       object.geometry.dispose();
       for (const material of [object.material].flat()) {
         material.map?.dispose();

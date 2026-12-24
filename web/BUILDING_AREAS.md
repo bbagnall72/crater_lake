@@ -109,6 +109,13 @@ area.set('town.reached');  area.has('codger.trusts');  area.go('campground');
 ```
 Going to an area that is not built yet skips to the next one that is.
 
+## Artwork
+Only when Brian asks for it; until then an area stays grey. The example is `src/areas/roadside`.
+- `Builder` (`engine/build.ts`) puts many shapes in one geometry, so in one draw. `area.block(...)` is a solid without looks: keep the solids simple and draw something finer over them.
+- `Baker` (`engine/bake.ts`) works out sun, sky and shadow once and stores them in the colours. Use `daylight.paint(...)` for things outdoors, `litPaint(...)` for whatever lamps, the flashlight or `area.dim` have to reach (`engine/paint.ts`).
+- Pictures: `loadPictures` (`engine/art.ts`), made by `python3 tools/art/make.py`. Powers of two, at most about 40 MB in memory for an area.
+- Keep to at most 120,000 triangles in view and few see-through layers. `npm run look <id> "x,y,z,turn,up,wide"` shows it.
+
 ## Things that go wrong
 - `area.item(id, at)` puts the only one there in the area that `gives` it. In any other area it is a spare, which appears only when the player does not have theirs in the backpack or lying here. Give every item that a puzzle needs a spare.
 - An area that can be reached by road parks the truck beside `area.start`: `parkTruck(area, at, turn)` from `src/truck.ts`. The player should see it on arrival, and its right side, with the toolbox, should be the near one. Leave 1 m to walk round it.
