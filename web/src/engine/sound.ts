@@ -41,7 +41,36 @@ const EFFECTS = {
   lid: { noise: 0.3, tone: 1500, end: 1100, seconds: 0.12 },
   /** Thin steel that slides through a tube. */
   dipstick: { noise: 0.3, tone: 1300, end: 2200, seconds: 0.3 },
-  chime: { noise: 0, tone: 1760, end: 1760, seconds: 2 },
+  /** A wind chime in a light, a fair and a strong wind, and when somebody runs into it. */
+  chime_low_1: { noise: 0, tone: 1760, end: 1760, seconds: 2 },
+  chime_low_2: { noise: 0, tone: 1560, end: 1560, seconds: 2 },
+  chime_low_3: { noise: 0, tone: 1980, end: 1980, seconds: 2 },
+  chime_medium_1: { noise: 0, tone: 1760, end: 1760, seconds: 3 },
+  chime_medium_2: { noise: 0, tone: 1560, end: 1560, seconds: 3 },
+  chime_medium_3: { noise: 0, tone: 1980, end: 1980, seconds: 3 },
+  chime_high_1: { noise: 0.1, tone: 1760, end: 1980, seconds: 3 },
+  chime_high_2: { noise: 0.1, tone: 1980, end: 1760, seconds: 3 },
+  chime_wild_1: { noise: 0.4, tone: 2100, end: 1700, seconds: 2 },
+  chime_wild_2: { noise: 0.4, tone: 1900, end: 2200, seconds: 2 },
+  gust_low: { noise: 1, tone: 90, end: 80, seconds: 5 },
+  gust_medium: { noise: 1, tone: 110, end: 90, seconds: 6 },
+  gust_high: { noise: 1, tone: 140, end: 100, seconds: 7 },
+  cricket_1: { noise: 0, tone: 4300, end: 4300, seconds: 0.4 },
+  cricket_2: { noise: 0, tone: 4500, end: 4500, seconds: 0.4 },
+  cricket_3: { noise: 0, tone: 4800, end: 4800, seconds: 0.4 },
+  cricket_4: { noise: 0, tone: 5400, end: 5400, seconds: 0.4 },
+  crow_1: { noise: 0.4, tone: 900, end: 700, seconds: 0.4 },
+  crow_2: { noise: 0.4, tone: 950, end: 700, seconds: 0.4 },
+  raven: { noise: 0.4, tone: 500, end: 400, seconds: 0.4 },
+  geese: { noise: 0.2, tone: 500, end: 650, seconds: 0.4 },
+  blackbird: { noise: 0.1, tone: 2600, end: 3400, seconds: 0.8 },
+  robin_1: { noise: 0, tone: 2400, end: 3000, seconds: 0.4 },
+  robin_2: { noise: 0, tone: 3000, end: 2400, seconds: 0.4 },
+  /** The relay of the hazard lights, and a push button that stays in, and comes out again. */
+  hazard_on: { noise: 0.4, tone: 1100, end: 900, seconds: 0.03 },
+  hazard_off: { noise: 0.4, tone: 800, end: 700, seconds: 0.03 },
+  switch_in: { noise: 0.4, tone: 700, end: 400, seconds: 0.05 },
+  switch_out: { noise: 0.4, tone: 600, end: 900, seconds: 0.05 },
   splash: { noise: 0.7, tone: 500, end: 200, seconds: 0.5 },
   engine: { noise: 0.4, tone: 70, end: 55, seconds: 1.4 },
   pulse: { noise: 0.35, tone: 34, end: 58, seconds: 6 },
@@ -61,6 +90,9 @@ const AMBIENCES: Record<Exclude<Ambience, 'none'>, { filter: number; wobble: num
   hum: { filter: 90, wobble: 0.2, tone: 55 },
 };
 
+/** Metres at which voices and most sounds are as loud as they get. */
+const REACH = 4;
+
 export class Sound {
   readonly listener = new AudioListener();
   private context = this.listener.context as AudioContext;
@@ -79,12 +111,15 @@ export class Sound {
     void this.context.resume().catch(() => {});
   }
 
-  /** `pitch` 2 is an octave up and `loud` 1 is as loud as it gets. Returns a function that stops it, which only recordings need. */
-  play(effect: Effect, from?: Object3D, pitch = 1, loud = 1): () => void {
+  /**
+   * `pitch` 2 is an octave up and `loud` 1 is as loud as it gets. `reach` is how many metres away it is still as loud as that;
+   * twice as far away it is half as loud. Returns a function that stops it, which only recordings need.
+   */
+  play(effect: Effect, from?: Object3D, pitch = 1, loud = 1, reach = REACH): () => void {
     this.played.push(effect);
     if (this.context.state !== 'running') return () => {};
     const recording = this.clips.get(RECORDED[effect] ?? '');
-    if (recording) return this.speak(recording, from, pitch, loud);
+    if (recording) return this.speak(recording, from, pitch, loud, reach);
     const { noise, tone, end, seconds } = EFFECTS[effect];
     const now = this.context.currentTime;
     const gain = this.context.createGain();
@@ -139,7 +174,7 @@ export class Sound {
   }
 
   /** Plays a voice clip, from a character when one is given. Returns a function that stops it. */
-  speak(clip: AudioBuffer, from?: Object3D, pitch = 1, loud = 1): () => void {
+  speak(clip: AudioBuffer, from?: Object3D, pitch = 1, loud = 1, reach = REACH): () => void {
     if (this.context.state !== 'running') return () => {};
     const source = this.context.createBufferSource();
     source.buffer = clip;
@@ -147,7 +182,7 @@ export class Sound {
     const gain = this.context.createGain();
     gain.gain.value = loud;
     source.connect(gain);
-    this.output(gain, from, clip.duration / pitch, 4);
+    this.output(gain, from, clip.duration / pitch, reach);
     source.start();
     return () => { try { source.stop(); } catch { /* already over */ } };
   }
@@ -177,8 +212,11 @@ export class Sound {
     hiss.loop = true;
     const pass = this.context.createBiquadFilter();
     pass.frequency.value = filter;
-    const sway = this.context.createOscillator();
-    sway.frequency.value = wobble;
+    // Noise played so slowly that it wanders: it rises and falls, but never at the same interval.
+    const sway = this.context.createBufferSource();
+    sway.buffer = this.noise;
+    sway.loop = true;
+    sway.playbackRate.value = (wobble * 2.5) / this.context.sampleRate;
     const swayGain = this.context.createGain();
     swayGain.gain.value = filter * 0.5;
     sway.connect(swayGain).connect(pass.frequency);

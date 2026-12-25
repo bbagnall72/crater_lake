@@ -4,17 +4,17 @@ import { METAL, type Prop } from '../../engine/physics';
 import type { Hinge, Screw, Socket } from '../../engine/parts';
 import { draw, OBJECTS, objectPaint, spot } from '../../objects/sheet';
 import { drawPlug } from '../../objects/tools';
-import { drawHoodLever, drawHoodPlate, drawPhone, HOOD_HINGE, PHONE } from '../../objects/truckParts';
+import { drawHoodLever, drawHoodPlate, drawPhone, HOOD_HINGE, PHONE, WASHER_CAP } from '../../objects/truckParts';
 import { pickupBed, truckBody, type Outdoors } from '../../truck';
 import { BED, HOOD, HOOD_GRIP } from '../../truckLook';
-import { DIPSTICK, drawEngine, RADIATOR } from './engine';
+import { DIPSTICK, drawEngine, RADIATOR, WASHER } from './engine';
 import { addSteam } from './steam';
 
 const ENGINE_TOP = 0.94;
 /** Where the plate of the red hood lever touches the grille. */
 const LEVER: V3 = [0.24, 1.05, -2.638];
 /** Which of the four plug holes is the bad one. */
-const BAD = 2;
+const BAD = 1;
 /** Two pulls with the wrench, about two twists by hand, and it runs out by itself. Brian found the real 7.5 turns far too many. */
 export const PLUG_THREAD = { turns: 2, stiff: 0.4, tighten: 0.25, tool: 'wrench', rise: 0.02 };
 
@@ -28,7 +28,7 @@ export interface Truck {
 /** Wally's pickup. It looks north; the hood is at the north end and the bed at the south end. */
 export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): Truck {
   const truck = area.group(at);
-  const hoodLook = truckBody(area, truck, place);
+  const hoodLook = truckBody(area, truck, place, true);
   area.block({ parent: truck, box: [0.62, 0.16, 0.88], at: [0.02, ENGINE_TOP - 0.08, -1.96] });
   const plugs = [0, 1, 2, 3].map((i): V3 => [0.18, ENGINE_TOP + 0.05, -2.26 + i * 0.2]);
   const engine = drawEngine(truck, place.daylight, ENGINE_TOP, plugs);
@@ -110,6 +110,7 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
 
   addDipstick(area, truck);
   addRadiatorCap(area, truck);
+  addWasherCap(area, truck);
   addPhone(area, at);
 
   let shaking = false;
@@ -122,7 +123,7 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
 }
 
 /** Puts something back in its place that has been let go of, once it has lain somewhere for a while. */
-function comesBack(area: Area, prop: Prop, home: Socket, seconds: number, lost: () => boolean = () => true) {
+export function comesBack(area: Area, prop: Prop, home: Socket, seconds: number, lost: () => boolean = () => true) {
   prop.tethered = true; // it belongs to the truck, not in the backpack
   let since = 0;
   area.onUpdate((dt) => {
@@ -165,6 +166,19 @@ function addRadiatorCap(area: Area, truck: Object3D) {
     onOut: () => { if (area.marked('coolant')) return; area.mark('coolant'); area.remark('coolant'); },
   });
   // It may lie on the engine for as long as the player likes, but not get lost in the grass.
+  comesBack(area, cap, neck, 5, () => cap.mesh.position.y < 0.5);
+}
+
+/** The washer bottle: blue, and full. It stands turned round, so its cap is on the other side. */
+function addWasherCap(area: Area, truck: Object3D) {
+  const cap = area.prop({ name: 'washer_cap', tag: 'washer_cap', dress: 'washer_cap', cylinder: [0.026, 0.012], at: [0, 1, 0], color: 0x1c1d1f });
+  const neck = area.socket({
+    name: 'washer_neck', parent: truck, at: [WASHER[0] - WASHER_CAP[0], WASHER[1] + WASHER_CAP[1] + 0.001, WASHER[2] - WASHER_CAP[2]], accepts: 'washer_cap', reach: 0.08, holds: cap,
+  });
+  area.screw({
+    name: 'washer_thread', socket: neck, turns: 0.5, rise: 0.009, sounds: { turn: 'lid_turn', out: 'lid' },
+    onOut: () => { if (area.marked('washer')) return; area.mark('washer'); area.remark('washer'); },
+  });
   comesBack(area, cap, neck, 5, () => cap.mesh.position.y < 0.5);
 }
 

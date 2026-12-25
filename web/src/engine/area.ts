@@ -12,8 +12,8 @@ import { makeItem } from './items';
 import type { Made, Thing } from './progress';
 import { box, cylinder, METAL, Physics, TIN, WOOD, type Material, type Mover, type Prop, type Surface } from './physics';
 import { knocksOf, listen, type Knocks } from './knock';
-import { Breakable, Character, Chop, Crank, Hinge, Ladder, Pad, Pry, Screw, Slider, Socket, Tie, ToolSpot, Zone } from './parts';
-import type { BreakableOptions, CharacterOptions, ChopOptions, CrankOptions, HingeOptions, LadderOptions, PadOptions, PryOptions, ScrewOptions, SliderOptions, SocketOptions, TieOptions, ToolSpotOptions, ZoneOptions } from './parts';
+import { Bite, Breakable, Button, Character, Chop, Crank, Hinge, Ladder, Pad, Pry, Screw, Slider, Socket, Tie, ToolSpot, Zone } from './parts';
+import type { BiteOptions, BreakableOptions, ButtonOptions, CharacterOptions, ChopOptions, CrankOptions, HingeOptions, LadderOptions, PadOptions, PryOptions, ScrewOptions, SliderOptions, SocketOptions, TieOptions, ToolSpotOptions, ZoneOptions } from './parts';
 import { ShapeStore, solidShape, turnOf, type Shape, type V3 } from './shapes';
 import type { Ambience } from './sound';
 import { Panel, type PanelLook } from './text';
@@ -85,6 +85,7 @@ export class Area {
   workSpots: WorkSpot[] = [];
   characters: Character[] = [];
   chops: Chop[] = [];
+  bites: Bite[] = [];
   /** What the solid things that are made from now on are made of, for the sound of an axe on them. */
   surface: Surface = 'earth';
   /** The bed of the truck, when the truck is here. What lies in it travels along. */
@@ -369,6 +370,8 @@ export class Area {
   hinge(options: HingeOptions) { return new Hinge(this, options); }
   slider(options: SliderOptions) { return new Slider(this, options); }
   socket(options: SocketOptions) { return new Socket(this, options); }
+  /** A push button for a fingertip, which stays in until it is pressed again. */
+  button(options: ButtonOptions) { return new Button(this, options); }
   /** A thread to work with a tool and by hand: a spark plug, a bolt, a jar lid. */
   screw(options: ScrewOptions) { return new Screw(this, options); }
   /** Something to turn round and round: a winch, a valve, a well. */
@@ -377,6 +380,8 @@ export class Area {
   pry(options: PryOptions) { return new Pry(this, options); }
   /** Something that a blow with an axe takes apart. */
   chop(options: ChopOptions) { return new Chop(this, options); }
+  /** A block of wood that an axe stays stuck in. */
+  bite(options: BiteOptions) { return new Bite(this, options); }
   /** A post to wind a rope round, or to unwind it from. */
   tie(options: TieOptions) { return new Tie(this, options); }
   toolSpot(options: ToolSpotOptions) { return new ToolSpot(this, options); }

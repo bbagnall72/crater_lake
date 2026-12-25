@@ -57,6 +57,7 @@ export function listen(area: Area, prop: Prop, kind: Knocks) {
       if (prop.fitted || prop.stuck) return;
       const speed = prop.held ? Math.max(...speeds) : loose;
       const hand = area.physics.handOf(prop);
+      if (tool && !other && prop.held && area.bites.some((bite) => bite.struck(prop, speed))) { quiet = area.time + PAUSE; return; }
       if (tool && other) for (const chop of area.chops) if (chop.struck(prop, other, speed)) quiet = area.time + PAUSE;
       // What something in the hand hits is heard through the thing in the hand.
       const least = prop.held ? SOFT_IN_HAND : SOFT;

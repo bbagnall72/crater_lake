@@ -209,9 +209,8 @@ function porch(b: Builder, sheet: Builder) {
     sheet.box([0.24, 0.2, 0.2], [px, 0.08, PORCH - 0.1], { color: 0x8b8378, uv: onSheet(STEEL) });
     board(b, [0.1, 1.94, 0.1], [px, FLOOR + 0.96, PORCH - 0.1], { color: 0xd3bfab });
   }
-  const [, second, third] = posts();
-  // A brace that has come down, one that has not, and the step.
-  board(b, [0.09, 1.45, 0.035], [third + 0.55, FLOOR + 0.44, PORCH - 0.13], { turn: [0, 0, 56], color: 0xdcc8b2 });
+  const [, second] = posts();
+  // A brace that has not come down yet, and the step.
   board(b, [0.07, 0.75, 0.035], [second - 0.24, 1.98, PORCH - 0.1], { turn: [0, 0, 45], color: 0xb8a591 });
   const door = WEST + (DOOR.from + DOOR.to) / 2;
   board(b, [1.5, 0.04, 0.28], [door, 0.15, PORCH + 0.16], { color: 0xd8c4ae });
@@ -263,7 +262,6 @@ function junk(b: Builder) {
     [WEST - 0.75, NORTH + 2.2, 1.3, 12, 0], [WEST - 0.95, NORTH + 2.9, 1.0, -34, 0.02], [WEST - 0.6, NORTH + 3.7, 1.5, 4, 0], [WEST - 1.2, SOUTH - 0.9, 0.8, 60, 0],
     [EAST - 0.6, PORCH + 0.8, 1.7, 75, 0], [EAST - 0.2, PORCH + 0.95, 1.2, 98, 0.025], [WEST + 1.1, PORCH + 0.75, 1.1, 66, 0], [WEST - 0.9, NORTH + 1.2, 0.7, -70, 0],
   ]) board(b, [0.13, 0.025, long], [x, 0.018 + lift, z], { turn: [lift * 60, turn, 2], color: 0xe2d0bc });
-  for (const [x, lean] of [[EAST - 0.45, 14], [EAST - 0.25, 17], [EAST - 0.75, 11]]) board(b, [0.12, 1.9, 0.025], [x, FLOOR + 0.92, SOUTH + 0.3], { turn: [-lean, 0, 3], color: 0xcdb9a4 });
 }
 
 /** Keeps the player and loose things out of the walls. The house is measured from the middle of its floor. */

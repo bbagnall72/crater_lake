@@ -168,5 +168,11 @@
   ],
   "spare_wrench": [
     { "who": "wally", "text": "Another wrench. Same as mine. I left mine in the truck, and the hermit left his in a drawer. Teamwork." }
+  ],
+  "washer": [
+    { "who": "wally", "text": "Washer fluid. Full. So I could have a spotless windshield, on a truck that doesn't go anywhere." }
+  ],
+  "tank": [
+    { "who": "wally", "text": "Bone dry. I can see the bottom. No gas in there since 1958. So, what is this thing running on?" }
   ]
 }

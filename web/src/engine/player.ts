@@ -77,6 +77,12 @@ export class Hand {
     look.update(dt, { index: touched(0) || value(0) ? 0.22 + 0.7 * value(0) : 0.04, fingers: 0.12 + 0.88 * value(1), thumb: onButtons ? 0.6 : 0.15 + 0.75 * value(1) });
   }
 
+  /** Where the end of the index finger is, for pressing buttons. Null while no hand is seen. */
+  fingertip(): Vector3 | null {
+    if (!this.source) return null;
+    return this.look?.fingertip() ?? this.hold.localToWorld(new Vector3(0, 0, -0.1));
+  }
+
   /** Shows, and lets the hand feel, that there is something to take hold of. */
   notice(near: Prop | Handle | null) {
     if (near && near !== this.near) this.pulse(0.12, 12);

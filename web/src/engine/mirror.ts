@@ -3,9 +3,10 @@ import type { Area } from './area';
 
 /** Degrees that the picture is high and wide. The rest is the edge of the picture, smeared out. */
 const [HIGH, WIDE] = [70, 104];
-const SIZE = [640, 350];
-/** Seconds after the player arrives: then everything stands in its place. */
-const WHEN = 0.4;
+const SIZE = [512, 288];
+/** Seconds after the player arrives: then everything stands in its place. A second mirror waits, so that no frame has to draw two pictures. */
+const [WHEN, LATER] = [0.4, 0.35];
+const waiting = new WeakMap<Area, number>();
 const SHIFTS = 0.4;
 
 const slope = (degrees: number) => Math.tan((degrees * Math.PI) / 360);
@@ -27,29 +28,29 @@ export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside =
       right: { value: new Vector3() }, up: { value: new Vector3() }, away: { value: new Vector3() }, wide: { value: new Vector2(slope(WIDE), slope(HIGH)) }, empty: { value: new Color(0.36, 0.39, 0.41) },
     },
     vertexShader: `
-      uniform float turned; varying vec3 facing; varying vec3 place;
+      uniform float turned; uniform float aside; uniform vec3 right; uniform vec3 up; uniform vec3 away; uniform vec2 wide; varying vec2 at;
       void main() {
         float c = cos(turned), s = sin(turned);
-        facing = mat3(modelMatrix) * vec3(normal.x * c + normal.z * s, normal.y, normal.z * c - normal.x * s);
+        vec3 facing = mat3(modelMatrix) * vec3(normal.x * c + normal.z * s, normal.y, normal.z * c - normal.x * s);
         vec4 world = modelMatrix * vec4(position, 1.0);
-        place = world.xyz;
+        // Worked out for each corner, not for each point of the picture: the glass is small and has many corners.
+        vec3 way = reflect(normalize(world.xyz - cameraPosition), normalize(facing));
+        float far = max(dot(way, away), 0.05);
+        at = vec2(dot(way, right) / far * float(${SHIFTS}) + aside, dot(way, up) / far) / wide * 0.5 + 0.5;
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: `
-      uniform sampler2D behind; uniform float ready; uniform float dim; uniform float aside; uniform vec3 right; uniform vec3 up; uniform vec3 away; uniform vec3 empty; uniform vec2 wide;
-      varying vec3 facing; varying vec3 place;
+      uniform sampler2D behind; uniform float ready; uniform float dim; uniform vec3 empty; varying vec2 at;
       void main() {
-        vec3 way = reflect(normalize(place - cameraPosition), normalize(facing));
-        float far = max(dot(way, away), 0.05);
-        vec2 to = vec2(dot(way, right) / far * float(${SHIFTS}) + aside, dot(way, up) / far);
-        vec2 at = to / wide * 0.5 + 0.5;
         vec3 seen = mix(empty, texture2D(behind, clamp(at, 0.002, 0.998)).rgb, ready);
         gl_FragColor = vec4(seen * vec3(0.86, 0.89, 0.92) * dim, 1.0);
       }`,
   });
   const glass = new Mesh(geometry, material);
   const { renderer, rig } = area.game.player;
-  void area.wait(WHEN).then(() => {
+  const before = waiting.get(area) ?? 0;
+  waiting.set(area, before + 1);
+  void area.wait(WHEN + before * LATER).then(() => {
     const camera = new PerspectiveCamera(HIGH, slope(WIDE) / slope(HIGH), 0.06, 700);
     glass.getWorldPosition(camera.position);
     // A camera looks along its -z, and the glass faces along z.
@@ -58,12 +59,12 @@ export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside =
     const { right, up, away, ready } = material.uniforms;
     camera.matrixWorld.extractBasis(right.value, up.value, away.value);
     away.value.negate();
-    const [shown, headset, before] = [rig.visible, renderer.xr.enabled, renderer.getRenderTarget()];
+    const [shown, headset, shownOn] = [rig.visible, renderer.xr.enabled, renderer.getRenderTarget()];
     rig.visible = glass.visible = renderer.xr.enabled = false;
     renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(area.scene, camera);
-    renderer.setRenderTarget(before);
+    renderer.setRenderTarget(shownOn);
     renderer.xr.enabled = headset;
     rig.visible = shown;
     glass.visible = true;

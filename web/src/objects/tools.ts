@@ -98,6 +98,13 @@ export function drawRadiatorCap(): Builder {
   return b;
 }
 
+/** The cap of a generator's tank: pressed steel with a grip all round and a hole for the air. */
+export function drawTankCap(): Builder {
+  const b = draw().lathe([[0, -0.012], [0.043, -0.012], [0.045, -0.009], [0.045, 0.006], [0.041, 0.011], [0.024, 0.0125], [0.022, 0.0165], [0, 0.0175]], [0, 0, 0], { sides: 24, color: 0xa5a29a, uv: PLAIN, gloss: 0.4 });
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; b.box([0.004, 0.014, 0.007], [Math.cos(a) * 0.0455, -0.002, Math.sin(a) * 0.0455], { turn: [0, -a * 57.3, 0], color: 0x8d8a83, uv: PLAIN, gloss: 0.3 }); }
+  return b.rod(0.003, 0.001, [0, 0.0177, 0], { sides: 8, color: 0x141414, uv: PLAIN }).rod(0.03, 0.003, [0, -0.0135, 0], { sides: 16, color: 0x1b1a18, uv: PLAIN });
+}
+
 /** A tin flashlight for two large batteries. The switch is on top. Its glass is at z -0.135. */
 export function drawFlashlight(): Builder {
   const step = 0.235 / 325; // metres for each point of the picture

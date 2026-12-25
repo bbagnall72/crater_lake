@@ -6,7 +6,6 @@ import type { V3 } from './engine/shapes';
 type Cut = [number, number, number, number];
 const cut = (x: number, y: number, w: number, h: number): Cut => [x / 1024, y / 1024, w / 1024, h / 1024];
 export const HEADLAMP = cut(514, 258, 252, 252);
-export const TAIL_LAMP = cut(770, 258, 124, 252);
 export const PLATE = cut(897, 257, 126, 62);
 /** Plain white: only the colour shows. */
 export const PLAIN = cut(920, 472, 16, 16);
@@ -104,7 +103,10 @@ function both(into: Builder, draw: (half: Builder) => void) {
   into.join(half).join(half, undefined, undefined, true);
 }
 
-export interface TruckLook { body: Builder; glass: Builder; hood: Builder; doors: Record<DoorName, Builder> }
+/** What lights up while the truck blinks: the lamps at its corners, and one on each mirror, which moves with its door. */
+export interface Signals { corners: Builder; front_right: Builder; front_left: Builder }
+/** `housings` are the insides of the rear lamps, and `covers` the coloured glass over them. */
+export interface TruckLook { body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; doors: Record<DoorName, Builder> }
 
 /**
  * Wally's red pickup, after docs/art_reference/00.red truck orthogonal.jpeg but without its maker's name. The hood is on
@@ -116,6 +118,10 @@ export function drawTruck(): TruckLook {
   both(body, side);
   both(body, cabSide);
   both(body, wheels);
+  both(body, rearCorner);
+  const [housings, covers] = [new Builder(onSheet(PLAIN)), new Builder(onSheet(PLAIN))];
+  both(housings, rearHousing);
+  both(covers, rearCover);
   front(body);
   cab(body, glass);
   bed(body);
@@ -132,7 +138,7 @@ export function drawTruck(): TruckLook {
     doors[`${place}_right`] = right;
     doors[`${place}_left`] = new Builder(onSheet(PLAIN)).join(right, undefined, undefined, true);
   }
-  return { body, glass, hood: hood(), doors };
+  return { body, glass, housings, covers, signals: drawSignals(), hood: hood(), doors };
 }
 
 /** Fenders, doors and the side of the bed in one sheet, with holes for the wheels. */
@@ -148,7 +154,7 @@ function side(b: Builder) {
   };
   const [front, , back] = DOORS;
   sheet([-2.443, -2.436, -2.42, -2.39, -2.345, -2.3, ...round(FRONT_WHEEL), -1.26, front], 22, topAt);
-  sheet([back, 0.93, 0.965, 1.05, ...round(REAR_WHEEL), 2.14, 2.3, 2.45, 2.602], 22, topAt);
+  sheet([back, 0.93, 0.965, 1.05, ...round(REAR_WHEEL), 2.14, 2.3, CORNER], 22, topAt);
   sheet([front, ...steps(front, back, 8), back], 3, () => SILL);
   // The rolled edge of the wheel arch, and the dark well behind it.
   for (const wheel of [FRONT_WHEEL, REAR_WHEEL]) {
@@ -172,7 +178,6 @@ function side(b: Builder) {
     }
   };
   seam([[0.945, 1.26], [0.945, 0.46]], 0.016);
-  seam([[2.585, 1.255], [2.585, 0.5]], 0.012);
   // The frame round the doors: sill, both ends, and the post between them.
   b.box([0.36, 0.06, back - front], [0.72, SILL - 0.028, (front + back) / 2], { color: 0x2a0c0f });
   for (const [z, way] of [[front, 1], [back, -1]]) {
@@ -245,6 +250,13 @@ function wheels(b: Builder) {
   for (const z of [FRONT_WHEEL, REAR_WHEEL]) b.join(w, [0.79, WHEEL, z], [0, 0, -90]);
 }
 
+/** The glass of the right-hand headlamp: `t` from the grille to the side, `v` from the bottom up. */
+function headlamp(t: number, v: number, out = 0): V3 {
+  const x = 0.55 + t * 0.262;
+  const wrap = Math.max(0, t - 0.8) * 0.9;
+  return [x, 0.745 + v * 0.3 - (1 - v) * 0.03 * (1 - t) + 0.02 * v * (1 - t), noseAt(x) - 0.022 + wrap * 0.35 + 0.035 * v * v - out];
+}
+
 function front(b: Builder) {
   const at = (x: number, y: number, out: number): V3 => [x, y, noseAt(x) - out];
   // The face, the grille with three bars, and a plain badge.
@@ -278,11 +290,8 @@ function front(b: Builder) {
     b.rod(0.055, 0.03, at(s * 0.56, 0.535, 0.07), { turn: [90, 0, 0], sides: 16, color: 0x1a1b1c }).rod(0.043, 0.034, at(s * 0.56, 0.535, 0.071), { turn: [90, 0, 0], sides: 16, color: 0xdfe3e4, gloss: 0.6 });
     // Headlamps wrap round the corner.
     b.surface(8, 3, (u, v) => {
-      const t = s > 0 ? 1 - u : u;
-      const x = s * (0.55 + t * 0.262);
-      const y = 0.745 + v * 0.3 - (1 - v) * 0.03 * (1 - t) + 0.02 * v * (1 - t);
-      const wrap = Math.max(0, t - 0.8) * 0.9;
-      return [x, y, noseAt(x) - 0.022 + wrap * 0.35 + 0.035 * v * v];
+      const [x, y, z] = headlamp(s > 0 ? 1 - u : u, v);
+      return [s * x, y, z];
     }, { gloss: 0.3, uvAt: (u, v) => { const [x, y, w, h] = HEADLAMP; return [x + (s > 0 ? u : 1 - u) * w, y + (1 - v) * h]; } });
   }
 }
@@ -392,18 +401,13 @@ function door(b: Builder, front: boolean) {
   // The housing of the mirror: a foot on the door, a short arm, and a rounded shell that is open toward the driver.
   b.pipe([[0.845, 1.262, -1.075], [0.9, 1.268, -1.07], [0.965, 1.285, -1.075]], 0.021, { sides: 8, color: BLACK, gloss: 0.15 });
   b.ball(0.034, [0.858, 1.258, -1.075], { sides: 10, scale: [0.7, 0.75, 1.5], color: BLACK, gloss: 0.15 });
-  const shell = (u: number, part: number, back: number): V3 => {
-    const [x, y] = mirrorEdge(u, part);
-    return [MIRROR[0] + x, MIRROR[1] + y, MIRROR[2] + back];
-  };
-  const [rim, rear] = [0.006, -0.098];
-  /** Over the outside, from the rim (0) to the back (1). */
-  const skin = (u: number, over: number, out = 0) => { const a = (over * Math.PI) / 2; return shell(u, 1.09 * Math.cos(a) ** 0.42 + out, rim + (rear - rim) * Math.sin(a)); };
-  b.surface(28, 7, (u, v) => skin(u, 1 - v), { color: 0x1d1e20, gloss: 0.3 });
+  const shell = mirrorShell;
+  const rim = MIRROR_RIM;
+  b.surface(28, 7, (u, v) => mirrorSkin(u, 1 - v), { color: 0x1d1e20, gloss: 0.3 });
   b.surface(28, 1, (u, v) => shell(u, 1.09 - 0.085 * v, rim + 0.002 * v), { color: 0x101112, gloss: 0.15 });
   b.surface(28, 1, (u, v) => shell(u, 1.005, rim + 0.002 - 0.022 * v), { color: 0x08090a });
   // The lamp that blinks, along the outer front edge.
-  b.surface(6, 3, (u, v) => skin(0.13 - u * 0.24, 0.32 + v * 0.2, 0.02), { color: 0xd0701c, gloss: 0.45 });
+  b.surface(6, 3, (u, v) => mirrorSkin(0.13 - u * 0.24, 0.32 + v * 0.2, 0.02), { color: 0xd0701c, gloss: 0.45 });
 }
 
 /** The middle of the glass of the right-hand mirror, on the truck, and half of its width and height. */
@@ -416,6 +420,18 @@ function mirrorEdge(u: number, part: number): [number, number] {
   const [x, y] = [soft(Math.cos(a)), soft(Math.sin(a))];
   // Lower and narrower on the side of the door.
   return [x * MIRROR_SIZE[0] * part, y * MIRROR_SIZE[1] * part * (1 + 0.1 * x) + 0.006 * x];
+}
+
+/** The housing of the right-hand mirror. */
+function mirrorShell(u: number, part: number, back: number): V3 {
+  const [x, y] = mirrorEdge(u, part);
+  return [MIRROR[0] + x, MIRROR[1] + y, MIRROR[2] + back];
+}
+const [MIRROR_RIM, MIRROR_REAR] = [0.006, -0.098];
+/** Over its outside, from the rim (0) to the back (1). */
+function mirrorSkin(u: number, over: number, out = 0): V3 {
+  const a = (over * Math.PI) / 2;
+  return mirrorShell(u, 1.09 * Math.cos(a) ** 0.42 + out, MIRROR_RIM + (MIRROR_REAR - MIRROR_RIM) * Math.sin(a));
 }
 
 /** The glass of a mirror, a little rounded, and turned toward the driver. Its middle is at 0. */
@@ -501,7 +517,7 @@ function bed(b: Builder) {
       return [s * (wide + 0.0 - (Math.round(u * 24) % 2) * 0.012), floor + v * 0.48, z];
     }, { color: 0x1f2022 });
     b.surface(6, 4, (u, v) => {
-      const z = s > 0 ? 0.945 + (1 - u) * 1.65 : 0.945 + u * 1.65;
+      const z = 0.945 + (s > 0 ? 1 - u : u) * (CORNER - 0.945);
       const outer = sideAt(1.26, z) + 0.004;
       const t = v;
       return [s * (outer + (wide - 0.01 - outer) * t), 1.262 + 0.022 * Math.sin(t * Math.PI) ** 0.5, z];
@@ -524,16 +540,6 @@ function back(b: Builder) {
   b.box([0.2, 0.085, 0.012], [0, 1.13, 2.608], { color: 0x141516 }).box([0.15, 0.03, 0.022], [0, 1.14, 2.615], { color: 0x2a2b2d, gloss: 0.2 });
   b.add(new CylinderGeometry(0.05, 0.05, 0.012, 20), { at: [0, 0.965, 2.6], turn: [90, 0, 0], scale: [1.6, 1, 0.85], color: CHROME, gloss: 0.7 });
   b.box([0.2, 0.022, 0.008], [-0.5, 0.965, 2.6], { color: CHROME, gloss: 0.7 });
-  for (const s of [-1, 1]) {
-    b.surface(5, 3, (u, v) => {
-      const t = s > 0 ? u : 1 - u;
-      const x = 0.748 + t * 0.165;
-      return [s * (x - 0.012 * v), 0.79 + v * 0.42, 2.625 - Math.max(0, t - 0.45) ** 2 * 0.08];
-    }, { gloss: 0.3, uvAt: spread(TAIL_LAMP) });
-    b.surface(1, 1, (u, v) => { const t = s > 0 ? u : 1 - u; return [s * (0.75 + t * 0.155), 0.66 + v * 0.13, 2.62 - t * 0.05]; }, { color: PAINT, gloss: GLOSS });
-    b.surface(1, 1, (u, v) => { const t = s > 0 ? u : 1 - u; return [s * (0.75 + t * 0.14), 1.21 + v * 0.055, 2.62 - t * 0.05]; }, { color: PAINT, gloss: GLOSS });
-    b.surface(3, 4, (u, v) => { const t = s > 0 ? 1 - u : u; const [y, zz] = [0.79 + v * 0.42, 2.47 + t * 0.13]; return [s * (sideAt(y, zz) + 0.006), y, zz]; }, { gloss: 0.3, uvAt: (u, v) => spread(TAIL_LAMP)(0.02 + u * 0.12, v) });
-  }
   // Bumper with a step and the licence plate.
   b.surface(24, 7, (u, v) => {
     const x = (u - 0.5) * 1.78;
@@ -547,8 +553,110 @@ function back(b: Builder) {
   b.box([0.1, 0.07, 0.16], [0, 0.42, 2.62], { color: 0x1a1a1a });
 }
 
+/** Where the side of the bed ends and the corner with the lamp begins, how far back the corner goes, and how round it is. */
+const [CORNER, REAR, ROUND] = [2.47, 2.622, 0.045];
+/** The edge of the corner next to the tailgate. */
+const INNER = 0.753;
+/** How high the black rail of the bed begins. */
+const RAIL = 1.262;
+/** From where to where the lamp goes up, and how deep it is. */
+const [LAMP_LOW, LAMP_HIGH, DEEP] = [0.79, 1.21, 0.05];
+/** The white lamp for driving backward sits between the red ones, on the back only. */
+const WHITE = { low: 0.93, high: 1.03, side: 0.64 };
+
+/**
+ * The right-hand rear corner of the truck in one curve: `t` runs from the side (0) round to the tailgate (1). Paint, glass and
+ * the inside of the lamp all follow it, `inset` metres further in, so that no gap can open between them.
+ */
+function cornerAt(y: number, t: number, inset = 0): V3 {
+  const side = sideAt(y, CORNER);
+  const [x, z, r] = [side - inset, REAR - inset, ROUND - Math.min(inset, ROUND - 0.004)];
+  if (t < 0.36) return [x, y, CORNER + (z - r - CORNER) * (t / 0.36)];
+  if (t < 0.62) { const a = ((t - 0.36) / 0.26) * (Math.PI / 2); return [x - r + r * Math.cos(a), y, z - r + r * Math.sin(a)]; }
+  return [x - r + (INNER - x + r) * ((t - 0.62) / 0.38), y, z];
+}
+/** Seen from behind, the right-hand corner runs from the tailgate to the side. */
+const bend = along([1, 0.62, 0.57, 0.53, 0.49, 0.45, 0.41, 0.36, 0.18, 0]);
+const BENDS = 9;
+
+/** The painted part of the corner, below and above the lamp, and what closes it on top and toward the tailgate. */
+function rearCorner(b: Builder) {
+  const foot = footAt(CORNER);
+  const band = (low: number, high: number, rows: number) => b.surface(BENDS, rows, (u, v) => cornerAt(low + (high - low) * v, bend(u)), { color: PAINT, gloss: GLOSS });
+  band(foot, LAMP_LOW, 6);
+  band(LAMP_HIGH, RAIL, 2);
+  b.surface(1, 1, (u, v) => [INNER, foot + (topAt(CORNER) - foot) * v, 2.52 + (REAR - 2.52) * u], { color: 0x4d0c12 });
+  b.box([0.02, 0.62, 0.01], [INNER - 0.001, 0.95, 2.56], { color: 0x120305 }); // it is dark in the gap beside the tailgate
+  // The black rail of the bed goes on round the corner.
+  b.surface(BENDS, 4, (u, v) => {
+    const t = bend(u);
+    const [x, , z] = cornerAt(topAt(CORNER), t);
+    const outer = x + 0.004 * (1 - t);
+    return [outer + (0.765 - outer) * v * (t < 1 ? 1 : 0), RAIL + 0.022 * Math.sin(v * Math.PI) ** 0.5 * Math.sqrt(1 - t ** 4), z];
+  }, { color: 0x1b1c1e, gloss: 0.12 });
+}
+
+/** The inside of the lamp: a silver bowl with ridges, and four bulbs. */
+function rearHousing(b: Builder) {
+  const high = LAMP_HIGH - LAMP_LOW;
+  const silver = { color: 0xb4b7ba, gloss: 0.62 };
+  b.surface(BENDS * 4, 5, (u, v) => cornerAt(LAMP_LOW + high * v, bend(u), DEEP - 0.004 * (Math.round(u * BENDS * 4) % 2)), { ...silver, tintAt: (u, v) => 0.62 + 0.22 * (Math.round(u * BENDS * 4) % 2) + 0.08 * v });
+  b.surface(BENDS, 1, (u, v) => cornerAt(LAMP_LOW, bend(u), DEEP * v), { ...silver, color: 0x8e9194 });
+  b.surface(BENDS, 1, (u, v) => cornerAt(LAMP_HIGH, bend(u), DEEP * (1 - v)), { ...silver, color: 0x6e7174 });
+  b.surface(1, 4, (u, v) => cornerAt(LAMP_LOW + high * v, 1, DEEP * u), { ...silver, color: 0x808386 });
+  b.surface(1, 4, (u, v) => cornerAt(LAMP_LOW + high * v, 0, DEEP * (1 - u)), { ...silver, color: 0x808386 });
+  // The walls between the lamps.
+  for (const y of [WHITE.low, WHITE.high]) for (const way of [0, 1]) b.surface(BENDS, 1, (u, v) => cornerAt(y + (way ? 0.002 : -0.002), bend(u), DEEP * (way ? v : 1 - v)), { ...silver, color: 0x9a9da0 });
+  for (const [y, t] of BULBS) {
+    b.ball(0.0165, cornerAt(y, t, 0.026), { sides: 10, color: 0xdfe5e8, gloss: 0.7 });
+    b.ball(0.011, cornerAt(y, t, 0.043), { sides: 8, color: 0x5c5f62, gloss: 0.5 });
+  }
+}
+/** Height, and place round the corner. */
+const BULBS: [number, number][] = [[0.86, 0.84], [0.98, 0.84], [1.12, 0.84], [1.12, 0.22]];
+
+/** A piece of the glass over the right-hand rear lamp, a little proud of the paint and rounded over at its edge. */
+const pane = (b: Builder, [low, high]: [number, number], [from, to]: [number, number], look: { color: number; gloss?: number; tintAt?: (y: number, t: number) => number }, out = 0.005) => {
+  const places = [1, 0.985, 0.92, 0.8, 0.7, WHITE.side, 0.62, 0.57, 0.53, 0.49, 0.45, 0.41, 0.36, 0.2, 0.05, 0].filter((t) => t <= to + 1e-6 && t >= from - 1e-6);
+  const heights = [LAMP_LOW, LAMP_LOW + 0.007, 0.86, WHITE.low, 0.98, WHITE.high, 1.075, 1.12, 1.165, LAMP_HIGH - 0.007, LAMP_HIGH].filter((y) => y <= high + 1e-6 && y >= low - 1e-6);
+  const [t, y] = [along(places), along(heights)];
+  const edge = (u: number, v: number) => { const [a, h] = [t(u), y(v)]; return Math.min(1, Math.min(a / 0.05, (1 - a) / 0.015, (h - LAMP_LOW) / 0.007, (LAMP_HIGH - h) / 0.007)); };
+  b.surface(places.length - 1, heights.length - 1, (u, v) => cornerAt(y(v), t(u), -out * edge(u, v)), { color: look.color, gloss: look.gloss, tintAt: look.tintAt && ((u, v) => look.tintAt!(y(v), t(u))) });
+};
+
+function rearCover(b: Builder) {
+  const red = { color: 0xfa4038 };
+  pane(b, [LAMP_LOW, WHITE.low], [0, 1], red);
+  pane(b, [WHITE.high, LAMP_HIGH], [0, 1], red);
+  pane(b, [WHITE.low, WHITE.high], [0, WHITE.side], red);
+  pane(b, [WHITE.low, WHITE.high], [WHITE.side, 1], { color: 0xf4f6f7 });
+}
+
+/** What shines while the truck blinks. It is laid over the lamps, and is added to what is seen there. */
+function drawSignals(): Signals {
+  const halo = (b: Builder, at: V3, way: 1 | -1, color: number) => {
+    // A soft glow in the air round the lamp, facing forward or back.
+    b.surface(16, 3, (u, v) => { const a = way * u * Math.PI * 2; const r = 0.24 * (1 - v); return [at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r, at[2]]; }, { color, tintAt: (_, v) => 0.3 * v * v });
+  };
+  const corners = new Builder(onSheet(PLAIN));
+  both(corners, (b) => {
+    const lit = (y: number, t: number) => 0.45 + 0.55 * Math.max(...BULBS.slice(2).map(([by, bt]) => Math.exp(-(((y - by) / 0.05) ** 2) - ((t - bt) / 0.14) ** 2)));
+    pane(b, [WHITE.high, LAMP_HIGH], [0, 1], { color: 0xff3a1c, tintAt: lit }, 0.007);
+    halo(b, [0.84, 1.12, REAR + 0.012], 1, 0xe01808);
+    const amber = 0xff9a1c;
+    b.surface(6, 5, (u, v) => headlamp(1 - u * 0.26, 0.05 + v * 0.9, 0.006), { color: amber, tintAt: (u, v) => 0.35 + 0.65 * Math.exp(-(((u - 0.4) / 0.35) ** 2) - ((v - 0.5) / 0.3) ** 2) });
+    halo(b, [0.8, 0.9, noseAt(0.8) - 0.045], -1, amber);
+  });
+  const mirror = new Builder(onSheet(PLAIN));
+  mirror.surface(6, 3, (u, v) => mirrorSkin(0.13 - u * 0.24, 0.32 + v * 0.2, 0.026), { color: 0xffa42a });
+  return { corners, front_right: mirror, front_left: new Builder(onSheet(PLAIN)).join(mirror, undefined, undefined, true) };
+}
+
 /** Where the starter key goes in: right of the steering wheel, for whoever sits behind it. */
 export const LOCK: V3 = [-0.205, 1, -0.945];
+/** The button of the hazard lights, left of the screen, and how far the panel leans back. */
+export const HAZARD: V3 = [-0.135, 1.047, -0.951];
+export const PANEL_TILT = -14;
 
 /** Dashboard, wheel, seats and floor. */
 function inside(b: Builder) {
@@ -567,6 +675,10 @@ function inside(b: Builder) {
   for (const s of [-1, 1]) b.box([0.02, 0.2, 0.19], [s * 0.853, 1.135, -1.295], { color: 0x232425 });
   b.box([0.34, 0.2, 0.03], [0, 1.0, -0.955], { color: 0x1c1d1e, turn: [-14, 0, 0] });
   b.box([0.2, 0.06, 0.03], [0, 1.045, -0.942], { color: 0x4a6a6e, turn: [-14, 0, 0] });
+  // The frame round the button of the hazard lights.
+  for (const [w, h, dx, dy] of [[0.052, 0.005, 0, 0.0185], [0.052, 0.005, 0, -0.0185], [0.005, 0.042, 0.0235, 0], [0.005, 0.042, -0.0235, 0]]) {
+    b.box([w, h, 0.012], [HAZARD[0] + dx, HAZARD[1] + dy * 0.97, HAZARD[2] - dy * 0.242], { color: 0x323436, turn: [-14, 0, 0] });
+  }
   b.box([0.32, 0.12, 0.06], [-0.42, 1.09, -0.98], { color: 0x18191a, turn: [-20, 0, 0] });
   b.add(new TorusGeometry(0.17, 0.016, 7, 22), { at: [-0.42, 1.05, -0.78], turn: [-24, 0, 0], color: 0x1a1a1b });
   b.pipe([[-0.42, 0.98, -0.98], [-0.42, 1.05, -0.785]], 0.03, { color: 0x222223 });

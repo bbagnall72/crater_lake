@@ -78,6 +78,8 @@ export interface Prop {
   tethered?: boolean;
   /** Metres the hand has to pull before it comes off what it is fixed to. 0: loose. Infinity: does not come off. */
   stuck: number;
+  /** While stuck, only pulling this way gets it out. Without this every way does. */
+  pullWay?: Vector3;
   /** Too big to pick up. It still falls, rolls and can be pushed. */
   heavy?: boolean;
   /** How it sits in the hand. Without this it is held the way it was picked up. */
@@ -263,9 +265,18 @@ export class Physics {
     prop.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
   }
 
+  /** Leaves something stuck at a place, also while a hand still holds it. `way` is the way it has to be pulled out. */
+  stick(prop: Prop, at: Vector3, turn: Quaternion, stuck: number, way: Vector3) {
+    this.moveTo(prop, at, turn);
+    this.fix(prop, stuck);
+    prop.pullWay = way.clone().normalize();
+    for (const carry of this.carries) if (carry.prop === prop) carry.from.copy(at);
+  }
+
   free(prop: Prop) {
     if (!prop.stuck) return;
     prop.stuck = 0;
+    prop.pullWay = undefined;
     prop.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
     prop.onFree?.();
   }
@@ -405,7 +416,8 @@ export class Physics {
   strain(prop: Prop): number {
     const carry = this.carries.find((c) => c.prop === prop);
     if (!carry || !prop.stuck || prop.stuck === Infinity) return 0;
-    return Math.min(1, this.target(carry).at.distanceTo(carry.from) / prop.stuck);
+    const pulled = this.target(carry).at.sub(carry.from);
+    return Math.max(0, Math.min(1, (prop.pullWay ? pulled.dot(prop.pullWay) : pulled.length()) / prop.stuck));
   }
 
   /** Takes a prop out of whatever hand holds it. */
@@ -496,6 +508,8 @@ export class Physics {
     if (carry.prop.fitted) return;
     if (carry.prop.stuck) {
       const pulled = this.target(carry).at.sub(carry.from);
+      // A hand that follows through goes deeper, and that does not count.
+      if (carry.prop.pullWay) pulled.copy(carry.prop.pullWay).multiplyScalar(Math.max(0, this.target(carry).at.sub(carry.from).dot(carry.prop.pullWay)));
       if (pulled.length() > carry.prop.stuck) this.free(carry.prop);
       // It gives a little, so that the player can see it is coming.
       else if (carry.prop.stuck >= LEAST_GIVE && carry.prop.stuck !== Infinity) body.setTranslation(carry.from.clone().addScaledVector(pulled, GIVE), true);

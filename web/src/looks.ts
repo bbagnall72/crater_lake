@@ -5,7 +5,8 @@ import { drawGasCan, drawOilCan } from './objects/cans';
 import { drawBeans, drawCorn, drawCup, drawHam, drawPillow, drawPlate, drawTuna } from './objects/pantry';
 import { objectPaint } from './objects/sheet';
 import { drawHalfLog, drawLog } from './objects/timber';
-import { drawCrowbar, drawDipstick, drawFlashlight, drawFrame, drawPlug, drawRadiatorCap, drawWrench, wrenchPaint } from './objects/tools';
+import { drawWasherCap } from './objects/truckParts';
+import { drawCrowbar, drawDipstick, drawFlashlight, drawFrame, drawPlug, drawRadiatorCap, drawTankCap, drawWrench, wrenchPaint } from './objects/tools';
 
 const tinted = (builder: Builder, tint: [number, number, number]) => {
   for (let i = 0; i < builder.colors.length; i++) builder.colors[i] *= tint[i % 3];
@@ -27,6 +28,8 @@ const LOOKS = {
   burnt_plug: () => tinted(drawPlug(), [0.3, 0.24, 0.2]),
   dipstick: drawDipstick,
   radiator_cap: drawRadiatorCap,
+  washer_cap: drawWasherCap,
+  tank_cap: drawTankCap,
   oil_can: () => lowered(drawOilCan(), 0.05),
   gas_can: () => lowered(drawGasCan(), 0.106),
   beans: drawBeans,

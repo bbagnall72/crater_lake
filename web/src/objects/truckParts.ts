@@ -1,3 +1,4 @@
+import type { V3 } from '../engine/shapes';
 import { Path, Shape, Vector2, Vector3 } from 'three';
 import type { Builder } from '../engine/build';
 import { along, draw, extrude, PLAIN, slide, spot, threeWays } from './sheet';
@@ -30,13 +31,24 @@ export function drawWasher(): Builder {
   b.rod(0.0165, 0.03, [neck.x, neck.y - 0.002, 0.012], { sides: 14 });
   const v = (p: Vector3) => 1 - p.y / high;
   b.project(threeWays(slide('washer_side', (p) => 0.45 + p.z / (deep * 1.4), v), slide('washer_top', (p) => 0.5 + p.x / wide, (p) => 0.42 + p.z / deep), slide('washer_front', (p) => 0.5 + p.x / wide, v)));
-  const from = b.corners;
-  b.rod(0.0235, 0.011, [neck.x, high - 0.0055, 0.012], { sides: 18, gloss: 0.3 });
-  b.project((p, n) => (n.y > 0.5 ? spot('washer_top', 0.752 + ((p.x - neck.x) / 0.0235) * 0.11, 0.3 + ((p.z - 0.012) / 0.0235) * 0.24) : spot('washer_top', 0.75, 0.2)), from);
+  // Under the cap: the rim of the neck, and the blue washer fluid right up to it.
+  b.lathe([[0.0165, -0.002], [0.0165, 0.0015], [0.0135, 0.0015], [0.0135, -0.001]], [neck.x, neck.y + 0.013, 0.012], { sides: 16, color: 0xc9cdd0, uv: PLAIN });
+  b.rod(0.0138, 0.0008, [neck.x, neck.y + 0.0132, 0.012], { sides: 14, color: 0x1c62c4, uv: PLAIN, gloss: 0.35 });
   // The little black pump in front.
   b.rod(0.009, 0.034, [at(384, 440).x, at(384, 440).y, 0.054], { sides: 9, color: 0x1a1b1d, uv: PLAIN }).box([0.013, 0.012, 0.014], [at(384, 428).x, at(384, 428).y + 0.008, 0.054], { color: 0x141516, uv: PLAIN });
   b.rod(0.0045, 0.03, [at(408, 474).x, at(408, 474).y, 0.054], { turn: [0, 0, 90], sides: 7, color: 0x1a1b1d, uv: PLAIN });
   return b;
+}
+
+/** Where the cap of the washer bottle sits, measured from the bottle. */
+export const WASHER_CAP: V3 = [0.0523, 0.1725, 0.012];
+
+/** The screw cap of the washer bottle, with a grip all round. */
+export function drawWasherCap(): Builder {
+  const b = draw().rod(0.0235, 0.011, [0, 0, 0], { sides: 18, gloss: 0.3 });
+  b.project((p, n) => (n.y > 0.5 ? spot('washer_top', 0.752 + (p.x / 0.0235) * 0.11, 0.3 + (p.z / 0.0235) * 0.24) : spot('washer_top', 0.75, 0.2)));
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; b.box([0.0024, 0.0095, 0.0024], [Math.cos(a) * 0.0236, 0, Math.sin(a) * 0.0236], { turn: [0, -a * 57.3, 0], color: 0x1c1d1f, uv: PLAIN }); }
+  return b.rod(0.018, 0.0006, [0, -0.0056, 0], { sides: 14, color: 0x0e0f10, uv: PLAIN });
 }
 
 /** Metres for each point of the picture of the hood handle, 17 cm long. */

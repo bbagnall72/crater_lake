@@ -14,7 +14,7 @@ export const RADIATOR: V3 = [0.32, 1.119, -2.41];
 export const DIPSTICK = [0.315, -1.895];
 /** What these two stand on. */
 const BATTERY: V3 = [0.56, 0.85, -1.66];
-const WASHER: V3 = [-0.6, 0.87, -2.2];
+export const WASHER: V3 = [-0.6, 0.87, -2.2];
 
 /** What is under the hood. `top` is the height of the valve cover that the four plugs stand in, at these places. */
 export function drawEngine(truck: Object3D, daylight: Daylight, top: number, plugs: V3[]): Mesh {

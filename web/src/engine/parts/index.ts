@@ -1,6 +1,7 @@
 export { Breakable, type BreakableOptions } from './breakable';
+export { Button, type ButtonOptions } from './button';
 export { Character, type CharacterOptions, type Who } from './character';
-export { Chop, type ChopOptions } from './chop';
+export { Bite, Chop, type BiteOptions, type ChopOptions } from './chop';
 export { Crank, type CrankOptions } from './crank';
 export { Pry, Screw, type PryOptions, type ScrewOptions } from './screw';
 export { Tie, type TieOptions } from './tie';

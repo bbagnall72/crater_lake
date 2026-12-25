@@ -17,13 +17,17 @@ import { skyPulse } from './pulse';
 import { drawShack, meter, shackBlocks } from './shack';
 import { addSky } from './sky';
 import { buildTruck, RING } from './truck';
+import { addVane } from './vane';
 import { addVerge } from './verge';
+import { addWildlife } from './wildlife';
+import { Wind } from './wind';
 
 const [tx, tz] = LAYOUT.truck;
 /** As far as Wally walks along the road: just past the green sign, and a little way back. */
 const TO_LAKE = LAYOUT.sign[1] - 1.5;
 const TO_HOME = 21;
 const REASONS = 4;
+const BREEZE = 0.15;
 
 /** Area 1. The truck dies on the way to Crater Lake, and the only spare spark plug is in a boarded-up house. */
 export default function build(area: Area) {
@@ -103,13 +107,17 @@ async function leave(area: Area, shake: (on: boolean) => void, daylight: Dayligh
     await area.say('try_start');
     shake(false);
     area.sound.ambience('none');
+    // Not a breath of wind, and not a cricket.
+    const wind = area.find<Wind>('wind');
+    wind.still(true);
     await area.wait(1.5);
     await skyPulse(area, daylight);
     area.set('pulse.seen');
     area.note('pulse', 'What was that light in the sky?');
     area.note('noise', 'Who are "they", and why do they hate noise?');
     await area.wait(1);
-    area.sound.ambience('wind');
+    area.sound.ambience('wind', BREEZE);
+    wind.still(false);
     await area.say('after_pulse');
     area.sound.play('engine');
     shake(true);
@@ -127,6 +135,9 @@ export function plug(area: Area, name: string, tag: string, look: 'plug' | 'long
 /** The road, the fields and the outside of the shack, on a hazy afternoon. Light and shadow are already in their colours. */
 function buildSurroundings(area: Area): Daylight {
   area.outdoors({ sky: HAZE, light: 0.8 });
+  // The gusts are heard on top of the wind that always blows.
+  area.sound.ambience('wind', BREEZE);
+  const wind = new Wind(area);
   // The ground of the engine stays for the physics; the picture of the ground takes its place.
   for (const object of [...area.scene.children]) if (object instanceof Mesh) object.visible = false;
   const fog = area.scene.fog as Fog;
@@ -142,6 +153,8 @@ function buildSurroundings(area: Area): Daylight {
   const [wood, tin, sheet] = [new Builder(), new Builder(), new Builder(onSheet(PLAIN))];
   drawShack(wood, tin, sheet, baker);
   addVerge(area, wood, sheet, baker, daylight);
+  addVane(area, wind, daylight);
+  addWildlife(area, wind);
   for (const [builder, map] of [[wood, PICTURES.boards], [tin, PICTURES.tin], [sheet, SHEET]] as const) area.scene.add(new Mesh(builder.build(), daylight.paint({ map, side: map === PICTURES.tin ? DoubleSide : FrontSide })));
   const [works, glass] = meter(baker);
   area.scene.add(new Mesh(works.build(), daylight.paint({ map: OBJECTS, gloss: true })), new Mesh(glass.build(), daylight.paint({ map: OBJECTS, gloss: true, transparent: true, opacity: 0.28 })));

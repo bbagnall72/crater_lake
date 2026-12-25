@@ -6,6 +6,9 @@ const [WIDE, HIGH, DEEP] = [0.96, 0.86, 0.6];
 const TUBE = 0x24272a;
 const IRON = 0x4f4d4a;
 
+/** The opening of the tank. */
+export const FILLER: V3 = [-0.12, (1 - 21 / 199) * HIGH, -0.1];
+
 /** The generator: a white tank and a red engine in a frame of black tube. It stands on 0 and is seen from +z. The spark plug goes in at [0.26, 0.66, 0.2]. */
 export function drawGenerator(): Builder {
   const b = draw();
@@ -40,9 +43,11 @@ export function drawGenerator(): Builder {
   b.box([0.17, 0.12, 0.15], [0.26, 0.37, 0.185], { color: 0x8c2219 });
   b.rod(0.034, 0.016, [0.26, 0.642, 0.2], { sides: 6, color: 0x9a968d, gloss: 0.3 });
   b.pipe([[0.215, 0.655, 0.16], [0.17, 0.67, 0.13], [0.12, 0.6, 0.12], [0.1, 0.5, 0.11]], 0.007, { color: 0x191919 });
-  // The bent pipe of the exhaust, the cap of the tank, and the starter cord.
+  // The bent pipe of the exhaust, and the opening of the tank.
   b.pipe([[0.19, 0.47, 0.2], [0.12, 0.49, 0.215], [0.06, 0.48, 0.21], [0.03, 0.42, 0.19], [0.02, 0.36, 0.17]], 0.026, { sides: 9, color: 0x9d9a92, gloss: 0.2 });
-  b.rod(0.045, 0.026, [-0.12, y(t) + 0.012, -0.1], { sides: 14, color: 0xa5a29a, gloss: 0.35 });
+  const [fx, fy, fz] = FILLER;
+  b.lathe([[0.05, -0.004], [0.044, 0.003], [0.036, 0.007], [0.031, 0.007], [0.03, -0.006]], [fx, fy, fz], { sides: 18, color: 0x9a978f, gloss: 0.3 });
+  b.rod(0.0305, 0.001, [fx, fy + 0.0005, fz], { sides: 16, color: 0x070605, uv: PLAIN }); // black and dry inside
   // The frame: a hoop at the front and one at the back, joined at the corners.
   const [w, h, z, c] = [WIDE / 2 - 0.018, HIGH - 0.02, DEEP / 2 - 0.018, 0.06];
   for (const side of [-z, z]) {

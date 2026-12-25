@@ -1,6 +1,6 @@
 import { AdditiveBlending, CanvasTexture, LatheGeometry, Mesh, MeshBasicMaterial, Quaternion, Sprite, SpriteMaterial, Vector2, Vector3, type Material, type Object3D } from 'three';
 import { plug } from './index';
-import { PLUG_THREAD } from './truck';
+import { comesBack, PLUG_THREAD } from './truck';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import { litPaint } from '../../engine/paint';
@@ -12,9 +12,10 @@ import { LOG } from '../../objects/timber';
 import { SHEET } from '../../truck';
 import { onSheet, PLAIN, STEEL } from '../../truckLook';
 import { addChime } from './chime';
-import { drawGenerator } from './generator';
+import { drawGenerator, FILLER } from './generator';
 import { addInterior, BED, BENCH, DRESSER, HEIGHT, inHouse as at, LIGHT, SHELF, STOVE, TABLE, WALL_X, WAY } from './interior';
 import { LAYOUT } from './layout';
+import { addPorchBoards } from './porchBoards';
 import { PICTURES } from './pictures';
 import { BULB, drawString, KNOB } from './workshop';
 import { DOOR, FLOOR, NORTH, PORCH, shackSolids, SOUTH, THICK, WEST } from './shack';
@@ -41,6 +42,7 @@ export function buildHouse(area: Area) {
   area.block({ box: [0.12, HEIGHT, south - WAY[1]], at: at(WALL_X, HEIGHT / 2, (south + WAY[1]) / 2) });
   area.block({ box: [0.12, HEIGHT - 2.05, 1], at: at(WALL_X, (HEIGHT + 2.05) / 2, (WAY[0] + WAY[1]) / 2) });
   addDoor(area, wood, sheet);
+  addPorchBoards(area, (prop, size, row) => cover(prop.mesh, wood, size, row, 0xcdb9a4));
   addWoodpile(area, wood);
   addLivingRoom(area);
   addGenerator(area);
@@ -173,6 +175,8 @@ function addFirewood(area: Area, [x, top, z]: V3, block: V3) {
       log.onFree = () => { for (const other of area.physics.props) if (other.tag === 'firewood' && !below.includes(other) && other.stuck === 0.03) area.physics.free(other); };
     }
   }
+  // With nothing on it, the axe itself stays in the block, at the angle of the blow.
+  area.bite({ name: 'stump_top', at: [block[0], 0.25, block[2]], cylinder: [0.24, 0.5], free: () => !stump.prop });
   const stump = area.socket({ name: 'stump', at: [block[0], 0.5 + long / 2, block[2]], accepts: 'firewood', reach: 0.24 });
   area.chop({
     name: 'split', target: () => stump.prop,
@@ -317,6 +321,14 @@ function addGenerator(area: Area) {
   }
   generator.add(new Mesh(drawGenerator().shade((p, n) => 0.5 + 0.2 * n.y + 0.3 * Math.min(1, p.y)).build(), objectPaint()));
   area.sign({ parent: generator, at: [-0.14, 0.668, 0.068], width: 0.24, height: 0.11, paper: '#d8cdb0', ink: '#222', line: 0.04, centred: true }, 'FUEL: EMPTY\nsince 1958');
+  // The cap of its tank. Whoever takes it off sees that it is as dry as the plate says.
+  const cap = area.prop({ name: 'tank_cap', tag: 'tank_cap', dress: 'tank_cap', cylinder: [0.046, 0.028], at: [0, 1, 0], color: 0xa5a29a, material: METAL });
+  const filler = area.socket({ name: 'tank_filler', parent: generator, at: [FILLER[0], FILLER[1] + 0.0175, FILLER[2]], accepts: 'tank_cap', reach: 0.09, holds: cap });
+  area.screw({
+    name: 'tank_thread', socket: filler, turns: 0.5, rise: 0.012, sounds: { turn: 'lid_turn', out: 'lid' },
+    onOut: () => { if (area.marked('tank')) return; area.mark('tank'); area.remark('tank'); },
+  });
+  comesBack(area, cap, filler, 5, () => cap.mesh.position.distanceTo(filler.position()) > 3);
   const glass = new MeshBasicMaterial({ transparent: true, depthWrite: false });
   const bulb = new Mesh(new LatheGeometry(BULB.map((p) => new Vector2(...p)), 16), glass);
   bulb.position.set(...at(...LIGHT));

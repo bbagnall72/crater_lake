@@ -87,6 +87,10 @@ area.toolSpot({ name: 'peg', at, tool: 'hammer', motion: 'strike', amount: 3, on
 area.hinge({ ..., heavy: 0.7 });  area.slider({ ..., heavy: 0.5 });                        // slow, squeaking, buzzing
 area.physics.fix(plank, 0.25);                                                            // pulled loose: it bends, creaks, then gives
 tool.tip = new Vector3(0, 0, -0.3);                                                       // the end of a tool that does the work, from its middle
+// A push button for a fingertip. It stays in, and comes out at the next press. Hang its looks in `cap`. The hazard lights use one.
+const alarm = area.button({ name: 'alarm', at: [0, 1.1, -0.5], size: [0.04, 0.03], onChange: (on) => {} });
+// A round block of wood that an axe stays stuck in, at the angle of the blow.
+area.bite({ name: 'block', at: [2, 0.25, 0], cylinder: [0.24, 0.5] });
 // A blow with an axe. `target` is what has to be hit, or null while there is nothing. The boards on the roadside door, the log on the block.
 area.chop({ name: 'split', target: () => stump.prop, onChop: (log) => { ... } });
 ```

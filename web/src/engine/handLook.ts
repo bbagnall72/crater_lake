@@ -97,6 +97,12 @@ export class HandLook extends Group {
     this.bent = '';
   }
 
+  /** The end of the index finger, in the world. */
+  fingertip(): Vector3 | null {
+    const end = this.fingers[0]?.at(-1);
+    return end ? end.bone.getWorldPosition(new Vector3()) : null;
+  }
+
   /** The thing it closes around, as a line through its middle: `at` and `along` are measured in the hold. */
   wrap(line: { at: Vector3; along: Vector3 } | null, rest: Quaternion) {
     const natural = rest.clone().multiply(new Quaternion().setFromEuler(new Euler(LIFT, 0, 0)));

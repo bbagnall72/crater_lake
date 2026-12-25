@@ -66,6 +66,9 @@ export default async function play(t: Tester) {
   await t.hold('spare_wrench');
   t.game.player.letGoOfAll();
   for (const [x, z] of [[15.3, -8.7], [15.3, -7], [14.7, -6.9]]) await t.walkTo(x, z);
+  // A look into the dry tank.
+  await t.unscrew('tank_thread');
+  await t.fill('tank_cap', 'tank_filler');
   // Light off, light on.
   await t.move('light_string', 1);
   await t.run(1);
