@@ -12,6 +12,9 @@ import { board } from './wood';
 const TALL = 8.4;
 const STONE = [0x9a8b7b, 0x857769, 0xab9a86, 0x766a5f];
 
+/** The pole with the transformer: the one beside the house, from which its wire comes. They run from south to north. */
+const HOUSE_POLE = LAYOUT.poles.findIndex(([, z]) => z < LAYOUT.house.z);
+
 /** Poles with their wires, the road sign, the fence and loose stones. `wood` and `sheet` are the drawings they become part of. */
 export function addVerge(area: Area, wood: Builder, sheet: Builder, baker: Baker, daylight: Daylight) {
   const roll = dice(21);
@@ -20,7 +23,7 @@ export function addVerge(area: Area, wood: Builder, sheet: Builder, baker: Baker
   const ends: V3[][] = [];
   const fence: [V3, V3][] = [];
   LAYOUT.poles.forEach(([x, z], i) => {
-    const near = i < 2;
+    const near = Math.abs(z) < 30;
     wood.rod(0.15, TALL, [x, TALL / 2, z], { top: 0.1, sides: near ? 9 : 5, color: 0xab8f78, uv: (p, f) => [p.y * 0.12, 0.02 + (Math.atan2(f.z, f.x) / 6.28 + 0.5) * 0.03] });
     board(wood, [2.3, 0.12, 0.1], [x, TALL - 0.55, z + 0.13], { row: 3, color: 0x9c8570 });
     const tops: V3[] = [];
@@ -33,7 +36,7 @@ export function addVerge(area: Area, wood: Builder, sheet: Builder, baker: Baker
       for (const s of [-1, 1]) sheet.box([0.72, 0.03, 0.02], [x + s * 0.32, TALL - 0.82, z + 0.17], { turn: [0, 0, s * 38], color: 0x6d6a64, uv: onSheet(PLAIN) });
       area.block({ cylinder: [0.15, 3], at: [x, 1.5, z] });
     }
-    if (i === 1) {
+    if (i === HOUSE_POLE) {
       sheet.rod(0.2, 0.62, [x - 0.05, TALL - 1.5, z + 0.32], { color: 0xa9acaa, uv: onSheet(STEEL) });
       sheet.rod(0.21, 0.05, [x - 0.05, TALL - 1.17, z + 0.32], { color: 0x8c8f8d, uv: onSheet(PLAIN) });
       sheet.rod(0.03, 0.2, [x - 0.05, TALL - 1.06, z + 0.32], { color: 0x5c4a40, sides: 6, uv: onSheet(PLAIN) });
@@ -95,7 +98,7 @@ function addWires(area: Area, daylight: Daylight, ends: V3[][], fence: [V3, V3][
   };
   for (let i = 1; i < ends.length; i++) ends[i].forEach((b, j) => hang(ends[i - 1][j], b, 1.1));
   const { house } = LAYOUT;
-  addHouseWire(area, daylight, new Vector3(ends[1][1][0] + 0.45, TALL - 1.2, ends[1][1][2]), new Vector3(house.x - house.width / 2 - 0.25, house.ridge - 0.45, house.z - 0.2));
+  addHouseWire(area, daylight, new Vector3(ends[HOUSE_POLE][1][0] + 0.45, TALL - 1.2, ends[HOUSE_POLE][1][2]), new Vector3(house.x - house.width / 2 - 0.25, house.ridge - 0.45, house.z - 0.2));
   for (const [a, b] of fence) hang(a, b, 0.05, 2, 0.22);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
