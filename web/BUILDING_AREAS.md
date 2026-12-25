@@ -120,7 +120,7 @@ area.set('town.reached');  area.has('codger.trusts');  area.go('campground');
 Going to an area that is not built yet skips to the next one that is.
 
 ## Artwork
-Only when Brian asks for it; until then an area stays grey. The example is `src/areas/roadside`.
+Only when Brian asks for it; until then an area stays grey. The examples are `src/areas/roadside` and, for forest, cliffs and water, `src/areas/lake-road`.
 - `Builder` (`engine/build.ts`) puts many shapes in one geometry, so in one draw. `area.block(...)` is a solid without looks: keep the solids simple and draw something finer over them. For an unseen wall in the open use `area.edge(...)`, or words come right up to the player's eyes in front of it. `mirror(area, shape)` in `engine/mirror.ts` is a mirror that takes one picture of what is behind it.
 - `Baker` (`engine/bake.ts`) works out sun, sky and shadow once and stores them in the colours. Use `daylight.paint(...)` for things outdoors, `litPaint(...)` for whatever lamps, the flashlight or `area.dim` have to reach (`engine/paint.ts`).
 - Pictures: `loadPictures` (`engine/art.ts`), made by `python3 tools/art/make.py`. Powers of two, at most about 40 MB in memory for an area.

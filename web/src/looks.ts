@@ -3,6 +3,7 @@ import { Builder } from './engine/build';
 import { axePaint, drawAxe } from './objects/axe';
 import { drawGasCan, drawOilCan } from './objects/cans';
 import { drawBeans, drawCorn, drawCup, drawHam, drawPillow, drawPlate, drawTuna } from './objects/pantry';
+import { drawBoulder, drawStick, roadblockPaint } from './objects/roadblock';
 import { objectPaint } from './objects/sheet';
 import { drawHalfLog, drawLog } from './objects/timber';
 import { drawWasherCap } from './objects/truckParts';
@@ -41,10 +42,12 @@ const LOOKS = {
   pillow: drawPillow,
   log: drawLog,
   half_log: drawHalfLog,
+  boulder: () => drawBoulder(),
+  stick: drawStick,
 };
 export type LookName = keyof typeof LOOKS;
 const GLOSS: Partial<Record<LookName, number>> = { picnic_photo: 0.3 };
-const PAINTS: Partial<Record<LookName, () => Material>> = { axe: axePaint, wrench: wrenchPaint };
+const PAINTS: Partial<Record<LookName, () => Material>> = { axe: axePaint, wrench: wrenchPaint, boulder: roadblockPaint, stick: roadblockPaint };
 const drawn = new Map<LookName, BufferGeometry>();
 
 /** Puts a drawing in the place of the plain shape. */

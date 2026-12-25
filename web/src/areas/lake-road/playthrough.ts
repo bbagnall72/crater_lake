@@ -15,32 +15,31 @@ export default async function play(t: Tester) {
   await t.until('the fallen tree', () => drive().stopped, ON_THE_ROAD);
   await t.quiet();
 
-  // Out by the driver's door.
-  await t.move('truck_door', 1);
-  await t.walkTo(-2.6, -13);
-  await t.walkTo(-2.6, -15.5);
+  // Opening the driver's door puts the player beside the truck.
+  await t.move('truck_door_front_left', 1);
+  await t.until('standing beside the truck', () => t.game.player.feet().x < -1.5, 10);
+  await t.run(1);
+  await t.walkTo(-2, -15.8);
 
-  // The rock goes by the trunk, then the branch across it.
-  await t.walkTo(1.6, -16.5);
-  await t.walkTo(1.6, -17.8);
+  // The boulder goes by the trunk, then the branch on top of it and under the trunk.
+  await t.walkTo(1.7, -16.3);
   await t.hold('rock');
-  await t.walkTo(0.6, -18.2);
+  await t.walkTo(1.7, -18.2);
   await t.fill('rock', 'pivot');
-  await t.walkTo(0, -17.6);
+  await t.walkTo(0.5, -17.4);
   await t.pry('branch', 'lever_spot');
-  await t.quiet();
 
-  // The second look: the stump.
-  await t.walkTo(3, -18);
+  // The second look, while the trunk goes over the cliff: the stump.
+  await t.walkTo(3, -17.6);
   await t.select('stump');
   await t.quiet();
 
-  // Back to the wheel.
-  await t.walkTo(1.5, -15.5);
-  await t.walkTo(-2.6, -15);
-  await t.walkTo(-2.6, -13);
-  await t.walkTo(-0.4, -13);
-  await t.until('back at the wheel', () => !drive().stopped, 15);
+  // Back to the wheel, by the door.
+  await t.walkTo(1.5, -16);
+  await t.walkTo(-2, -15.9);
+  await t.walkTo(-2, -13.4);
+  await t.move('truck_door_front_left', 1);
+  await t.until('back at the wheel', () => !drive().stopped, 30);
   await t.move('gas', 1);
   await t.flag('town.reached', ON_THE_ROAD);
   await t.quiet();

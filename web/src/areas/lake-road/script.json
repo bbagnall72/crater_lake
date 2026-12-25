@@ -30,7 +30,7 @@
     { "who": "wally", "text": "Now it says Welcome. Make up your mind." }
   ],
   "tree": [
-    { "who": "wally", "text": "A tree across the road. And a detour sign pointing straight into a rock wall. Subtle." },
+    { "who": "wally", "text": "A tree across the road. And a detour sign pointing straight off a cliff. Subtle." },
     { "who": "wally", "text": "Okay. Door's on my left. Let's get out and look." }
   ],
   "branch": [
@@ -43,7 +43,7 @@
     { "who": "wally", "text": "Rock's in place. Now rest the tip of the branch on it, under the trunk, and push down." }
   ],
   "rolled": [
-    { "who": "wally", "text": "Archimedes, eat your heart out. Back in the truck before it grows another one." }
+    { "who": "wally", "text": "And down she goes, all the way to the river. Archimedes, eat your heart out. Back in the truck before it grows another one." }
   ],
   "sawn": [
     { "who": "wally", "text": "These aren't splinters. That's a saw cut. Fresh one. Somebody put this tree here." }

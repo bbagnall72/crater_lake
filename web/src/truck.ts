@@ -13,7 +13,6 @@ import { drawToolbox, drawToolboxLid, TOOLBOX } from './objects/toolbox';
 import { BED, doorPlace, drawMirror, drawTruck, HOOD, MIRROR, truckBlocks, type DoorName } from './truckLook';
 
 export const RED = 0x9f1a1f;
-export const DARK = 0x2f3032;
 
 /** Lamps, plates and plain metal: see truckLook.ts. */
 export const { sheet: SHEET } = await loadPictures({ sheet });
@@ -126,16 +125,6 @@ export function pickupBed(area: Area, truck: Object3D): Mechanism {
   block([1.76, 0.5, 0.1], [0, 0.25, 0.83]);
   block([1.76, 0.5, 0.06], [0, 0.25, -0.84]);
   area.surface = 'earth';
-  return toolbox(area, bed);
-}
-
-/** A plain bed, for a truck that is only seen from the driver's seat. `at` is the middle of its floor. */
-export function truckBed(area: Area, truck: Object3D, at: V3): Mechanism {
-  const bed = area.group(at, 0, truck);
-  const solid = (box: V3, place: V3, color = RED) => area.solid({ parent: bed, box, at: place, color });
-  solid([1.7, 0.1, 2], [0, -0.05, 0], DARK);
-  for (const side of [-0.81, 0.81]) solid([0.08, 0.4, 2], [side, 0.13, 0]);
-  solid([1.7, 0.4, 0.08], [0, 0.13, 0.96]);
   return toolbox(area, bed);
 }
 
