@@ -18,11 +18,16 @@ export interface CharacterOptions {
   turn?: number;
   /** Turns the head and body toward the player when close. On by default. */
   notices?: boolean;
+  /** Somebody who is drawn by the area itself, on bones of its own. `head` is the bone of the head, which looks round and nods. */
+  drawn?: (head: Bone, body: Group) => Figure;
   /** What the arms do. Most people let them hang. */
   pose?: Pose;
   /** What happens when the player chooses to talk. Can be async. While it runs they cannot be spoken to again. */
   onTalk?(): void | Promise<void>;
 }
+
+/** What moves a person: breathing, walking, speaking. */
+export type Figure = Pick<PersonLook, 'update'>;
 
 /** Never drawn, but it can be pointed at. */
 const UNSEEN = new MeshBasicMaterial({ visible: false });
@@ -35,7 +40,7 @@ export class Character {
   onTalk?: CharacterOptions['onTalk'];
   dormant = false;
   private body = new Group();
-  private look: PersonLook;
+  private look: Figure;
   private talking = false;
   private path: { to: Vector3; speed: number; done: () => void } | null = null;
   private facing: number;
@@ -54,7 +59,7 @@ export class Character {
     const chest = height * 0.38;
     const head = new Bone();
     this.head = head;
-    this.look = new PersonLook(options.who, head, this.body, options.pose);
+    this.look = options.drawn?.(head, this.body) ?? new PersonLook(options.who, head, this.body, options.pose);
     // Pointing at a drawing with thousands of corners takes too long, so there are plain boxes to point at.
     const target = (parent: Object3D, size: V3, y: number) => {
       const box = new Mesh(new BoxGeometry(...size), UNSEEN);

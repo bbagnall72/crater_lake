@@ -106,7 +106,7 @@ function both(into: Builder, draw: (half: Builder) => void) {
 /** What lights up while the truck blinks: the lamps at its corners, and one on each mirror, which moves with its door. */
 export interface Signals { corners: Builder; front_right: Builder; front_left: Builder }
 /** `housings` are the insides of the rear lamps, and `covers` the coloured glass over them. */
-export interface TruckLook { body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; doors: Record<DoorName, Builder> }
+export interface TruckLook { body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; steering: Builder; doors: Record<DoorName, Builder> }
 
 /**
  * Wally's red pickup, after docs/art_reference/00.red truck orthogonal.jpeg but without its maker's name. The hood is on
@@ -138,7 +138,7 @@ export function drawTruck(): TruckLook {
     doors[`${place}_right`] = right;
     doors[`${place}_left`] = new Builder(onSheet(PLAIN)).join(right, undefined, undefined, true);
   }
-  return { body, glass, housings, covers, signals: drawSignals(), hood: hood(), doors };
+  return { body, glass, housings, covers, signals: drawSignals(), hood: hood(), steering: steering(), doors };
 }
 
 /** Fenders, doors and the side of the bed in one sheet, with holes for the wheels. */
@@ -680,9 +680,7 @@ function inside(b: Builder) {
     b.box([w, h, 0.012], [HAZARD[0] + dx, HAZARD[1] + dy * 0.97, HAZARD[2] - dy * 0.242], { color: 0x323436, turn: [-14, 0, 0] });
   }
   b.box([0.32, 0.12, 0.06], [-0.42, 1.09, -0.98], { color: 0x18191a, turn: [-20, 0, 0] });
-  b.add(new TorusGeometry(0.17, 0.016, 7, 22), { at: [-0.42, 1.05, -0.78], turn: [-24, 0, 0], color: 0x1a1a1b });
-  b.pipe([[-0.42, 0.98, -0.98], [-0.42, 1.05, -0.785]], 0.03, { color: 0x222223 });
-  b.box([0.3, 0.035, 0.02], [-0.42, 1.05, -0.78], { turn: [-24, 0, 0], color: 0x222223 });
+  b.pipe([[-0.42, 0.98, -0.98], [-0.42, 1.043, -0.805]], 0.03, { color: 0x222223 });
   for (const x of [-0.42, 0.42]) {
     seat(b, x, -0.3, 0.52);
     seat(b, x, 0.58, 0.66);
@@ -690,6 +688,21 @@ function inside(b: Builder) {
   b.box([0.2, 0.26, 0.7], [0, 0.78, -0.35], { color: 0x2b2a29 });
   // The housing of the starter lock, between the wheel and the radio.
   b.box([0.066, 0.07, 0.12], [LOCK[0], LOCK[1], LOCK[2] - 0.055], { color: 0x202122 });
+}
+
+/** Where the steering wheel turns, and how many degrees it leans back. */
+export const STEERING = { at: [-0.42, 1.05, -0.78] as V3, tilt: -24 };
+
+/** The steering wheel, on its own because it turns: a rim, three spokes and a hub, where they are in the cab. */
+function steering(): Builder {
+  const wheel = new Builder(onSheet(PLAIN));
+  wheel.add(new TorusGeometry(0.17, 0.0155, 8, 28), { color: 0x1a1a1b, gloss: 0.15 });
+  for (const a of [0, 180, 270]) {
+    const [x, y] = [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)];
+    wheel.box([0.125, 0.034, 0.016], [x * 0.105, y * 0.105, -0.004], { turn: [0, 0, a], color: 0x232324 }).box([0.09, 0.008, 0.004], [x * 0.1, y * 0.1, 0.0055], { turn: [0, 0, a], color: 0x8d9194, gloss: 0.5 });
+  }
+  wheel.box([0.105, 0.085, 0.03], [0, -0.004, 0.004], { color: 0x1d1e1f, gloss: 0.12 }).rod(0.02, 0.006, [0, 0, 0.021], { turn: [90, 0, 0], sides: 14, color: 0x8d9194, gloss: 0.5 });
+  return new Builder(onSheet(PLAIN)).join(wheel, STEERING.at, [STEERING.tilt, 0, 0]);
 }
 
 function seat(b: Builder, x: number, z: number, wide: number) {

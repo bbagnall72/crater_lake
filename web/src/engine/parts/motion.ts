@@ -12,6 +12,7 @@ const DECIDED = 0.25;
  * Both ways of turning count: twisting the wrist, and moving the hand round the axis as with a long wrench.
  * With `anyWay` the wrist may also twist about the line the hand points along, wherever that points: nobody holds a
  * controller exactly in line with a screw.
+ * `centre` is a function when the thing itself goes somewhere, as a steering wheel does.
  */
 export class TurnTracker {
   total = 0;
@@ -21,7 +22,7 @@ export class TurnTracker {
   private lastTurn: Quaternion;
   private lastArm: Vector3;
 
-  constructor(private hand: Object3D, private centre: Vector3, private axis: Vector3, only: 'twist' | 'swing' | null = null, private anyWay = false) {
+  constructor(private hand: Object3D, private centre: Vector3 | (() => Vector3), private axis: Vector3, only: 'twist' | 'swing' | null = null, private anyWay = false) {
     this.use = only;
     this.lastTurn = this.turn();
     this.lastArm = this.arm();
@@ -48,7 +49,10 @@ export class TurnTracker {
   }
 
   private turn() { return this.hand.getWorldQuaternion(new Quaternion()); }
-  private arm() { return this.hand.getWorldPosition(new Vector3()).sub(this.centre).projectOnPlane(this.axis); }
+  private arm() {
+    const centre = this.centre instanceof Vector3 ? this.centre : this.centre();
+    return this.hand.getWorldPosition(new Vector3()).sub(centre).projectOnPlane(this.axis);
+  }
 }
 
 /** Sound and buzz that follow a movement: one squeak or tick for every so much of it. */

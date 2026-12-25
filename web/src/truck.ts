@@ -20,7 +20,7 @@ export const { sheet: SHEET } = await loadPictures({ sheet });
 /** Light that was worked out for one place. Without it the lights of the area do the work. */
 export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather }
 
-type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | DoorName, BufferGeometry>;
+type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'steering' | DoorName, BufferGeometry>;
 const DOORS: DoorName[] = ['front_left', 'front_right', 'rear_left', 'rear_right'];
 const drawn = new Map<string, Parts>(); // drawing takes a moment, so it is done once
 
@@ -44,11 +44,12 @@ function parts(place?: Outdoors): Parts {
     move(look.hood, HOOD, 1);
     look.hood.shade(light);
     move(look.hood, HOOD, -1);
+    look.steering.shade(light);
     for (const name of DOORS) move(look.doors[name].shade(light), doorPlace(name).hinge, -1);
     move(look.signals.front_right, doorPlace('front_right').hinge, -1);
     move(look.signals.front_left, doorPlace('front_left').hinge, -1);
     made = {
-      body: look.body.build(), glass: look.glass.build(), covers: look.covers.build(), hood: look.hood.build(),
+      body: look.body.build(), glass: look.glass.build(), covers: look.covers.build(), hood: look.hood.build(), steering: look.steering.build(),
       corners: look.signals.corners.build(), signal_right: look.signals.front_right.build(), signal_left: look.signals.front_left.build(),
     } as Parts;
     for (const name of DOORS) made[name] = look.doors[name].build();
@@ -71,7 +72,9 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   const tinted = new MeshBasicMaterial({ vertexColors: true, blending: MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, fog: false });
   const lit = signalPaint();
   const signals = [new Mesh(made.corners, lit)];
-  truck.add(new Mesh(made.body, paint), new Mesh(made.glass, pane), new Mesh(made.covers, tinted), signals[0]);
+  const steering = new Mesh(made.steering, paint);
+  steering.name = 'steering'; // an area where the player drives hangs it on something that turns
+  truck.add(steering, new Mesh(made.body, paint), new Mesh(made.glass, pane), new Mesh(made.covers, tinted), signals[0]);
   area.surface = 'metal';
   const block = (box: V3, at: V3) => area.block({ parent: truck, box, at });
   // Engine bay: a tub, open at the top. Then the cab.

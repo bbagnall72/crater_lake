@@ -129,7 +129,7 @@ Only when Brian asks for it; until then an area stays grey. The examples are `sr
 
 For a large open place, area 3 (`src/areas/campground`) shows how: a plan in JSON from which a script paints the ground and the shade (`tools/art/camp_ground.py`), models with their own blocks (`models/`), all that stands still joined piece by piece (`place.ts`), and trees that are real nearby and pictures of themselves further off (`forest.ts`). `node tests/model.mjs <file> <name>` shows one of its models from all sides.
 
-People are drawn by `src/engine/parts/personLook.ts`, by the name of the character. `area.character({ pose: 'hold' })` holds out an arm.
+People are drawn by `src/engine/parts/personLook.ts`, by the name of the character. `area.character({ pose: 'hold' })` holds out an arm. An area can draw somebody itself with `drawn: (head, body) => figure`: `areas/lake-road/wavingMan.ts` does so with a man made from a picture that shows him from four sides.
 
 Recordings that only one area needs go in `src/sounds/<area>/` and in the list `LOCAL` in `src/engine/sound.ts`. Call `area.recordings('<area>')` first.
 

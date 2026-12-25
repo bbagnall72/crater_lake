@@ -265,20 +265,25 @@ export class Tester {
     if (!place.done) throw new Error(`${tool} did not move ${spot}`);
   }
 
-  /** Turns a crank by going round and round, until it is at 1 or 0. */
-  async crank(name: string, value: 0 | 1 = 1) {
+  /** Turns a crank by going round and round, until it is at 1 or 0, and then holds it there for `hold` seconds. It may be in something that drives. */
+  async crank(name: string, value: 0 | 1 = 1, hold = 0) {
     const crank = this.area.find<Crank>(name);
     this.reachable(name, crank.part);
     if (crank.locked) throw new Error(`${name} is locked`);
     const axis = crank.line();
-    const centre = crank.part.getWorldPosition(new Vector3());
+    const centre = () => crank.part.getWorldPosition(new Vector3());
     const arm = new Vector3(0.3, 0.5, 0.7).projectOnPlane(axis).setLength(0.15);
-    this.hand.position.copy(centre).add(arm);
+    this.hand.position.copy(centre()).add(arm);
     this.area.scene.add(this.hand);
     const grip = crank.grab(this.hand);
     const way = Math.sign(crank.turns) * (value ? 1 : -1);
     for (let i = 0; i < 6000 && Math.abs(crank.value - value) > 1e-3; i++) {
-      this.hand.position.copy(centre).add(arm.applyAxisAngle(axis, way * 0.06));
+      this.hand.position.copy(centre()).add(arm.applyAxisAngle(axis, way * 0.06));
+      grip.update(FRAME);
+      await this.run(FRAME / 2);
+    }
+    for (let left = hold; left > 0; left -= FRAME) {
+      this.hand.position.copy(centre()).add(arm);
       grip.update(FRAME);
       await this.run(FRAME / 2);
     }
