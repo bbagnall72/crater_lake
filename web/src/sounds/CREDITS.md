@@ -103,6 +103,19 @@
 - `campground/swing_1.mp3`, `campground/swing_2.mp3`, `campground/swing_3.mp3`: cut from ["swing squeak"](https://freesound.org/people/voho/sounds/320479/) by voho on Freesound. Public domain (CC0 1.0).
 - `campground/splash_1.mp3`: cut from ["Fish Splashing Release 2.wav"](https://freesound.org/people/paulprit/sounds/507093/) by paulprit on Freesound. Public domain (CC0 1.0).
 - `campground/splash_2.mp3`: cut from ["Tiny Splash"](https://freesound.org/people/dslrguide/sounds/321490/) by dslrguide on Freesound. Public domain (CC0 1.0).
+- `campground/cooling_1.mp3`, `campground/cooling_2.mp3`, `campground/cooling_3.mp3`, `campground/cooling_4.mp3`, `campground/cooling_5.mp3`, `campground/cooling_6.mp3`, `campground/cooling_7.mp3`, `campground/cooling_8.mp3`: cut from ["Clicking Engine Cooldown"](https://freesound.org/s/539514/) by CmdRobot on Freesound. Public domain (CC0 1.0).
+- `campground/owl_1.mp3`, `campground/owl_2.mp3`: cut from ["Great Horned Owls"](https://freesound.org/s/763194/) by Bansemer on Freesound. Public domain (CC0 1.0).
+- `campground/owl_3.mp3`, `campground/owl_4.mp3`: cut from ["Barred Owl Calling"](https://freesound.org/s/486390/) by danielmcadams on Freesound. Public domain (CC0 1.0).
+- `campground/owl_5.mp3`: cut from ["R01-27-Great Horned Owl Hoot.wav"](https://freesound.org/s/479588/) by craigsmith on Freesound. Public domain (CC0 1.0).
+- `campground/owl_6.mp3`: cut from ["Great horned owls dialog 09/20/2017"](https://freesound.org/s/457749/) by PianoFarm on Freesound. Public domain (CC0 1.0).
+- `campground/coyote_1.mp3`, `campground/coyote_2.mp3`: cut from ["Coyotes, dog-like animals howling afar, in the background 01"](https://freesound.org/s/855575/) by Simonus18 on Freesound. Public domain (CC0 1.0).
+- `campground/frogs_1.mp3`: cut from ["Spring peepers"](https://freesound.org/s/645960/) by eqko on Freesound. Public domain (CC0 1.0).
+- `campground/frogs_2.mp3`: cut from ["Spring peepers"](https://freesound.org/s/465813/) by SaddleBag043 on Freesound. Public domain (CC0 1.0).
+- `campground/night_lake.mp3`: cut from ["Lake At Night.aif"](https://freesound.org/s/148318/) by timgormly on Freesound. Public domain (CC0 1.0).
+- `campground/lamp_buzz.mp3`: cut from ["Fluorescent Light Buzzing"](https://freesound.org/s/830440/) by JoelMcDaniel on Freesound. Public domain (CC0 1.0).
+- `campground/radio_on.mp3`: cut from ["Radio static"](https://freesound.org/s/760335/) by LukaCafuka on Freesound. Public domain (CC0 1.0).
+- `campground/radio_off.mp3`: cut from ["Radio Sign Off / Squelch"](https://freesound.org/s/524205/) by JovianSounds on Freesound. Public domain (CC0 1.0).
+- `campground/lake_hum.mp3`: made for this game from low tones. Nothing on earth sounds like it.
 - `../art/hand.glb`: the left "generic hand" of [@webxr-input-profiles/assets](https://github.com/immersive-web/webxr-input-profiles) 1.0.20. Its licence:
 
   > MIT License

@@ -1,27 +1,65 @@
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import type { V3 } from '../../engine/area';
+import type { Selectable } from '../../engine/hands';
+import type { Mechanism } from '../../engine/parts/mechanism';
+import type { Socket } from '../../engine/parts';
+import type { Prop } from '../../engine/physics';
 import type { Tester } from '../../../tests/tester';
 import { CAMP } from './layout';
 import type { Nature } from './sounds';
 
-/** Ring at the office, run a tap, walk to the tent sites, weigh down the plate with Theo's cooler and a log, take the map and drive to town. */
-export default async function play(t: Tester) {
-  const walk = (x: number, z: number) => t.walkTo(CAMP[0] + x, CAMP[1] + z);
-  const here = (x: number, y: number, z: number): V3 => [CAMP[0] + x, y, CAMP[1] + z];
-  await t.quiet();
+const camp = (t: Tester) => (x: number, z: number) => t.walkTo(CAMP[0] + x, CAMP[1] + z);
 
-  // Up the steps of the office, through the screen door to the counter and out again.
-  await t.walkTo(30.1, -5);
+/** Arrive at night, look for the owner, check in and go to bed. In the morning get Theo's map out of the locker and drive to town. */
+export default async function play(t: Tester) {
+  await findTheOwner(t);
+  await goToBed(t);
+  await openTheLocker(t);
+}
+
+const played = (t: Tester, effect: string) => t.game.sound.played.filter((e) => e === effect).length;
+const intoOffice = async (t: Tester) => {
   await t.walkTo(29.6, 0.6);
   await t.walkTo(27.2, -0.75);
   await t.move('office_door', 1);
   await t.walkTo(23, -3);
-  await t.select('office_bell.ring');
+};
+const outOfOffice = async (t: Tester) => {
   await t.walkTo(25, -1.95);
   await t.move('office_door', 1);
   await t.walkTo(27.2, -0.75);
   await t.walkTo(29.6, 0.6);
+};
 
+async function findTheOwner(t: Tester) {
+  const walk = camp(t);
+  // The truck: its lights go off after 20 seconds, with a click, and the metal ticks.
+  const lights = t.area.find<{ on: boolean }>('truck_lights');
+  await t.run(15);
+  if (!lights.on) throw new Error('The lights of the truck went off too soon');
+  await t.until('the lights of the truck going off', () => !lights.on, 6);
+  if (![1, 2, 3, 4, 5, 6, 7, 8].some((n) => played(t, `cooling_${n}`))) throw new Error('The truck does not tick while it cools');
+  await t.quiet();
+
+  // Into the office. A hand comes down on the bell, and nobody comes.
+  await t.walkTo(30.1, -5);
+  await intoOffice(t);
+  const bell = t.area.find<{ rings: number }>('office_bell');
+  await slap(t);
+  if (bell.rings !== 1) throw new Error(`One slap rang the bell ${bell.rings} times`);
+  await t.run(1.6);
+  if (!t.game.dialogue.busy) throw new Error('Wally says nothing when nobody comes');
+  await t.quiet();
+  // Everything on the desk can be picked up.
+  for (const name of ['pen_red', 'map_1', 'map_2', 'map_3', 'postcards', 'pen_jar', 'till']) {
+    const at = t.area.find<Prop>(name).mesh.position.clone();
+    await t.carry(name, at.clone().setY(at.y + 0.2), at.setY(at.y + 0.02));
+  }
+  await t.hold('office_note');
+  await t.quiet();
+  await outOfOffice(t);
+
+  // To the people at the fire.
   await t.walkTo(12, 9.8);
   await t.walkTo(-11.3, 10);
   await t.walkTo(-12, -9.7);
@@ -34,7 +72,90 @@ export default async function play(t: Tester) {
   await walk(0.6, 0.6);
   await t.select('camper_dad.talk');
   await t.quiet();
+  if (!t.area.find<Mechanism>('locker').locked) throw new Error('The locker can be opened at night');
 
+  // The washroom with the lamp that flickers, and her radio.
+  await walk(-0.9, 1.6);
+  await t.walkTo(-38, -9.9);
+  await t.walkTo(-12, -9.7);
+  await t.walkTo(-5.6, -10.6);
+  await t.hold('radio');
+  await t.quiet();
+
+  // Back for the book and a pen, and out to the end of the dock.
+  await t.walkTo(-12, -9.7);
+  await t.walkTo(-11.3, 10);
+  await t.walkTo(12, 9.8);
+  await intoOffice(t);
+  await t.hold('guest_book');
+  t.game.player.camera.rotation.y = (-119 * Math.PI) / 180; // out of the door with the book in front, as anybody would
+  await t.run(0.4);
+  await outOfOffice(t);
+  t.game.player.camera.rotation.y = 0;
+  if (!t.area.find<Prop>('guest_book').held) throw new Error(`The guest book got stuck at ${t.area.find<Prop>('guest_book').mesh.position.toArray().map((n) => n.toFixed(1))}`);
+  await t.walkTo(12.4, 10.6);
+  await t.walkTo(14.6, 28.6);
+  await t.walkTo(19.7, 30.2);
+  await t.walkTo(21.4, 40.4);
+  await t.quiet();
+  const page = t.area.find<Socket>('crate_top');
+  await t.fill('guest_book', 'crate_top');
+  await t.quiet();
+  // The pen is still in the office. Another trip would take a minute, so it flies.
+  const pen = t.area.find<Prop>('pen_blue');
+  t.area.physics.moveTo(pen, page.position().add(new Vector3(0, 0.12, 0.3)), new Quaternion());
+  const over = page.position();
+  const stroke = (x: number): V3 => [over.x + x, over.y + 0.05, over.z - 0.08];
+  await t.carry('pen_blue', stroke(0), stroke(0.1), stroke(-0.08), stroke(0.1), stroke(-0.05));
+  await t.until('being checked in', () => t.area.marked('checked_in'), 5);
+  await t.until('something glowing in the lake', () => played(t, 'radio_on') > 1, 40);
+  await t.run(22);
+  await t.quiet();
+  await t.walkTo(19.7, 30.2);
+  await t.walkTo(14.6, 28.6);
+  await t.walkTo(12.4, 10.6);
+}
+
+/** Brings a hand down on the bell from half a metre above it. */
+async function slap(t: Tester) {
+  const { hold } = t.game.player.hands[0];
+  const bell = t.area.find<Selectable>('office_bell.ring').object.getWorldPosition(new Vector3());
+  const home = hold.position.clone();
+  for (let i = 0; i <= 20; i++) {
+    hold.position.copy(hold.parent!.worldToLocal(bell.clone().setY(bell.y + 0.5 - 0.023 * i)));
+    await t.run(1 / 144);
+  }
+  hold.position.copy(home);
+}
+
+async function goToBed(t: Tester) {
+  await t.walkTo(-11.3, 10);
+  await t.walkTo(-12, -9.7);
+  await t.walkTo(-13, -30.5);
+  await t.walkTo(-29.3, -31.6);
+  await t.walkTo(-29.3, -36);
+  const night = t.area;
+  await t.move('bed_cover', 1);
+  await t.until('morning', () => t.area !== night && t.area.time > 0.5, 40);
+  if (!t.area.marked('slept')) throw new Error('It is still night');
+  await t.quiet();
+}
+
+/** Weigh down the plate with Theo's cooler and a log, take the map and drive to town. */
+async function openTheLocker(t: Tester) {
+  const walk = camp(t);
+  const here = (x: number, y: number, z: number): V3 => [CAMP[0] + x, y, CAMP[1] + z];
+  await t.walkTo(-29.3, -31.6);
+  await t.walkTo(-13, -30.5);
+  await t.walkTo(-12, -9.7);
+  await t.walkTo(-38, -9.9);
+  await walk(-0.9, 1.6);
+  await walk(-0.9, 0);
+  await t.select('camper.talk');
+  await t.quiet();
+  await walk(0.6, 0.6);
+  await t.select('camper_dad.talk');
+  await t.quiet();
   // Theo's cooler onto the plate.
   await walk(-0.9, 0.8);
   await walk(-2.2, 0.6);
@@ -90,8 +211,7 @@ export default async function play(t: Tester) {
   // The truck stands ready.
   await t.walkTo(29.6, 0.6);
   await t.walkTo(30.1, -5);
-  await t.walkTo(33.6, -8.6);
-  await t.walkTo(33.4, -12.4);
+  await t.walkTo(30.4, -10.9);
   await t.select('truck.drive');
   await t.until('driving to town', () => t.leftFor === 'main-street');
 }

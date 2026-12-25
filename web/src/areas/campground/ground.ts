@@ -1,4 +1,4 @@
-import { Mesh, SRGBColorSpace, type IUniform } from 'three';
+import { Mesh, SRGBColorSpace, type IUniform, type Vector4 } from 'three';
 import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
@@ -89,7 +89,7 @@ export function groundReader() {
 export type GroundReader = ReturnType<typeof groundReader>;
 
 /** The lake. Waves run up the shore all the time; far out it mirrors the sky. `gloss` is how many metres it is to the land. */
-export function addLake(area: Area, daylight: Daylight, time: IUniform<number>) {
+export function addLake(area: Area, daylight: Daylight, time: IUniform<number>, ring: IUniform<Vector4>) {
   const water = new Builder();
   const cell = (x: number, z: number, size: number, cells: number) => water.surface(cells, cells, (u, v): V3 => [x + u * size, WATER, z + (1 - v) * size]);
   for (let x = -96; x < 96; x += 4) for (let z = -20; z < 76; z += 4) {
@@ -103,9 +103,14 @@ export function addLake(area: Area, daylight: Daylight, time: IUniform<number>) 
   wide(96, 44, FAR, 76);
   for (let i = 0; i < water.corners; i++) water.gloss[i] = i >= fine ? 12 : Math.min(12, -inland(water.positions[i * 3], water.positions[i * 3 + 2])) + 0.001;
   const material = daylight.paint({ map: PICTURES.fine, vertexColors: false, transparent: true });
-  change(material, 'camp lake', { time }, {
+  change(material, 'camp lake', { time, ring }, {
     head: 'attribute float gloss;', varying: 'varying vec3 vPlace; varying float vOut;',
-    after: 'vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz; vOut = gloss;', paintHead: 'uniform float time;',
+    after: 'vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz; vOut = gloss;', paintHead: 'uniform float time; uniform vec4 ring;',
+    // `ring`: something under the water that gives light. Its middle, how wide it is, and how bright.
+    last: `
+      float off = abs(distance(vPlace.xz, ring.xy) - ring.z);
+      float below = exp(-off * off * 0.16) + 0.35 * smoothstep(ring.z + 1.0, 0.0, distance(vPlace.xz, ring.xy));
+      outgoingLight += vec3(0.25, 0.95, 0.75) * below * ring.w * (0.75 + 0.5 * texture2D(map, vPlace.xz * 0.05 + time * 0.02).b);`,
     paint: `
       vec2 at = vPlace.xz;
       vec3 a = texture2D(map, at * vec2(0.052, 0.097) + vec2(time * 0.011, time * 0.017)).rgb;
@@ -135,6 +140,7 @@ export function addLake(area: Area, daylight: Daylight, time: IUniform<number>) 
   const lake = new Mesh(water.build(), material);
   lake.renderOrder = 12;
   area.scene.add(lake);
+  return lake;
 }
 
 // The canvas reads the picture as it is on the screen.

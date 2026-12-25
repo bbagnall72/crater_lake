@@ -6,6 +6,8 @@
   "camper": { "name": "Theo", "color": "#5b8f5a", "height": 1.8, "voice": "am_liam", "speed": 1.0 },
   "camper_dad": { "name": "Mr. Peabody", "color": "#d0b06a", "height": 1.8, "voice": "am_echo", "speed": 0.95 },
   "camper_mom": { "name": "Mrs. Peabody", "color": "#d38f8f", "height": 1.65, "voice": "af_sarah", "speed": 0.95 },
+  "owner": { "name": "Bev", "color": "#6b7a5a", "height": 1.66, "voice": "af_nova", "speed": 0.94 },
+  "owner_radio": { "name": "Bev, on the radio", "color": "#6b7a5a", "height": 1.66, "voice": "af_nova", "speed": 0.94 },
   "clerk": { "name": "Marjorie", "color": "#7fa7c9", "height": 1.65, "voice": "af_kore", "speed": 0.95 },
   "sheriff": { "name": "Sheriff Hale", "color": "#8a7a5c", "height": 1.88, "voice": "am_onyx", "speed": 0.95 },
   "grocer": { "name": "Mr. Lindqvist", "color": "#9db58a", "height": 1.75, "voice": "am_eric", "speed": 0.95 },

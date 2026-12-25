@@ -247,6 +247,72 @@ def sky(rng, w=2048, h=512):
     return mix(c, (206, 219, 226), step(0.2, 0.0, up * np.ones((1, w))) * 0.8)
 
 
+def lamps(l, things):
+    """How much light each place on the ground gets from the lamps at night, and from which side: two small pictures."""
+    x0, z0, wide, deep = l['near']
+    w, h = 512, 384
+    x, z = np.meshgrid((x0 + (np.arange(w) + 0.5) / w * wide).astype(np.float32), (z0 + (np.arange(h) + 0.5) / h * deep).astype(np.float32))
+    tall = np.zeros((h, w), np.float32)
+    within = {}
+    for name, tx, tz, turn in spots(things) + [('truck', *l['truck'])]:
+        size = (0.95, 2.7, 1.45, 0) if name == 'truck' else size_of(name)
+        if not size:
+            continue
+        a = np.radians(turn)
+        u, v = (x - tx) * np.cos(a) - (z - tz) * np.sin(a), (x - tx) * np.sin(a) + (z - tz) * np.cos(a) - (0 if name == 'office' else size[3])
+        half = (3.9, 3.75) if name == 'office' else size[:2]  # the porch is open
+        inside = (np.abs(u) < half[0]) & (np.abs(v) < half[1])
+        tall[inside] = np.maximum(tall[inside], size[2])
+        within.setdefault(name, []).append(inside)
+    for _, tx, tz, high in json_trees(l):
+        tall[np.hypot(x - tx, z - tz) < max(0.16, high * 0.014)] = high
+    posts = [(px, pz, l['lampHeight'], 1.0) for px, pz, _ in things['lamp_post']]
+    total = np.zeros((h, w), np.float32)
+    way = np.zeros((h, w, 2), np.float32)
+    for lx, lz, up, power in posts + [tuple(v) for v in l['lamps']]:
+        dx, dz = lx - x, lz - z
+        d = np.hypot(dx, dz)
+        near = d < 17
+        light = power * 9.5 * (up + 0.35) / (d ** 2 + (up + 0.35) ** 2) ** 1.5 * step(17, 11, d)
+        free = np.ones(near.sum(), np.float32)
+        for t in np.linspace(0.04, 0.93, 60):  # along the way to the lamp: is something in between?
+            i = np.clip(((x[near] + dx[near] * t - x0) / wide * w).astype(int), 0, w - 1)
+            j = np.clip(((z[near] + dz[near] * t - z0) / deep * h).astype(int), 0, h - 1)
+            far = d[near] * (1 - t) > 0.45
+            free[(tall[j, i] > up * t + 0.12) & far] = 0
+        gain = np.zeros((h, w), np.float32)
+        gain[near] = light[near] * free
+        total += gain
+        way += gain[..., None] * np.stack([dx, dz], -1) / (d + 0.01)[..., None]
+    way /= total[..., None] + 0.02
+    for name, much in l['inside']:
+        for inside in within[name][:1]:
+            total[inside], way[inside] = much, 0
+    total = blur(total, 0.6)
+    warm = np.array([1.0, 0.74, 0.43])
+    light = np.sqrt(np.clip(total[..., None] * warm / 1.4, 0, 1)) * 255
+    side = np.concatenate([way * 0.5 + 0.5, np.zeros((h, w, 1))], -1) * 255
+    return light, side
+
+
+def json_trees(l):
+    return l['trees']
+
+
+def night(rng, w=2048, h=512):
+    """The sky at night: nearly black above, a little lighter over the hills, and the haze of the Milky Way. The stars are points of their own."""
+    v, u = np.mgrid[0:h, 0:w].astype(np.float32)
+    v, u = 1 - v / h, u / w
+    c = mix((13, 19, 38), (3, 5, 14), step(0, 0.6, v))
+    c = mix(c, (30, 40, 62), np.exp(-v * 11) * 0.8)
+    band = np.abs(v - 0.42 - 0.34 * np.sin((u + 0.1) * 2 * np.pi))
+    clouds = tile_noise(rng, h, w, 5, 40) * 0.5 + tile_noise(rng, h, w, 20, 120) * 0.35
+    milk = np.exp(-(band / 0.13) ** 2) * np.clip(0.55 + 0.42 * clouds, 0, 1.3)
+    c = c + milk[..., None] * np.array([26, 28, 38])
+    c = c + rng.normal(0, 0.8, (h, w, 1))  # against bands
+    return np.clip(c, 0, 255)
+
+
 def make(area):
     l, things = (json.loads((area / f'{name}.json').read_text()) for name in ('layout', 'things'))
     trees = plant(l, things)
@@ -255,6 +321,10 @@ def make(area):
     save(area / 'art/ground.webp', ground(l, things, trees), 86)
     save(area / 'art/fine.webp', fine(np.random.default_rng(8)), 84)
     save(area / 'art/sky.webp', sky(np.random.default_rng(3)), 84)
+    save(area / 'art/night.webp', night(np.random.default_rng(4)), 92)
+    light, side = lamps({**l, 'trees': trees}, things)
+    save(area / 'art/lamps.webp', light, 92)
+    save(area / 'art/lampsides.webp', side, 92)
 
 
 if __name__ == '__main__':

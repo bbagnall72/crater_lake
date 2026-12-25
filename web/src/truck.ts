@@ -145,14 +145,14 @@ function toolbox(area: Area, bed: Object3D) {
   return lid;
 }
 
-/** The truck, parked with the hood shut, with everything the player left in its bed. Its south end is the bed. */
-export function parkTruck(area: Area, at: V3, turn = 0, place?: Outdoors) {
+/** The truck, parked with the hood shut, with everything the player left in its bed. Its south end is the bed. `cold` is when it has stood there for a while. */
+export function parkTruck(area: Area, at: V3, turn = 0, place?: Outdoors, cold = false) {
   const truck = area.group(at, turn);
   const hood = truckBody(area, truck, place);
   hood.position.set(...HOOD);
   truck.add(hood);
   area.block({ parent: truck, box: [1.5, 0.05, 1.15], at: [0, 1.18, -1.98] });
   pickupBed(area, truck);
-  void area.wait(0.4).then(() => area.sound.play('engine', truck, 0.8)); // it has only just stopped
+  if (!cold) void area.wait(0.4).then(() => area.sound.play('engine', truck, 0.8)); // it has only just stopped
   return truck;
 }

@@ -754,6 +754,40 @@ export function tub(b: Gear, [w0, d0]: [number, number], [w1, d1]: [number, numb
   return b.quad([low[3], low[2], low[1], low[0]], look);
 }
 
+/** A log with a lantern under a little roof. Its light is at 2.95 m. */
+function lampPost(): Model {
+  const b = new Gear();
+  b.log([0, -0.05, 0], [0, 2.78, 0], 0.075, { cells: 4, top: 0.062, dug: 0.06, color: 0xd9bf9a });
+  const iron = { color: 0x2f3130, gloss: 0.2 };
+  b.box([0.2, 0.025, 0.2], [0, 2.79, 0], iron);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.box([0.014, 0.3, 0.014], [x * 0.085, 2.945, z * 0.085], iron);
+  b.lathe([[0.19, 0], [0.13, 0.06], [0.03, 0.12], [0, 0.125]], [0, 3.09, 0], { ...iron, sides: 8 });
+  b.rod(0.045, 0.16, [0, 2.9, 0], { color: 0xfff3d8, sides: 8 });
+  return gear(b, [{ box: [0.15, 2.8, 0.15], at: [0, 1.4, 0], unseen: true }, { box: [0.06, 2.8, 0.06], at: [0, 1.4, 0], shade: true }]);
+}
+
+/** An apple crate, upside down: a table for a lantern and a book. */
+function crate(): Model {
+  const b = new Gear();
+  for (let i = 0; i < 4; i++) b.board([0.86, 0.02, 0.105], [0, 0.44, -0.168 + i * 0.112], { color: i % 2 ? 0xd2ae7c : 0xbf9a68 });
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      b.board([0.84, 0.11, 0.016], [0, 0.075 + i * 0.14, s * 0.212], { color: i % 2 ? 0xc6a272 : 0xb48f5f });
+      b.board([0.016, 0.11, 0.41], [s * 0.42, 0.075 + i * 0.14, 0], { color: i % 2 ? 0xb48f5f : 0xc6a272 });
+    }
+    for (const t of [-1, 1]) b.board([0.04, 0.43, 0.04], [s * 0.39, 0.215, t * 0.18], { color: 0x9a7850 });
+  }
+  return gear(b, [{ box: [0.86, 0.45, 0.45], at: [0, 0.225, 0] }]);
+}
+
+/** The top of the blanket on the bed of the canvas tent. It folds back: its hinge line is at 0 and it reaches to -x. */
+function bedCover(): Model {
+  const b = new Gear();
+  b.box([0.5, 0.035, 1.03], [-0.25, 0.012, 0], { color: 0xa9563f, uv: all('cloth', 1.2) }).box([0.09, 0.012, 1.035], [-0.45, 0.034, 0], { color: 0xf0ece2, uv: all('cloth', 1.2) });
+  for (const s of [-1, 1]) b.box([0.5, 0.16, 0.02], [-0.25, -0.07, s * 0.51], { color: 0xa9563f, uv: all('cloth', 1.2) });
+  return gear(b, []);
+}
+
 /** One log for the fire, 0.4 m long, with its middle at 0. */
 function fireLog(): Model {
   const b = new Gear();
@@ -794,6 +828,9 @@ export const MODELS: Models = {
   swing_seat: swingSeat,
   locker,
   locker_door: lockerDoor,
+  lamp_post: lampPost,
+  crate,
+  bed_cover: bedCover,
   fire_log: fireLog,
   cooler_blue: () => cooler(0x2f5f9e),
   cooler_red: () => cooler(0xb23a34),

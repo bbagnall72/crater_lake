@@ -74,6 +74,7 @@ const LOOKS: Partial<Record<Who, Look>> = {
   camper: { cloth: 'plaid', under: 0xbdb6a4, open: 0.95, skin: 0xe2ac85, hair: 0x5b3a20, cut: 'messy', beard: 0x5b3a20, legs: 0x72634a, shoes: 0x5a3d28, tired: true, smile: 0.4, eyes: 0x5d6f3d },
   camper_dad: { ...PEABODY, bowTie: 0xa83a34, hair: 0x3a2618, cut: 'parted', legs: 0x6f6a60, shoes: 0x3a2618 },
   camper_mom: { ...PEABODY, slim: true, pearls: true, hair: 0xb98545, cut: 'waves', skirt: 0xd38f8f, shoes: 0xf2ece0 },
+  owner: { slim: true, cloth: 'plaid', top: 0x7d4a3a, under: 0xd8d2c0, open: 1.05, hair: 0xb9b4aa, cut: 'bun', hat: 'cap', hatColor: 0x4c5f49, glasses: 0x3a3a3a, legs: 0x4a5a70, shoes: 0x4a4a3a, smile: 0.3, eyes: 0x5b7a86, pose: 'hold' },
   clerk: { slim: true, cloth: 'knit', under: 0xf6efe2, open: 1.1, buttons: 0xf2ead8, collar: 0xf6efe2, pearls: true, hair: 0x8a4a2c, cut: 'bun', glasses: 0x7a2f3a, skirt: 0x46566e, shoes: 0x2f2a30, smile: 0.9, handless: true },
   sheriff: { cloth: 'weave', collar: 0x8a7a5c, tie: 0x3a2f28, badge: true, belt: 0x2c2019, buttons: 0x4a3f30, hair: 0x4c4038, cut: 'short', moustache: 0x4c4038, hat: 'ranger', hatColor: 0x9a835c, legs: 0x584c3a, shoes: 0x2c2019, skin: 0xd9a27c, smile: 0.3 },
   grocer: { cloth: 'weave', shortSleeves: true, collar: 0xb9cda8, bowTie: 0x2f4a34, apron: 0xf1ede2, hair: 0xb8a68a, cut: 'ring', moustache: 0xb8a68a, legs: 0x4f4a45, skin: 0xefbf9f },

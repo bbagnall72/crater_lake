@@ -1,6 +1,95 @@
 {
   "arrive": [
-    { "who": "wally", "text": "Crater Lake campground. Cheapest bed in town, mostly because it's the ground." }
+    { "who": "wally", "text": "Crater Lake campground. Cheapest bed in town, mostly because it's the ground." },
+    { "who": "wally", "text": "Check in, find a tent, fall over. In that order." }
+  ],
+  "bell_nobody": [
+    { "who": "wally", "text": "Hello? Anybody? ... Oh. I guess everyone's gone to bed." }
+  ],
+  "bell_again": [
+    { "who": "wally", "text": "Ringing it harder won't grow a clerk. There's a note on the counter, though." }
+  ],
+  "bell_day": [
+    { "who": "wally", "text": "Still nobody. Bev is either fixing something or fishing something." }
+  ],
+  "office_note": [
+    { "who": "wally", "text": "Back in five minutes. The note has a coffee ring on it, and dust on the coffee ring." },
+    { "who": "wally", "text": "It says to ask at the fire. Fine. I like a fire." }
+  ],
+  "theo_bev": [
+    { "who": "wally", "text": "Say, do you know where I can check in? There's nobody in the office." },
+    { "who": "camper", "text": "You want Bev. She owns the place. She went to fix the washroom light, about two hours ago." },
+    { "who": "camper", "text": "She took a toolbox, a radio and a fishing rod." },
+    { "who": "wally", "text": "Nobody fixes a light with a fishing rod." }
+  ],
+  "theo_bev_again": [
+    { "who": "camper", "text": "Bev? Try the washroom. It's back toward the office, with the light that can't make up its mind." }
+  ],
+  "theo_night": [
+    { "who": "camper", "text": "You found Bev? Good. Get some sleep. In the morning I may need a favor. It involves a bear locker." }
+  ],
+  "peabody_bev": [
+    { "who": "wally", "text": "Have you folks seen the owner?" },
+    { "who": "camper_dad", "text": "Oh, she went down to the water. They all go down to the water." },
+    { "who": "camper_mom", "text": "It's lovely, the water. It hums." },
+    { "who": "wally", "text": "It... what?" },
+    { "who": "camper_dad", "text": "Say, have you tried our marshmallows?" }
+  ],
+  "radio": [
+    { "who": "owner_radio", "text": "Whoever just picked up my radio, put it down. It's shy." },
+    { "who": "owner_radio", "text": "If you want a bed, bring me the guest book from the office counter. And a pen. I'm at the end of the dock." },
+    { "who": "wally", "text": "How did she know I picked it up?" }
+  ],
+  "book": [
+    { "who": "wally", "text": "The guest book. The last guest wrote, nice lake, too round." }
+  ],
+  "bev_hello": [
+    { "who": "owner", "text": "Shh. You'll scare the fish. ... Too late. That was the fish." },
+    { "who": "wally", "text": "Are you Bev? I'd like to check in. I've been travelling since before it was today." },
+    { "who": "owner", "text": "No signature, no tent. Guest book and a pen. They're on the office counter, if nobody's walked off with them." }
+  ],
+  "bev_waiting": [
+    { "who": "owner", "text": "Book and pen, hon. Lay the book on the crate and sign it. I'm not going anywhere, and neither are the fish." }
+  ],
+  "bev_book": [
+    { "who": "owner", "text": "There's my book. Lay it on the crate there, and sign." }
+  ],
+  "bev_signed": [
+    { "who": "owner", "text": "Wally Finch. The radio fella? My sister says you make it all up." },
+    { "who": "wally", "text": "Only the good parts." },
+    { "who": "owner", "text": "Site one. The canvas tent up on the north loop, first post past the big lot. There's a real cot in it. Lantern's on." }
+  ],
+  "lake_glow": [
+    { "who": "wally", "text": "Bev. The lake is glowing." },
+    { "who": "owner", "text": "Ten past, every night. Then they quit biting till morning. Get some sleep, hon. And don't swim." }
+  ],
+  "bev_after": [
+    { "who": "owner", "text": "Site one, canvas tent, north loop. Good night." }
+  ],
+  "not_my_tent": [
+    { "who": "wally", "text": "A real cot. Tempting. But I'm tired, not a burglar. I should check in first." }
+  ],
+  "good_night": [
+    { "who": "wally", "text": "Oh, that's the stuff. Good night, lake. Please don't hum." }
+  ],
+  "locker_night": [
+    { "who": "wally", "text": "A bear-proof locker, in the dark, with bears. That can wait for morning." }
+  ],
+  "not_yet_night": [
+    { "who": "wally", "text": "No more driving. I'd fall asleep at the first straight bit." }
+  ],
+  "morning": [
+    { "who": "wally", "text": "Morning. I dreamed the lake was looking at me. It has the shape for it." }
+  ],
+  "theo_morning": [
+    { "who": "camper", "text": "Morning! You survived. Listen, my map is still in that bear locker, and Saturday is getting closer." }
+  ],
+  "peabody_day": [
+    { "who": "camper_dad", "text": "Well, hello there, neighbor! Lovely morning for a morning!" },
+    { "who": "wally", "text": "They haven't moved. Neither has the marshmallow." }
+  ],
+  "peabody_day_again": [
+    { "who": "camper_mom", "text": "Lovely morning! Marshmallow?" }
   ],
   "theo_hello": [
     { "who": "camper", "text": "Oh, thank God, a normal face. I'm Theo. Sorry about the socks. All of the socks." },

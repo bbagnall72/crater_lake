@@ -348,16 +348,6 @@ function room(b: Builder) {
   b.quad([[to, top - 0.05, back - 0.07], [from - 0.07, top - 0.05, back - 0.07], [from - 0.07, top, back - 0.07], [to, top, back - 0.07]], { color: 0x9a6c40 });
   b.quad([[from - 0.07, top - 0.05, back], [to, top - 0.05, back], [to, top - 0.05, front + 0.05], [from - 0.07, top - 0.05, front + 0.05]], { color: 0x6b4a30 });
 
-  // On it: the guest book, the till, a jar of pens, folders for visitors.
-  for (const s of [-1, 1]) b.box([0.2, 0.025, 0.28], [-1.05 + s * 0.102, top + 0.016, -0.86], { color: 0xf0eadb, turn: [0, 0, s * -3] });
-  b.box([0.44, 0.012, 0.31], [-1.05, top + 0.007, -0.86], { color: 0x6b2d26 });
-  b.box([0.42, 0.14, 0.4], [2.3, top + 0.071, -0.92], { color: 0x3f4446, gloss: 0.15 }).box([0.4, 0.05, 0.3], [2.3, top + 0.17, -0.94], { color: 0x6a7073, turn: [-14, 0, 0], gloss: 0.15 });
-  b.box([0.22, 0.13, 0.05], [2.3, top + 0.28, -1.05], { color: 0x2c3032, gloss: 0.3 });
-  pole(b, [0.62, top, -1.02], [0.62, top + 0.12, -1.02], 0.045, { color: 0x4d6d8a, sides: 8, strip: null });
-  for (const [x, z, c] of [[0.6, -1.03, 0x2a3d8a], [0.64, -1.0, 0xb23a2c], [0.63, -1.05, 0xd8b23c]]) pole(b, [x, top + 0.02, z], [x + (x - 0.62) * 1.5, top + 0.2, z], 0.006, { color: c, sides: 3, strip: null });
-  for (let i = 0; i < 3; i++) stick(b, { ...FRONT, at: (a, y, o) => [1.1 + i * 0.17 + a, top + y, -0.86 + o - y * 0.3] }, 'map', [0, 0.15], [0.012, 0.2], 0, { uvAt: (u, v) => part('map')(0.08 + u * 0.55, 0.1 + 0.8 * v), color: [0xffffff, 0xffe9b8, 0xd4ecff][i] });
-  b.box([0.54, 0.012, 0.16], [1.35, top + 0.007, -0.9], { color: 0x6b4a30 });
-
   shelves(b, IN_BACK, [3.8, 5.25], [0.2, 0.75, 1.3, 1.8], 0.28);
   shelves(b, IN_RIGHT, [4.95, 6.45], [0.12, 0.5, 0.9], 0.34);
   plate(b, IN_BACK, 'keys', [1.95, 2.45], [1.5, 1.88], 0, { deep: 0.025, back: DARK_WOOD, rim: 0.02 });
@@ -383,6 +373,40 @@ function room(b: Builder) {
   pole(b, [0, 2.62, 0.7], [0, CEILING, 0.7], 0.012, { color: IRON, sides: 4, strip: null });
   b.lathe([[0.17, 0], [0.13, 0.1], [0.04, 0.15]], [0, 2.49, 0.7], { color: 0x4a7f6a, sides: 10 });
   b.add(new Builder().ball(0.075, [0, 0, 0], { sides: 7 }).build(), { at: [0, 2.49, 0.7], color: new Color(2.4, 2.1, 1.5) });
+}
+
+/** What lies on the counter. Each stands on 0, and the player can take it. */
+export type DeskThing = 'guest_book' | 'till' | 'pen_jar' | 'pen_blue' | 'pen_red' | 'pen_yellow' | 'map_1' | 'map_2' | 'map_3' | 'postcards';
+export function deskThing(name: DeskThing): Builder {
+  const b = newSheet();
+  const paper = (w: number, d: number, y: number, tint: number, back: number) => {
+    b.box([w, y, d], [0, y / 2, 0], { color: back });
+    const [x0, x1, z0, z1] = [-w / 2 + 0.003, w / 2 - 0.003, d / 2 - 0.003, -d / 2 + 0.003];
+    b.quad([[x0, y + 0.001, z0], [x1, y + 0.001, z0], [x1, y + 0.001, z1], [x0, y + 0.001, z1]], { uvAt: (u, v) => part('map')(0.08 + u * 0.55, 0.9 - 0.8 * v), color: tint });
+  };
+  if (name === 'guest_book') {
+    b.box([0.34, 0.01, 0.24], [0, 0.005, 0], { color: 0x6b2d26 });
+    for (const s of [-1, 1]) {
+      b.box([0.158, 0.02, 0.22], [s * 0.08, 0.018, 0], { color: 0xf0eadb, turn: [0, 0, s * -3] });
+      // Lines, with names on most of them.
+      for (let i = 0; i < 9; i++) {
+        const named = s < 0 || i < 5;
+        b.box([named ? 0.08 + ((i * 37) % 5) * 0.01 : 0.13, 0.001, named ? 0.005 : 0.0012], [s * 0.08 - (named ? 0.015 : 0), 0.0298 - s * 0.001, -0.09 + i * 0.021], { color: named ? 0x5a6484 : 0xb9b2a4, turn: [0, ((i * 13) % 5) - 2, s * -3] });
+      }
+    }
+  } else if (name === 'till') {
+    b.box([0.42, 0.14, 0.4], [0, 0.07, 0], { color: 0x3f4446, gloss: 0.15 }).box([0.4, 0.05, 0.3], [0, 0.17, -0.02], { color: 0x6a7073, turn: [-14, 0, 0], gloss: 0.15 });
+    b.box([0.22, 0.13, 0.05], [0, 0.28, -0.13], { color: 0x2c3032, gloss: 0.3 });
+    for (let i = 0; i < 12; i++) b.box([0.04, 0.012, 0.035], [-0.1 + (i % 4) * 0.055, 0.205 - Math.floor(i / 4) * 0.013, -0.06 + Math.floor(i / 4) * 0.052], { color: i === 11 ? 0x9a3b30 : 0xd9d4c6, turn: [-14, 0, 0] });
+  } else if (name === 'pen_jar') {
+    b.lathe([[0, 0], [0.042, 0], [0.045, 0.11], [0.038, 0.11], [0.036, 0.02], [0, 0.02]], [0, 0, 0], { color: 0x4d6d8a, sides: 10 });
+  } else if (name.startsWith('pen')) {
+    const color = { pen_blue: 0x2a3d8a, pen_red: 0xb23a2c, pen_yellow: 0xd8b23c }[name as 'pen_red'];
+    b.rod(0.0055, 0.125, [0, 0.0055, 0], { color, sides: 6, turn: [90, 0, 0] }).rod(0.0045, 0.022, [0, 0.0055, 0.071], { color: 0x2a2a2c, sides: 6, turn: [90, 0, 0], top: 0.001 });
+    b.box([0.003, 0.003, 0.04], [0, 0.012, -0.04], { color: 0xc9ccce });
+  } else if (name === 'postcards') paper(0.15, 0.1, 0.03, 0xffe0c0, 0xe8e2d2);
+  else paper(0.12, 0.21, 0.011, { map_1: 0xffffff, map_2: 0xffe9b8, map_3: 0xd4ecff }[name as 'map_1'], 0xe8e2d2);
+  return b;
 }
 
 /** Shelves along a wall, full of goods. Heights are above the floor; the last one is the top board. */
@@ -449,6 +473,7 @@ function blocks(): Block[] {
   const { from, to, front, back, top } = COUNTER;
   out.push(
     { box: [to - from - 0.02, top - FLOOR - 0.01, front - back - 0.02], at: [(from + to) / 2, (top + FLOOR) / 2 - 0.005, (front + back) / 2] },
+    { box: [to - from + 0.06, 0.05, front - back + 0.12], at: [(from + to) / 2 - 0.03, top - 0.025, (front + back) / 2], unseen: true },
     { box: [1.4, 0.42, 0.42], at: [2.15, FLOOR + 0.21, HALF + 0.36], unseen: true }, { box: [0.42, 0.7, 0.38], at: [-3.1, FLOOR + 0.35, HALF + 0.34] },
     { box: [0.5, 0.64, 0.48], at: [3.12, FLOOR + 0.33, 0.62] }, { box: [0.34, 0.9, 1.5], at: [INSIDE - 0.17, FLOOR + 0.45, 2.1], unseen: true },
     { box: [1.48, 1.8, 0.28], at: [0.92, FLOOR + 0.9, 0.14 - INSIDE], unseen: true }, { box: [0.46, 0.9, 0.46], at: [-3.0, FLOOR + 0.45, 2.55], unseen: true },
@@ -517,4 +542,9 @@ function flagpole(): Model {
   return { looks: { buildings: b }, blocks: [{ box: [0.08, 6.4, 0.08], at: [0, 3.2, 0], unseen: true }] };
 }
 
-export const MODELS = { office, office_door: officeDoor, office_sign: officeSign, flagpole } satisfies Models;
+const onDesk = (name: DeskThing) => (): Model => ({ looks: { buildings: deskThing(name) }, blocks: [] });
+export const MODELS = {
+  office, office_door: officeDoor, office_sign: officeSign, flagpole, guest_book: onDesk('guest_book'), till: onDesk('till'), pen_jar: onDesk('pen_jar'),
+  pen_blue: onDesk('pen_blue'), pen_red: onDesk('pen_red'), pen_yellow: onDesk('pen_yellow'), map_1: onDesk('map_1'), map_2: onDesk('map_2'), map_3: onDesk('map_3'),
+  postcards: onDesk('postcards'),
+} satisfies Models;

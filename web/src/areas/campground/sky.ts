@@ -7,11 +7,12 @@ import { PICTURES } from './pictures';
 const FAR = 243;
 
 /** A summer sky with small clouds, and the wooded hills on the other side of the lake. */
-export function addSky(area: Area, daylight: Daylight) {
+export function addSky(area: Area, daylight: Daylight, night = false) {
   const ball = new SphereGeometry(FAR, 40, 24);
   const { position, uv } = ball.attributes;
   for (let i = 0; i < position.count; i++) uv.setXY(i, uv.getX(i), 0.996 - 0.99 * Math.max(0, Math.asin(Math.min(1, Math.max(-1, position.getY(i) / FAR))) / (Math.PI / 2)));
-  const dome = new Mesh(ball, daylight.paint({ map: PICTURES.sky, vertexColors: false, side: BackSide, fog: false, depthWrite: false }));
+  const dome = new Mesh(ball, daylight.paint({ map: night ? PICTURES.night : PICTURES.sky, vertexColors: false, side: BackSide, fog: false, depthWrite: false }));
+  dome.material.userData.shines = true;
   dome.renderOrder = 10; // after everything solid, so that only what shows is drawn
   const all = area.group();
   all.add(dome);

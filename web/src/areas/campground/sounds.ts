@@ -4,8 +4,8 @@ import type { Effect } from '../../engine/sound';
 import type { Wind } from '../roadside/wind';
 import { inland, SHORE, THINGS, TREES } from './layout';
 
-/** Where it calls from: high in a tree, at the foot of one, across the sky, or out on the lake. */
-type Home = 'tree' | 'foot' | 'sky' | 'lake';
+/** Where it calls from: high in a tree, at the foot of one, across the sky, out on the lake, or beyond the forest. */
+type Home = 'tree' | 'foot' | 'sky' | 'lake' | 'hills';
 interface Animal { calls: Effect[]; home: Home; loud: number; far: [number, number]; high: [number, number]; reach: number; flies?: number; often: number }
 /** The recordings of one kind of animal, `name` with these numbers. */
 const some = (name: string, ...numbers: number[]) => numbers.map((n) => `${name}_${n}` as Effect);
@@ -36,8 +36,24 @@ const WATER: Animal[] = [
   { calls: some('loon', 1, 2, 3), home: 'lake', loud: 0.5, far: [45, 90], high: [0, 0.3], reach: 24, often: 0.5 },
   { calls: some('splash', 1, 2), home: 'lake', loud: 0.4, far: [5, 22], high: [0, 0.1], reach: 5, often: 0.6 },
 ];
+const CRICKETS: Animal[] = [
+  { calls: some('cricket', 1, 2, 3, 4), home: 'foot', loud: 0.3, far: [5, 13], high: [0.05, 0.2], reach: 3, often: 1 },
+];
+const NIGHT_BIRDS: Animal[] = [
+  { calls: some('owl', 1, 2, 5, 6), home: 'tree', loud: 0.55, far: [18, 45], high: [8, 14], reach: 14, often: 1 },
+  { calls: some('owl', 3, 4), home: 'tree', loud: 0.5, far: [18, 40], high: [7, 12], reach: 14, often: 0.7 },
+];
+const FAR_AWAY: Animal[] = [
+  { calls: some('loon', 1, 2, 3), home: 'lake', loud: 0.6, far: [40, 90], high: [0, 0.3], reach: 26, often: 1 },
+  { calls: some('coyote', 1, 2), home: 'hills', loud: 0.4, far: [110, 150], high: [6, 14], reach: 45, often: 0.4 },
+];
+const FISH: Animal[] = [{ calls: some('splash', 1, 2), home: 'lake', loud: 0.4, far: [5, 24], high: [0, 0.1], reach: 5, often: 1 }];
 /** Seconds between two calls of each group. */
-const GROUPS: { animals: Animal[]; rest: [number, number] }[] = [
+type Calls = { animals: Animal[]; rest: [number, number] };
+const NIGHT: Calls[] = [
+  { animals: CRICKETS, rest: [0.8, 3.5] }, { animals: CRICKETS, rest: [1.2, 5] }, { animals: NIGHT_BIRDS, rest: [16, 42] }, { animals: FAR_AWAY, rest: [30, 75] }, { animals: FISH, rest: [15, 40] },
+];
+const DAY: Calls[] = [
   { animals: GROUND, rest: [8, 24] }, { animals: SONG, rest: [4, 13] }, { animals: LOUD, rest: [13, 36] }, { animals: WATER, rest: [14, 40] },
 ];
 /** Now and then everything is quiet for a while: so many seconds, and so often. */
@@ -63,16 +79,17 @@ const LAPPING: [x: number, effect: Effect, pitch: number, loud: number][] = [
 export interface Nature { heard: { call: Effect; at: V3 }[] }
 
 /** The lake and the forest. Everything comes from its own place, so it grows louder as one walks up to it. All of it is recorded outdoors. */
-export function addSounds(area: Area, wind: Wind) {
+export function addSounds(area: Area, wind: Wind, dark = false) {
   const { player } = area.game;
   addWater(area);
   addWind(area, wind);
+  if (dark) addNight(area);
 
   const nature: Nature = { heard: [] };
   area.register('nature', nature);
   const last: Effect[] = [];
   let lull = between(LULL.every);
-  const groups = GROUPS.map(({ animals, rest }, i) => {
+  const groups = (dark ? NIGHT : DAY).map(({ animals, rest }, i) => {
     const place = new Group();
     area.scene.add(place);
     return { animals, rest, place, way: new Vector3(), next: 2 + i * 3.5 };
@@ -104,7 +121,9 @@ export function addSounds(area: Area, wind: Wind) {
       if (area.time < group.next) continue;
       group.next = area.time + between(group.rest);
       const animal = pick(group.animals);
-      const fresh = animal.calls.filter((c) => !last.includes(c));
+      // Crickets have only a few songs, so for them it is enough that no song comes twice in a row.
+      const recent = animal.calls.length < 5 ? last.slice(-2) : last;
+      const fresh = animal.calls.filter((c) => !recent.includes(c));
       if (!fresh.length || !placeFor(animal, group.place.position)) { group.next = area.time + 1.5; continue; }
       const call = fresh[Math.floor(Math.random() * fresh.length)];
       last.push(call);
@@ -114,6 +133,17 @@ export function addSounds(area: Area, wind: Wind) {
       nature.heard.push({ call, at: group.place.position.toArray() });
       area.sound.play(call, group.place, 0.95 + Math.random() * 0.1, animal.loud * (0.8 + 0.3 * Math.random()), animal.reach);
     }
+  });
+}
+
+/** The chirping that is everywhere at night, and frogs in the reeds on both sides of the beach. */
+function addNight(area: Area) {
+  const bed = area.loop('night_lake');
+  const frogs = ([['frogs_1', -6], ['frogs_2', 40], ['frogs_2', -40]] as const).map(([effect, x], i) => ({ loop: area.loop(effect, area.group(offShore(x, i)), 6), i }));
+  area.onUpdate(() => {
+    bed.set(0.13);
+    // They fall silent one after the other, and start again.
+    for (const { loop, i } of frogs) loop.set(0.34 * Math.min(1, Math.max(0, 0.75 + 1.1 * Math.sin(area.time * (0.05 + 0.013 * i) + i * 2))), 1 - 0.05 * i);
   });
 }
 

@@ -2,6 +2,7 @@ import { AdditiveBlending, Group, Mesh, PlaneGeometry, ShaderMaterial, type Obje
 import type { Area, V3 } from '../../engine/area';
 import { WOOD, type Prop } from '../../engine/physics';
 import { CAMP, inland, onDock, THINGS } from './layout';
+import type { Night } from './night';
 import type { Placed } from './place';
 import { PICTURES } from './pictures';
 
@@ -14,7 +15,7 @@ const NEEDED = 12;
 const here = (x: number, y: number, z: number): V3 => [CAMP[0] + x, y, CAMP[1] + z];
 
 /** Sites 9 and 10: Theo, who has lost a map, and the Peabodys, who are a little too friendly. */
-export function addCamp(area: Area, loose: Placed['loose']) {
+export function addCamp(area: Area, loose: Placed['loose'], night: boolean) {
   const gone = area.has('town.explored');
   const [tent] = THINGS.tent_small;
   const [large] = THINGS.tent_large;
@@ -33,8 +34,8 @@ export function addCamp(area: Area, loose: Placed['loose']) {
   cooler('theo_cooler', here(-3, 0.13, 0), 'cooler_blue', 0x2f5f9e, FULL);
   cooler('peabody_cooler', here(3.2, 0.13, 0.4), 'cooler_red', 0xb23a34, EMPTY);
   bringBack(area);
-  addPeople(area, gone);
-  addLocker(area, loose);
+  addPeople(area, gone, night);
+  addLocker(area, loose, night);
 }
 
 /** Shows a drawing in the place of the plain box. */
@@ -63,7 +64,7 @@ function bringBack(area: Area) {
 }
 
 /** A fire that burns: flames that are always turned to the eyes, a light, and its crackle. */
-export function addFire(area: Area, [x, z]: [number, number], size = 1, light = true) {
+export function addFire(area: Area, [x, z]: [number, number], size = 1, light = true, night?: Night) {
   const place = area.group([x, 0.1, z]);
   const paint = new ShaderMaterial({
     transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { fine: { value: PICTURES.fine }, time: { value: x } },
@@ -88,17 +89,30 @@ export function addFire(area: Area, [x, z]: [number, number], size = 1, light = 
   flames.renderOrder = 14;
   flames.frustumCulled = false;
   place.add(flames);
-  if (light) area.lamp([x, 0.8, z], { color: 0xffa050, strength: 3, reach: 6 });
+  // At night the light comes from low in the flames, so that faces are lit from below.
+  const lamp = light ? area.lamp([x, night ? 0.4 : 0.8, z], { color: night ? 0xff8a3a : 0xffa050, strength: 3, reach: night ? 9 : 6 }) : null;
+  const glow = night?.glow([x, 0.55, z], 0xff8c3c, 0, 12);
   const crackle = area.loop('fire', place, 1.8);
-  area.onUpdate((dt) => { paint.uniforms.time.value += dt; crackle.set(0.55 * size, 1.05); });
+  area.onUpdate((dt) => {
+    const t = paint.uniforms.time.value += dt;
+    crackle.set(0.55 * size, 1.05);
+    if (!night) return;
+    const flicker = 1 + 0.1 * Math.sin(t * 9.1) + 0.09 * Math.sin(t * 14.7 + 1) + 0.12 * Math.sin(t * 3.3) * Math.sin(t * 5.9);
+    glow!.power = 3.4 * size * flicker;
+    if (lamp) {
+      lamp.intensity = 7 * flicker;
+      lamp.position.set(x + 0.05 * Math.sin(t * 7.3), 0.4 + 0.04 * Math.sin(t * 11), z + 0.05 * Math.cos(t * 6.1));
+    }
+  });
 }
 
-function addLocker(area: Area, loose: Placed['loose']) {
+function addLocker(area: Area, loose: Placed['loose'], night: boolean) {
+  const shut = () => area.remark(night ? 'locker_night' : 'locked');
   const solved = area.has('campers.odd');
   // Lift the door by its bar, once the knob above it has been twisted round. The plate holds the latch off.
   const door = area.slider({
     name: 'locker', at: here(0, 1.075, -4.735), slide: [0, 0.47, 0], heavy: 0.5, locked: !solved, start: solved ? 1 : 0,
-    onLocked: () => area.remark('locked'),
+    onLocked: shut,
     onOpen: () => { if (!area.has('campers.odd')) area.remark('opened'); },
   });
   door.part.add(loose('locker_door'));
@@ -106,7 +120,7 @@ function addLocker(area: Area, loose: Placed['loose']) {
   area.block({ parent: door.part, box: [0.3, 0.04, 0.05], at: [0, -0.16, 0.04] });
   const latch = area.crank({
     name: 'latch', parent: door.part, at: [0, 0.165, 0.03], axis: 'z', turns: 0.5, heavy: 0.3, locked: !solved, start: solved ? 1 : 0,
-    onLocked: () => area.remark('locked'),
+    onLocked: shut,
     onOpen: () => {
       door.locked = false;
       area.sound.play('crack', latch.part);
@@ -123,6 +137,7 @@ function addLocker(area: Area, loose: Placed['loose']) {
   const plate = area.pad({
     name: 'plate', at: here(0, 0, -4.4), size: [0.7, 0.55], weight: NEEDED,
     onPress: () => {
+      if (night) return;
       latch.locked = false;
       if (!area.has('campers.odd')) area.remark('unlatched');
     },
@@ -140,7 +155,7 @@ function addLocker(area: Area, loose: Placed['loose']) {
   let waiting = 0;
   area.onUpdate((dt) => {
     waiting = plate.props.length && !plate.pressed ? waiting + dt : 0;
-    if (waiting < 0.6 || area.game.dialogue.busy) return;
+    if (night || waiting < 0.6 || area.game.dialogue.busy) return;
     const why = plate.props.some((p) => p.tag === 'peabody_cooler') ? 'too_light' : 'more_weight';
     if (!said.has(why)) area.remark(why);
     said.add(why);
@@ -162,13 +177,16 @@ function addLocker(area: Area, loose: Placed['loose']) {
   };
 }
 
-function addPeople(area: Area, gone: boolean) {
+function addPeople(area: Area, gone: boolean, night: boolean) {
   if (!gone) {
     let thanked = false;
     let met = area.has('camper.met');
+    let greeted = false;
+    let asked = false;
     area.character({
       who: 'camper', at: here(-1.9, 0, -1.2), turn: 90,
       onTalk: async () => {
+        const first = !met;
         if (!met) {
           met = true;
           await area.say('theo_hello');
@@ -176,18 +194,34 @@ function addPeople(area: Area, gone: boolean) {
           area.progress.tell(answer === 0 ? 'tall' : 'straight', 'ARM-WRESTLED A GHOST');
           await area.say(answer === 0 ? 'theo_tall' : 'theo_straight');
           area.set('camper.met');
-        } else if (area.has('campers.odd') && !thanked) {
+        }
+        if (night) {
+          if (area.marked('checked_in')) return area.say('theo_night');
+          await area.say(asked ? 'theo_bev_again' : 'theo_bev');
+          asked = true;
+          area.check('ask_fire');
+          area.note('washroom', 'Bev went to fix the light of the washroom, back toward the office.');
+          return;
+        }
+        greeted ||= first;
+        if (area.has('campers.odd') && !thanked) {
           thanked = true;
           await area.say('theo_thanks');
+        } else if (!greeted && !area.has('campers.odd')) {
+          greeted = true;
+          await area.say('theo_morning');
+          await area.say('theo_locker');
         } else await area.say('theo_locker');
       },
     });
   }
 
-  let greeted = false;
+  // The same things in the same order, whoever is asked.
+  const lines = night ? ['peabody_hello', 'peabody_bev', 'peabody_light'] : ['peabody_day', 'peabody_day_again'];
+  let heard = 0;
   const greet = async () => {
-    await area.say(greeted ? 'peabody_light' : 'peabody_hello');
-    greeted = true;
+    await area.say(lines[Math.min(heard, lines.length - 1)]);
+    heard++;
   };
   for (const [who, z, turn] of [['camper_dad', -1.75, -76], ['camper_mom', -0.35, -118]] as const) {
     const person = area.character({ who, at: here(1.75, 0, z), turn, onTalk: greet, notices: false, pose: 'hold' });

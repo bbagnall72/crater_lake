@@ -1,22 +1,23 @@
 import { CanvasTexture, CylinderGeometry, DoubleSide, Mesh, PlaneGeometry, SRGBColorSpace, TorusGeometry, Vector3, type IUniform, type Object3D } from 'three';
-import type { Area, V3 } from '../../engine/area';
+import type { Area } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
 import { METAL } from '../../engine/physics';
 import { turnOf } from '../../engine/shapes';
 import { change } from '../lake-road/paints';
 import type { Wind } from '../roadside/wind';
 import { wear } from './camp';
+import { addDesk } from './desk';
 import { THINGS } from './layout';
 import { SWING_BAR } from './models/camping';
 import { TAPS, TAP_TURNS, WOOD_SIGN } from './models/lakeside';
-import { COUNTER_TOP, OFFICE_DOOR } from './models/office';
+import { OFFICE_DOOR } from './models/office';
 import type { Placed } from './place';
 
 /** Small things are only drawn within so many metres. */
 const SEEN = 26;
 
-/** What a campground needs besides its looks: a door and a bell, running water, swings, horseshoes, a flag and signs. */
-export function addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, time: IUniform<number>) {
+/** What a campground needs besides its looks: a door and a front desk, running water, swings, horseshoes, a flag and signs. */
+export function addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, time: IUniform<number>, night: boolean) {
   const small: { thing: Object3D; at: Vector3 }[] = [];
   const nearby = (thing: Object3D) => { small.push({ thing, at: thing.getWorldPosition(new Vector3()) }); };
   area.onUpdate(() => {
@@ -24,6 +25,7 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
     for (const { thing, at } of small) thing.visible = at.distanceTo(eyes) < SEEN;
   });
   addOffice(area, places['office 0'], loose);
+  addDesk(area, places['office 0'], loose, night);
   addTaps(area, places, loose, daylight, nearby);
   addSwings(area, places['swing_frame 0'], loose, wind);
   addHorseshoes(area, daylight);
@@ -41,6 +43,7 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
 
 function addOffice(area: Area, office: Object3D, loose: Placed['loose']) {
   const [[, , turn]] = THINGS.office;
+  office.updateWorldMatrix(true, false);
   let slam = false;
   const door = area.hinge({
     name: 'office_door', parent: office, at: OFFICE_DOOR, axis: 'y', degrees: -98, handle: [0.89, 1, 0.03], ghost: 'open', returns: true,
@@ -48,13 +51,16 @@ function addOffice(area: Area, office: Object3D, loose: Placed['loose']) {
   });
   door.part.add(loose('office_door', turn));
   area.block({ parent: door.part, box: [0.91, 2.02, 0.04], at: [0.465, 1.01, 0] });
-  // The bell on the counter.
-  const at: V3 = [COUNTER_TOP[0], COUNTER_TOP[1], COUNTER_TOP[2]];
-  const bell = area.group(at, 0, office);
-  area.decor({ parent: bell, cylinder: [0.045, 0.012], at: [0, 0.006, 0], color: 0x2a2a2a });
-  const dome = area.decor({ parent: bell, ball: 0.038, at: [0, 0.016, 0], color: 0xd9dcdf, glow: 0.35 });
-  area.button({ name: 'office_bell', parent: bell, at: [0, 0.058, 0], turn: [-90, 0, 0], size: [0.018, 0.018], travel: 0.006, sounds: { in: 'desk_bell', out: 'desk_bell' }, onChange() {} });
-  area.selectable({ name: 'office_bell.ring', object: dome, label: 'Ring', range: 1.6, action: () => area.sound.play('desk_bell', bell) });
+  // Whoever stands in the doorway keeps it from falling shut, on them or on what they carry.
+  const middle = new Vector3(OFFICE_DOOR[0] + 0.46, OFFICE_DOOR[1], OFFICE_DOOR[2]).applyMatrix4(office.matrixWorld);
+  let kept = false;
+  area.onUpdate(() => {
+    const feet = area.game.player.feet();
+    const inWay = door.value > 0.35 && !door.held && Math.hypot(feet.x - middle.x, feet.z - middle.z) < 0.95;
+    if (inWay) door.moveTo(Math.max(door.value, 0.8));
+    else if (kept && !door.held) door.moveTo(0);
+    kept = inWay;
+  });
 }
 
 /** Each hookup has a tap that runs. */

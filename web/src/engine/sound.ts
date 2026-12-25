@@ -108,13 +108,15 @@ const EFFECTS = {
  */
 const LOCAL = [
   'boat_knocks', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
-  'crow_4', 'crow_5', 'crow_6', 'crow_7', 'crow_8', 'crow_9', 'desk_bell', 'dove_1', 'dove_2', 'dove_3', 'fire',
-  'flag', 'gull_1', 'gull_2', 'gull_3', 'gull_4', 'hermit_thrush', 'horseshoe_1', 'horseshoe_2', 'loon_1', 'loon_2',
-  'loon_3', 'nuthatch', 'pileated', 'pine_warbler', 'screen_door_open', 'screen_door_shut_1', 'screen_door_shut_2',
-  'song_sparrow_1', 'song_sparrow_2', 'splash_1', 'splash_2', 'squirrel_4', 'squirrel_5', 'squirrel_6', 'squirrel_7',
-  'squirrel_8', 'swing_1', 'swing_2', 'swing_3', 'tap_water', 'vireo_1', 'vireo_2', 'vireo_3', 'warbler_1',
-  'warbler_2', 'waves_1', 'waves_2', 'waves_3', 'waves_dock', 'white_throat_1', 'white_throat_2', 'white_throat_3',
-  'white_throat_4', 'wind_leaves_1', 'wind_leaves_2',
+  'cooling_1', 'cooling_2', 'cooling_3', 'cooling_4', 'cooling_5', 'cooling_6', 'cooling_7', 'cooling_8', 'coyote_1',
+  'coyote_2', 'crow_4', 'crow_5', 'crow_6', 'crow_7', 'crow_8', 'crow_9', 'desk_bell', 'dove_1', 'dove_2', 'dove_3',
+  'fire', 'flag', 'frogs_1', 'frogs_2', 'gull_1', 'gull_2', 'gull_3', 'gull_4', 'hermit_thrush', 'horseshoe_1',
+  'horseshoe_2', 'lake_hum', 'lamp_buzz', 'loon_1', 'loon_2', 'loon_3', 'night_lake', 'nuthatch', 'owl_1', 'owl_2',
+  'owl_3', 'owl_4', 'owl_5', 'owl_6', 'pileated', 'pine_warbler', 'radio_off', 'radio_on', 'screen_door_open',
+  'screen_door_shut_1', 'screen_door_shut_2', 'song_sparrow_1', 'song_sparrow_2', 'splash_1', 'splash_2', 'squirrel_4',
+  'squirrel_5', 'squirrel_6', 'squirrel_7', 'squirrel_8', 'swing_1', 'swing_2', 'swing_3', 'tap_water', 'vireo_1',
+  'vireo_2', 'vireo_3', 'warbler_1', 'warbler_2', 'waves_1', 'waves_2', 'waves_3', 'waves_dock', 'white_throat_1',
+  'white_throat_2', 'white_throat_3', 'white_throat_4', 'wind_leaves_1', 'wind_leaves_2',
 ] as const;
 export type Effect = keyof typeof EFFECTS | (typeof LOCAL)[number];
 

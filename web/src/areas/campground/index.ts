@@ -1,13 +1,16 @@
-import { DirectionalLight, Fog, Mesh, Vector3, type IUniform } from 'three';
+import { Color, DirectionalLight, Fog, Mesh, Vector3, Vector4, type IUniform } from 'three';
 import type { Area } from '../../engine/area';
 import { Daylight } from '../../engine/paint';
 import { parkTruck } from '../../truck';
 import { Wind } from '../roadside/wind';
+import { addArrival } from './arrival';
 import { addCamp, addFire } from './camp';
+import { addCheckIn, TENT } from './checkin';
 import { addForest } from './forest';
 import { addGround, addLake, groundReader } from './ground';
 import { HAZE, LAYOUT, SHORE, THINGS, TRUCK, type Point } from './layout';
 import { SUN, sunFor, WEATHER } from './models/light';
+import { Night, NIGHT_HAZE } from './night';
 import { placeThings } from './place';
 import { addSky } from './sky';
 import { addSounds } from './sounds';
@@ -15,48 +18,66 @@ import { addWorkingThings } from './working';
 
 /**
  * Area 3, after Brian's map and pictures (docs/art_reference/03.*). The truck is parked at the office; the story is on
- * campsites 9 and 10. Theo's map is in the bear-proof locker, which opens only while the plate in front of it is loaded.
+ * campsites 9 and 10. It is played twice: at night the owner
+ * has to be found to check in, and after a night in the tent of site 1 it is morning. Theo's map is in the bear-proof locker, which opens only while the plate in front of it is loaded.
  */
 export default function build(area: Area) {
   area.recordings('campground');
-  area.outdoors({ sky: HAZE, ground: 0x59634a, fog: 200, light: 1, ambience: 'none' });
+  // Wally comes here late at night, and wakes up in daylight.
+  const dark = !area.marked('slept') && !area.has('campers.odd') && !area.has('town.explored');
+  const back = area.has('town.explored');
+  area.outdoors({ sky: dark ? NIGHT_HAZE : HAZE, ground: 0x59634a, fog: 200, light: dark ? 0.07 : 1, ambience: 'none' });
   const [tx, tz, turn] = TRUCK;
-  area.start = { at: [tx - 1.9, 0, tz + 1.2], turn: 158 };
+  area.start = dark || back ? { at: [tx - 0.3, 0, tz + 2.3], turn: 88 } : TENT;
 
   // The ground of the engine stays for the physics; the picture of the ground takes its place.
   for (const object of [...area.scene.children]) {
     if (object instanceof Mesh) object.visible = false;
-    if (object instanceof DirectionalLight) object.position.set(...SUN).multiplyScalar(20);
+    if (object instanceof DirectionalLight) {
+      object.position.set(...SUN).multiplyScalar(20);
+      if (dark) object.color = new Color(0x9fb8ff);
+    }
   }
   const fog = area.scene.fog as Fog;
-  [fog.near, fog.far] = [35, 560];
+  [fog.near, fog.far] = dark ? [12, 260] : [35, 560];
 
   const time: IUniform<number> = { value: 0 };
+  const ring = { value: new Vector4(0, 0, 1, 0) };
   const gust: IUniform<number> = { value: 0.15 };
   const wind = new Wind(area);
   area.onUpdate((dt) => { time.value += dt; gust.value = wind.force; });
 
   const daylight = new Daylight(1, new Vector3(...SUN));
-  addSky(area, daylight);
+  const night = dark ? new Night(area) : undefined;
+  addSky(area, daylight, dark);
   addGround(area, daylight);
-  addLake(area, daylight, time);
+  addLake(area, daylight, time, ring);
   addForest(area, daylight, groundReader(), time, gust);
   const placed = placeThings(area, daylight);
-  const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER });
-  addWorkingThings(area, placed, daylight, wind, time);
-  addFire(area, THINGS.fire_stones[0].slice(0, 2) as Point);
-  addFire(area, THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false);
-  addCamp(area, placed.loose);
+  const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER }, !dark && !back);
+  addWorkingThings(area, placed, daylight, wind, time, dark);
+  addFire(area, THINGS.fire_stones[0].slice(0, 2) as Point, 1, true, night);
+  addFire(area, THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false, night);
+  addCamp(area, placed.loose, dark);
+  if (night) {
+    addArrival(area, truck, night);
+    addCheckIn(area, placed.loose, night, ring);
+  }
   // The truck and the people have many corners. From across the campground, behind all the trees, nobody can see them.
   const far = [truck, ...area.characters.map(({ group }) => group)].map((thing) => ({ thing, at: thing.position.clone() }));
   area.onUpdate(() => { const eyes = area.game.player.head(); for (const { thing, at } of far) thing.visible = at.distanceTo(eyes) < 58; });
   addEdges(area);
-  addSounds(area, wind);
-  addWayOut(area, truck);
+  addSounds(area, wind, dark);
+  addWayOut(area, truck, dark);
+  night?.fall(area.game.player.rig);
 
+  if (dark) {
+    area.note('checkin', 'Check in at the campground office.');
+    void area.wait(3).then(() => area.remark('arrive'));
+    return;
+  }
   if (!area.has('campers.odd')) area.note('camp_locker', 'Tent sites 9 and 10: get the food locker open.');
-  if (area.has('town.explored')) void area.wait(2).then(() => area.remark('theo_gone'));
-  else if (!area.has('camper.met')) void area.wait(1.5).then(() => area.remark('arrive'));
+  void area.wait(2).then(() => { if (back) area.remark('theo_gone'); else if (!area.has('campers.odd')) area.remark('morning'); });
 }
 
 /** Where the campground ends: the forest, the fence of the private land, and the water beside the dock. */
@@ -93,10 +114,11 @@ function addEdges(area: Area) {
   wall([-38.4, -0.9], [-38.4, 23]);
 }
 
-function addWayOut(area: Area, truck: ReturnType<typeof parkTruck>) {
+function addWayOut(area: Area, truck: ReturnType<typeof parkTruck>, dark: boolean) {
   let leaving = false;
   const leave = () => {
     if (leaving) return;
+    if (dark) return area.remark('not_yet_night');
     if (!area.has('camper.met') || !area.has('campers.odd')) return area.remark('not_yet');
     leaving = true;
     area.check('camp_truck');
