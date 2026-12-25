@@ -15,7 +15,7 @@ import { knocksOf, listen, type Knocks } from './knock';
 import { Bite, Breakable, Button, Character, Chop, Crank, Hinge, Ladder, Pad, Pry, Screw, Slider, Socket, Tie, ToolSpot, Zone } from './parts';
 import type { BiteOptions, BreakableOptions, ButtonOptions, CharacterOptions, ChopOptions, CrankOptions, HingeOptions, LadderOptions, PadOptions, PryOptions, ScrewOptions, SliderOptions, SocketOptions, TieOptions, ToolSpotOptions, ZoneOptions } from './parts';
 import { ShapeStore, solidShape, turnOf, type Shape, type V3 } from './shapes';
-import type { Ambience } from './sound';
+import type { Ambience, Effect, Loop } from './sound';
 import { Panel, type PanelLook } from './text';
 
 export type { V3 } from './shapes';
@@ -99,6 +99,7 @@ export class Area {
   private brightness = 1;
   private moving = new Map<Object3D, Mover>();
   private madeOf = new Map<Object3D, Made>();
+  private loops: Loop[] = [];
 
   constructor(readonly game: Game, readonly id: AreaId) {
     this.scene.add(this.beam, this.beam.target);
@@ -132,6 +133,16 @@ export class Area {
     this.scene.add(sky);
     this.daylight.push({ light: sky, full: sky.intensity });
     this.sound.ambience(ambience, loudness);
+  }
+
+  /**
+   * A recording that goes on until the player leaves: wind, water, an engine. It is silent until `set(loud, pitch)`, which
+   * can be called every frame. `reach` is how many metres from `from` it is still as loud as it gets.
+   */
+  loop(effect: Effect, from?: Object3D, reach?: number): Loop {
+    const loop = this.sound.loop(effect, from, reach);
+    this.loops.push(loop);
+    return loop;
   }
 
   /** Dims the light that is everywhere, for walking into a dark house. 1 is as it was made, 0 is black. */
@@ -498,6 +509,7 @@ export class Area {
   }
 
   dispose() {
+    for (const loop of this.loops) loop.stop();
     this.physics.dispose();
     this.scene.traverse((object) => {
       if (!(object instanceof Mesh || object instanceof Line || object instanceof Sprite)) return;

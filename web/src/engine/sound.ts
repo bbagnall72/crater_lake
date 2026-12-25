@@ -66,6 +66,32 @@ const EFFECTS = {
   blackbird: { noise: 0.1, tone: 2600, end: 3400, seconds: 0.8 },
   robin_1: { noise: 0, tone: 2400, end: 3000, seconds: 0.4 },
   robin_2: { noise: 0, tone: 3000, end: 2400, seconds: 0.4 },
+  chipmunk_1: { noise: 0.1, tone: 3200, end: 2600, seconds: 0.1 },
+  chipmunk_2: { noise: 0.1, tone: 3600, end: 3000, seconds: 0.1 },
+  squirrel_1: { noise: 0.5, tone: 1500, end: 1100, seconds: 0.3 },
+  squirrel_2: { noise: 0.5, tone: 1700, end: 1300, seconds: 0.3 },
+  squirrel_3: { noise: 0.5, tone: 1400, end: 1200, seconds: 0.3 },
+  crow_3: { noise: 0.4, tone: 850, end: 650, seconds: 0.4 },
+  /** A whole flock, and one of them that flies up. */
+  crows: { noise: 0.5, tone: 900, end: 650, seconds: 1.5 },
+  wings: { noise: 0.8, tone: 300, end: 200, seconds: 0.4 },
+  chickadee: { noise: 0, tone: 3800, end: 3200, seconds: 0.5 },
+  cardinal_1: { noise: 0, tone: 3000, end: 2000, seconds: 0.6 },
+  cardinal_2: { noise: 0, tone: 2800, end: 2100, seconds: 0.6 },
+  wood_thrush: { noise: 0, tone: 2300, end: 3100, seconds: 0.8 },
+  blue_jay: { noise: 0.3, tone: 2200, end: 1700, seconds: 0.4 },
+  woodpecker: { noise: 0.7, tone: 700, end: 600, seconds: 0.4 },
+  /** A felled trunk that is dragged over the ground, goes over an edge and hits what is below. */
+  log_slide: { noise: 0.8, tone: 90, end: 70, seconds: 2 },
+  log_crash: { noise: 1, tone: 90, end: 35, seconds: 1.5 },
+  log_hit: { noise: 0.9, tone: 110, end: 45, seconds: 0.6 },
+  log_splash: { noise: 0.9, tone: 400, end: 120, seconds: 1.2 },
+  rocks_fall: { noise: 0.9, tone: 160, end: 80, seconds: 2 },
+  /** These go on for as long as they are wanted: see `Area.loop`. */
+  wind_trees: { noise: 1, tone: 120, end: 110, seconds: 5 },
+  river_far: { noise: 1, tone: 90, end: 85, seconds: 5 },
+  engine_idle: { noise: 0.4, tone: 60, end: 58, seconds: 1.4 },
+  tyres_dirt: { noise: 1, tone: 140, end: 120, seconds: 2 },
   /** The relay of the hazard lights, and a push button that stays in, and comes out again. */
   hazard_on: { noise: 0.4, tone: 1100, end: 900, seconds: 0.03 },
   hazard_off: { noise: 0.4, tone: 800, end: 700, seconds: 0.03 },
@@ -90,6 +116,14 @@ const AMBIENCES: Record<Exclude<Ambience, 'none'>, { filter: number; wobble: num
   hum: { filter: 90, wobble: 0.2, tone: 55 },
 };
 
+/** A recording that goes on and on. Set it as often as you like; at 0 it is silent. It starts once it has been downloaded. */
+export interface Loop {
+  set(loud: number, pitch?: number): void;
+  stop(): void;
+}
+/** Seconds at most in which the end of a loop runs into its beginning. */
+const SEAM = 1;
+
 /** Metres at which voices and most sounds are as loud as they get. */
 const REACH = 4;
 
@@ -99,6 +133,7 @@ export class Sound {
   private noise = this.makeNoise();
   private bed: { kind: Ambience; gain: GainNode; stop: () => void } | null = null;
   private clips = new Map<string, AudioBuffer>();
+  private loops = new Map<Effect, AudioBuffer>();
   /** How many effects have been played, for tests. */
   played: Effect[] = [];
 
@@ -185,6 +220,66 @@ export class Sound {
     this.output(gain, from, clip.duration / pitch, reach);
     source.start();
     return () => { try { source.stop(); } catch { /* already over */ } };
+  }
+
+  /** Use `Area.loop`, which stops it when the player leaves. Without a recording there is nothing to hear. */
+  loop(effect: Effect, from?: Object3D, reach = REACH): Loop {
+    let playing: { gain: GainNode; source: AudioBufferSourceNode; place?: PositionalAudio } | null = null;
+    let stopped = false;
+    const start = () => {
+      const clip = this.context.state === 'running' && this.seamless(effect);
+      if (!clip) return null;
+      const [gain, source] = [this.context.createGain(), this.context.createBufferSource()];
+      gain.gain.value = 0;
+      Object.assign(source, { buffer: clip, loop: true });
+      source.connect(gain);
+      let place: PositionalAudio | undefined;
+      if (from) {
+        place = new PositionalAudio(this.listener);
+        place.setRefDistance(reach);
+        from.add(place);
+        place.setNodeSource(gain as unknown as AudioBufferSourceNode);
+      } else gain.connect(this.listener.getInput());
+      source.start();
+      return { gain, source, place };
+    };
+    return {
+      set: (loud, pitch = 1) => {
+        if (stopped || !(playing ??= loud > 0 ? start() : null)) return;
+        playing.gain.gain.setTargetAtTime(loud, this.context.currentTime, 0.1);
+        playing.source.playbackRate.setTargetAtTime(pitch, this.context.currentTime, 0.1);
+      },
+      stop: () => {
+        stopped = true;
+        if (!playing) return;
+        const { gain, source, place } = playing;
+        gain.gain.setTargetAtTime(0, this.context.currentTime, 0.15);
+        source.stop(this.context.currentTime + 1);
+        source.onended = () => { place?.disconnect(); place?.removeFromParent(); gain.disconnect(); };
+      },
+    };
+  }
+
+  /** The recording with its end faded into its beginning, so that no seam is heard. */
+  private seamless(effect: Effect): AudioBuffer | null {
+    const made = this.loops.get(effect);
+    if (made) return made;
+    const clip = this.clips.get(RECORDED[effect] ?? '');
+    if (!clip) return null;
+    const seam = Math.floor(Math.min(SEAM, clip.duration / 4) * clip.sampleRate);
+    const long = clip.length - seam;
+    const loop = this.context.createBuffer(clip.numberOfChannels, long, clip.sampleRate);
+    for (let channel = 0; channel < clip.numberOfChannels; channel++) {
+      const from = clip.getChannelData(channel);
+      const to = loop.getChannelData(channel);
+      to.set(from.subarray(0, long));
+      for (let i = 0; i < seam; i++) {
+        const turn = (i / seam) * (Math.PI / 2);
+        to[i] = from[i] * Math.sin(turn) + from[long + i] * Math.cos(turn);
+      }
+    }
+    this.loops.set(effect, loop);
+    return loop;
   }
 
   /** Sends a sound to the ears directly or, with `from`, from a place in the world. */
