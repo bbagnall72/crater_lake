@@ -20,6 +20,9 @@ for (const [i, view] of (views.length ? views : ['']).entries()) {
       camera.fov = wide;
       camera.updateProjectionMatrix();
       camera.position.set(x, y, z);
+      // Whatever depends on where the player is comes along.
+      player.placeAt(new camera.position.constructor(x, 0, z), turn);
+      for (let i = 0; i < 20; i++) game.update(1 / 72);
       camera.rotation.set((up * Math.PI) / 180, (turn * Math.PI) / 180, 0, 'YXZ');
     }
     renderer.render(area.scene, camera);

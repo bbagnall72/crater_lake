@@ -127,6 +127,12 @@ Only when Brian asks for it; until then an area stays grey. The examples are `sr
 - Small objects: `src/objects`. `sheet.ts` lays the reference photographs on simple shapes (`slide`, `threeWays`), and `python3 tools/art/make.py objects` cuts them out and packs them. Look at one from all sides before it goes in an area. Loose things get their drawing with `dress: 'axe'` on `area.prop` (`src/looks.ts`); the plain box or tube stays for the physics and tells the hand how to hold it.
 - Keep to at most 120,000 triangles in view and few see-through layers. `npm run look <id> "x,y,z,turn,up,wide"` shows it.
 
+For a large open place, area 3 (`src/areas/campground`) shows how: a plan in JSON from which a script paints the ground and the shade (`tools/art/camp_ground.py`), models with their own blocks (`models/`), all that stands still joined piece by piece (`place.ts`), and trees that are real nearby and pictures of themselves further off (`forest.ts`). `node tests/model.mjs <file> <name>` shows one of its models from all sides.
+
+People are drawn by `src/engine/parts/personLook.ts`, by the name of the character. `area.character({ pose: 'hold' })` holds out an arm.
+
+Recordings that only one area needs go in `src/sounds/<area>/` and in the list `LOCAL` in `src/engine/sound.ts`. Call `area.recordings('<area>')` first.
+
 ## Things that go wrong
 - `area.item(id, at)` puts the only one there in the area that `gives` it. In any other area it is a spare, which appears only when the player does not have theirs in the backpack or lying here. Give every item that a puzzle needs a spare.
 - An area that can be reached by road parks the truck beside `area.start`: `parkTruck(area, at, turn)` from `src/truck.ts`. The player should see it on arrival, and its right side, with the toolbox, should be the near one. Leave 1 m to walk round it.

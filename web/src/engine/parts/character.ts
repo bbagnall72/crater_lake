@@ -1,6 +1,7 @@
-import { Group, MathUtils, Vector3 } from 'three';
+import { Bone, BoxGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, Vector3, type Object3D } from 'three';
 import cast from '../../cast.json';
 import type { Area, V3 } from '../area';
+import { PersonLook, type Pose } from './personLook';
 
 export type Who = keyof typeof cast;
 
@@ -17,27 +18,31 @@ export interface CharacterOptions {
   turn?: number;
   /** Turns the head and body toward the player when close. On by default. */
   notices?: boolean;
+  /** What the arms do. Most people let them hang. */
+  pose?: Pose;
   /** What happens when the player chooses to talk. Can be async. While it runs they cannot be spoken to again. */
   onTalk?(): void | Promise<void>;
 }
 
-/** A stand-in person made of simple shapes. */
+/** Never drawn, but it can be pointed at. */
+const UNSEEN = new MeshBasicMaterial({ visible: false });
+
+/** A person who stands, walks, talks and looks at the player. What they look like is in personLook.ts. */
 export class Character {
   group = new Group();
   /** Voices come from here. */
-  head = new Group();
+  head: Object3D;
   onTalk?: CharacterOptions['onTalk'];
   dormant = false;
   private body = new Group();
+  private look: PersonLook;
   private talking = false;
   private path: { to: Vector3; speed: number; done: () => void } | null = null;
   private facing: number;
-  private height: number;
   private time = 0;
 
   constructor(private area: Area, private options: CharacterOptions) {
-    const { name, color, height } = cast[options.who];
-    this.height = height;
+    const { name, height } = cast[options.who];
     this.onTalk = options.onTalk;
     this.facing = MathUtils.degToRad(options.turn ?? 0);
     this.group.position.set(...options.at);
@@ -47,14 +52,19 @@ export class Character {
     this.group.add(this.body);
     const legs = height * 0.45;
     const chest = height * 0.38;
-    for (const x of [-0.1, 0.1]) area.decor({ parent: this.body, box: [0.14, legs, 0.16], at: [x, legs / 2, 0], color: 0x4a4f57 });
-    area.solid({ parent: this.body, box: [0.42, chest, 0.24], at: [0, legs + chest / 2, 0], color });
-    for (const x of [-0.27, 0.27]) area.decor({ parent: this.body, box: [0.1, chest, 0.12], at: [x, legs + chest / 2 - 0.02, 0], color });
-    this.head.position.y = legs + chest + height * 0.09;
-    this.body.add(this.head);
-    area.decor({ parent: this.head, ball: 0.13, at: [0, 0, 0], color: 0xe3c4a0 });
-    area.decor({ parent: this.head, box: [0.04, 0.05, 0.06], at: [0, -0.01, 0.13], color: 0xd3ad86 });
-    for (const x of [-0.045, 0.045]) area.decor({ parent: this.head, ball: 0.018, at: [x, 0.03, 0.12], color: 0x1c1c1c });
+    const head = new Bone();
+    this.head = head;
+    this.look = new PersonLook(options.who, head, this.body, options.pose);
+    // Pointing at a drawing with thousands of corners takes too long, so there are plain boxes to point at.
+    const target = (parent: Object3D, size: V3, y: number) => {
+      const box = new Mesh(new BoxGeometry(...size), UNSEEN);
+      box.position.y = y;
+      parent.add(box);
+      return box;
+    };
+    target(this.body, [0.34, legs, 0.26], legs / 2);
+    area.makeSolid(target(this.body, [0.42, chest, 0.24], legs + chest / 2), { box: [0.42, chest, 0.24] });
+    target(head, [0.2, 0.27, 0.24], 0);
     const id = options.name ?? options.who;
     area.register(id, this);
     area.selectable({
@@ -98,6 +108,7 @@ export class Character {
     if (this.dormant) {
       this.head.rotation.x = Math.min(0.9, this.head.rotation.x + dt * 0.6);
       this.body.rotation.x = Math.min(0.18, this.body.rotation.x + dt * 0.12);
+      this.look.update(dt, this.area.time, { walking: 0, speaking: false, dormant: true });
       return;
     }
     const toPlayer = this.area.game.player.head().sub(at);
@@ -118,7 +129,7 @@ export class Character {
     this.group.rotation.y += MathUtils.clamp(left, -3 * dt, 3 * dt);
     const speaking = this.area.game.dialogue.speaker === this;
     this.head.rotation.x = speaking ? Math.sin(this.time * 11) * 0.06 : 0;
-    this.body.position.y = this.path ? Math.abs(Math.sin(this.time * 6)) * 0.03 : 0;
-    this.head.position.x = Math.sin(this.time * 0.8 + this.height * 9) * 0.004;
+    // Everybody goes by the same clock, so that some can do things in exact step.
+    this.look.update(dt, this.area.time, { walking: this.path?.speed ?? 0, speaking, dormant: false });
   }
 }

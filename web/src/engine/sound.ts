@@ -101,11 +101,28 @@ const EFFECTS = {
   engine: { noise: 0.4, tone: 70, end: 55, seconds: 1.4 },
   pulse: { noise: 0.35, tone: 34, end: 58, seconds: 6 },
 } as const;
-export type Effect = keyof typeof EFFECTS;
+
+/**
+ * Recordings that only one area needs: src/sounds/<area>/<effect>.mp3. They are downloaded when the player comes there
+ * (`area.recordings`), and until then they are silent.
+ */
+const LOCAL = [
+  'boat_knocks', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
+  'crow_4', 'crow_5', 'crow_6', 'crow_7', 'crow_8', 'crow_9', 'desk_bell', 'dove_1', 'dove_2', 'dove_3', 'fire',
+  'flag', 'gull_1', 'gull_2', 'gull_3', 'gull_4', 'hermit_thrush', 'horseshoe_1', 'horseshoe_2', 'loon_1', 'loon_2',
+  'loon_3', 'nuthatch', 'pileated', 'pine_warbler', 'screen_door_open', 'screen_door_shut_1', 'screen_door_shut_2',
+  'song_sparrow_1', 'song_sparrow_2', 'splash_1', 'splash_2', 'squirrel_4', 'squirrel_5', 'squirrel_6', 'squirrel_7',
+  'squirrel_8', 'swing_1', 'swing_2', 'swing_3', 'tap_water', 'vireo_1', 'vireo_2', 'vireo_3', 'warbler_1',
+  'warbler_2', 'waves_1', 'waves_2', 'waves_3', 'waves_dock', 'white_throat_1', 'white_throat_2', 'white_throat_3',
+  'white_throat_4', 'wind_leaves_1', 'wind_leaves_2',
+] as const;
+export type Effect = keyof typeof EFFECTS | (typeof LOCAL)[number];
 
 /** Recordings that take the place of a stand-in: src/sounds/<effect>.mp3. Where they come from is in src/sounds/CREDITS.md. */
 const FILES = import.meta.glob<string>('../sounds/*.mp3', { eager: true, query: '?url', import: 'default' });
-const RECORDED = Object.fromEntries(Object.entries(FILES).map(([path, url]) => [path.match(/([^/]+)\.mp3$/)![1], url])) as Partial<Record<Effect, string>>;
+const LOCAL_FILES = import.meta.glob<string>('../sounds/*/*.mp3', { eager: true, query: '?url', import: 'default' });
+const RECORDED = Object.fromEntries(Object.entries({ ...FILES, ...LOCAL_FILES }).map(([path, url]) => [path.match(/([^/]+)\.mp3$/)![1], url])) as Partial<Record<Effect, string>>;
+const filesOf = (folder: string) => Object.keys(LOCAL_FILES).filter((path) => path.includes(`/sounds/${folder}/`)).map((path) => LOCAL_FILES[path]);
 
 /** `wind` is the default outdoors. `hum` is machinery. Loudness goes from 0 to 1. */
 export type Ambience = 'wind' | 'hum' | 'water' | 'cave' | 'none';
@@ -138,7 +155,14 @@ export class Sound {
   played: Effect[] = [];
 
   constructor() {
-    for (const url of Object.values(RECORDED)) void this.load(url);
+    for (const url of Object.values(FILES)) void this.load(url);
+  }
+
+  /** Downloads the recordings of one area. Use `Area.recordings`, which lets go of them when the player leaves. */
+  fetch(folder: string) { for (const url of filesOf(folder)) void this.load(url); }
+  forget(folder: string) {
+    for (const url of filesOf(folder)) this.clips.delete(url);
+    for (const effect of LOCAL) this.loops.delete(effect);
   }
 
   /** Browsers only allow sound after a click or a tap. */
@@ -155,7 +179,8 @@ export class Sound {
     if (this.context.state !== 'running') return () => {};
     const recording = this.clips.get(RECORDED[effect] ?? '');
     if (recording) return this.speak(recording, from, pitch, loud, reach);
-    const { noise, tone, end, seconds } = EFFECTS[effect];
+    if (!(effect in EFFECTS)) return () => {};
+    const { noise, tone, end, seconds } = EFFECTS[effect as keyof typeof EFFECTS];
     const now = this.context.currentTime;
     const gain = this.context.createGain();
     gain.gain.setValueAtTime(0.0001, now);

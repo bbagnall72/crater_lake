@@ -146,9 +146,9 @@ function toolbox(area: Area, bed: Object3D) {
 }
 
 /** The truck, parked with the hood shut, with everything the player left in its bed. Its south end is the bed. */
-export function parkTruck(area: Area, at: V3, turn = 0) {
+export function parkTruck(area: Area, at: V3, turn = 0, place?: Outdoors) {
   const truck = area.group(at, turn);
-  const hood = truckBody(area, truck);
+  const hood = truckBody(area, truck, place);
   hood.position.set(...HOOD);
   truck.add(hood);
   area.block({ parent: truck, box: [1.5, 0.05, 1.15], at: [0, 1.18, -1.98] });

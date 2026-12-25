@@ -1,0 +1,520 @@
+import { Color, Vector3, type ColorRepresentation } from 'three';
+import { Builder } from '../../../engine/build';
+import type { V3 } from '../../../engine/shapes';
+import {
+  beam, bounced, cover, disc, footing, gaps, GREEN, LOG_TINT, newSheet, onStrip, part, plants, plate, pole, railing, ridgeCap, roofBlock, slope, stick, stone, wallOf, type Hole, type Wall,
+} from './buildings';
+import type { Block, Model, Models } from './model';
+
+/** Half the cabin, which is square; the thickness of its walls; and the height of its floor and that of the porch. */
+const HALF = 3.8;
+const THICK = 0.2;
+const INSIDE = HALF - THICK;
+export const FLOOR = 0.35;
+/** The outer edge of the porch. */
+const PORCH = HALF + 1.9;
+const CEILING = 2.85;
+const [RIDGE, PITCH] = [5.25, 0.5];
+/** The logs start at this height. */
+const [FIRST, LOG, LOGS] = [0.45, 0.18, 15];
+const row = (n: number) => FIRST + n * LOG;
+const WALL_TOP = row(LOGS);
+
+/** Where the hinge line of the screen door meets the floor. The door swings out over the porch. */
+export const OFFICE_DOOR: V3 = [-0.465, FLOOR + 0.012, HALF];
+const COUNTER = { from: -2.2, to: 3.55, front: -0.6, back: -1.2, top: FLOOR + 1 };
+/** A free place on the counter, for the bell. */
+export const COUNTER_TOP: V3 = [0, COUNTER.top, -0.82];
+
+const DOOR: Hole = { from: HALF - 0.505, to: HALF + 0.505, low: FLOOR, high: row(11) };
+/** The windows of each side, in metres from its left end: front, right, back, left. */
+const WINDOWS: Hole[][] = [
+  [{ from: 1.15, to: 2.3, low: row(5), high: row(11) }],
+  [{ from: 1.2, to: 2.2, low: row(5), high: row(10) }, { from: 3.5, to: 4, low: row(8), high: row(10) }, { from: 5.7, to: 6.35, low: row(5), high: row(10) }],
+  [{ from: 1.28, to: 1.93, low: row(5), high: row(10) }, { from: 5.68, to: 6.33, low: row(5), high: row(10) }],
+  [{ from: 1.25, to: 1.9, low: row(5), high: row(10) }, { from: 3.6, to: 4.1, low: row(8), high: row(10) }, { from: 5.4, to: 6.4, low: row(5), high: row(10) }],
+];
+const BACK_DOOR: Hole = { from: 3.85, to: 4.69, low: FLOOR, high: row(11) };
+
+const WALLS = [0, 1, 2, 3].map((i) => wallOf(i, [HALF, HALF]));
+const [FRONT, RIGHT, BACK, LEFT] = WALLS;
+/** The same walls seen from inside: metres from the left end there, and metres into the room. */
+const inner = (w: Wall): Wall => ({ ...w, long: 2 * INSIDE, at: (a, y, o) => w.at(2 * HALF - THICK - a, y, -THICK - o) });
+const [, IN_RIGHT, IN_BACK, IN_LEFT] = WALLS.map(inner);
+const turned = (h: Hole): Hole => ({ ...h, from: 2 * HALF - THICK - h.to, to: 2 * HALF - THICK - h.from });
+
+const WOOD = 0xbd8d5e;
+const DARK_WOOD = 0x8f6038;
+const POST = 0xc79a6c;
+const DECK = 0xaca08f;
+const IRON = 0x2a2a2a;
+
+/** The campground office, after docs/art_reference/03.front office.orthographic.jpeg. */
+function office(): Model {
+  const b = newSheet();
+  const glass = newSheet();
+  logWalls(b);
+  WINDOWS.forEach((holes, i) => holes.forEach((h) => windowIn(b, glass, WALLS[i], h)));
+  roof(b);
+  porch(b);
+  outside(b);
+  room(b);
+  // The rooms own light: a lamp, and what the walls throw back. Under the porch it comes from the floor.
+  const lamp = new Vector3(0, 2.5, 0.7);
+  const way = new Vector3();
+  bounced(b, (p, n, light) => {
+    if (Math.abs(p.x) < HALF - 0.08 && Math.abs(p.z) < HALF - 0.08 && p.y > FLOOR - 0.05 && p.y < CEILING + 0.05) {
+      way.copy(lamp).sub(p);
+      const far = way.length();
+      const facing = Math.max(0, way.dot(n) / far);
+      const shine = 0.38 + (0.5 * facing) / (1 + far * far * 0.09) + (n.y < -0.5 ? 0.08 : 0);
+      return light.multiplyScalar(0.55).add(new Color(shine * 1.06, shine * 0.95, shine * 0.78));
+    }
+    if (p.z > HALF - 0.05 && p.z < PORCH && p.y < 3) return light.add(new Color(0.17, 0.155, 0.13));
+    return light.add(new Color(0.05, 0.045, 0.04));
+  });
+  return { looks: { buildings: b, glass }, blocks: blocks() };
+}
+
+/** Real logs: each is three narrow faces that bulge out of the wall. */
+function logs(b: Builder, w: Wall, y: number, high: number, spans: [number, number][], n: number, cell: number, narrow = 0) {
+  // They reach a little behind each other, so that nothing shines through between them.
+  const profile = [[-0.008, -0.05], [0.036, 0.26], [0.036, 0.74], [-0.008, 1.05]];
+  for (const [from, to] of spans) {
+    for (let k = 0; k < 3; k++) {
+      const [[o0, v0], [o1, v1]] = [profile[k], profile[k + 1]];
+      const at = (u: number, v: number) => { const t = v0 + (v1 - v0) * v; const cut = narrow * t; return from + cut + (to - from - 2 * cut) * u; };
+      b.surface(Math.max(1, Math.round((to - from) / cell)), 1, (u, v) => w.at(at(u, v), y + high * (v0 + (v1 - v0) * v), o0 + (o1 - o0) * v), {
+        color: LOG_TINT, uvAt: (u, v) => onStrip('logs', at(u, v) + n * 2.9, ((n % 4) + v0 + (v1 - v0) * v) / 4),
+      });
+    }
+  }
+}
+
+function logWalls(b: Builder) {
+  WALLS.forEach((w, i) => {
+    const holes = [...WINDOWS[i], ...(i === 0 ? [DOOR] : i === 2 ? [BACK_DOOR] : [])];
+    const cell = i === 0 ? 1 : 2.4;
+    for (let n = 0; n < LOGS; n++) logs(b, w, row(n), LOG, gaps(-0.036, w.long + 0.036, row(n), row(n + 1), holes), n + i * 5, cell);
+    if (i % 2 === 0) {
+      // The gable, up to where the roof is.
+      for (let n = LOGS; row(n) < RIDGE - 0.25; n++) {
+        const reach = (y: number) => (RIDGE - 0.05 - y) / PITCH;
+        const [low, top] = [Math.min(HALF, reach(row(n))), Math.max(0.05, reach(row(n + 1)))];
+        logs(b, w, row(n), LOG, [[HALF - low, HALF + low]], n, 1.3, Math.max(0, low - top));
+      }
+    } else beam(b, w.size(w.long, RIDGE - HALF * PITCH - 0.06 - WALL_TOP, 0.12), w.at(w.long / 2, (RIDGE - HALF * PITCH - 0.06 + WALL_TOP) / 2, -0.03), { color: DARK_WOOD });
+    // The bottom board, on the foundation with its vents.
+    const board = (from: number, to: number) => beam(b, w.size(to - from, FIRST - 0.26, 0.06), w.at((from + to) / 2, (FIRST + 0.26) / 2, 0), { color: 0xa98462 });
+    if (i % 2) board(-0.03, w.long + 0.03);
+    else for (const [from, to] of gaps(0, w.long, 0.36, 0.44, i ? [BACK_DOOR] : [DOOR])) board(from, to);
+    if (i) {
+      footing(b, w, 0.27, -0.01);
+      for (const a of [1.2, w.long - 1.2]) stick(b, w, 'mesh', [a - 0.2, a + 0.2], [0.05, 0.22], 0.004);
+    }
+  });
+  // The ends of the logs, crossing at the corners.
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    for (let n = 0; n < LOGS; n++) {
+      const y = row(n) + LOG / 2;
+      const [near, far] = [HALF - 0.05, HALF + (n % 4 < 2 ? 0.24 : 0.21)];
+      const line = HALF - 0.056;
+      const [from, to]: [V3, V3] = n % 2 ? [[x * near, y, z * line], [x * far, y, z * line]] : [[x * line, y, z * near], [x * line, y, z * far]];
+      pole(b, from, to, LOG / 2, { color: 0xc18a56, sides: 6 });
+      disc(b, 'log_end', LOG / 2, to, n % 2 ? x * 90 : z > 0 ? 0 : 180, { color: 0xe6d2bc, sides: 6 });
+    }
+  }
+}
+
+/** Trim outside, a white sash through the whole wall, and the pane. Wide ones have two halves side by side. */
+function windowIn(b: Builder, glass: Builder, w: Wall, { from, to, low, high }: Hole) {
+  const [a, y] = [(from + to) / 2, (low + high) / 2];
+  for (const s of [-1, 1]) {
+    beam(b, w.size(0.1, high - low + 0.2, 0.07), w.at(a + s * ((to - from) / 2 + 0.05), y, 0.03), { color: WOOD });
+    beam(b, w.size(to - from, 0.1, 0.07), w.at(a, y + s * ((high - low) / 2 + 0.05), 0.03), { color: WOOD });
+    beam(b, w.size(0.045, high - low, THICK + 0.03), w.at(a + s * ((to - from) / 2 - 0.022), y, -THICK / 2 - 0.01), { color: 0xe4e2da, painted: true });
+    beam(b, w.size(to - from - 0.09, 0.045, THICK + 0.03), w.at(a, y + s * ((high - low) / 2 - 0.022), -THICK / 2 - 0.01), { color: 0xe4e2da, painted: true });
+  }
+  if (to - from > 0.9) beam(b, w.size(0.05, high - low - 0.09, 0.05), w.at(a, y, -0.06), { color: 0xe4e2da, painted: true });
+  else if (high - low > 0.5) beam(b, w.size(to - from - 0.09, 0.05, 0.05), w.at(a, y, -0.06), { color: 0xe4e2da, painted: true });
+  glass.quad([w.at(from, low, -0.075), w.at(to, low, -0.075), w.at(to, high, -0.075), w.at(from, high, -0.075)], { color: 0x39433f, gloss: 0.4 });
+}
+
+const EAVE = 4.42;
+const [NORTH, SOUTH] = [-HALF - 0.4, HALF + 0.35];
+/** The porch roof: height at the wall and at its edge. */
+const [HIGH, LOW, EDGE] = [3.07, 2.7, PORCH + 0.32];
+
+function roof(b: Builder) {
+  const low = RIDGE - EAVE * PITCH;
+  const [middle, long] = [(NORTH + SOUTH) / 2, SOUTH - NORTH];
+  const slant = Math.hypot(EAVE, RIDGE - low);
+  const tilt = (Math.atan(PITCH) * 180) / Math.PI;
+  for (const s of [-1, 1]) {
+    const [near, far] = s > 0 ? [SOUTH, NORTH] : [NORTH, SOUTH];
+    slope(b, 'tin', [[s * EAVE, low, near], [s * EAVE, low, far], [0, RIDGE, near]], { color: GREEN, gloss: 0.14, cell: 1.1 });
+    slope(b, 'plank', [[s * EAVE, low - 0.06, far], [s * EAVE, low - 0.06, near], [0, RIDGE - 0.06, far]], { color: DARK_WOOD, cell: 4 });
+    ribs(b, [s * EAVE, low, near], [s * EAVE, low, far], [0, RIDGE, near]);
+    // Green edge, with a board under it.
+    b.box([0.05, 0.06, long + 0.04], [s * (EAVE + 0.012), low - 0.012, middle], { color: 0x38634f });
+    beam(b, [0.035, 0.14, long], [s * (EAVE - 0.03), low - 0.1, middle], { color: WOOD });
+    for (const z of [NORTH, SOUTH]) {
+      const out = Math.sign(z);
+      b.box([slant, 0.065, 0.04], [(s * EAVE) / 2, (RIDGE + low) / 2 - 0.008, z + out * 0.014], { color: 0x38634f, turn: [0, 0, -s * tilt] });
+      beam(b, [slant, 0.15, 0.035], [(s * EAVE) / 2, (RIDGE + low) / 2 - 0.115, z], { color: WOOD, turn: [0, 0, -s * tilt] });
+    }
+  }
+  ridgeCap(b, 'z', long / 2 + 0.03, [RIDGE + 0.015, middle], PITCH, 0x38634f);
+  // The porch has a roof of its own, that starts under the edge of the big one.
+  const wide = HALF + 0.12;
+  slope(b, 'tin', [[-wide, LOW, EDGE], [wide, LOW, EDGE], [-wide, HIGH, HALF + 0.03]], { color: GREEN, gloss: 0.14, cell: 1 });
+  ribs(b, [-wide, LOW, EDGE], [wide, LOW, EDGE], [-wide, HIGH, HALF + 0.03]);
+  slope(b, 'plank', [[-wide, HIGH - 0.05, HALF], [wide, HIGH - 0.05, HALF], [-wide, LOW - 0.05, EDGE]], { color: WOOD, cell: 1 });
+  b.box([wide * 2 + 0.04, 0.05, 0.05], [0, LOW - 0.012, EDGE + 0.012], { color: 0x38634f });
+  beam(b, [wide * 2, 0.09, 0.03], [0, LOW - 0.08, EDGE - 0.02], { color: WOOD });
+  for (const s of [-1, 1]) beam(b, [0.035, 0.13, Math.hypot(EDGE - HALF, HIGH - LOW)], [s * wide, (HIGH + LOW) / 2 - 0.05, (HALF + EDGE) / 2], { color: WOOD, turn: [(Math.atan((HIGH - LOW) / (EDGE - HALF)) * 180) / Math.PI, 0, 0] });
+
+  // Stovepipe with its hat, and a small vent.
+  const metal = (bright: number, sides = 10) => ({ color: bright, sides, strip: null, gloss: 0.4 });
+  const [px, pz] = [1.95, -0.9];
+  const foot = RIDGE - px * PITCH;
+  b.box([0.5, 0.03, 0.5], [px, foot + 0.025, pz], { color: 0xaeb2b2, gloss: 0.35, turn: [0, 0, -tilt] });
+  pole(b, [px, foot - 0.1, pz], [px, 5.35, pz], 0.13, metal(0xb4b8b9));
+  pole(b, [px, 5.35, pz], [px, 5.42, pz], 0.16, metal(0x9a9e9f));
+  pole(b, [px, 5.42, pz], [px, 5.5, pz], 0.09, metal(0x5a5d5e, 6));
+  b.lathe([[0.19, 0], [0.19, 0.03], [0, 0.1]], [px, 5.49, pz], { color: 0xb4b8b9, gloss: 0.4, sides: 10 });
+  pole(b, [-2, RIDGE - 1.1, -1.6], [-2, RIDGE - 0.55, -1.6], 0.055, metal(0xd8dada, 7));
+}
+
+/** The folds of the tin roof, as low ridges, where the picture has them. */
+function ribs(b: Builder, left: V3, right: V3, top: V3) {
+  const [o, x, y] = [left, right, top].map((p) => new Vector3(...p));
+  x.sub(o); y.sub(o);
+  const long = x.length();
+  const n = x.clone().cross(y).normalize().multiplyScalar(0.03);
+  x.normalize();
+  const uvAt = () => onStrip('tin', 0.2, 0.5);
+  for (let a = 0.41; a < long - 0.05; a += 0.41) {
+    const at = (side: number, up: number, out: number) => o.clone().addScaledVector(x, a + side).addScaledVector(y, up).addScaledVector(n, out).toArray();
+    b.quad([at(-0.018, 0, 0), at(0, 0, 1), at(0, 1, 1), at(-0.018, 1, 0)], { color: GREEN, gloss: 0.2, uvAt });
+    b.quad([at(0, 0, 1), at(0.018, 0, 0), at(0.018, 1, 0), at(0, 1, 1)], { color: GREEN, gloss: 0.2, uvAt });
+  }
+}
+
+const POSTS = [-3.62, -1.18, 1.18, 3.62];
+const RAIL = PORCH - 0.18;
+
+function porch(b: Builder) {
+  // The deck goes on into the door opening, up to the floor of the room.
+  cover(b, 'plank', HALF * 2, 0, PORCH - HALF, (a, up) => [a - HALF, FLOOR, PORCH - up], { color: DECK, cell: 0.95 });
+  b.quad([[-0.505, FLOOR, HALF], [0.505, FLOOR, HALF], [0.505, FLOOR, INSIDE], [-0.505, FLOOR, INSIDE]], { color: DARK_WOOD, uvAt: (u, v) => onStrip('timber', u, v) });
+  for (const [y, h] of [[FLOOR - 0.065, 0.12], [FLOOR - 0.19, 0.12]]) beam(b, [HALF * 2 + 0.05, h, 0.04], [0, y, PORCH - 0.005], { color: DECK });
+  for (const s of [-1, 1]) {
+    beam(b, [0.04, 0.24, PORCH - HALF - 0.05], [s * (HALF + 0.004), FLOOR - 0.13, (PORCH + HALF) / 2], { color: DECK });
+    b.box([0.3, 0.12, 0.3], [s * (HALF - 0.17), 0.055, PORCH - 0.2], { color: 0xb9b6ae, uv: (p) => part('concrete')(0.5 + p.x, 0.5 + p.y + p.z) });
+    b.quad(s > 0 ? [[HALF - 0.1, 0, PORCH], [HALF - 0.1, 0, HALF], [HALF - 0.1, 0.2, HALF], [HALF - 0.1, 0.2, PORCH]] : [[0.1 - HALF, 0, HALF], [0.1 - HALF, 0, PORCH], [0.1 - HALF, 0.2, PORCH], [0.1 - HALF, 0.2, HALF]], { color: 0x14110e });
+  }
+  b.quad([[-HALF, 0, PORCH - 0.4], [HALF, 0, PORCH - 0.4], [HALF, 0.2, PORCH - 0.4], [-HALF, 0.2, PORCH - 0.4]], { color: 0x14110e });
+  // Two wide steps.
+  for (const [top, deep] of [[0.234, 0.32], [0.117, 0.64]]) {
+    beam(b, [2.2, 0.04, 0.33], [0, top - 0.02, PORCH + deep - 0.145], { color: DECK });
+    beam(b, [2.16, top - 0.04, 0.03], [0, (top - 0.04) / 2, PORCH + deep - 0.02], { color: 0x8f8474 });
+  }
+  for (const x of POSTS) pole(b, [x, FLOOR, RAIL], [x, 2.53, RAIL], 0.105, { color: POST, sides: 9 });
+  beam(b, [HALF * 2 + 0.16, 0.19, 0.17], [0, 2.6, RAIL], { color: WOOD });
+  for (const s of [-1, 1]) {
+    const x = s * 3.62;
+    railing(b, [s * 1.27, FLOOR, RAIL], [s * 3.53, FLOOR, RAIL], 11, { color: POST });
+    railing(b, [x, FLOOR, HALF + 0.03], [x, FLOOR, RAIL - 0.09], 7, { color: POST });
+    beam(b, [0.13, 0.16, RAIL - HALF], [x, 2.62, (RAIL + HALF) / 2], { color: WOOD });
+  }
+  for (const x of [-2.4, -1.18, 0, 1.18, 2.4]) beam(b, [0.07, 0.1, EDGE - HALF - 0.08], [x, (HIGH + LOW) / 2 - 0.105, (EDGE + HALF) / 2 - 0.02], { color: DARK_WOOD, turn: [(Math.atan((HIGH - LOW) / (EDGE - HALF)) * 180) / Math.PI, 0, 0] });
+
+  // The frame of the door; the door itself is a model of its own.
+  for (const s of [-1, 1]) {
+    beam(b, [0.12, DOOR.high - FLOOR + 0.1, 0.07], [s * 0.565, (DOOR.high + FLOOR + 0.1) / 2, HALF + 0.035], { color: WOOD });
+    beam(b, [0.03, DOOR.high - FLOOR - 0.03, THICK + 0.02], [s * 0.49, (DOOR.high + FLOOR - 0.03) / 2, HALF - THICK / 2], { color: WOOD });
+  }
+  beam(b, [1.01, 0.1, 0.07], [0, DOOR.high + 0.05, HALF + 0.035], { color: WOOD });
+  beam(b, [1.01, 0.03, THICK + 0.02], [0, DOOR.high - 0.015, HALF - THICK / 2], { color: WOOD });
+
+  // Signs, notice board, letter box, papers.
+  const beamFace: Wall = { ...FRONT, at: (a, y, o) => [a, y, RAIL + 0.085 + o] };
+  plate(b, beamFace, 'office_small', [-0.42, 0.42], [2.3, 2.58], 0.004, { deep: 0.035, back: 0x4a2f1e });
+  plate(b, FRONT, 'office_big', [HALF - 1.05, HALF + 1.05], [3.5, 4.21], 0.04, { deep: 0.03, back: 0x6b4a30, rim: -0.06 });
+  plate(b, FRONT, 'map', [HALF + 1.42, HALF + 2.89], [1.4, 2.3], 0.03, { deep: 0.04, back: DARK_WOOD, rim: 0.035 });
+  plate(b, FRONT, 'hours', [HALF - 1.22, HALF - 0.74], [1.82, 2.14], 0.03, { deep: 0.03, back: 0x4a2f1e });
+  b.box([0.36, 0.3, 0.14], [-0.98, 1.5, HALF + 0.11], { color: IRON, gloss: 0.15 }).box([0.38, 0.03, 0.17], [-0.98, 1.665, HALF + 0.115], { color: 0x3b3b3b, gloss: 0.2 });
+  for (const [x, y] of [[0.86, 1.72], [1.13, 1.6]]) stick(b, FRONT, 'hours', [HALF + x - 0.1, HALF + x + 0.1], [y - 0.14, y + 0.14], 0.045, { color: 0xffffff, uvAt: (u, v) => [part('map')(0.79 + 0.17 * u, 0)[0], part('map')(0, 0.09 + 0.26 * v)[1]] });
+
+  // A bench of poles under the notice board.
+  const [bx, bz] = [2.15, HALF + 0.38];
+  for (const s of [-1, 1]) {
+    for (const z of [-0.2, 0.2]) pole(b, [bx + s * 0.68, FLOOR, bz + z], [bx + s * 0.68, FLOOR + (z < 0 ? 0.88 : 0.62), bz + z], 0.035, { color: POST, sides: 5 });
+    beam(b, [0.07, 0.04, 0.5], [bx + s * 0.68, FLOOR + 0.63, bz], { color: POST });
+  }
+  for (const z of [-0.14, 0, 0.14]) beam(b, [1.44, 0.035, 0.125], [bx, FLOOR + 0.43, bz + z], { color: POST });
+  for (const y of [0.52, 0.86]) beam(b, [1.4, 0.06, 0.04], [bx, FLOOR + y, bz - 0.2], { color: POST });
+  for (let i = 0; i < 9; i++) pole(b, [bx - 0.56 + i * 0.14, FLOOR + 0.53, bz - 0.2], [bx - 0.56 + i * 0.14, FLOOR + 0.84, bz - 0.2], 0.018, { color: POST, sides: 4 });
+  // The blue bin for bottles.
+  b.box([0.44, 0.7, 0.4], [-3.1, FLOOR + 0.35, HALF + 0.34], { color: 0x2d4a80, gloss: 0.15 }).box([0.48, 0.05, 0.44], [-3.1, FLOOR + 0.73, HALF + 0.34], { color: 0x3a5c9a, gloss: 0.15 });
+
+  for (const x of [-2.95, 1.75]) {
+    const z = RAIL + 0.02;
+    b.lathe([[0.07, 0], [0.14, 0.07], [0.17, 0.17]], [x, 1.93, z], { color: 0xa5603c, sides: 9 });
+    disc(b, null, 0.16, [x, 2.08, z], 'up', { color: 0x34291c, sides: 9 });
+    plants(b, 'basket', [x, 1.93, z], 0.62, 0.5, x * 40, 3);
+    for (const s of [-1, 1]) pole(b, [x + s * 0.15, 2.09, z], [x, 2.51, z], 0.006, { color: IRON, sides: 3, strip: null });
+  }
+  for (const s of [-1, 1]) barrel(b, [s * 1.5, 0, PORCH + 0.42]);
+  // A pot beside the door.
+  b.lathe([[0.1, 0], [0.16, 0.24], [0.17, 0.25]], [-0.82, FLOOR, HALF + 0.42], { color: 0x9c5a38, sides: 9 });
+  plants(b, 'flowers', [-0.82, FLOOR + 0.2, HALF + 0.42], 0.42, 0.42, 50, 2);
+}
+
+/** Half a barrel with flowers. */
+function barrel(b: Builder, [x, y, z]: V3) {
+  const sides = 10;
+  b.surface(sides, 2, (u, v) => {
+    const t = u * Math.PI * 2;
+    const r = 0.245 + 0.05 * v - 0.012 * (v > 0.9 ? 1 : 0);
+    return [x + r * Math.sin(t), y + 0.4 * v, z + r * Math.cos(t)];
+  }, { color: 0xa08060, uvAt: (u, v) => onStrip('plank', v * 0.4, (u * 3) % 1) });
+  for (const [h, r] of [[0.08, 0.262], [0.3, 0.29]]) pole(b, [x, y + h, z], [x, y + h + 0.04, z], r, { color: 0x4a4743, sides, strip: null, gloss: 0.2 });
+  disc(b, null, 0.28, [x, y + 0.37, z], 'up', { color: 0x3a2a1e, sides });
+  plants(b, 'flowers', [x, y + 0.35, z], 0.74, 0.55, x * 25, 3);
+}
+
+/** What stands and hangs around the house. */
+function outside(b: Builder) {
+  // Two floodlights in the gable.
+  b.box([0.14, 0.1, 0.06], [0, 4.52, HALF + 0.06], { color: IRON });
+  for (const s of [-1, 1]) {
+    pole(b, [s * 0.05, 4.5, HALF + 0.08], [s * 0.17, 4.47, HALF + 0.2], 0.055, { color: IRON, sides: 7, strip: null });
+    b.add(new Builder().rod(0.05, 0.01, [0, 0, 0], { sides: 7 }).build(), { at: [s * 0.174, 4.468, HALF + 0.206], turn: [70, s * 30, 0], color: 0xe8e6da, gloss: 0.4 });
+  }
+  // Back door with its steps, the air conditioner and its pipe.
+  const middle = (BACK_DOOR.from + BACK_DOOR.to) / 2;
+  for (const s of [-1, 1]) beam(b, BACK.size(0.1, 2.16, 0.07), BACK.at(middle + s * 0.44, FLOOR + 1.06, 0.03), { color: WOOD });
+  beam(b, BACK.size(0.78, 0.1, 0.07), BACK.at(middle, DOOR.high + 0.01, 0.03), { color: WOOD });
+  stick(b, BACK, 'door', [middle - 0.4, middle + 0.4], [FLOOR, DOOR.high - 0.03], -0.01, { color: 0xdcd6c8, gloss: 0.12 });
+  for (const [top, deep] of [[0.33, 0.45], [0.165, 0.75]]) b.box([1.1, top, 0.3], [HALF - middle, top / 2, -HALF - deep + 0.14], { color: 0xb8a98f, uv: (p, n) => onStrip('plank', p.x, n.y > 0.5 ? 0.02 + (p.z + 0.15) * 1.6 : 0.3 + p.y * 1.2) });
+  const [ax, ay] = [2.75, 0.86];
+  b.box([0.82, 0.58, 0.3], BACK.at(ax, ay, 0.24), { color: 0xd9d8d2 });
+  stick(b, BACK, 'aircon', [ax - 0.41, ax + 0.41], [ay - 0.29, ay + 0.29], 0.396);
+  for (const s of [-1, 1]) b.box([0.04, 0.04, 0.4], BACK.at(ax + s * 0.28, ay - 0.315, 0.2), { color: 0x8b8d8c });
+  pole(b, BACK.at(ax + 0.42, 1.1, 0.07), BACK.at(ax + 0.42, 2.3, 0.07), 0.03, { color: 0x8b8d8c, sides: 6, strip: null });
+  // The electric meter on the right.
+  const mz = 3.35;
+  b.box([0.14, 0.5, 0.3], RIGHT.at(mz, 1.1, 0.1), { color: 0x9da1a2, gloss: 0.2 }).box([0.1, 0.22, 0.15], RIGHT.at(mz + 0.38, 1.02, 0.08), { color: 0x9da1a2, gloss: 0.2 });
+  disc(b, null, 0.085, RIGHT.at(mz, 1.14, 0.2), 90, { color: 0xdfe4e4, sides: 10, gloss: 0.45 });
+  pole(b, RIGHT.at(mz, 1.14, 0.16), RIGHT.at(mz, 1.14, 0.199), 0.095, { color: 0x787c7d, sides: 10, strip: null, gloss: 0.3 });
+  for (const a of [-0.07, 0.07]) pole(b, RIGHT.at(mz + a, 0, 0.1), RIGHT.at(mz + a, 0.86, 0.1), 0.025, { color: 0x9da1a2, sides: 6, strip: null, gloss: 0.25 });
+
+  // Beds with flowers along both sides of the porch, and field stones around them.
+  const tones = [0xb0a698, 0x9b948a, 0xc0b4a2, 0x8c8882, 0xb8a894];
+  for (const s of [-1, 1]) {
+    const line: [number, number][] = [[2.0, 6.05], [2.4, 6.17], [2.83, 6.2], [3.27, 6.22], [3.7, 6.2], [4.14, 6.12], [4.5, 5.85], [4.66, 5.44], [4.7, 5.0], [4.7, 4.55], [4.68, 4.1], [4.68, 3.66], [4.66, 3.22], [4.6, 2.8]];
+    line.forEach(([x, z], i) => stone(b, [0.42 + (i % 3) * 0.05, 0.27 + (i % 4) * 0.03, 0.36 + (i % 2) * 0.05], [s * x, 0.08, z], i * 67 + s * 20, tones[(i * 3 + (s > 0 ? 1 : 0)) % 5]));
+    for (const [x, z, w, t] of [[2.6, 5.94, 0.8, 5], [3.35, 5.95, 0.85, 170], [4.22, 5.5, 0.85, 80], [4.25, 4.75, 0.95, 100], [4.27, 3.35, 0.75, 85]]) plants(b, 'flowers', [s * x, -0.02, z], w, 0.5 + (w - 0.8), t, 2);
+    // Earth, from the front of the porch and along its side.
+    for (const [x0, x1, z0, z1] of [[1.95, 4.3, 5.72, 6.12], [3.82, 4.62, 2.75, 5.72]]) {
+      const [l, r] = s > 0 ? [x0, x1] : [-x1, -x0];
+      b.quad([[l, 0.02, z1], [r, 0.02, z1], [r, 0.02, z0], [l, 0.02, z0]], { color: 0x4a3626, uvAt: (u, v) => part('concrete')(u, v), cells: [2, 2] });
+    }
+  }
+}
+
+/** The room: a counter across it, behind it shelves and keys, in front a stove, a chair and the map. */
+function room(b: Builder) {
+  const holes = WINDOWS.map((h, i) => [...h, ...(i === 0 ? [DOOR] : [])].map(turned));
+  WALLS.map(inner).forEach((w, i) => cover(b, 'logs', w.long, FLOOR, CEILING, (a, y) => w.at(a, y, 0), { color: 0xeadfcf, holes: holes[i], shift: i * 3, cell: 1.2 }));
+  cover(b, 'plank', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, FLOOR, INSIDE - up], { color: 0xa88a6c, cell: 1.2 });
+  cover(b, 'clap', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, CEILING, up - INSIDE], { color: 0xf0e8d6, cell: 2.4 });
+  for (const z of [-1.8, 0.1, 2]) beam(b, [2 * INSIDE, 0.12, 0.12], [0, CEILING - 0.055, z], { color: DARK_WOOD });
+  for (const w of [IN_RIGHT, IN_BACK, IN_LEFT]) beam(b, w.size(w.long, 0.1, 0.02), w.at(w.long / 2, FLOOR + 0.05, 0.01), { color: DARK_WOOD });
+
+  // The counter: boards, a dark foot, and a thick top that reaches over.
+  const { from, to, front, back, top } = COUNTER;
+  const deep = front - back;
+  cover(b, 'plank', to - from, FLOOR + 0.1, top - 0.05, (a, y) => [from + a, y, front], { color: 0x7c9a84, cell: 0.9 });
+  cover(b, 'plank', deep, FLOOR + 0.1, top - 0.05, (a, y) => [from, y, back + a], { color: 0x7c9a84 });
+  cover(b, 'plank', to - from, FLOOR + 0.1, top - 0.05, (a, y) => [to - a, y, back], { color: DARK_WOOD, cell: 1.5 });
+  b.box([to - from - 0.04, 0.1, deep - 0.08], [(from + to) / 2, FLOOR + 0.05, (front + back) / 2], { color: 0x2c2018 });
+  for (const x of [from + 0.05, -0.28, 1.62, to - 0.05]) beam(b, [0.09, top - FLOOR - 0.15, 0.03], [x, (top + FLOOR + 0.05) / 2, front + 0.012], { color: WOOD });
+  cover(b, 'plank', to - from + 0.1, 0, deep + 0.14, (a, up) => [from - 0.07 + a, top, front + 0.07 - up], { color: 0xd09a62, cell: 0.8 });
+  beam(b, [to - from + 0.1, 0.05, 0.03], [(from + to) / 2 - 0.02, top - 0.026, front + 0.056], { color: 0xb07c48 });
+  beam(b, [0.03, 0.05, deep + 0.1], [from - 0.056, top - 0.026, (front + back) / 2], { color: 0xb07c48 });
+  b.quad([[to, top - 0.05, back - 0.07], [from - 0.07, top - 0.05, back - 0.07], [from - 0.07, top, back - 0.07], [to, top, back - 0.07]], { color: 0x9a6c40 });
+  b.quad([[from - 0.07, top - 0.05, back], [to, top - 0.05, back], [to, top - 0.05, front + 0.05], [from - 0.07, top - 0.05, front + 0.05]], { color: 0x6b4a30 });
+
+  // On it: the guest book, the till, a jar of pens, folders for visitors.
+  for (const s of [-1, 1]) b.box([0.2, 0.025, 0.28], [-1.05 + s * 0.102, top + 0.016, -0.86], { color: 0xf0eadb, turn: [0, 0, s * -3] });
+  b.box([0.44, 0.012, 0.31], [-1.05, top + 0.007, -0.86], { color: 0x6b2d26 });
+  b.box([0.42, 0.14, 0.4], [2.3, top + 0.071, -0.92], { color: 0x3f4446, gloss: 0.15 }).box([0.4, 0.05, 0.3], [2.3, top + 0.17, -0.94], { color: 0x6a7073, turn: [-14, 0, 0], gloss: 0.15 });
+  b.box([0.22, 0.13, 0.05], [2.3, top + 0.28, -1.05], { color: 0x2c3032, gloss: 0.3 });
+  pole(b, [0.62, top, -1.02], [0.62, top + 0.12, -1.02], 0.045, { color: 0x4d6d8a, sides: 8, strip: null });
+  for (const [x, z, c] of [[0.6, -1.03, 0x2a3d8a], [0.64, -1.0, 0xb23a2c], [0.63, -1.05, 0xd8b23c]]) pole(b, [x, top + 0.02, z], [x + (x - 0.62) * 1.5, top + 0.2, z], 0.006, { color: c, sides: 3, strip: null });
+  for (let i = 0; i < 3; i++) stick(b, { ...FRONT, at: (a, y, o) => [1.1 + i * 0.17 + a, top + y, -0.86 + o - y * 0.3] }, 'map', [0, 0.15], [0.012, 0.2], 0, { uvAt: (u, v) => part('map')(0.08 + u * 0.55, 0.1 + 0.8 * v), color: [0xffffff, 0xffe9b8, 0xd4ecff][i] });
+  b.box([0.54, 0.012, 0.16], [1.35, top + 0.007, -0.9], { color: 0x6b4a30 });
+
+  shelves(b, IN_BACK, [3.8, 5.25], [0.2, 0.75, 1.3, 1.8], 0.28);
+  shelves(b, IN_RIGHT, [4.95, 6.45], [0.12, 0.5, 0.9], 0.34);
+  plate(b, IN_BACK, 'keys', [1.95, 2.45], [1.5, 1.88], 0, { deep: 0.025, back: DARK_WOOD, rim: 0.02 });
+  const { from: d0, to: d1, high: head } = turned(BACK_DOOR);
+  plate(b, IN_BACK, 'door', [d0, d1], [FLOOR + 0.01, head - 0.04], 0, { deep: 0.03, back: WOOD, rim: 0.07, color: 0xdcd6c8 });
+  plate(b, IN_LEFT, 'map', [2.12, 3.2], [1.42, 2.08], 0, { deep: 0.03, back: DARK_WOOD, rim: 0.03 });
+
+  // The stove on its slab, with the pipe up to the ceiling.
+  const [sx, sz] = [3.12, 0.62];
+  const iron = { color: IRON, gloss: 0.22 };
+  b.box([0.86, 0.04, 0.86], [sx, FLOOR + 0.02, sz], { color: 0x8d8880, uv: (p) => part('concrete')(0.5 + p.x, 0.5 + p.z) });
+  b.box([0.52, 0.46, 0.5], [sx, FLOOR + 0.41, sz], iron).box([0.6, 0.04, 0.58], [sx, FLOOR + 0.66, sz], iron);
+  for (const x of [-0.2, 0.2]) for (const z of [-0.2, 0.2]) b.box([0.05, 0.15, 0.05], [sx + x, FLOOR + 0.11, sz + z], iron);
+  b.box([0.02, 0.26, 0.32], [sx - 0.268, FLOOR + 0.42, sz], { color: 0x3b3b3c, gloss: 0.3 }).box([0.012, 0.1, 0.22], [sx - 0.282, FLOOR + 0.46, sz], { color: 0x5a2c16, gloss: 0.3 });
+  pole(b, [sx + 0.08, FLOOR + 0.67, sz], [sx + 0.08, CEILING, sz], 0.075, { color: 0x333435, sides: 9, strip: null, gloss: 0.3, cells: 2 });
+
+  chair(b, [-3.0, FLOOR, 2.55], 65);
+  // A rug, and the lamp on a chain.
+  const rug = (w: number, d: number, y: number, color: number) => b.quad([[-w, FLOOR + y, 2 + d], [w, FLOOR + y, 2 + d], [w, FLOOR + y, 2 - d], [-w, FLOOR + y, 2 - d]], { color, cells: [3, 2] });
+  rug(1.0, 0.7, 0.007, 0x7c3a2c);
+  rug(0.88, 0.58, 0.013, 0xb99c6c);
+  rug(0.8, 0.5, 0.019, 0x3f5a48);
+  pole(b, [0, 2.62, 0.7], [0, CEILING, 0.7], 0.012, { color: IRON, sides: 4, strip: null });
+  b.lathe([[0.17, 0], [0.13, 0.1], [0.04, 0.15]], [0, 2.49, 0.7], { color: 0x4a7f6a, sides: 10 });
+  b.add(new Builder().ball(0.075, [0, 0, 0], { sides: 7 }).build(), { at: [0, 2.49, 0.7], color: new Color(2.4, 2.1, 1.5) });
+}
+
+/** Shelves along a wall, full of goods. Heights are above the floor; the last one is the top board. */
+function shelves(b: Builder, w: Wall, [from, to]: [number, number], heights: number[], deep: number) {
+  const middle = (from + to) / 2;
+  const top = heights[heights.length - 1];
+  for (const a of [from, to]) beam(b, w.size(0.03, top, deep), w.at(a, FLOOR + top / 2, deep / 2), { color: WOOD });
+  heights.forEach((h, i) => {
+    beam(b, w.size(to - from - 0.03, 0.03, deep), w.at(middle, FLOOR + h, deep / 2), { color: WOOD });
+    if (i === heights.length - 1) return;
+    // A picture of goods stands on every board, with some real boxes before it.
+    const row = (i + Math.round(from)) % 3;
+    const long = to - from - 0.04;
+    const high = Math.min(heights[i + 1] - h - 0.04, 0.36);
+    const start = (from * 0.37 + i * 0.29) % 0.4;
+    const share = Math.min(0.99 - start, long / (high * 4.8));
+    stick(b, w, 'stock', [from + 0.02, to - 0.02], [FLOOR + h + 0.015, FLOOR + h + 0.015 + high], deep * 0.45, { uvAt: (u, v) => part('stock', row / 3 + 0.03, (row + 1) / 3 - 0.004)(start + u * share, v) });
+    b.box(w.size(0.16, 0.12, 0.1), w.at(from + 0.16 + ((i * 0.41) % (long - 0.3)), FLOOR + h + 0.076, deep * 0.75), { color: [0xb8683a, 0x3f6f8c, 0xd9c08a, 0x5c7d4c][(i + row) % 4] });
+  });
+}
+
+function chair(b: Builder, at: V3, turn: number) {
+  const c = newSheet();
+  beam(c, [0.46, 0.04, 0.44], [0, 0.45, 0], { color: WOOD });
+  for (const x of [-0.2, 0.2]) {
+    pole(c, [x, 0, 0.19], [x, 0.43, 0.19], 0.022, { color: DARK_WOOD, sides: 5 });
+    pole(c, [x, 0, -0.19], [x, 0.98, -0.23], 0.022, { color: DARK_WOOD, sides: 5 });
+  }
+  for (const y of [0.64, 0.78, 0.92]) beam(c, [0.4, 0.07, 0.018], [0, y, -0.215 - (y - 0.6) * 0.05], { color: WOOD });
+  b.join(c, at, [0, turn, 0]);
+}
+
+/** Walls with their holes, the roofs, and whatever one can walk into. */
+function blocks(): Block[] {
+  const out: Block[] = [
+    { box: [HALF * 2, FLOOR, HALF + PORCH - 0.02], at: [0, FLOOR / 2, (PORCH - HALF) / 2 - 0.01] },
+    { box: [2.2, 0.234, 0.31], at: [0, 0.117, PORCH + 0.145] }, { box: [2.2, 0.117, 0.32], at: [0, 0.058, PORCH + 0.46] },
+    // Ceiling and gables in one: they close the house for the light.
+    { box: [HALF * 2 - 0.1, 0.3, HALF * 2 - 0.02], at: [0, CEILING + 0.16, 0], shade: true },
+  ];
+  const piece = (w: Wall, from: number, to: number, low: number, high: number) => {
+    if (to - from > 0.02 && high - low > 0.02) out.push({ box: w.size(to - from, high - low, THICK - 0.03), at: w.at((from + to) / 2, (low + high) / 2, -THICK / 2) });
+  };
+  WALLS.forEach((w, i) => {
+    // The small windows let in no light worth a block.
+    const holes = i === 2 ? [] : [...WINDOWS[i].filter((h) => h.to - h.from > 0.55), ...(i === 0 ? [DOOR] : [])];
+    let done = i % 2 ? THICK : 0.02;
+    for (const h of holes) {
+      piece(w, done, h.from, FLOOR, WALL_TOP);
+      if (h !== DOOR) piece(w, h.from, h.to, FLOOR, h.low);
+      piece(w, h.from, h.to, h.high, WALL_TOP);
+      done = h.to;
+    }
+    piece(w, done, w.long - (i % 2 ? THICK : 0.02), FLOOR, WALL_TOP);
+  });
+  const low = RIDGE - EAVE * PITCH;
+  for (const s of [-1, 1]) out.push(roofBlock('z', SOUTH - NORTH - 0.02, (SOUTH + NORTH) / 2, [s * EAVE, low], [0, RIDGE]));
+  out.push(roofBlock('x', HALF * 2 + 0.2, 0, [EDGE, LOW], [HALF + 0.05, HIGH]));
+  for (const x of POSTS) out.push({ box: [0.13, 2.15, 0.13], at: [x, FLOOR + 1.08, RAIL] });
+  for (const s of [-1, 1]) {
+    out.push({ box: [2.3, 0.92, 0.08], at: [s * 2.4, FLOOR + 0.46, RAIL], unseen: true }, { box: [0.08, 0.92, 1.6], at: [s * 3.62, FLOOR + 0.46, HALF + 0.85], unseen: true });
+    out.push({ box: [0.42, 0.36, 0.42], at: [s * 1.5, 0.18, PORCH + 0.42] });
+  }
+  const { from, to, front, back, top } = COUNTER;
+  out.push(
+    { box: [to - from - 0.02, top - FLOOR - 0.01, front - back - 0.02], at: [(from + to) / 2, (top + FLOOR) / 2 - 0.005, (front + back) / 2] },
+    { box: [1.4, 0.42, 0.42], at: [2.15, FLOOR + 0.21, HALF + 0.36], unseen: true }, { box: [0.42, 0.7, 0.38], at: [-3.1, FLOOR + 0.35, HALF + 0.34] },
+    { box: [0.5, 0.64, 0.48], at: [3.12, FLOOR + 0.33, 0.62] }, { box: [0.34, 0.9, 1.5], at: [INSIDE - 0.17, FLOOR + 0.45, 2.1], unseen: true },
+    { box: [1.48, 1.8, 0.28], at: [0.92, FLOOR + 0.9, 0.14 - INSIDE], unseen: true }, { box: [0.46, 0.9, 0.46], at: [-3.0, FLOOR + 0.45, 2.55], unseen: true },
+    { box: [0.8, 0.56, 0.28], at: [HALF - 2.75, 0.86, -HALF - 0.24] }, { box: [1.08, 0.3, 0.6], at: [HALF - 4.27, 0.15, -HALF - 0.44] },
+  );
+  return out;
+}
+
+/** The screen door, from its hinges at x = 0. */
+function officeDoor(): Model {
+  const b = newSheet();
+  const [wide, high, deep] = [0.93, 2.02, 0.035];
+  const bar = (w: number, h: number, x: number, y: number, turn = 0, d = deep) => beam(b, [w, h, d], [x, y, 0], { color: 0xcf9a62, turn: [0, 0, turn] });
+  for (const x of [0.045, wide - 0.045]) bar(0.09, high, x, high / 2);
+  const inside = wide - 0.18;
+  for (const [y, h] of [[0.09, 0.18], [0.72, 0.07], [0.86, 0.07], [high - 0.05, 0.1]]) bar(inside, h, wide / 2, y, 0, deep - 0.004);
+  bar(0.045, 0.505, wide / 2, 0.4325, 0, deep - 0.008);
+  // Short braces across the corners of both halves.
+  for (const [low, top, size] of [[0.18, 0.685, 0.17], [0.895, high - 0.1, 0.24]]) {
+    for (const [x, s] of [[0.09, 1], [wide - 0.09, -1]]) for (const [y, t] of [[low, 1], [top, -1]]) bar(size * Math.SQRT2 - 0.03, 0.028, x + (s * size) / 2, y + (t * size) / 2, -s * t * 45, deep - 0.012);
+  }
+  for (const s of [-1, 1]) {
+    const x = s > 0 ? [0.08, wide - 0.08] : [wide - 0.08, 0.08];
+    b.quad([[x[0], 0.1, s * 0.006], [x[1], 0.1, s * 0.006], [x[1], high - 0.08, s * 0.006], [x[0], high - 0.08, s * 0.006]], { uvAt: part('mesh'), cells: [1, 2] });
+    b.box([0.025, 0.16, 0.03], [wide - 0.045, 1.0, s * 0.032], { color: IRON, gloss: 0.3 });
+  }
+  for (const y of [0.25, 1.02, 1.8]) pole(b, [0.004, y - 0.045, deep / 2], [0.004, y + 0.045, deep / 2], 0.011, { color: IRON, sides: 5, strip: null });
+  bounced(b, (_, __, light) => light.add(new Color(0.14, 0.125, 0.105)));
+  return {
+    looks: { buildings: b },
+    blocks: [{ box: [wide - 0.02, high, 0.04], at: [wide / 2, high / 2, 0], unseen: true }],
+  };
+}
+
+/** The sign at the entrance, between two posts, with the way to everything on a small board. */
+function officeSign(): Model {
+  const b = newSheet();
+  const x = 1.08;
+  for (const s of [-1, 1]) {
+    pole(b, [s * x, 0, 0], [s * x, 2.42, 0], 0.12, { color: 0xa8713f, sides: 10, cells: 2 });
+    disc(b, 'log_end', 0.135, [s * 1.42, 2.52, 0], s * 90, { sides: 9 });
+  }
+  pole(b, [-1.42, 2.52, 0], [1.42, 2.52, 0], 0.135, { color: 0xb8814c, sides: 9, cells: 2 });
+  const back: Wall = { long: 0, turn: 0, size: (a, y, o) => [a, y, o], at: (a, y, o) => [a, y, o] };
+  // The big board hangs from the log; its back is plain.
+  beam(b, [1.86, 0.06, 0.05], [0, 2.32, 0], { color: 0x8a5f38 });
+  plate(b, back, 'welcome', [-0.92, 0.92], [1.26, 2.29], -0.025, { deep: 0.05, back: 0xb98652 });
+  plate(b, back, 'arrows', [-1.62, -0.5], [0.55, 1.005], 0.125, { deep: 0.035, back: 0xb98652 });
+  plate(b, back, 'speed', [-1.62, -0.5], [0.34, 0.52], 0.125, { deep: 0.035, back: 0xb98652 });
+  bounced(b, (_, __, light) => light.add(new Color(0.04, 0.04, 0.03)));
+  return {
+    looks: { buildings: b },
+    blocks: [...[-1, 1].map((s): Block => ({ box: [0.15, 2.4, 0.15], at: [s * x, 1.2, 0] })), { box: [1.84, 1.02, 0.045], at: [0, 1.775, 0] }, { box: [1.1, 0.64, 0.03], at: [-1.06, 0.67, 0.14] }, { box: [2.8, 0.15, 0.15], at: [0, 2.52, 0], shade: true }],
+  };
+}
+
+/** A white pole on a round foot, without its flag. */
+function flagpole(): Model {
+  const b = newSheet();
+  const at: V3 = [0, 0, 0];
+  b.lathe([[0.3, 0], [0.28, 0.1], [0, 0.13]], at, { color: 0xb9b6ae, sides: 12, uv: (p) => part('concrete')(0.5 + p.x, 0.5 + p.z) });
+  const white = { color: 0xe6e7e4, gloss: 0.3 };
+  b.rod(0.055, 6.4, [0, 3.2, 0], { ...white, top: 0.032, sides: 10 }).ball(0.075, [0, 6.44, 0], { color: 0xd2a945, gloss: 0.5, sides: 10 });
+  b.box([0.03, 0.14, 0.03], [0, 1.2, 0.07], { color: 0x8b8d8c, gloss: 0.3 });
+  for (const s of [-1, 1]) pole(b, [s * 0.012, 1.2, 0.09], [s * 0.012, 6.3, 0.06], 0.006, { color: 0xd9d4c4, sides: 3, strip: null });
+  return { looks: { buildings: b }, blocks: [{ box: [0.08, 6.4, 0.08], at: [0, 3.2, 0], unseen: true }] };
+}
+
+export const MODELS = { office, office_door: officeDoor, office_sign: officeSign, flagpole } satisfies Models;

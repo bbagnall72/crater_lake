@@ -90,11 +90,14 @@ Carried items: `wrench`, `flashlight`, `picnic_photo` (area 1), `bow`, `torch` (
 ## Act II: the town
 
 ### 3. Campground · `campground`
-**Status: playable**
-- **Story:** Wally camps here the first evening. **Theo** (`camper`), a real traveller, is on his way to meet his girlfriend. He is messy, tired and funny. The Peabody family (`camper_dad`, `camper_mom`) is too friendly: same laugh, marshmallows that never brown, a tent with no sleeping bags.
+**Status: playable, with artwork and recorded nature sounds**
+- **Story:** Wally arrives here on a summer afternoon. **Theo** (`camper`), a real traveller, is on his way to meet his girlfriend. He is messy, tired and funny. The Peabody family (`camper_dad`, `camper_mom`) is too friendly: same laugh, marshmallows that never brown, a tent with no sleeping bags.
 - **Puzzle (first pressure pad):** The bear-proof food locker opens only while the plate in front is loaded. Any heavy thing will do: stack firewood or a cooler on it. The Peabodys' cooler is far too light: it is empty. Inside is Theo's lost map, which shows the scout camp and the fire tower.
 - **Tall or straight:** Theo asks if Wally has really seen a ghost. **Sets** `camper.met`, `campers.odd`.
-- **As built†:** The plate wants 12 kg: Theo's cooler and one log, or four logs. The plate only frees the latch: the player twists the knob half a turn anticlockwise and lifts the heavy door. Unloading the plate drops and latches it again. `campers.odd` is set on taking the map. The way to main street (north) opens once Theo has been met and the map taken. Once `town.explored` is set, Theo's tent is empty and only his boots are left.
+- **As built†:** The layout follows Brian's map (`docs/art_reference/03.meteor-campsite-map.jpg`) at 0.14 m for each dot: office and truck in the north east, beach, dock and boat launch in the south east, trailers and cottages in the middle, tent sites 1 to 10 in the west, RV pads by the lake. All of it can be walked, except the private land in the south west and the water. The numbers are in `layout.json` and `things.json`.
+- **The puzzle** is on sites 9 and 10. The plate wants 12 kg: Theo's cooler and one log, or four logs. The plate only frees the latch: the player twists the knob half a turn anticlockwise and lifts the heavy door. Unloading the plate drops and latches it again. `campers.odd` is set on taking the map. Once Theo has been met and the map taken, the player drives the truck into town or walks up the road past the MAIN STREET sign. Once `town.explored` is set, Theo's tent is empty and only his boots are left.
+- **What works besides the puzzle†:** the screen door of the office and the bell on its counter, a water tap at each hookup, two swings to push, horseshoes to throw at two stakes, the dock to walk on, tents to walk into. What is thrown into the lake splashes and comes back.
+- **Sounds:** about 60 recordings. Waves come from ten places along the shore, wind from the tree tops, each animal from its own tree, the sky or the lake, one at a time with quiet spells, and none again before nine others were heard.
 
 ### 4. Main street · `main-street`
 **Status: playable**

@@ -57,6 +57,52 @@
 - `log_hit.mp3`: cut from ["Tall dead tree splintering then falling to ground with crashing Impact"](https://freesound.org/people/ozymandias37/sounds/869103/) by ozymandias37 on Freesound. Public domain (CC0 1.0).
 - `rocks_fall.mp3`: cut from ["rockfall2a.wav"](https://freesound.org/people/AlanCat/sounds/389303/) by AlanCat on Freesound. Public domain (CC0 1.0).
 - `log_splash.mp3`: cut from ["Big Water Splash"](https://freesound.org/people/qubodup/sounds/442773/) by qubodup on Freesound. Public domain (CC0 1.0).
+- `campground/chipmunk_3.mp3`, `campground/chipmunk_4.mp3`: cut from ["210527 Chipmunks, rhythmic chirps, wind in trees, Raymore Park TORONTO, 6pm.wav"](https://freesound.org/people/TRP/sounds/616971/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/chipmunk_5.mp3`: cut from ["130819 Chipmunk high pitched chirps, cottage ON"](https://freesound.org/people/TRP/sounds/715681/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/chipmunk_6.mp3`: cut from ["Chipmunk - rodent - rat - squirrel angry or chattering"](https://freesound.org/people/CGVega/sounds/554043/) by CGVega on Freesound. Public domain (CC0 1.0).
+- `campground/squirrel_4.mp3`, `campground/squirrel_5.mp3`: cut from ["Barking Squirrel in the City"](https://freesound.org/people/RavenWolfProds/sounds/622061/) by RavenWolfProds on Freesound. Public domain (CC0 1.0).
+- `campground/squirrel_6.mp3`: cut from ["Backyard squirrel"](https://freesound.org/people/SoundsLikeYukon/sounds/820322/) by SoundsLikeYukon on Freesound. Public domain (CC0 1.0).
+- `campground/squirrel_7.mp3`: cut from ["Angry squirrel, buzzing flies"](https://freesound.org/people/hedonfire/sounds/647444/) by hedonfire on Freesound. Public domain (CC0 1.0).
+- `campground/squirrel_8.mp3`: cut from ["Rodents - Eastern Gray Squirrel; Chatter, Close Perspective"](https://freesound.org/people/TheKingOfGeeks360/sounds/852386/) by TheKingOfGeeks360 on Freesound. Public domain (CC0 1.0).
+- `campground/crow_4.mp3`, `campground/crow_5.mp3`: cut from ["210701 American Crows, caws calling, sparrows, robin, urban residential, TORONTO, 7am.wav"](https://freesound.org/people/TRP/sounds/616975/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/crow_6.mp3`, `campground/crow_7.mp3`, `campground/crow_8.mp3`: cut from ["American Crow, calls, close and distant, urban residential, 2011.wav"](https://freesound.org/people/TRP/sounds/577094/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/crow_9.mp3`: cut from ["Corvids - American Crow, Single"](https://freesound.org/people/TheKingOfGeeks360/sounds/860982/) by TheKingOfGeeks360 on Freesound. Public domain (CC0 1.0).
+- `campground/white_throat_1.mp3`, `campground/white_throat_2.mp3`: cut from ["210429 White-throated Sparrow, song close, roof, urban residential, TORONTO 5am.wav"](https://freesound.org/people/TRP/sounds/616963/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/white_throat_3.mp3`: cut from ["white-throated sparrow"](https://freesound.org/people/itinerantmonk108/sounds/683955/) by itinerantmonk108 on Freesound. Public domain (CC0 1.0).
+- `campground/white_throat_4.mp3`: cut from ["White Throated Sparrow 77mel b 190504.flac"](https://freesound.org/people/TRP/sounds/574551/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/song_sparrow_1.mp3`, `campground/song_sparrow_2.mp3`: cut from ["SongSparrowSongMarch52012.wav"](https://freesound.org/people/kvgarlic/sounds/171463/) by kvgarlic on Freesound. Public domain (CC0 1.0).
+- `campground/pine_warbler.mp3`: cut from ["PineWarblerTrillApril132013PineGrove.wav"](https://freesound.org/people/kvgarlic/sounds/184751/) by kvgarlic on Freesound. Public domain (CC0 1.0).
+- `campground/warbler_1.mp3`, `campground/warbler_2.mp3`: cut from ["Prothonotary Warbler bird calling - singing"](https://freesound.org/people/mycompasstv/sounds/574587/) by mycompasstv on Freesound. Public domain (CC0 1.0).
+- `campground/nuthatch.mp3`: cut from ["Red Breasted Nuthatch song VAN 190828.flac"](https://freesound.org/people/TRP/sounds/574382/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/vireo_1.mp3`, `campground/vireo_2.mp3`: cut from ["Red Eyed Vireo May 2 2026"](https://freesound.org/people/kvgarlic/sounds/852815/) by kvgarlic on Freesound. Public domain (CC0 1.0).
+- `campground/vireo_3.mp3`: cut from ["200714 Red Eyed Vireos, calls, bill snaps, PEC 8am.flac"](https://freesound.org/people/TRP/sounds/568806/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/chickadee_2.mp3`: cut from ["210411 Black-capped Chickadee, main and high ptiched calls, urban residential, para, TORONTO 2pm.wav"](https://freesound.org/people/TRP/sounds/616954/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/chickadee_3.mp3`, `campground/chickadee_4.mp3`: cut from ["Black Capped Chickadee main calls 6am cottage 180724.mp3"](https://freesound.org/people/TRP/sounds/572718/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/pileated.mp3`: cut from ["Woodpeckers - Pileated Woodpecker, Medium to Distant Perspective"](https://freesound.org/people/TheKingOfGeeks360/sounds/855982/) by TheKingOfGeeks360 on Freesound. Public domain (CC0 1.0).
+- `campground/dove_1.mp3`, `campground/dove_2.mp3`: cut from ["mourning_dove _2017-06-06.wav"](https://freesound.org/people/nathankwright/sounds/456930/) by nathankwright on Freesound. Public domain (CC0 1.0).
+- `campground/dove_3.mp3`: cut from ["Pigeons & Doves - Mourning Dove"](https://freesound.org/people/TheKingOfGeeks360/sounds/852084/) by TheKingOfGeeks360 on Freesound. Public domain (CC0 1.0).
+- `campground/loon_1.mp3`, `campground/loon_2.mp3`, `campground/loon_3.mp3`: cut from ["loonsnippets.ogg"](https://freesound.org/people/stackpool/sounds/39339/) by stackpool on Freesound. Public domain (CC0 1.0).
+- `campground/gull_1.mp3`, `campground/gull_2.mp3`: cut from ["seagull call / squawk / cry"](https://freesound.org/people/mycompasstv/sounds/738675/) by mycompasstv on Freesound. Public domain (CC0 1.0).
+- `campground/gull_3.mp3`: cut from ["Seabirds - Ring-billed Gull; Single Call, Take 2"](https://freesound.org/people/TheKingOfGeeks360/sounds/861350/) by TheKingOfGeeks360 on Freesound. Public domain (CC0 1.0).
+- `campground/gull_4.mp3`: cut from ["Herring Gull 2.wav"](https://freesound.org/people/Canardo55/sounds/538015/) by Canardo55 on Freesound. Public domain (CC0 1.0).
+- `campground/hermit_thrush.mp3`: cut from ["hermit_thrush (2).wav"](https://freesound.org/people/badbear904/sounds/702167/) by badbear904 on Freesound. Public domain (CC0 1.0).
+- `campground/waves_1.mp3`: cut from ["Lapping lake waves med detail cottage 24 96 180722.wav"](https://freesound.org/people/TRP/sounds/573171/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/waves_2.mp3`: cut from ["200906 Water waves lapping, lake, gentle, close, PEC 9am.flac"](https://freesound.org/people/TRP/sounds/568819/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/waves_3.mp3`: cut from ["Tiny waves lapping #2.m4a"](https://freesound.org/people/guyburns/sounds/464799/) by guyburns on Freesound. Public domain (CC0 1.0).
+- `campground/boat_knocks.mp3`: cut from ["boat knocks fiberglass water laps on hull.flac"](https://freesound.org/people/kyles/sounds/637206/) by kyles on Freesound. Public domain (CC0 1.0).
+- `campground/waves_dock.mp3`: cut from ["Ocean_Gentle_Lapping_Waves_Under_Dock.wav"](https://freesound.org/people/hdmcgehee/sounds/457215/) by hdmcgehee on Freesound. Public domain (CC0 1.0).
+- `campground/wind_leaves_1.mp3`: cut from ["Forest, close up of trees rustling in the wind.wav"](https://freesound.org/people/Anya_Media/sounds/523389/) by Anya_Media on Freesound. Public domain (CC0 1.0).
+- `campground/wind_leaves_2.mp3`: cut from ["Wind rustling leaves through tree Cardiff"](https://freesound.org/people/gsparrysound/sounds/848978/) by gsparrysound on Freesound. Public domain (CC0 1.0).
+- `campground/fire.mp3`: cut from ["Crackling Flames (loop)"](https://freesound.org/people/NickTayloe/sounds/813328/) by NickTayloe on Freesound. Public domain (CC0 1.0).
+- `campground/flag.mp3`: cut from ["A flag flapping in the wind in the Mojave Desert (California)"](https://freesound.org/people/felix.blume/sounds/187364/) by felix.blume on Freesound. Public domain (CC0 1.0).
+- `campground/tap_water.mp3`: cut from ["A running faucet 3.wav"](https://freesound.org/people/brainwaves8/sounds/215995/) by brainwaves8 on Freesound. Public domain (CC0 1.0).
+- `campground/desk_bell.mp3`: cut from ["Reception Bell"](https://freesound.org/people/FlashTrauma/sounds/398281/) by FlashTrauma on Freesound. Public domain (CC0 1.0).
+- `campground/horseshoe_1.mp3`, `campground/horseshoe_2.mp3`: cut from ["Sledgehammer Hitting Spike"](https://freesound.org/people/petebuchwald/sounds/351312/) by petebuchwald on Freesound. Public domain (CC0 1.0).
+- `campground/screen_door_open.mp3`, `campground/screen_door_shut_1.mp3`: cut from ["Screen Door Opening & Closing"](https://freesound.org/people/Yodalaeheehoo/sounds/727255/) by Yodalaeheehoo on Freesound. Public domain (CC0 1.0).
+- `campground/screen_door_shut_2.mp3`: cut from ["screen door slam.wav"](https://freesound.org/people/3dm0nd_M/sounds/380036/) by 3dm0nd_M on Freesound. Public domain (CC0 1.0).
+- `campground/swing_1.mp3`, `campground/swing_2.mp3`, `campground/swing_3.mp3`: cut from ["swing squeak"](https://freesound.org/people/voho/sounds/320479/) by voho on Freesound. Public domain (CC0 1.0).
+- `campground/splash_1.mp3`: cut from ["Fish Splashing Release 2.wav"](https://freesound.org/people/paulprit/sounds/507093/) by paulprit on Freesound. Public domain (CC0 1.0).
+- `campground/splash_2.mp3`: cut from ["Tiny Splash"](https://freesound.org/people/dslrguide/sounds/321490/) by dslrguide on Freesound. Public domain (CC0 1.0).
 - `../art/hand.glb`: the left "generic hand" of [@webxr-input-profiles/assets](https://github.com/immersive-web/webxr-input-profiles) 1.0.20. Its licence:
 
   > MIT License

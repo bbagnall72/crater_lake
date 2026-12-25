@@ -145,6 +145,12 @@ export class Area {
     return loop;
   }
 
+  /** Downloads the recordings in src/sounds/<folder>, which are only for this area. */
+  recordings(folder: string) {
+    this.sound.fetch(folder);
+    this.loops.push({ set() {}, stop: () => this.sound.forget(folder) });
+  }
+
   /** Dims the light that is everywhere, for walking into a dark house. 1 is as it was made, 0 is black. */
   dim(part: number) {
     for (const { light, full } of this.daylight) light.intensity = full * part;
