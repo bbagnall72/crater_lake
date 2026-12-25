@@ -5,6 +5,8 @@
     { "who": "wally", "text": "Two years ago I had half a million viewers. Then I showed the world the Moose Man." },
     { "who": "wally", "text": "Turns out the Moose Man was my cousin Gary in a rug. Turns out the internet can spot a zipper." },
     { "who": "wally", "text": "So. One last chance. A little town called Crater Lake. Lights in the sky, voices in the trees, and nobody who lives there wants to talk about it." },
+    { "who": "wally", "text": "I've been travelling all day. Up at four for the early flight to the north-west. Then the show's old truck, out of long-term parking, and seven hours behind the wheel." },
+    { "who": "wally", "text": "I'm tired. I'm hungry. Breakfast was a bag of airplane pretzels. Lunch was the other bag." },
     { "who": "wally", "text": "All I have to do is get there. And the truck just died. Let's have a look under the hood." }
   ],
   "phone_ring": [
@@ -42,7 +44,7 @@
     { "who": "wally", "text": "Still nine miles. The sign hasn't changed its mind, and neither have I." }
   ],
   "too_far_home_1": [
-    { "who": "wally", "text": "Home is four hundred miles that way. I could be there by spring. And then I'd have to explain it to my mom." }
+    { "who": "wally", "text": "Home is four hundred miles that way, and then a flight. I could be there by spring. And then I'd have to explain it to my mom." }
   ],
   "too_far_home_2": [
     { "who": "wally", "text": "Walking home? Great video. Man gives up, on foot, in real time. Zero likes." }
