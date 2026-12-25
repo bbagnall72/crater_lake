@@ -1,9 +1,10 @@
 {
   "start": [
-    { "who": "wally", "text": "Spark plug's holding. Gas lever's on my right. Push it to go, pull it back to stop." }
+    { "who": "wally", "text": "Spark plug's holding. Gas lever's on my right. Push it to go, pull it back to stop." },
+    { "who": "wally", "text": "And the wheel's right in front of me. She follows the ruts, mostly, but she'll listen if I turn it." }
   ],
   "gas": [
-    { "who": "wally", "text": "She won't drive herself. Well, she'll steer herself. The gas is that lever on my right." }
+    { "who": "wally", "text": "She won't drive herself. The gas is that lever on my right." }
   ],
   "sign_first": [
     { "who": "wally", "text": "Crater Lake, three miles. See? Perfectly friendly." }
@@ -13,7 +14,7 @@
     { "who": "wally", "text": "That was the wind. The wind, with very good diction." }
   ],
   "sign_second": [
-    { "who": "wally", "text": "Same sign. Same bullet hole. It did not say Turn Back a minute ago." }
+    { "who": "wally", "text": "Crater Lake, three miles. Same sign. Same bullet hole. I've been driving for a while now." }
   ],
   "crows": [
     { "who": "wally", "text": "Every crow on that fence is facing the same way. Now they're all facing me." }
@@ -30,7 +31,8 @@
     { "who": "wally", "text": "Now it says Welcome. Make up your mind." }
   ],
   "tree": [
-    { "who": "wally", "text": "A tree across the road. And a detour sign pointing straight off a cliff. Subtle." },
+    { "who": "wally", "text": "A tree across the road. And the detour goes that way. Straight off the cliff." },
+    { "who": "wally", "text": "Somebody would really like me to drive my truck into that river. Nice try. I just got her running." },
     { "who": "wally", "text": "Okay. Door's on my left. Let's get out and look." }
   ],
   "branch": [
@@ -43,7 +45,7 @@
     { "who": "wally", "text": "Rock's in place. Now rest the tip of the branch on it, under the trunk, and push down." }
   ],
   "rolled": [
-    { "who": "wally", "text": "And down she goes, all the way to the river. Archimedes, eat your heart out. Back in the truck before it grows another one." }
+    { "who": "wally", "text": "And down she goes, all the way to the river. Archimedes, eat your heart out." }
   ],
   "sawn": [
     { "who": "wally", "text": "These aren't splinters. That's a saw cut. Fresh one. Somebody put this tree here." }
@@ -52,11 +54,41 @@
     { "who": "wally", "text": "I turned it round and it turned right back. Stubborn sign." }
   ],
   "lake": [
-    { "who": "wally", "text": "Oh. Oh, wow. Look at that. It's perfectly round. Who makes a lake perfectly round?" }
+    { "who": "wally", "text": "Hey, I think I can see the lake! And lights. That's got to be the town." }
   ],
   "welcome": [
     { "who": "local", "text": "Welcome to Crater Lake! Lovely evening. You drive right on in." },
     { "who": "wally", "text": "Thanks. You can stop waving now." },
     { "who": "local", "text": "Lovely evening!" }
+  ],
+  "verge": [
+    { "who": "wally", "text": "Easy, girl. There's trees on both sides, and they never move over." }
+  ],
+  "bears": [
+    { "who": "wally", "text": "Bear activity. And look at that. The bear signed it." }
+  ],
+  "fire": [
+    { "who": "wally", "text": "Fire danger's low. That's nice. No, wait. Now it's extreme. I didn't do anything!" }
+  ],
+  "sign_back": [
+    { "who": "wally", "text": "Three miles, again. And now it says turn back. It did not say that a second ago." }
+  ],
+  "rocks": [
+    { "who": "wally", "text": "Falling rocks. Right on cue." }
+  ],
+  "late": [
+    { "who": "wally", "text": "It's getting late. Almost dark already. I can't wait to hit the pillow." }
+  ],
+  "flood": [
+    { "who": "wally", "text": "Road may flood. That ruler goes up to seventeen feet. We're on top of a mountain!" }
+  ],
+  "speed": [
+    { "who": "wally", "text": "Speed limit, fifty-five. In this thing? Oh. Now it's zero. I am officially speeding." }
+  ],
+  "eyes": [
+    { "who": "wally", "text": "Three miles. Still. And I'd swear something in those trees just blinked." }
+  ],
+  "round": [
+    { "who": "wally", "text": "Oh, wow. Look at that. It's perfectly round. Who makes a lake perfectly round?" }
   ]
 }

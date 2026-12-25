@@ -1,17 +1,39 @@
-import { Color, DoubleSide, type IUniform, type MeshBasicMaterial } from 'three';
+import { Color, DoubleSide, Vector2, Vector4, type Fog, type IUniform, type MeshBasicMaterial, type MeshBasicMaterialParameters } from 'three';
 import type { Area } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
-import { HAZE } from './layout';
+import { DUSK_HAZE, HAZE } from './layout';
 import { PICTURES } from './pictures';
 
 /** The materials of this area. All of them have their light in their colours already. */
 export function makePaints(area: Area, daylight: Daylight) {
   const time: IUniform<number> = { value: 0 };
   area.onUpdate((dt) => { time.value += dt; });
+  // The haze has the colour of the fog, whatever the hour.
+  const haze: IUniform<Color> = { value: (area.scene.fog as Fog).color };
+  /** How dark the evening is, from 0 to 1, and the light that is left. */
+  const [dusk, day]: [IUniform<number>, IUniform<Color>] = [{ value: 0 }, { value: new Color(1, 1, 1) }];
+  /** The headlights: where they are and how strong, and which way they shine. */
+  const [lamp, way]: [IUniform<Vector4>, IUniform<Vector2>] = [{ value: new Vector4() }, { value: new Vector2(0, -1) }];
+
+  /** Something along the road, which the headlights reach. */
+  const lit = (material: MeshBasicMaterial, key: string, uniforms: Record<string, IUniform>, { varying = '', after = '', paintHead = '', ...rest }: Change = {}) => {
+    change(material, `lit ${key}`, { ...uniforms, lamp, way }, {
+      ...rest, varying: `${varying} varying vec3 vThere;`, after: `${after} vThere = (modelMatrix * vec4(transformed, 1.0)).xyz;`, paintHead: `${paintHead} uniform vec4 lamp; uniform vec2 way;`,
+      last: `
+        if (lamp.w > 0.0) {
+          vec2 off = vThere.xz - lamp.xz;
+          float far = max(dot(off, way), 0.1);
+          float aside = length(off - way * far) / (far + 1.2);
+          outgoingLight *= 1.0 + lamp.w * vec3(1.0, 0.86, 0.62) * smoothstep(0.46, 0.08, aside) * smoothstep(1.0, 7.0, far) / (1.0 + far * far * 0.0016);
+        }`,
+    });
+    return material;
+  };
+  const road = (look: MeshBasicMaterialParameters) => lit(daylight.paint(look), 'plain', {});
 
   /** Leaves, needles and grass. `gloss` is how far each corner moves in the wind. */
   const foliage = daylight.paint({ map: PICTURES.foliage, alphaTest: 0.4, side: DoubleSide });
-  change(foliage, 'foliage', { time }, {
+  lit(foliage, 'foliage', { time }, {
     head: 'attribute float gloss; uniform float time;',
     place: `
       float at = position.x * 0.35 + position.z * 0.27;
@@ -21,7 +43,7 @@ export function makePaints(area: Area, daylight: Daylight) {
 
   /** The road and the forest floor, with stones or leaves over it that are too small for the picture. */
   const ground = daylight.paint({ map: PICTURES.road });
-  change(ground, 'dirt', { grit: { value: PICTURES.grit } }, {
+  lit(ground, 'dirt', { grit: { value: PICTURES.grit } }, {
     varying: 'varying vec2 vPlace;',
     after: 'vPlace = (modelMatrix * vec4(transformed, 1.0)).xz;',
     paintHead: 'uniform sampler2D grit;',
@@ -35,7 +57,7 @@ export function makePaints(area: Area, daylight: Daylight) {
   /** Far away: `gloss` is how much of the haze lies in front of it, whatever the fog on the road does. */
   const far = (name: 'rock' | 'canopy' | 'forest') => {
     const material = daylight.paint({ map: PICTURES[name], fog: false, ...(name === 'forest' && { alphaTest: 0.4, side: DoubleSide }) });
-    change(material, 'far', { haze: { value: new Color(HAZE) } }, {
+    change(material, 'far', { haze }, {
       head: 'attribute float gloss;', varying: 'varying float vHaze;', after: 'vHaze = gloss;',
       paintHead: 'uniform vec3 haze;', last: 'outgoingLight = mix(outgoingLight, haze, vHaze);',
     });
@@ -44,9 +66,9 @@ export function makePaints(area: Area, daylight: Daylight) {
 
   /** Water that runs along v. `gloss` is how white it is. */
   const river = daylight.paint({ map: PICTURES.grit, fog: false });
-  change(river, 'river', { time, haze: { value: new Color(HAZE) } }, {
+  change(river, 'river', { time, haze, day }, {
     head: 'attribute float gloss;', varying: 'varying float vWhite; varying vec2 vRun;', after: 'vWhite = gloss; vRun = uv;',
-    paintHead: 'uniform float time; uniform vec3 haze;',
+    paintHead: 'uniform float time; uniform vec3 haze; uniform vec3 day;',
     paint: `
       float slow = texture2D(map, vRun * vec2(1.0, 0.35) + vec2(0.0, -time * 0.02)).b;
       float quick = texture2D(map, vRun * vec2(2.3, 0.9) + vec2(0.13, -time * 0.075)).r;
@@ -54,10 +76,40 @@ export function makePaints(area: Area, daylight: Daylight) {
       float ripple = (quick + third) * 0.5;
       vec3 water = mix(vec3(0.045, 0.085, 0.075), vec3(0.24, 0.31, 0.32), smoothstep(0.35, 0.75, slow * 0.5 + ripple * 0.5));
       float foam = smoothstep(0.62, 0.85, ripple * 0.75 + vWhite * 0.55);
-      diffuseColor.rgb = mix(mix(water, vec3(0.8, 0.84, 0.84), foam), haze, 0.1);`,
+      diffuseColor.rgb = mix(mix(water, vec3(0.8, 0.84, 0.84), foam) * day, haze, 0.1);`,
   });
 
-  return { foliage, ground, rock: far('rock'), canopy: far('canopy'), farForest: far('forest'), river, time };
+  /** Water on the road: it mirrors the sky. The colour of a corner is how much of it is seen. */
+  const puddle = daylight.paint({ map: PICTURES.grit, transparent: true, depthWrite: false });
+  change(puddle, 'puddle', { time, haze }, {
+    varying: 'varying vec3 vThere;', after: 'vThere = (modelMatrix * vec4(transformed, 1.0)).xyz;', paintHead: 'uniform float time; uniform vec3 haze;',
+    paint: `
+      float ripple = texture2D(map, vThere.xz * 0.23 + time * 0.012).r - texture2D(map, vThere.zx * 0.31 - time * 0.015).r;
+      float slant = 1.0 - abs(normalize(cameraPosition - vThere).y);
+      diffuseColor.a = smoothstep(0.1, 0.75, vColor.r) * 0.92;
+      diffuseColor.rgb = mix(vec3(0.045, 0.035, 0.025), haze * 1.1, clamp(pow(slant, 3.0) * 0.85 + ripple * 0.35, 0.0, 1.0));`,
+  });
+
+  const [light, night, fog] = [new Color(HAZE), new Color(DUSK_HAZE), haze.value];
+  const blue = new Color(0.86, 0.88, 1.12);
+  return {
+    foliage, ground, rock: far('rock'), canopy: far('canopy'), farForest: far('forest'), river, puddle, time, dusk, road,
+    bark: road({ map: PICTURES.bark }), things: road({ map: PICTURES.things }), signs: road({ map: PICTURES.signs }), wall: road({ map: PICTURES.forest, alphaTest: 0.4, side: DoubleSide }),
+    man: road({ map: PICTURES.man, vertexColors: false, color: 0xffffff }),
+    /** 0 is the grey afternoon, 1 is dusk. The headlights come on in between. `x`, `z` and `turn` say where they are. */
+    evening(part: number, x: number, z: number, turn: number) {
+      lamp.value.set(x, 0, z, 2.6 * Math.max(0, Math.min(1, part * 1.6 - 0.2)));
+      way.value.set(-Math.sin(turn), -Math.cos(turn));
+      if (part === dusk.value) return;
+      dusk.value = part;
+      const left = 1 - 0.62 * part;
+      const tint = new Color(1, 1, 1).lerp(blue, part);
+      day.value.copy(tint).multiplyScalar(left);
+      daylight.set(left, tint);
+      area.dim(left);
+      fog.copy(light).lerp(night, part);
+    },
+  };
 }
 export type Paints = ReturnType<typeof makePaints>;
 

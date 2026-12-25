@@ -1,11 +1,13 @@
-import { Mesh, MeshBasicMaterial, MultiplyBlending, Vector3, type Group } from 'three';
+import { MathUtils, Matrix4, Mesh, MeshBasicMaterial, MultiplyBlending, Quaternion, Vector3, type Group } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Crank, Hinge } from '../../engine/parts';
 import { objectPaint } from '../../objects/sheet';
 import { drawKey, drawLock } from '../../objects/truckParts';
 import { pickupBed, SHEET, truckBody, type Outdoors } from '../../truck';
-import { HOOD, LOCK, onSheet, PANEL_TILT, PLAIN } from '../../truckLook';
+import type { Prop } from '../../engine/physics';
+import { dropAt } from './layout';
+import { HOOD, LOCK, onSheet, PANEL_TILT, PLAIN, STEERING } from '../../truckLook';
 
 /** During the ride everything but the bed is this much larger, so that there is room for the arms. Outside it is its real size again. */
 const ROOMY = 1.15;
@@ -17,10 +19,21 @@ const DOORS = ['front_left', 'front_right', 'rear_left', 'rear_right'];
 /** Metres that the head can be off before the player is put on the seat again: when somebody else puts the headset on, or stands up. */
 const [TOO_HIGH, TOO_FAR] = [0.24, 0.65];
 
+/** Whole turns of the steering wheel from full right to full left, and radians that the truck then points aside. */
+const [WHEEL_TURNS, MOST] = [0.56, 0.15];
+/** Metres from the middle of the road where the edge begins to push back, and where the truck gets no further. */
+const [VERGE, LIMIT] = [0.95, 1.5];
+const UP = new Vector3(0, 1, 0);
+
 /** Wally's pickup from area 1, with a lever for the gas. The player sits in it and rides along until the door opens. */
 export class Pickup {
   group: Group;
   gas: Hinge;
+  wheel: Crank;
+  /** Radians that the truck points to the left of the road. */
+  heading = 0;
+  /** Where the driver's head belongs. */
+  private seat: Group;
   radio: Crank;
   private cab: Group;
   private doors: Hinge[];
@@ -28,9 +41,12 @@ export class Pickup {
   riding = true;
   private off = 0;
   private seating = false;
+  private nudge = { side: -1, left: 0 };
 
   constructor(private area: Area, at: V3, place: Outdoors, onRadio: () => void) {
     this.group = area.group(at);
+    this.group.rotation.order = 'YXZ';
+    this.seat = area.group(HEAD, 0, this.group);
     area.mover(this.group);
     const cab = this.cab = area.group([0, 0, 0], 0, this.group);
     const hood = truckBody(area, cab, place);
@@ -64,6 +80,20 @@ export class Pickup {
     cab.add(new Mesh(boot.build(), steel));
     area.sign({ parent: cab, at: [0, 0.92, -0.27], width: 0.1, height: 0.05, paper: '#1d1e20', ink: '#e8e4d4', line: 0.034, centred: true }, 'GAS').rotation.x = -Math.PI / 3;
 
+    // The steering wheel. In the middle it is at a half. Let go, it comes back by itself.
+    const column = area.group(STEERING.at, 0, cab);
+    column.rotation.x = MathUtils.degToRad(STEERING.tilt);
+    this.wheel = area.crank({ name: 'steering_wheel', parent: column, at: [0, 0, 0], axis: 'z', turns: WHEEL_TURNS, start: 0.5, sounds: {} });
+    const rim = cab.getObjectByName('steering')!;
+    this.group.updateWorldMatrix(true, true);
+    this.wheel.part.attach(rim);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      area.block({ parent: this.wheel.part, box: [0.045, 0.135, 0.045], at: [Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0], turn: [0, 0, (a * 180) / Math.PI] });
+    }
+    // On a normal screen a click turns it a little, to one side and then to the other.
+    this.wheel.click = () => { this.nudge = { side: -this.nudge.side, left: 1.3 }; };
+
     // The radio comes on by itself, and turning it off makes no difference.
     this.radio = area.crank({ name: 'radio_knob', parent: cab, at: [0.115, 0.975, -0.93], axis: 'z', turns: 0.5, onOpen: onRadio });
     this.radio.part.add(new Mesh(part().rod(0.02, 0.026, [0, 0, 0.013], { turn: [90, 0, 0], sides: 18, color: 0xc9cccd, gloss: 0.6 }).box([0.004, 0.014, 0.004], [0, 0.011, 0.026], { color: 0xb8322a }).build(), steel));
@@ -90,13 +120,60 @@ export class Pickup {
     }
   }
 
+  /**
+   * Drives on for `dt` seconds. `left` is how far it is to where the truck stops, in the middle of the road. The wheel turns
+   * the truck a little; the ruts, the edge of the road and an idle hand bring it back. Returns how far off the road it is, from 0 to 1.
+   */
+  drive(speed: number, dt: number, left: number): number {
+    const { group, wheel, nudge } = this;
+    if (!wheel.held) {
+      nudge.left = Math.max(0, nudge.left - dt);
+      const to = nudge.left ? 0.5 + nudge.side * 0.3 : 0.5;
+      wheel.moveTo(wheel.value + MathUtils.clamp(to - wheel.value, -0.8 * dt, 0.8 * dt));
+    }
+    const { x } = group.position;
+    const back = MathUtils.clamp(x * 0.09, -MOST * 0.6, MOST * 0.6);
+    let wish = (wheel.value - 0.5) * 2 * MOST * 1.35 + (wheel.held || nudge.left ? 0 : back);
+    wish = MathUtils.clamp(wish, -MOST, MOST);
+    // Heading left is positive, and goes toward -x.
+    const outward = -Math.sign(wish) === Math.sign(x);
+    if (outward) wish *= MathUtils.clamp((LIMIT - Math.abs(x)) / (LIMIT - VERGE), 0, 1);
+    if (Math.abs(x) > LIMIT - 0.1 && -Math.sign(this.heading) === Math.sign(x)) wish = back;
+    wish = MathUtils.lerp(MathUtils.clamp(x * 0.16, -MOST, MOST), wish, MathUtils.smoothstep(left, 22, 60));
+    const step = speed * dt;
+    this.heading += (wish - this.heading) * (1 - Math.exp(-step * 0.32));
+    group.updateMatrixWorld();
+    const before = group.matrixWorld.clone();
+    const load = this.area.physics.props.filter((prop) => !prop.held && this.area.game.things.onTruck(prop));
+    group.position.x = MathUtils.clamp(x - Math.sin(this.heading) * step, -LIMIT - 0.1, LIMIT + 0.1);
+    group.position.z -= Math.cos(this.heading) * step;
+    if (left - step < 0.05) [group.position.x, this.heading] = [0, 0];
+    group.rotation.y = this.heading;
+    const { z } = group.position;
+    group.position.y = dropAt(z);
+    group.rotation.x = Math.atan2(dropAt(z - 1.7) - dropAt(z + 1.7), 3.4); // from axle to axle
+    group.updateMatrixWorld();
+    this.takeAlong(load, group.matrixWorld.clone().multiply(before.invert()));
+    return MathUtils.clamp((Math.abs(group.position.x) - VERGE) / (LIMIT - VERGE), 0, 1);
+  }
+
+  /** What lies in the bed rides along. What is dropped in the cab goes in the backpack, or it would lie on the road. */
+  private takeAlong(load: Prop[], moved: Matrix4) {
+    const { area } = this;
+    const turned = new Quaternion().setFromRotationMatrix(moved);
+    for (const prop of load) area.physics.moveTo(prop, prop.mesh.position.clone().applyMatrix4(moved), turned.clone().multiply(prop.mesh.quaternion));
+    for (const prop of [...area.physics.props]) {
+      if (!prop.held && !load.includes(prop) && prop.item && prop.taken && prop.mesh.position.distanceTo(area.game.player.feet()) < 1.5) area.game.sack.stow(prop);
+    }
+  }
+
   /** Puts the player's head where a driver has it, however tall the player is. */
   private sit() {
     const { player } = this.area.game;
     player.crouched = false;
     const tall = player.head().y - player.feet().y;
-    const at = this.group.position.clone().add(new Vector3(...HEAD));
-    player.placeAt(at.setY(HEAD[1] - tall), 0);
+    const at = this.seat.getWorldPosition(new Vector3());
+    player.placeAt(at.setY(at.y - tall), MathUtils.radToDeg(this.heading));
     this.off = 0;
   }
 
@@ -104,8 +181,8 @@ export class Pickup {
   carry(dt: number) {
     const { player } = this.area.game;
     if (!this.riding) return;
-    player.ride(this.group);
-    const away = player.head().sub(this.group.position).sub(new Vector3(...HEAD));
+    player.ride(this.seat);
+    const away = player.head().sub(this.seat.getWorldPosition(new Vector3()));
     const out = !player.crouched && (Math.abs(away.y) > TOO_HIGH || Math.hypot(away.x, away.z) > TOO_FAR);
     this.off = out ? this.off + dt : 0;
     if (this.off > 0.8 && !this.seating) void this.fade(() => this.sit());
@@ -133,13 +210,15 @@ export class Pickup {
   /** The player has opened the driver's door and stands beside it. */
   get boarding() { return this.driver.value > 0.25 && this.area.game.player.feet().distanceTo(this.group.position.clone().add(new Vector3(-1.2, 0, -0.3))) < 1.7; }
 
-  async getIn() {
+  /** `meanwhile` happens while it is dark. */
+  async getIn(meanwhile: () => void) {
     const { player } = this.area.game;
     await this.fade(() => {
       for (const hand of player.hands) { hand.grip?.release(); hand.grip = null; }
       this.cab.scale.setScalar(ROOMY);
       this.sit();
       this.riding = true;
+      meanwhile();
       this.lock(true);
     });
   }

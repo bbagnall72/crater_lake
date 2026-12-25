@@ -6,6 +6,9 @@ import json
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+import lake_signs
+import lake_view
+import waving_man
 from noise import mix, save, step, tile_noise
 
 HERE = Path(__file__).parent
@@ -406,6 +409,9 @@ def make(out, shared):
     things.paste(Image.fromarray(np.clip(sawn(), 0, 255).astype(np.uint8)), (512, 256))
     things.paste((255, 255, 255), (768, 256, 1024, 512))
     save(out / 'things.webp', things, 90)
+    lake_signs.make(out)
+    lake_view.make(out)
+    waving_man.make(out)
     roadblock(shared)
 
 

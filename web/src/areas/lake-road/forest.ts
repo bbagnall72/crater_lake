@@ -1,11 +1,10 @@
 import { Color, Mesh, Vector3, type Fog } from 'three';
 import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
-import type { Daylight } from '../../engine/paint';
 import type { V3 } from '../../engine/shapes';
-import { dice, GORGE, groundAt, lipAt, START, TREE } from './layout';
+import { AT_LAKE, dice, GORGE, GORGE_ZONE, groundAt, LAKE_ZONE, lipAt, LOOP, PIECE, TREE } from './layout';
+import { MADE, type RoadLoop } from './loop';
 import type { Paints } from './paints';
-import { PICTURES } from './pictures';
 
 /** Pictures of leaves, four across and two down. Every stem comes in at the middle of the lower edge. */
 const LEAVES = { maple: [0, 0], oak: [1, 0], pine: [2, 0], spruce: [3, 0], fern: [0, 1], shrub: [1, 1], grass: [2, 1], dead: [3, 1] } as const;
@@ -13,11 +12,6 @@ type Leaf = keyof typeof LEAVES;
 /** Strips of bark next to each other: where each one starts. */
 export const BARK = { pine: 0, oak: 0.25, birch: 0.5, bare: 0.75 };
 export type TreeKind = 'maple' | 'oak' | 'pine' | 'spruce' | 'birch';
-const PIECE = 20; // metres of the road that are drawn together, so that what is behind the player costs nothing
-/** The south end of everything: far enough behind the truck to be lost in the fog. */
-const BACK = START + 28;
-const NORTH = -108;
-
 /** The pictures of the leaves are darker than leaves under a bright sky. */
 const BRIGHT = 1.7;
 
@@ -34,7 +28,9 @@ export const barkAt = (kind: keyof typeof BARK, round: number, up: number): [num
 export class Grove {
   private wood = new Map<number, Builder>();
   private leaves = new Map<number, Builder>();
-  roll = dice(17);
+  roll: () => number;
+
+  constructor(seed = 17) { this.roll = dice(seed); }
 
   private piece(of: Map<number, Builder>, z: number) {
     const key = Math.floor(z / PIECE);
@@ -118,12 +114,13 @@ export class Grove {
     }
   }
 
-  /** Pieces that lie further away than the fog lets anybody see are not drawn. */
-  finish(area: Area, daylight: Daylight, paints: Paints) {
+  /** Pieces that lie further away than the fog lets anybody see are not drawn. With a loop they become a part of it. */
+  finish(area: Area, paints: Paints, loop?: RoadLoop) {
     const fog = area.scene.fog as Fog;
-    const bark = daylight.paint({ map: PICTURES.bark });
+    const { bark } = paints;
     for (const [pieces, material, order] of [[this.wood, bark, 1], [this.leaves, paints.foliage, 2]] as const) {
       for (const [key, piece] of pieces) {
+        if (loop) { loop.add(key, piece.build(), material, order); continue; }
         const mesh = new Mesh(piece.build(), material);
         const middle = (key + 0.5) * PIECE;
         area.onUpdate(() => { mesh.visible = Math.abs(area.game.player.head().z - middle) < fog.far + PIECE / 2; });
@@ -137,14 +134,16 @@ export class Grove {
 /** Room for the player, the truck and the puzzle: nothing taller than a hand grows here. */
 const cleared = (x: number, z: number) => z < TREE + 13 && z > TREE - 5 && x > -4.8 && x < 6;
 
-/** The forest on both sides of the road, from behind the start to the lake. */
-export function addForest(grove: Grove) {
+/** The forest on both sides of the road between two places. */
+export function addForest(grove: Grove, south: number, north: number) {
   const { roll } = grove;
   const kinds: TreeKind[] = ['maple', 'pine', 'oak', 'spruce', 'maple', 'birch', 'oak', 'spruce', 'maple', 'pine'];
+  const long = south - north;
+  const many = (per100: number) => Math.round((per100 * long) / 100);
   for (const side of [-1, 1]) {
     for (const [near, apart, rich] of [[4.9, 4.1, 1], [7.4, 3.9, 0.75], [10.3, 4.2, 0.5]]) {
-      for (let z = BACK; z > NORTH; z -= apart * (0.7 + roll() * 0.6)) {
-        const x = side * (near + roll() * 1.9 + (near < 5 && z > 44 && z < 74 && side < 0 ? 0.9 : 0));
+      for (let z = south - roll() * 2; z > north; z -= apart * (0.7 + roll() * 0.6)) {
+        const x = side * (near + roll() * 1.9 + (side < 0 && near < 5 ? 0.5 : 0));
         const kind = kinds[Math.floor(roll() * kinds.length)];
         const tall = { maple: 9.5, oak: 11, pine: 15, spruce: 10.5, birch: 9.5 }[kind] * (0.8 + roll() * 0.45);
         if (side > 0 && x > lipAt(z) - 0.7) continue;
@@ -153,16 +152,10 @@ export function addForest(grove: Grove) {
       }
     }
   }
-  // Where the forest comes to the edge of the gorge.
-  for (let i = 0; i < 18; i++) {
-    const z = i % 2 ? GORGE[0] + 2 + roll() * 16 : GORGE[1] - 1 - roll() * 16;
-    const x = 7.5 + roll() * 11;
-    if (x < lipAt(z) - 0.8) grove.tree(kinds[i % kinds.length], x, groundAt(x, z), z, 9 + roll() * 6, 0.8);
-  }
   // What grows on the ground: grass along the tracks, ferns behind it, bushes under the trees.
-  for (let i = 0; i < 4200; i++) {
+  for (let i = many(1520); i > 0; i--) {
     const side = roll() < 0.5 ? -1 : 1;
-    const z = NORTH + roll() * (BACK - NORTH);
+    const z = north + roll() * long;
     const out = roll();
     const x = side * (2.35 + out * out * 9);
     if (x > lipAt(z) - 0.1) continue;
@@ -176,26 +169,63 @@ export function addForest(grove: Grove) {
     else if (far > 1.6) grove.plant('shrub', x, y, z, 1.1 + roll() * 0.9, 0.9 + roll() * 1.0, 3, 0xd6e0c6, 0.4);
   }
   // Dead wood here and there.
-  for (let i = 0; i < 46; i++) {
+  for (let i = many(17); i > 0; i--) {
     const side = roll() < 0.6 ? -1 : 1;
-    const z = NORTH + roll() * (BACK - NORTH);
+    const z = north + roll() * long;
     const x = side * (5 + roll() * 5);
     if (x < lipAt(z) - 1 && !cleared(x, z)) grove.plant('dead', x, groundAt(x, z), z, 1.6, 1.1 + roll() * 0.8, 3, 0xbfb3a4, 0.8);
   }
 }
 
-/** The wall of trees behind them, a picture that repeats every 28 metres. Along the gorge there is none on the right. */
-export function addForestWall(area: Area, daylight: Daylight) {
+/** Trees where the forest comes to the edge of the gorge. */
+export function addGorgeForest(grove: Grove) {
+  const { roll } = grove;
+  const kinds: TreeKind[] = ['maple', 'pine', 'oak', 'spruce'];
+  for (let i = 0; i < 18; i++) {
+    const z = i % 2 ? GORGE[0] + 2 + roll() * 16 : GORGE[1] - 1 - roll() * 16;
+    const x = 7.5 + roll() * 11;
+    if (x < lipAt(z) - 0.8) grove.tree(kinds[i % kinds.length], x, groundAt(x, z), z, 9 + roll() * 6, 0.8);
+  }
+}
+
+interface Wall { points: [number, number][]; tall: number; dark: number; /** Gets lower toward its last point. */ ends?: boolean }
+/** The two rows on one side of the plain road. */
+const rows = (side: number, south: number, north: number): Wall[] => [
+  { points: [[side * 13, south], [side * 13, north]], tall: 14, dark: 1.15 },
+  { points: [[side * 19, south], [side * 19, north]], tall: 19, dark: 0.95 },
+];
+
+/** The wall of trees behind them, a picture that repeats. Along the gorge there is none on the right. */
+export function addForestWall(area: Area, paints: Paints, loop: RoadLoop) {
+  const paint = paints.wall;
+  for (let key = MADE / PIECE; key < (MADE + LOOP) / PIECE; key++) {
+    loop.add(key, drawWall([...rows(-1, (key + 1) * PIECE, key * PIECE), ...rows(1, (key + 1) * PIECE, key * PIECE)]), paint, 4);
+  }
   const [south, north] = GORGE;
-  const lines: { points: [number, number][]; tall: number; dark: number; /** Gets lower toward its last point. */ ends?: boolean }[] = [
-    { points: [[-13, BACK], [-13, 60], [-13.6, 0], [-13, -60], [-13.5, -104], [-22, -118], [-60, -124]], tall: 14, dark: 1.15 },
-    { points: [[-19, BACK], [-19, 0], [-19, -100], [-30, -112], [-70, -114]], tall: 19, dark: 0.95 },
-    { points: [[13, BACK], [13, south + 22], [14, south + 12], [17, south + 6], [17.5, 60], [17.5, 90]], tall: 14, dark: 1.15 },
-    { points: [[19, BACK], [19, south + 30]], tall: 19, dark: 0.95 },
-    { points: [[17.5, -100], [17, north - 5], [14, north - 10], [13, -92], [14, -104], [22, -119], [72, -123]], tall: 14, dark: 1.15, ends: true },
-  ];
+  const [from, to] = GORGE_ZONE;
+  const [lake] = LAKE_ZONE;
+  const fixed: Wall[][] = [[
+    ...rows(-1, from, to),
+    { points: [[13, from], [13, south + 22], [14, south + 12], [17, south + 6], [17.5, 60], [17.5, from]], tall: 14, dark: 1.15 },
+    { points: [[19, from], [19, south + 30]], tall: 19, dark: 0.95 },
+    { points: [[17.5, -100], [17, north - 5], [14, north - 10], [13, -92], [13, to]], tall: 14, dark: 1.15 },
+    { points: [[13.5, -108], [22, -119], [72, -123]], tall: 14, dark: 1.15, ends: true },
+  ], [
+    { points: [[-13, lake], [-13.4, AT_LAKE + 12], [-19, AT_LAKE + 1], [-46, AT_LAKE - 4]], tall: 14, dark: 1.05 },
+    { points: [[-19, lake], [-19, AT_LAKE + 14], [-30, AT_LAKE + 5], [-60, AT_LAKE + 3]], tall: 19, dark: 0.9 },
+    { points: [[13, lake], [13.4, AT_LAKE + 12], [19, AT_LAKE + 1], [46, AT_LAKE - 4]], tall: 14, dark: 1.05 },
+    { points: [[19, lake], [19, AT_LAKE + 14], [30, AT_LAKE + 5], [60, AT_LAKE + 3]], tall: 19, dark: 0.9 },
+  ]];
+  for (const walls of fixed) {
+    const mesh = new Mesh(drawWall(walls), paint);
+    mesh.renderOrder = 4;
+    area.scene.add(mesh);
+  }
+}
+
+function drawWall(walls: Wall[]) {
   const builder = new Builder();
-  for (const { points, tall, dark, ends } of lines) {
+  for (const { points, tall, dark, ends } of walls) {
     // Seen from the road; the picture is there from both sides anyway.
     const long = points.slice(1).map(([x, z], i) => Math.hypot(x - points[i][0], z - points[i][1]));
     const all = long.reduce((a, b) => a + b, 0);
@@ -206,12 +236,12 @@ export function addForestWall(area: Area, daylight: Daylight) {
       const part = left / long[i];
       return [points[i][0] + (points[i + 1][0] - points[i][0]) * part, points[i][1] + (points[i + 1][1] - points[i][1]) * part];
     };
-    builder.surface(Math.round(all / 5), 3, (u, v) => {
+    // The picture fits a whole number of times into the LOOP.
+    const wide = LOOP / Math.round(LOOP / (tall * 2));
+    builder.surface(Math.max(4, Math.round(all / 5)), 3, (u, v) => {
       const [x, z] = along(u);
-      return [x + 0.5 * Math.sin(z * 0.4), (ends ? -4 : -0.6) + v * tall * (ends ? Math.min(1, ((1 - u) * all) / 26 + 0.12) : 1), z];
-    }, { uvAt: (u, v) => [(u * all) / (tall * 2), 0.995 - v * 0.985], tintAt: (_, v) => dark * (0.72 + 0.28 * v) });
+      return [x + 0.5 * Math.sin((z * Math.PI * 36) / LOOP), (ends ? -4 : -0.6) + v * tall * (ends ? Math.min(1, ((1 - u) * all) / 26 + 0.12) : 1), z];
+    }, { uvAt: (u, v) => [(u * all - points[0][1]) / wide, 0.995 - v * 0.985], tintAt: (_, v) => dark * (0.72 + 0.28 * v) });
   }
-  const mesh = new Mesh(builder.build(), daylight.paint({ map: PICTURES.forest, alphaTest: 0.4, side: 2 }));
-  mesh.renderOrder = 4;
-  area.scene.add(mesh);
+  return builder.build();
 }

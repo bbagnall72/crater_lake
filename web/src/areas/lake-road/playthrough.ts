@@ -1,6 +1,6 @@
 import type { Tester } from '../../../tests/tester';
 
-const ON_THE_ROAD = 90;
+const ON_THE_ROAD = 150;
 
 /** Everything the player does in area 2: drive, get out, lever the tree off with a rock and a branch, drive on. */
 export default async function play(t: Tester) {
@@ -12,6 +12,15 @@ export default async function play(t: Tester) {
   await t.move('gas', 0);
   await t.until('the truck to stop', () => drive().speed < 0.01, 10);
   await t.move('gas', 1);
+  await t.until('the truck to move again', () => drive().speed > 6, 10);
+  // The wheel turns the truck a little to both sides, and never off the road.
+  const across = () => t.area.find<{ group: { position: { x: number } } }>('pickup').group.position.x;
+  const middle = across();
+  await t.crank('steering_wheel', 1, 1.5);
+  if (across() > middle - 0.3) throw new Error(`turning left moved the truck ${(across() - middle).toFixed(2)} m`);
+  await t.crank('steering_wheel', 0, 4);
+  if (across() < middle + 0.3) throw new Error(`turning right moved the truck ${(across() - middle).toFixed(2)} m`);
+  await t.until('the truck to come back to the middle', () => Math.abs(across()) < 0.25, 15);
   await t.until('the fallen tree', () => drive().stopped, ON_THE_ROAD);
   await t.quiet();
 

@@ -4,6 +4,7 @@ import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import { barkAt } from './forest';
 import { dice, groundAt } from './layout';
+import type { Paints } from './paints';
 import { PICTURES, THINGS } from './pictures';
 
 /** Outlines of the crow, traced from its two pictures. For each place from the beak to the tail: top, bottom, and how wide. */
@@ -57,7 +58,7 @@ function drawCrow(): { body: Builder; head: Builder } {
 const TURNS: V3 = [(FEET - 398) * PIXEL, 0, 0];
 
 /** An old split-rail fence on the left of the road, and eleven crows on it. Their heads follow whatever `watch` returns. */
-export function addCrows(area: Area, daylight: Daylight, middle: number, watch: () => Vector3 | null): Object3D {
+export function addCrows(area: Area, daylight: Daylight, paints: Paints, middle: number, watch: () => Vector3 | null): Object3D {
   const roll = dice(31);
   const wood = new Builder();
   const x = -3.55;
@@ -83,7 +84,7 @@ export function addCrows(area: Area, daylight: Daylight, middle: number, watch: 
     wood.box([0.15, 0.02, 0.15], [x + lean, ground(z) + RAIL + 0.095, z], { uv: (p) => barkAt('bare', p.x * 2, p.z), color: 0xb4c4c8 });
     if (i < count) { rail(z, RAIL - 0.085); rail(z, 0.52); }
   }
-  area.scene.add(new Mesh(wood.build(), daylight.paint({ map: PICTURES.bark })));
+  area.scene.add(new Mesh(wood.build(), paints.bark));
 
   // Some sit on the posts and some on the rails, no two in the same way.
   const places: { at: Vector3; turn: number; size: number; head: number }[] = [];

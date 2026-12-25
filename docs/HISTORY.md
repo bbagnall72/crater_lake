@@ -47,6 +47,7 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - 2026-12-25 · Area 1: the telephone poles go on behind the truck as far as in front of it.
 - 2026-12-25 · Area 2, the lake road, has its artwork: road, forest, fence with crows, the truck of area 1, the boulder, the branch, a cliff and a river. The levered trunk now goes over the cliff. Recorded wind, river, engine, tyres and 14 kinds of animal calls, all CC0. New shared part: `area.loop`, a recording that goes on.
 - 2026-12-25 · Area 1: Wally says that he has been travelling all day, first an early flight and then a long drive, and is tired and hungry. The truck belongs to the show and was waiting at the airport.
+- 2026-12-25 · Area 2 after Brian's second list: a road five times as long, driven twice as fast, from recycled pieces, something strange on every stretch, a steering wheel that works, dusk after the tree, the lake after Brian's picture, the log floats downstream, and a waving man with bones made from one picture with four views.
 
 ## Measurements
 (record headset build times, frame rates, and playtest results here with dates)
@@ -61,3 +62,4 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-25 · Area 2 with its artwork**, widest of twelve 95 degree views at 13 places along the road: at most 82 draws and 125,000 triangles; about 36 MB of pictures, 2.4 MB to download. Not yet measured on the Quest 3.
 - **2026-12-25 · Area 3 rebuilt after Brian's map and pictures**, widest of eight 124 degree views at ten places: at most 114 draws and 122,000 triangles; about 25 pictures in memory, 1.8 MB of pictures and 2.5 MB of sounds to download. It takes about three times as long to build on arrival as area 1. Not yet measured on the Quest 3. People in all areas are drawn as persons instead of boxes since then.
 - **2026-12-25 · Area 3 at night**, widest of eight views at ten places: at most 143 draws and 120,000 triangles. Leaves get their night light at their corners, because they lie in many layers. Not yet measured on the Quest 3.
+- **2026-12-25 · Area 2 after the second list**, 60 to 75 degree views from the driver's seat along the road: at most 71 draws and 125,000 triangles, at the lake 37 draws and 71,000. The drive takes about 3 minutes with the gas fully open, without the tree. Not yet measured on the Quest 3.

@@ -1,37 +1,51 @@
-import { DirectionalLight, Vector3, type Fog, type Mesh } from 'three';
+import { DirectionalLight, Vector3, type Fog } from 'three';
 import type { Area } from '../../engine/area';
 import { Daylight } from '../../engine/paint';
 import { buildBlockage } from './blockage';
 import { addCrows } from './crows';
-import { addForest, addForestWall, Grove } from './forest';
+import { addForest, addForestWall, addGorgeForest, Grove } from './forest';
 import { addGorge } from './gorge';
 import { addGround } from './ground';
 import { addLake } from './lake';
-import { AT_LAKE, AT_TREE, HAZE, START, SUN, TREE, WEATHER } from './layout';
+import { AT_LAKE, AT_TREE, dropAt, GORGE_ZONE, HAZE, LAKE_ZONE, lipAt, LOOP, START, SUN, TREE, WEATHER } from './layout';
+import { MADE, RoadLoop } from './loop';
 import { addNature } from './nature';
+import { addEyes, addPuddle, addRockfall } from './omens';
 import { makePaints } from './paints';
-import { addSign } from './signs';
+import { addFireBoard, addGauge, addSign } from './signs';
 import { addSky } from './sky';
 import { Pickup } from './truck';
+import { wavingMan } from './wavingMan';
 
-/** Metres a second with the lever right forward. Steady and straight, so that nobody gets sick. */
-const SPEED = 3.6;
-const ACCELERATION = 1.4;
+/** Metres a second with the lever right forward. Steady, so that nobody gets sick. */
+const SPEED = 7;
+const ACCELERATION = 1.8;
 /** Seconds for the door to swing open before the player goes through it. */
 const DOOR = 0.6;
 /** The middle of the fence with the crows. */
-const CROWS = 58;
+const CROWS = 500;
+/** Where the road may flood, and where rocks fall. */
+const [FLOOD, ROCKS] = [-152, 25];
 
-/** What `build` puts in the scene is drawn only from this place on: before it, the forest and the fog hide it. */
-function shownFrom<T>(area: Area, z: number, build: () => T): T {
+/** What `build` puts in the scene is drawn only between these places: elsewhere the forest and the fog hide it. */
+function shownBetween<T>(area: Area, south: number, north: number, build: () => T): T {
   const before = new Set(area.scene.children);
   const made = build();
   const added = area.scene.children.filter((object) => !before.has(object));
-  area.onUpdate(() => { for (const object of added) object.visible = area.game.player.head().z < z; });
+  let shown: boolean | null = null;
+  area.onUpdate(() => {
+    const { z } = area.game.player.head();
+    const now = z < south && z > north;
+    if (now !== shown) for (const object of added) object.visible = now;
+    shown = now;
+  });
   return made;
 }
 
-/** Area 2. The drive into town, which would rather Wally did not. A fallen tree has to be levered off the road and over a cliff. */
+/**
+ * Area 2. The drive into town, which would rather Wally did not. The road is made of stretches of 96 m, and on each of them
+ * something is wrong. In the middle a fallen tree has to be levered off the road and over a cliff. After that it gets dark.
+ */
 export default function build(area: Area) {
   area.indoors({ dark: HAZE, light: 0.85 });
   const fog = area.scene.fog as Fog;
@@ -43,71 +57,100 @@ export default function build(area: Area) {
 
   const daylight = new Daylight(1, new Vector3(...SUN));
   const paints = makePaints(area, daylight);
+  // The plain road, and the forests of its own that it has at the gorge and at the lake.
+  const loop = new RoadLoop(area);
+  addGround(area, paints, loop);
+  addForestWall(area, paints, loop);
   const grove = new Grove();
-  addGround(area, paints);
-  addForest(grove);
-  addForestWall(area, daylight);
-  shownFrom(area, 100, () => addGorge(area, daylight, grove, paints));
-  const clearFog = shownFrom(area, TREE - 8, () => addLake(area, grove, daylight, paints));
-  addSky(area, daylight);
+  addForest(grove, MADE + LOOP, MADE);
+  grove.finish(area, paints, loop);
+  const gorgeGrove = new Grove(23);
+  addForest(gorgeGrove, ...GORGE_ZONE);
+  addGorgeForest(gorgeGrove);
+  shownBetween(area, 110, -190, () => addGorge(area, daylight, gorgeGrove, paints));
+  const lakeGrove = new Grove(31);
+  addForest(lakeGrove, LAKE_ZONE[0], AT_LAKE + 8);
+  const lake = shownBetween(area, LAKE_ZONE[0] + 90, -1e4, () => addLake(area, lakeGrove, daylight, paints));
+  addSky(area, paints);
 
   const truck = new Pickup(area, [0, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void area.say('radio_off'));
-  const state = { speed: 0, stopAt: AT_TREE, stopped: false };
+  /** `evening`: how late it is, from 0 to 1. It stays 0 until the tree is gone. */
+  const state = { speed: 0, stopAt: AT_TREE, stopped: false, evening: 0 };
   area.register('drive', state);
   area.register('pickup', truck);
 
-  // --- Things on the way --------------------------------------------------------------------------------------------
-  const signs = [
-    addSign(area, daylight, 118, 'CRATER LAKE\n3 MILES', 'TURN\nBACK'),
-    addSign(area, daylight, 84, 'CRATER LAKE\n3 MILES', 'TURN\nBACK'),
-    addSign(area, daylight, 14, 'TURN\nBACK', 'WELCOME!'),
-  ];
+  // --- One strange thing on every stretch ---------------------------------------------------------------------------
+  addSign(area, paints, 694, ['miles']);
+  addSign(area, paints, 598, ['miles']);
   let watching = false;
-  const flock = addCrows(area, daylight, CROWS, () => (watching ? truck.group.position : null));
-  const nature = addNature(area, () => (state.stopped ? 0 : 0.4 + (0.6 * state.speed) / SPEED));
+  const flock = shownBetween(area, CROWS + 165, CROWS - 100, () => addCrows(area, daylight, paints, CROWS, () => (watching ? truck.group.position : null)));
+  addSign(area, paints, 408, ['bear'], { high: 1.75, scale: 0.9 });
+  const fire = addFireBoard(area, paints, 206);
+  const back = addSign(area, paints, 118, ['miles', 'back']);
+  addSign(area, paints, 66, ['rocks'], { high: 1.8 });
+  const rocks = addRockfall(area, paints, ROCKS, lipAt(ROCKS));
+  addSign(area, paints, FLOOD + 14, ['flood'], { high: 1.8 });
+  addGauge(area, paints, FLOOD + 3);
+  addPuddle(area, paints, FLOOD, 15);
+  const speed = addSign(area, paints, -246, ['speed', 'zero'], { high: 1.8, scale: 1.25 });
+  addSign(area, paints, -344, ['miles']);
+  addEyes(area, -350);
+  const welcome = addSign(area, paints, -430, ['back', 'welcome']);
+  const nature = addNature(area, () => (state.stopped ? 0 : 0.4 + (0.6 * state.speed) / SPEED), () => paints.dusk.value > 0.45);
 
-  // The second and the third sign change right in front of the truck. The first one only when it is behind it.
+  const { sound } = area;
   const events: [z: number, run: () => void][] = [
-    [120, () => area.remark('sign_first')],
-    [115, () => signs[0].flip()],
-    [103, () => void area.say('whisper_home')],
-    [91.5, () => { signs[1].flip(); void area.say('sign_second'); }],
-    [77, () => area.sound.play('crows', flock, 1, 0.7, 9)],
-    [70, () => { watching = true; void area.say('crows'); }],
-    [CROWS + 2, () => { area.sound.play('crow_3', flock, 0.95, 0.7, 8); }],
-    [42, () => void area.say('weather')],
-    [21.5, () => { signs[2].flip(); void area.say('sign_third'); }],
-    [-55, () => { clearFog(); void area.say('lake'); }],
+    [708, () => area.remark('sign_first')],
+    [668, () => void area.say('whisper_home')],
+    [618, () => void area.say('sign_second')],
+    [CROWS + 32, () => sound.play('crows', flock, 1, 0.7, 9)],
+    [CROWS + 22, () => { watching = true; void area.say('crows'); }],
+    [CROWS + 4, () => sound.play('crow_3', flock, 0.95, 0.7, 8)],
+    [424, () => void area.say('bears')],
+    [362, () => void area.say('weather')],
+    [226, () => void area.say('fire')],
+    [214.5, () => { sound.play('squeak', fire.group, 0.8); void fire.rise(); }],
+    [132, () => { back.turn(); sound.play('squeak', back.group, 0.7, 0.5); void area.say('sign_back'); }],
+    [51, () => { rocks.roll(); void area.say('rocks'); }],
+    [FLOOD + 34, () => void area.say('flood')],
+    [FLOOD + 9, () => sound.play('log_splash', truck.group, 1.45, 0.5, 6)],
+    [-222, () => void area.say('speed')],
+    [-237, () => { speed.turn(); sound.play('squeak', speed.group, 0.9, 0.5); }],
+    [-326, () => void area.say('eyes')],
+    [-415, () => { welcome.turn(); sound.play('squeak', welcome.group, 0.75, 0.5); void area.say('sign_third'); }],
+    [-440, () => lake.clear()],
+    [-466, () => void area.say('lake')],
   ];
 
   // --- Driving ------------------------------------------------------------------------------------------------------
   const motor = area.loop('engine_idle', truck.group, 3);
   const tyres = area.loop('tyres_dirt');
   let idle = 0;
+  let verge = 0;
   area.onUpdate((dt) => {
     truck.carry(dt);
     const part = state.speed / SPEED;
     motor.set(state.stopped ? 0 : 0.28 + 0.2 * truck.gas.value, 0.9 + 0.45 * part + 0.12 * truck.gas.value);
-    tyres.set(0.4 * Math.min(1, part * 1.2), 0.75 + 0.3 * part);
+    tyres.set(Math.min(1, part * 1.2) * (0.4 + 0.4 * verge), 0.75 + 0.3 * part - 0.12 * verge);
+    const { position } = truck.group;
+    if (state.evening) state.evening = Math.max(state.evening, Math.min(1, 0.3 + (0.7 * (AT_TREE - position.z)) / 400));
+    paints.evening(state.evening, position.x, position.z - 2.6, truck.heading);
+    sun.intensity = 1.1 * (1 - 0.8 * state.evening);
     if (state.stopped) return;
-    const left = truck.group.position.z - state.stopAt;
+    const left = position.z - state.stopAt;
     const wish = Math.min(truck.gas.value * SPEED, Math.sqrt(2 * ACCELERATION * Math.max(0, left)));
     state.speed += Math.max(-ACCELERATION * 1.5 * dt, Math.min(ACCELERATION * dt, wish - state.speed));
-    const moved = Math.min(left, state.speed * dt);
-    // What lies in the bed rides along. What is dropped in the cab goes in the backpack, or it would lie on the road.
-    for (const prop of [...area.physics.props]) {
-      if (prop.held) continue;
-      if (area.game.things.onTruck(prop)) area.physics.moveTo(prop, prop.mesh.position.clone().setZ(prop.mesh.position.z - moved));
-      else if (prop.item && prop.taken && prop.mesh.position.distanceTo(area.game.player.feet()) < 1.5) area.game.sack.stow(prop);
-    }
-    truck.group.position.z -= moved;
+    verge = truck.drive(Math.min(state.speed, left / dt), dt, left);
+    // The rough edge of the road is felt in the wheel.
+    if (verge > 0.15 && part > 0.2 && truck.wheel.held) for (const hand of area.game.player.hands) if (hand.grip) area.game.player.pulse(hand.hold, 0.5 * verge, 25);
+    if (verge > 0.6) area.remark('verge');
     idle = state.speed > 0.1 ? 0 : idle + dt;
     if (idle > 14) {
       idle = 0;
       area.remark('gas');
     }
-    while (events.length && truck.group.position.z < events[0][0]) events.shift()![1]();
-    if (left < 0.05) void arrive();
+    while (events.length && position.z < events[0][0]) events.shift()![1]();
+    if (position.z - state.stopAt < 0.05) void arrive();
   });
 
   async function arrive() {
@@ -125,33 +168,30 @@ export default function build(area: Area) {
   async function atTheLake() {
     area.set('town.reached');
     area.check('town');
-    await area.wait(1);
+    await area.wait(0.6);
+    await area.say('round');
     await area.say('welcome');
     await area.wait(2);
     area.go('campground');
   }
 
-  buildBlockage(area, daylight, grove, async () => {
+  buildBlockage(area, paints, gorgeGrove, async () => {
     nature.startle([4, 9, TREE - 6]);
     await area.say('rolled');
-    // Back to the wheel by the driver's door.
+    // Back to the wheel by the driver's door. While the screen is black it gets later.
     await area.until(() => truck.boarding);
     await area.wait(DOOR);
-    await truck.getIn();
+    await truck.getIn(() => { state.evening = 0.3; });
     truck.gas.locked = false;
     state.stopAt = AT_LAKE;
     state.stopped = false;
+    void area.say('late');
   });
-  grove.finish(area, daylight, paints);
+  gorgeGrove.finish(area, paints);
+  lakeGrove.finish(area, paints);
 
-  // --- The cheerful man by the lake ---------------------------------------------------------------------------------
-  const man = area.character({ who: 'local', at: [2.4, 0, AT_LAKE - 3], turn: -25 });
-  man.group.traverse((part) => { if ((part as Mesh).isMesh && part.position.x > 0.26) part.visible = false; });
-  const arm = area.group([0.27, 1.42, 0], 0, man.group);
-  area.decor({ parent: arm, box: [0.1, 0.62, 0.12], at: [0, 0.3, 0], color: 0xa9b4bd });
-  area.decor({ parent: arm, ball: 0.07, at: [0, 0.65, 0], color: 0xe3c4a0 });
-  // He never stops.
-  area.onUpdate(() => { arm.rotation.z = -0.5 + 0.35 * Math.sin(area.time * 5); });
+  // --- The cheerful man by the lake. He never stops waving. ---------------------------------------------------------
+  area.character({ who: 'local', at: [2.45, dropAt(AT_LAKE - 4.9), AT_LAKE - 4.9], turn: -28, drawn: (head, body) => wavingMan(head, body, paints.man) });
 
   area.note('town', 'Get to Crater Lake.');
   void area.wait(1.5).then(() => area.say('start'));

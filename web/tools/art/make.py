@@ -1,4 +1,4 @@
-"""Makes the pictures of areas 1, 2 and 3. Needs numpy and Pillow: python3 tools/art/make.py [ground surfaces plants paint hands objects axe wrench lake_road campground]"""
+"""Makes the pictures of areas 1, 2 and 3. Needs numpy, Pillow and opencv-python-headless: python3 tools/art/make.py [ground surfaces plants paint hands objects axe wrench lake_road campground]"""
 import json
 import sys
 from pathlib import Path

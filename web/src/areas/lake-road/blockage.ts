@@ -1,14 +1,14 @@
 import { Mesh, Object3D, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
-import type { Daylight } from '../../engine/paint';
 import { STONE, WOOD, type Prop } from '../../engine/physics';
 import { BOULDER, STICK } from '../../objects/roadblock';
 import { barkAt, type Grove } from './forest';
 import { slopeAt } from './gorge';
 import { onlyPeople } from './ground';
 import { AT_TREE, dice, lipAt, RIVER, riverAt, TREE } from './layout';
-import { PICTURES, THINGS } from './pictures';
+import type { Paints } from './paints';
+import { THINGS } from './pictures';
 import { steelPost, white } from './signs';
 
 /** The trunk: how long it is, how thick at the sawn end and at the other, and where its middle lies. */
@@ -65,8 +65,8 @@ function drawTrunk(): { bark: Builder; ends: Builder } {
 }
 
 /** The sawn tree across the road, the sign that points over the cliff, and what it takes to send the trunk after it. */
-export function buildBlockage(area: Area, daylight: Daylight, grove: Grove, cleared: () => void) {
-  const [barkPaint, thingsPaint] = [daylight.paint({ map: PICTURES.bark }), daylight.paint({ map: PICTURES.things })];
+export function buildBlockage(area: Area, paints: Paints, grove: Grove, cleared: () => void) {
+  const { bark: barkPaint, things: thingsPaint } = paints;
   const trunk = area.group(REST);
   trunk.rotation.set(0, YAW, 0.015, 'YZX');
   const drawn = drawTrunk();
@@ -96,7 +96,7 @@ export function buildBlockage(area: Area, daylight: Daylight, grove: Grove, clea
     const [dx, dz] = [Math.cos(a) * long, Math.sin(a) * long];
     litter.pipe([[x, 0.012, z], [x + dx * 0.5, 0.03 + roll() * 0.03, z + dz * 0.5 + 0.03], [x + dx, 0.012, z + dz]], 0.007 + roll() * 0.008, { sides: 4, color: 0xa3978a, uv: (p) => barkAt('bare', p.x * 3, p.z * 2) });
   }
-  addStump(area, daylight, litter);
+  addStump(area, paints, litter);
   litter.shade((_, n) => 0.65 + 0.4 * Math.max(0, n.y));
   area.scene.add(new Mesh(litter.build(), barkPaint));
 
@@ -155,7 +155,7 @@ export function buildBlockage(area: Area, daylight: Daylight, grove: Grove, clea
 }
 
 /** The stump it was cut from, with fresh sawdust around it. */
-function addStump(area: Area, daylight: Daylight, wood: Builder) {
+function addStump(area: Area, paints: Paints, wood: Builder) {
   const [x, z] = [4.0, TREE + 1.45];
   const [tall, radius] = [0.36, 0.4];
   const rim = (a: number, grow = 0): V3 => [x + Math.cos(a) * (radius + grow) * (1 + 0.05 * Math.sin(a * 5)), 0, z - Math.sin(a) * (radius + grow) * (1 + 0.05 * Math.sin(a * 5))];
@@ -168,7 +168,7 @@ function addStump(area: Area, daylight: Daylight, wood: Builder) {
     const r = (0.72 + 0.2 * Math.sin(a * 3 + 1) + 0.12 * Math.sin(a * 7)) * (1 - v * 0.7);
     return [Math.cos(a) * r - 0.15, 0.006 + 0.02 * v - tall, -0.25 - Math.sin(a) * r * 0.75];
   }, { uvAt: () => [wx + ww / 2, wy + wh / 2], color: 0x9a8262, tintAt: (u, v) => 0.75 + 0.25 * v + 0.1 * Math.sin(u * 40) });
-  const face = new Mesh(top.build(), daylight.paint({ map: PICTURES.things }));
+  const face = new Mesh(top.build(), paints.things);
   face.position.set(x, tall, z);
   area.scene.add(face);
   area.surface = 'wood';
@@ -289,7 +289,7 @@ class Tumble {
     if (trunk.position.y > RIVER + 0.4 || trunk.position.x < shore - 1) return;
     this.wet = true;
     this.area.sound.play('log_splash', trunk, 0.9, 1, 26);
-    speed.set(1.2, -2, -1.6);
+    speed.set(1.2, -2, 0.9);
   }
 
   private bang(hard: number) {
@@ -299,19 +299,20 @@ class Tumble {
     this.area.sound.play('rocks_fall', this.trunk, 0.9, 0.7, 18);
   }
 
-  /** It comes up, swings round with the stream and floats out of sight. */
+  /** It comes up, swings round with the stream and floats down it, southward and out of sight, as fast as the water. */
   private drift(dt: number) {
     const { trunk, speed } = this;
     const settle = Math.min(1, dt * 1.4);
     const { z } = trunk.position;
     speed.y += ((RIVER + 0.05 - trunk.position.y) * 6 - speed.y * 2.4) * dt;
     speed.x += ((riverAt(z) - trunk.position.x) * 0.25 - speed.x) * settle;
-    speed.z += (-2.4 - speed.z) * settle;
+    speed.z += (2.1 - speed.z) * settle;
     trunk.position.addScaledVector(speed, dt);
     const flat = Math.round(trunk.rotation.z / Math.PI) * Math.PI;
     trunk.rotation.z += (flat - trunk.rotation.z) * settle;
-    trunk.rotation.y += (1.25 - trunk.rotation.y) * settle * 0.4;
+    const bend = riverAt(z + 1) - riverAt(z - 1); // two metres of river
+    trunk.rotation.y += (Math.atan2(2, -bend) - trunk.rotation.y) * settle * 0.4;
     trunk.rotation.x += dt * 0.15;
-    if (z < -112) trunk.visible = false;
+    if (z > 104) trunk.visible = false;
   }
 }
