@@ -5,7 +5,6 @@ import type { V3 } from './engine/shapes';
 /** Places on art/sheet.webp: left, top, width and height, from 0 to 1. */
 type Cut = [number, number, number, number];
 const cut = (x: number, y: number, w: number, h: number): Cut => [x / 1024, y / 1024, w / 1024, h / 1024];
-export const HEADLAMP = cut(514, 258, 252, 252);
 export const PLATE = cut(897, 257, 126, 62);
 /** Plain white: only the colour shows. */
 export const PLAIN = cut(920, 472, 16, 16);
@@ -105,7 +104,7 @@ function both(into: Builder, draw: (half: Builder) => void) {
 
 /** What lights up while the truck blinks: the lamps at its corners, and one on each mirror, which moves with its door. */
 export interface Signals { corners: Builder; front_right: Builder; front_left: Builder }
-/** `housings` are the insides of the rear lamps, and `covers` the coloured glass over them. */
+/** `housings` are the insides of the lamps, front and rear, and `covers` the clear and coloured glass over them. */
 export interface TruckLook { body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; steering: Builder; doors: Record<DoorName, Builder> }
 
 /**
@@ -119,10 +118,14 @@ export function drawTruck(): TruckLook {
   both(body, cabSide);
   both(body, wheels);
   both(body, rearCorner);
+  both(body, frontCorner);
+  both(body, front);
+  both(body, bumper);
   const [housings, covers] = [new Builder(onSheet(PLAIN)), new Builder(onSheet(PLAIN))];
   both(housings, rearHousing);
+  both(housings, frontHousing);
   both(covers, rearCover);
-  front(body);
+  both(covers, frontCover);
   cab(body, glass);
   bed(body);
   back(body);
@@ -153,16 +156,17 @@ function side(b: Builder) {
     }, { color: PAINT, gloss: GLOSS });
   };
   const [front, , back] = DOORS;
-  sheet([-2.443, -2.436, -2.42, -2.39, -2.345, -2.3, ...round(FRONT_WHEEL), -1.26, front], 22, topAt);
+  sheet([FENDER, ...round(FRONT_WHEEL).filter((z) => z > FENDER + 0.004), -1.26, front], 22, topAt);
   sheet([back, 0.93, 0.965, 1.05, ...round(REAR_WHEEL), 2.14, 2.3, CORNER], 22, topAt);
   sheet([front, ...steps(front, back, 8), back], 3, () => SILL);
   // The rolled edge of the wheel arch, and the dark well behind it.
   for (const wheel of [FRONT_WHEEL, REAR_WHEEL]) {
     const start = wheel === FRONT_WHEEL ? 0.5 : 0.12; // the front end goes behind the bumper
-    const rim = (u: number, out: number) => { const a = 0.12 + u * (Math.PI - start - 0.12); return [wheel + (ARCH - out) * Math.cos(a), WHEEL + (ARCH - out) * Math.sin(a)]; };
-    b.surface(20, 1, (u, v) => { const [zz, y] = rim(1 - u, (1 - v) * 0.03); return [sideAt(Math.max(y, 0.44), zz) - (1 - v) * 0.03, y, zz]; }, { color: 0x6d1014 });
-    b.surface(16, 1, (u, v) => { const [zz, y] = rim(u, -0.03); return [0.5 + v * 0.4, y, zz]; }, { color: 0x0c0c0c });
-    b.surface(16, 1, (u, v) => { const [zz, y] = rim(1 - u, 0); return [0.56, WHEEL - 0.1 + (y - WHEEL + 0.1) * v, zz]; }, { color: 0x0a0a0a });
+    const rim = (u: number, out: number, end = start) => { const a = 0.12 + u * (Math.PI - end - 0.12); return [wheel + (ARCH - out) * Math.cos(a), WHEEL + (ARCH - out) * Math.sin(a)]; };
+    b.surface(20, 1, (u, v) => { const [zz, y] = rim(u, (1 - v) * 0.034 - 0.004); return [sideAt(Math.max(y, 0.44), zz) - 0.001 - (1 - v) * 0.03, y, zz]; }, { color: 0x6d1014 });
+    // The well is seen from below, and from above with the hood open.
+    for (const above of [false, true]) b.surface(16, 1, (u, v) => { const [zz, y] = rim(above ? 1 - u : u, -0.03, 0.12); return [0.5 + v * 0.36, y, zz]; }, { color: 0x0c0c0c });
+    b.surface(16, 1, (u, v) => { const [zz, y] = rim(u, -0.03, 0.12); return [0.56, WHEEL - 0.1 + (y - WHEEL + 0.1) * v, zz]; }, { color: 0x0a0a0a });
   }
   // Seams between the panels: thin dark strips that follow the sheet.
   const seam = (points: [number, number][], wide = 0.009) => {
@@ -193,34 +197,19 @@ function side(b: Builder) {
     return [sideAt(y, zz) + 0.002, y, zz];
   }, { color: 0x250507 });
   b.surface(1, 1, (u, v) => [sideAt(0.5, 0) - 0.05 * (1 - v), 0.4 + v * 0.045, 0.98 - u * 2.2], { color: 0x1a1a1a });
-  // The bow over the headlamp, from the fender to the hood.
-  b.surface(18, 4, (t, v) => {
-    const u = 1 - (1 - t) ** 2; // closer together toward the round corner
-    const front = noseAt(0.8);
-    const near = -1.4 + (front + 1.4) * u;
-    const outer = sideAt(topAt(near), near);
-    const x = 0.735 + (outer - 0.735) * (1 - v);
-    const zz = near * (1 - v) + (-1.4 + (noseAt(x) + 0.03 + 1.4) * u) * v;
-    return [x, topAt(near) + 0.022 * Math.sin((v * Math.PI) / 2), zz];
-  }, { color: PAINT, gloss: GLOSS });
-  // The corner between the fender, the headlamp and the bumper.
-  b.surface(2, 5, (u, v) => {
-    const y = 0.62 + v * 0.47;
-    const x = sideAt(y, -2.45);
-    return [x + (0.772 - x) * u, y, -2.45 + (noseAt(0.772) + 0.012 + 0.02 * u + 2.45) * u];
-  }, { color: PAINT, gloss: GLOSS });
-  b.surface(5, 4, (u, v) => {
-    const x = 0.785 - (0.785 - 0.728) * u;
-    const top = topAt(-2.44) + 0.022 * Math.sin((u * Math.PI) / 2);
-    const a = (v * Math.PI) / 2;
-    return [x, 1.035 + (top - 1.035) * Math.sin(a), noseAt(x) - 0.012 + 0.05 * (1 - Math.cos(a))];
-  }, { color: PAINT, gloss: GLOSS });
+  // The top of the fender, from its shoulder to the hood. In front of this the corner takes over.
+  b.surface(10, 4, (u, v) => fenderTop(-1.4 + (FENDER + 1.4) * u, v), { color: PAINT, gloss: GLOSS });
   for (const turned of [false, true]) {
-    b.surface(8, 1, (s, v) => {
-      const zz = -1.4 + (noseAt(0.8) + 1.4) * (turned ? 1 - s : s);
-      return [0.735, topAt(zz) + 0.022 - (1 - v) * 0.13, zz];
+    b.surface(16, 1, (s, v) => {
+      const zz = -1.4 + (nose(LAMP.hood)[2] + 1.4) * (turned ? 1 - s : s);
+      return [SPLIT, lerp(Math.max(hoodEdge(zz) - 0.13, LAMP.high + 0.012), hoodEdge(zz), v), zz]; // it ends above the headlamp
     }, { color: 0x6d1014 });
   }
+}
+
+/** Across the top of the right-hand fender at one place, from the shoulder (0) to the hood (1). */
+function fenderTop(z: number, v: number, x = sideAt(topAt(z), z), y = topAt(z)): V3 {
+  return [x + (SPLIT - x) * v, y + (hoodEdge(z) - y) * Math.sin((v * Math.PI) / 2), z];
 }
 
 /** Tyre with a rounded shoulder and tread, and a five-spoke wheel. */
@@ -250,50 +239,314 @@ function wheels(b: Builder) {
   for (const z of [FRONT_WHEEL, REAR_WHEEL]) b.join(w, [0.79, WHEEL, z], [0, 0, -90]);
 }
 
-/** The glass of the right-hand headlamp: `t` from the grille to the side, `v` from the bottom up. */
-function headlamp(t: number, v: number, out = 0): V3 {
-  const x = 0.55 + t * 0.262;
-  const wrap = Math.max(0, t - 0.8) * 0.9;
-  return [x, 0.745 + v * 0.3 - (1 - v) * 0.03 * (1 - t) + 0.02 * v * (1 - t), noseAt(x) - 0.022 + wrap * 0.35 + 0.035 * v * v - out];
+/** How far back the round front corner goes along the side, and the line between the hood and the fender. */
+const [FENDER, SPLIT] = [-2.15, 0.735];
+/** Where the straight front ends and the corner begins: just inside the edge of the grille. */
+const FACE = 0.6;
+const NOSE: [number, number][] = [[FACE, noseAt(FACE)], [0.81, -2.453], [0.889, -2.39], [halfAt(FENDER), FENDER]];
+
+/**
+ * The right-hand front corner of the truck in one curve, like `cornerAt` for the rear: `s` runs from the grille (0) round to the
+ * side (1), and from -1 to 0 along the front from its middle. Paint, bumper, glass and the inside of the lamp all follow it,
+ * `inset` metres further in, so that no gap can open between them. Without `y` it is the plain curve, as the bumper has it.
+ */
+function nose(s: number, y?: number, inset = 0): V3 {
+  let [x, z, dx, dz] = [0, 0, 0, 0];
+  if (s <= 0) {
+    x = FACE * (1 + s);
+    z = noseAt(x);
+    [dx, dz] = [1, ((0.15 * 2.4) / 0.78) * (x / 0.78) ** 1.4];
+  } else {
+    const r = 1 - s;
+    const [a, b, c] = [r * r, 2 * r * s, s * s];
+    x = NOSE[0][0] * a * r + NOSE[1][0] * 3 * a * s + NOSE[2][0] * 3 * r * c + NOSE[3][0] * c * s;
+    z = NOSE[0][1] * a * r + NOSE[1][1] * 3 * a * s + NOSE[2][1] * 3 * r * c + NOSE[3][1] * c * s;
+    dx = (NOSE[1][0] - NOSE[0][0]) * a + (NOSE[2][0] - NOSE[1][0]) * b + (NOSE[3][0] - NOSE[2][0]) * c;
+    dz = (NOSE[1][1] - NOSE[0][1]) * a + (NOSE[2][1] - NOSE[1][1]) * b + (NOSE[3][1] - NOSE[2][1]) * c;
+  }
+  const long = Math.hypot(dx, dz);
+  // The body leans in toward the top and the bottom, as much as its side does.
+  const deep = inset + (y === undefined ? 0 : halfAt(z) - sideAt(y, z));
+  // Where it meets the side it is measured straight inward, as the side is.
+  return [x - (dz / long) * deep, y ?? 0, z + (dx / long) * deep * (1 - ease(0.75, 1, s))];
+}
+/** Which way the front looks there, in degrees about the upright. */
+const facing = (s: number) => { const [p, q] = [nose(s), nose(s, undefined, 1)]; return (-Math.asin(p[0] - q[0]) * 180) / Math.PI; };
+/** The place on the curve that is this far to the right, or this far back. */
+const find = (axis: 0 | 2, to: number) => { let [low, high] = [0, 1]; for (let i = 0; i < 24; i++) { const s = (low + high) / 2; if (nose(s)[axis] < to) low = s; else high = s; } return low; };
+
+/** The headlamp: a tall part that goes round the corner to a slanted end, and a tab under it beside the grille. */
+const LAMP = {
+  foot: 0.728, low: 0.805, high: 1.015, deep: 0.072, inner: 0.02, hood: find(0, SPLIT),
+  ends: [find(2, -2.325), find(2, -2.205)], ambers: [find(2, -2.385), find(2, -2.335)], tab: [find(0, 0.675), find(0, 0.7)],
+};
+const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.max(0, Math.min(1, t));
+/** Its slanted end, where the amber glass begins, and the slanted side of the tab. */
+const lampEnd = (y: number) => lerp(LAMP.ends[0], LAMP.ends[1], (y - LAMP.low) / 0.15);
+const lampAmber = (y: number) => lerp(LAMP.ambers[0], LAMP.ambers[1], (y - LAMP.low) / 0.21);
+const lampTab = (y: number) => lerp(LAMP.tab[0], LAMP.tab[1], (y - LAMP.foot) / (LAMP.low - LAMP.foot));
+const HEIGHTS = [LAMP.low, LAMP.low + 0.007, 0.855, 0.905, 0.955, 0.985, LAMP.high - 0.007, LAMP.high];
+
+/** The frame of the grille: its lower and upper edge, half its width, and how round its corners are. */
+const GRILLE = { low: 0.7, top: 1.085, wide: 0.597, round: 0.078 };
+
+/** The height of the hood `v` of the way back from its front edge, not counting how it bulges in the middle. */
+const hoodLine = (z: number, v: number) => topAt(Math.max(z, -2.45)) - 0.055 * (1 - ease(0, 0.1, v)) ** 2 - (z < -2.45 ? (-2.45 - z) * 0.28 : 0);
+/** Its front edge follows the same curve as the paint under it. */
+const hoodFront = (x: number) => nose(Math.abs(x) < FACE ? Math.abs(x) / FACE - 1 : find(0, Math.abs(x)), 1.045)[2] - 0.004;
+/** The height of the side of the hood, which the fender meets. */
+const hoodEdge = (z: number) => { const front = hoodFront(0.73); return hoodLine(z, Math.max(0, (z - front) / (HOOD[2] - front))) + 0.022; };
+
+/** The paint of the front corner: all round the lamp, and over the top to the hood. */
+function frontCorner(b: Builder) {
+  const look = { color: PAINT, gloss: GLOSS };
+  const { foot, low, high, hood } = LAMP;
+  const shoulder = (s: number) => lerp(hoodEdge(nose(hood)[2]), topAt(FENDER), (s - hood) / (1 - hood));
+  const band = (across: number, up: number, from: (y: number) => number, bottom: (s: number) => number, top: (s: number) => number) => b.surface(across, up, (u, v) => {
+    // The ends may slant, so the height is worked out first.
+    const y0 = bottom(1 - u) + (top(1 - u) - bottom(1 - u)) * v;
+    const s = 1 - (1 - from(y0)) * u;
+    return nose(s, bottom(s) + (top(s) - bottom(s)) * v);
+  }, look);
+  const edge = (s: number) => { const z = nose(s)[2]; return Math.max(footAt(z), arch(z)); };
+  band(26, 4, () => 0, edge, () => foot);
+  band(12, 3, lampTab, () => foot, () => low);
+  const rows = along(HEIGHTS);
+  b.surface(4, HEIGHTS.length - 1, (u, v) => { const y = rows(v); return nose(1 - (1 - lampEnd(y)) * u, y); }, look);
+  b.surface(16, 4, (u, v) => { const s = 1 - (1 - hood) * u; return nose(s, high + (shoulder(s) - high) * v); }, look);
+  b.surface(5, 2, (u, v) => nose(hood * (1 - u), high + 0.012 * v), look);
+  b.surface(1, 4, (u, v) => nose(LAMP.inner - (LAMP.inner + 0.03) * u, foot - 0.03 + (high + 0.03 - foot) * v), look); // between the glass and the grille
+  // What is seen of all this with the hood open: a black cover from the grille back to the radiator and over the lamps,
+  // and the backs of the frame of the grille, of the lamps, and of the paint under them.
+  const black = { color: 0x1a1b1c };
+  const back = LAMP.deep + 0.008;
+  b.surface(22, 1, (u, v) => { const s = 1 - u; return nose(s, high + 0.0115, back * v); }, black);
+  const { round, wide, top } = GRILLE;
+  const cover = (s: number) => nose(s, undefined, lerp(-0.01, 0.014, (s + 0.08) / 0.06));
+  for (const turned of [false, true]) {
+    b.surface(8, 1, (u, v) => { const [x, , z] = cover(turned ? u - 1 : -u); return [x, high - 0.002, z + (-2.43 - z) * v]; }, black);
+    b.surface(14, 1, (u, v) => {
+      const [x, , z] = cover(turned ? -(u ** 2) : -((1 - u) ** 2));
+      const edge = top - round + Math.sqrt(Math.max(0, round ** 2 - Math.max(0, x - wide + round) ** 2)) - 0.006;
+      return [x, high - 0.002 + (Math.max(edge, high) - high) * v, z];
+    }, black);
+  }
+  b.surface(1, 1, (u, v) => [0.48 + u * 0.12, 0.6 + v * (high - 0.602), -2.434], black);
+  const well = (z: number) => { const d = z - FRONT_WHEEL; return WHEEL + Math.sqrt(Math.max(0, (ARCH + 0.03) ** 2 - d * d)); };
+  b.surface(22, 3, (u, v) => { const low = Math.max(0.6, well(nose(u, undefined, back)[2])); return nose(u, low + (high + 0.0115 - low) * v, back); }, black);
+  b.surface(4, 1, (u, v) => { const [x, y, z] = nose(0.25 * (1 - u), high - 0.002, back); return [x, y, z + (-2.36 - z) * v]; }, black);
+  b.surface(16, 5, (u, v) => {
+    const s = 1 - (1 - hood) * u;
+    const [x, y, z] = nose(s, shoulder(s));
+    return fenderTop(z, v, x, y);
+  }, look);
+  // Behind the seam where the corner meets the side.
+  b.surface(1, 6, (u, v) => { const y = 0.745 + v * 0.395; const z = FENDER + 0.03 - u * 0.06; return [sideAt(y, z) - 0.006, y, z]; }, look);
+  // The pieces have their corners in different places. A second layer just under the seams between them lets nothing through.
+  for (const [y, s] of [[foot, lampTab(foot)], [low, lampEnd(low)], [high, lampEnd(high)]]) b.surface(16, 1, (u, v) => nose(1 - (1 - s - 0.01) * u, y - 0.012 + 0.024 * v, 0.003), look);
+  // A bright rim round the glass covers the edge of the paint.
+  const rim: V3[] = [];
+  const run = (count: number, place: (t: number) => [number, number]) => { for (let i = 0; i < count; i++) { const [s, y] = place(i / count); rim.push(nose(s, y, -0.003)); } };
+  run(6, (t) => [LAMP.inner, foot + (high - foot) * t]);
+  run(16, (t) => [lerp(LAMP.inner, lampEnd(high), t), high]);
+  run(5, (t) => { const y = high - (high - low) * t; return [lampEnd(y), y]; });
+  run(10, (t) => [lerp(lampEnd(low), lampTab(low), t), low]);
+  run(2, (t) => { const y = low - (low - foot) * t; return [lampTab(y), y]; });
+  run(3, (t) => [lerp(lampTab(foot), LAMP.inner, t), foot]);
+  rim.push(rim[0]);
+  b.pipe(rim, 0.0058, { sides: 5, color: 0xb4b7ba, gloss: 0.7 });
 }
 
+/** Height, and place round the corner, of the two amber bulbs: in the tab, and at the side. */
+const AMBERS: [number, number][] = [[0.768, 0.085], [0.93, (lampAmber(0.93) + lampEnd(0.93)) / 2]];
+/** The big round reflector of the headlamp. */
+const BOWL = { s: find(0, 0.712), y: 0.91, wide: 0.09 };
+
+/** The inside of the headlamp: ridged silver, a round reflector with its bulb, and an amber bulb on either side. */
+function frontHousing(b: Builder) {
+  const { foot, low, high, deep, inner } = LAMP;
+  const silver = { color: 0xb4b7ba, gloss: 0.6 };
+  const ridge = (u: number, count: number) => Math.round(u * count) % 2;
+  const floor = (count: number, y0: number, y1: number, end: (y: number) => number) => b.surface(count, 4, (u, v) => {
+    const y = y0 + (y1 - y0) * v;
+    return nose(end(y) + (inner - end(y)) * u, y, deep - 0.005 * ridge(u, count));
+  }, { ...silver, tintAt: (u, v) => 0.5 + 0.22 * ridge(u, count) + 0.1 * v });
+  floor(44, low, high, lampEnd);
+  floor(12, foot, low, lampTab);
+  // The walls: over it, under it, at the slanted ends, and beside the grille.
+  const across = (y: number, from: number, to: number, count: number, up: boolean, color: number) => b.surface(count, 1, (u, v) => nose(to + (from - to) * u, y, deep * (up ? v : 1 - v)), { ...silver, color });
+  across(low, lampTab(low), lampEnd(low), 14, true, 0x8e9194);
+  across(foot, inner, lampTab(foot), 4, true, 0x8e9194);
+  across(high, inner, lampEnd(high), 18, false, 0x6e7174);
+  const upright = (y0: number, y1: number, at: (y: number) => number, toGrille: boolean, color = 0x808386, from = 0) => b.surface(1, 4, (u, v) => {
+    const y = y0 + (y1 - y0) * v;
+    return nose(at(y), y, from + (deep - from) * (toGrille ? 1 - u : u));
+  }, { ...silver, color });
+  upright(low, high, lampEnd, false);
+  upright(foot, low, lampTab, false);
+  upright(foot, high, () => inner, true);
+  // Between the clear and the amber part.
+  for (const s of [0.004, -0.004]) upright(low, high, (y) => lampAmber(y) + s, s > 0, 0xb9bcbf, 0.006);
+  b.surface(1, 4, (u, v) => { const y = low + (high - low) * v; return nose(lampAmber(y) + 0.004 - 0.008 * u, y, 0.006); }, { ...silver, color: 0xd0d3d5 });
+  b.surface(6, 1, (u, v) => nose(lerp(lampTab(low), inner, u), low - 0.003 + 0.006 * v), { ...silver, color: 0xd0d3d5 });
+  for (const up of [true, false]) across(low + (up ? 0.003 : -0.003), inner, lampTab(low), 6, up, 0x9a9da0);
+  // The reflector is a round dish of many flat pieces, with a bulb behind a small cap.
+  const dish = new Builder(onSheet(PLAIN));
+  const { wide } = BOWL;
+  dish.surface(24, 4, (u, v) => {
+    const [a, r] = [u * Math.PI * 2, 0.012 + (wide - 0.012) * (1 - v)];
+    return [Math.cos(a) * r, -Math.sin(a) * r, 0.034 - 0.05 * (r / wide) ** 2];
+  }, { color: 0xd3d6d8, gloss: 0.75, tintAt: (u, v) => 0.62 + 0.3 * ((Math.round(u * 24) + Math.round(v * 4)) % 2) + 0.08 * v });
+  dish.surface(18, 2, (u, v) => { // its back, seen from the side
+    const [a, r] = [-u * Math.PI * 2, 0.03 + (wide - 0.03) * (1 - v)];
+    return [Math.cos(a) * r, -Math.sin(a) * r, 0.043 - 0.05 * (r / wide) ** 2];
+  }, { color: 0x8e9194, gloss: 0.4 });
+  dish.add(new TorusGeometry(wide, 0.0045, 5, 26), { at: [0, 0, -0.016], color: 0xd8dbdd, gloss: 0.8 });
+  dish.ball(0.017, [0, 0, 0.012], { sides: 12, color: 0xf2f4f2, gloss: 0.7 }).ball(0.0135, [0, 0, -0.004], { sides: 10, scale: [1, 1, 0.7], color: 0x777b7e, gloss: 0.8 });
+  b.join(dish, nose(BOWL.s, BOWL.y, 0.034), [0, facing(BOWL.s), 0]);
+  for (const [y, s] of AMBERS) b.ball(0.017, nose(s, y, 0.04), { sides: 10, color: 0xe8a860, gloss: 0.6 }).ball(0.011, nose(s, y, 0.058), { sides: 8, color: 0x5c5f62, gloss: 0.5 });
+}
+
+/** A piece of the glass of the headlamp, a little proud of the paint and rounded over toward the rim. */
+function lampGlass(b: Builder, part: 'clear' | 'side' | 'tab', look: { color: number; tintAt?: (y: number, s: number) => number }, out = 0.006) {
+  const heights = part === 'tab' ? [LAMP.foot, LAMP.foot + 0.006, 0.768, LAMP.low] : HEIGHTS;
+  const rows = along(heights);
+  const [from, to] = { clear: [() => LAMP.inner, lampAmber], side: [lampAmber, lampEnd], tab: [() => LAMP.inner, lampTab] }[part];
+  const cols = along(part === 'clear' ? [0, 0.02, ...steps(0.02, 1, 10), 1] : [0, 0.15, 0.4, 0.65, 0.88, 1]);
+  const place = (u: number, v: number): [number, number] => { const y = rows(v); return [y, to(y) + (from(y) - to(y)) * cols(u)]; };
+  b.surface(part === 'clear' ? 12 : 5, heights.length - 1, (u, v) => {
+    const [y, s] = place(u, v);
+    const end = part === 'tab' ? lampTab(y) : lampEnd(y);
+    const top = part === 'tab' ? 1 : (LAMP.high - y) / 0.007;
+    const bottom = part === 'tab' ? (y - LAMP.foot) / 0.006 : s < lampTab(LAMP.low) ? 1 : (y - LAMP.low) / 0.007;
+    return nose(s, y, -out * Math.min(1, Math.max(0, Math.min(top, bottom, (s - LAMP.inner) / 0.012, (end - s) / 0.02))));
+  }, { color: look.color, tintAt: look.tintAt && ((u, v) => look.tintAt!(...place(u, v))) });
+}
+
+function frontCover(b: Builder) {
+  // Clear glass takes a little of the light, except where the sky shines in it.
+  lampGlass(b, 'clear', { color: 0xf3f7f9, tintAt: (y, s) => 0.84 + 0.16 * Math.exp(-(((s + (y - 0.9) * 0.9 - 0.42) / 0.05) ** 2)) });
+  lampGlass(b, 'side', { color: 0xff9a34 });
+  lampGlass(b, 'tab', { color: 0xff9a34 });
+}
+
+/** A strip along the front, from `from` to `to` on the curve: `shape` gives how far out it is, and how high, from its lower edge up. */
+function strip(b: Builder, [from, to, across]: [number, number, number], up: number, shape: (v: number, s: number) => [number, number], look: { color: number; gloss?: number }) {
+  b.surface(across, up, (u, v) => {
+    const s = to + (from - to) * u;
+    const [out, y] = shape(v, s);
+    const [x, , z] = nose(s, undefined, -out);
+    return [x, y, z];
+  }, look);
+}
+
+/** The grille: a thick bright frame, three bars with a plain badge between two uprights, and black mesh. */
 function front(b: Builder) {
-  const at = (x: number, y: number, out: number): V3 => [x, y, noseAt(x) - out];
-  // The face, the grille with three bars, and a plain badge.
-  b.surface(20, 4, (u, v) => { const x = 0.79 - u * 1.58; return at(x, 0.62 + v * 0.47, -0.02 + 0.02 * Math.sin(v * Math.PI) - 0.03 * v ** 6); }, { color: PAINT, gloss: GLOSS });
-  b.surface(12, 1, (u, v) => at(0.5 - u, 0.7 + v * 0.35, 0.006), { color: 0x151617 });
-  const bar = (y: number, high: number, wide: number, out: number, deep = 0.03) => {
-    b.surface(12, 4, (u, v) => {
-      const a = (v - 0.5) * Math.PI;
-      return at((0.5 - u) * wide, y + (Math.sin(a) * high) / 2, 0.006 + out + Math.cos(a) * deep);
-    }, { color: CHROME, gloss: 0.92 });
-  };
-  bar(1.045, 0.06, 1.08, 0.012);
-  bar(0.705, 0.05, 1.08, 0.012);
-  for (const y of [0.79, 0.875, 0.96]) bar(y, 0.034, 0.98, 0, 0.026);
-  for (const s of [-1, 1]) {
-    b.box([0.055, 0.35, 0.05], at(s * 0.51, 0.875, 0.012), { color: CHROME, gloss: 0.9, turn: [0, -s * 9, 0] });
-    b.box([0.016, 0.3, 0.02], at(s * 0.25, 0.875, 0.006), { color: 0x1d1e20 });
-  }
-  b.add(new CylinderGeometry(0.075, 0.075, 0.03, 24), { at: at(0, 0.875, 0.04), turn: [90, 0, 0], scale: [1.5, 1, 0.8], color: CHROME, gloss: 0.85 });
-  b.add(new CylinderGeometry(0.062, 0.062, 0.034, 24), { at: at(0, 0.875, 0.041), turn: [90, 0, 0], scale: [1.5, 1, 0.76], color: 0x223049, gloss: 0.5 });
-  // Bumper, wrapped round the corners, with fog lamps and the black part under it.
-  b.surface(26, 8, (u, v) => {
-    const x = 0.865 - u * 1.73;
+  const at = (x: number, y: number, out: number): V3 => { const [px, , pz] = nose(x / FACE - 1, undefined, -out); return [px, y, pz]; };
+  const chrome = { color: 0xb2b5b8, gloss: 0.92 };
+  const { low, top: high, wide, round } = GRILLE;
+  // The paint under it, and the dark behind it.
+  b.surface(10, 3, (u, v) => nose(-u, 0.62 + v * (low + 0.02 - 0.62)), { color: PAINT, gloss: GLOSS });
+  b.surface(8, 1, (u, v) => at(0.56 * (1 - u), low + 0.01 + v * 0.3, -0.055), { color: 0x0b0c0d });
+  // The frame, drawn once round its right-hand half from the middle of the bottom to the middle of the top.
+  const ring: [number, number, number, number][] = []; // the middle of the bend, and which way is out
+  const [cx, bottom, top] = [wide - round, low + round, high - round];
+  for (let i = 0; i <= 7; i++) ring.push([(cx * i) / 7, bottom, 0, -1]);
+  for (let i = 1; i <= 5; i++) { const a = (i / 5) * (Math.PI / 2); ring.push([cx, bottom, Math.sin(a), -Math.cos(a)]); }
+  for (let i = 1; i <= 3; i++) ring.push([cx, bottom + ((top - bottom) * i) / 3, 1, 0]);
+  for (let i = 1; i <= 5; i++) { const a = (i / 5) * (Math.PI / 2); ring.push([cx, top, Math.cos(a), Math.sin(a)]); }
+  for (let i = 1; i <= 7; i++) ring.push([cx * (1 - i / 7), top, 0, 1]);
+  const way = [0, 1, 2, 3].map((k) => along(ring.map((r) => r[k])));
+  b.surface(ring.length - 1, 10, (u, v) => {
+    const [mx, my, dx, dy] = way.map((f) => f(u));
+    const broad = 0.05 + (dy > 0 ? 0.015 : 0.014) * dy;
+    const r = round - broad * (1 - v);
+    const bulge = Math.sin(v * Math.PI) ** 0.5;
+    // Its outer edge goes into the paint, but stays in front of the hood, which has to pass.
+    const edge = v < 0.5 ? -0.056 : lerp(-0.014, 0.012, (dy - 0.3) / 0.6);
+    return at(Math.max(0, mx + dx * r), my + dy * r, edge * (1 - bulge) + bulge * (0.05 + 0.012 * v * Math.max(0, dy)));
+  }, chrome);
+  const bar = (y: number, tall: number, out: number) => b.surface(7, 6, (u, v) => {
     const a = (v - 0.5) * Math.PI;
-    const back = Math.max(0, (Math.abs(x) - 0.74) / 0.125) ** 2.2 * 0.2;
-    return [x, 0.535 + 0.105 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.7, noseAt(x) - 0.03 - 0.05 * Math.cos(a) ** 0.5 + back];
-  }, { color: 0x85888b, gloss: 0.93 });
-  b.surface(12, 1, (u, v) => at(0.7 - u * 1.4, 0.3 + v * 0.14, -0.02 + v * 0.03), { color: BLACK });
-  b.box([0.5, 0.075, 0.02], at(0, 0.53, 0.08), { color: 0x121314 });
-  for (const s of [-1, 1]) {
-    b.rod(0.055, 0.03, at(s * 0.56, 0.535, 0.07), { turn: [90, 0, 0], sides: 16, color: 0x1a1b1c }).rod(0.043, 0.034, at(s * 0.56, 0.535, 0.071), { turn: [90, 0, 0], sides: 16, color: 0xdfe3e4, gloss: 0.6 });
-    // Headlamps wrap round the corner.
-    b.surface(8, 3, (u, v) => {
-      const [x, y, z] = headlamp(s > 0 ? 1 - u : u, v);
-      return [s * x, y, z];
-    }, { gloss: 0.3, uvAt: (u, v) => { const [x, y, w, h] = HEADLAMP; return [x + (s > 0 ? u : 1 - u) * w, y + (1 - v) * h]; } });
-  }
+    return at(0.408 * (1 - u), y + (Math.sin(a) * tall) / 2, -0.03 + out * Math.cos(a) ** 0.6);
+  }, chrome);
+  for (const y of [0.795, 0.888, 0.98]) bar(y, 0.05, 0.058);
+  b.surface(6, 4, (u, v) => { const a = (u - 0.5) * Math.PI; return at(0.42 - Math.sin(a) * 0.019, 0.726 + v * 0.284, -0.04 + 0.078 * Math.cos(a) ** 0.6); }, chrome);
+  b.box([0.036, 0.003, 0.07], at(0.42, 1.0095, -0.002), { ...chrome, turn: [0, facing(-0.3), 0] }); // closes its upper end
+  // Black mesh beside the uprights, and ribs behind the bars.
+  for (let i = 0; i < 10; i++) b.box([0.115, 0.006, 0.012], at(0.493, 0.752 + i * 0.027, -0.02), { color: 0x26282a, gloss: 0.2, turn: [0, facing(-0.18), 0] });
+  for (let i = 0; i < 4; i++) b.box([0.006, 0.26, 0.012], at(0.454 + i * 0.026, 0.875, -0.022), { color: 0x222426, gloss: 0.2, turn: [0, facing(-0.18), 0] });
+  for (const x of [0.07, 0.17, 0.27, 0.36]) b.box([0.008, 0.26, 0.02], at(x, 0.875, -0.032), { color: 0x1d1f21 });
+  for (const y of [0.748, 0.842, 0.934, 1.003]) b.surface(6, 1, (u, v) => at(0.42 * (1 - u), y - 0.004 + v * 0.008, -0.03), { color: 0x2a2c2e });
+  // Half of the badge; the other half is its mirror image.
+  const oval = (size: number, out: number, thick: number, color: number, gloss: number) => b.surface(14, 4, (u, v) => {
+    const [a, r] = [-Math.PI / 2 + u * Math.PI, Math.cos((v * Math.PI) / 2) ** 0.35];
+    return [Math.cos(a) * 0.125 * size * r, 0.888 - Math.sin(a) * 0.058 * size * r, noseAt(0) - out - thick * Math.sin((v * Math.PI) / 2)];
+  }, { color, gloss });
+  oval(1, 0.024, 0.026, 0xb9bcbf, 0.85);
+  oval(0.84, 0.044, 0.01, 0x223049, 0.55);
+}
+
+/** Bumper with pads and fog lamps, and the black parts under it. */
+function bumper(b: Builder) {
+  const end = find(2, -2.29);
+  const pads = 0.585 / FACE - 1;
+  const chrome = { color: 0x94979a, gloss: 0.93 };
+  const [middle, tall] = [0.53, 0.105];
+  // Its section: flat in front, and rounded over into the body above and below. Thinner toward the wheel.
+  const section = (a: number, s: number): [number, number] => {
+    const out = 0.108 * Math.cos(a) ** 0.4 * (1 - 0.3 * ease(0.62, end, s));
+    return [-0.034 + out, middle + tall * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.62];
+  };
+  strip(b, [pads, end, 22], 14, (v, s) => section((v - 0.5) * Math.PI, s), chrome);
+  // Closed at both ends, so that nobody looks into it.
+  for (const [s, outward] of [[end, true], [pads, false]] as const) b.surface(1, 10, (u, v) => {
+    const [out, y] = section((v - 0.5) * Math.PI, s);
+    const [x, , z] = nose(s, undefined, -(-0.05 + (out + 0.05) * (outward ? u : 1 - u)));
+    return [x, y, z];
+  }, { color: 0x5c5f62, gloss: 0.5 });
+  // Between the lamps only its upper edge is bright.
+  const lip = 0.52;
+  strip(b, [-1, pads, 8], 8, (v, s) => (v < 0.12 ? [-0.03 + (section(lip, s)[0] + 0.03) * (v / 0.12), section(lip, s)[1]] : section(lip + (Math.PI / 2 - lip) * ((v - 0.12) / 0.88), s)), chrome);
+  strip(b, [pads - 0.03, pads + 0.03, 2], 8, (v, s) => { const [out, y] = section(lip + (Math.PI / 2 - lip) * v, s); return [out - 0.003, y]; }, chrome); // under the seam
+  // Dark behind the opening, with three slats, and a pad on either side of it.
+  strip(b, [-1, end, 20], 1, (v) => [-0.03, 0.29 + v * 0.34], { color: 0x0a0b0c });
+  strip(b, [end, -1, 20], 1, (v) => [-0.045, 0.29 + v * 0.42], { color: 0x0a0b0c }); // and from behind, past the wheel
+  for (const y of [0.475, 0.51, 0.545]) strip(b, [-1, -0.56, 4], 4, (v) => { const a = (v - 0.5) * Math.PI; return [-0.03 + 0.05 * Math.cos(a) ** 0.5, y + 0.008 * Math.sin(a)]; }, { color: 0x1e2022, gloss: 0.15 });
+  b.surface(10, 8, (u, v) => {
+    const soft = (t: number) => Math.max(0, 1 - Math.abs(2 * t - 1) ** 8) ** 0.4;
+    const [x, , z] = nose(-0.59 + (pads - 0.005 + 0.59) * (1 - u), undefined, 0.03 - 0.122 * soft(u) * soft(v));
+    return [x, 0.438 + v * 0.155, z];
+  }, { color: 0x232527, gloss: 0.22 });
+  // The black part under it: a rolled upper edge, leaning back to the bottom, closed at the end.
+  const under = (v: number, s: number): [number, number] => {
+    const [t, thin] = [v / 0.85, 1 - 0.3 * ease(0.62, end, s)];
+    if (v > 0.85) return [0.062 * thin - 0.09 * ((v - 0.85) / 0.15), 0.448];
+    return [(0.062 - 0.05 * (1 - t) ** 1.5) * thin, 0.315 + 0.133 * t];
+  };
+  strip(b, [-1, end, 26], 8, under, { color: 0x1b1c1e, gloss: 0.12 });
+  strip(b, [-1, end, 26], 1, (v) => [-0.08 + v * 0.092, 0.315], { color: 0x101112 });
+  b.surface(1, 6, (u, v) => { const [out, y] = under(v * 0.85, end); const [x, , z] = nose(end, undefined, 0.05 - (out + 0.05) * u); return [x, y, z]; }, { color: 0x151617 });
+  // The air dam, seen from both sides.
+  for (const back of [false, true]) strip(b, back ? [-0.02, -1, 8] : [-1, -0.02, 8], 2, (v) => [-0.07 - 0.02 * (1 - v) - (back ? 0.012 : 0), 0.225 + v * 0.1], { color: 0x161718 });
+  // A tow hook in a dark hollow.
+  const hook = -0.27;
+  const [hx, , hz] = nose(hook, undefined, -0.047);
+  const tow = new Builder(onSheet(PLAIN));
+  tow.surface(18, 2, (u, v) => { const a = u * Math.PI * 2; const r = 1 - v; return [Math.cos(a) * 0.07 * r, -Math.sin(a) * 0.027 * r, -0.004 - 0.004 * (1 - Math.abs(2 * v - 1))]; }, { color: 0x060607 });
+  tow.pipe([[0.034, -0.004, 0.02], [0.034, -0.006, -0.02], [0.022, -0.007, -0.038], [-0.022, -0.007, -0.038], [-0.034, -0.006, -0.02], [-0.034, -0.004, 0.02]], 0.0085, { sides: 7, color: 0x8d9093, gloss: 0.55 });
+  b.join(tow, [hx, 0.392, hz], [-14, facing(hook), 0]);
+  // A fog lamp: a black cup on the bumper with a silver dish, a bulb and a clear glass.
+  const fog = new Builder(onSheet(PLAIN));
+  const spot = find(0, 0.7);
+  fog.lathe([[0.071, -0.02], [0.071, 0.004], [0.067, 0.011], [0.061, 0.012], [0.056, 0.006], [0.053, -0.006], [0.052, -0.014]], [0, 0, 0], { sides: 26, turn: [-90, 0, 0], color: 0x1c1d1f, gloss: 0.35 });
+  fog.surface(18, 3, (u, v) => {
+    const [a, r] = [u * Math.PI * 2, 0.053 * (1 - v)];
+    return [Math.cos(a) * r, -Math.sin(a) * r, -0.0015 - 0.006 * (r / 0.053) ** 2];
+  }, { color: 0xc9ccce, gloss: 0.7, tintAt: (u, v) => 0.55 + 0.35 * ((Math.round(u * 18) + Math.round(v * 3)) % 2) });
+  fog.ball(0.013, [0, 0, -0.005], { sides: 10, color: 0xeef1ef, gloss: 0.7 });
+  const [fx, , fz] = nose(spot, undefined, -0.0745);
+  b.join(fog, [fx, middle, fz], [0, facing(spot), 0]);
 }
 
 /** The hood with its raised middle, its front edge, and a dark underside with ribs. Measured from the hinge line. */
@@ -301,17 +554,17 @@ function hood() {
   const b = new Builder(onSheet(PLAIN));
   const point = (u: number, v: number, lower = 0): V3 => {
     const x = (u - 0.5) * 1.46;
-    const nose = noseAt(x) - 0.005;
-    const z = nose + (HOOD[2] + 0.03 * (1 - (x / 0.73) ** 2) * -1 - nose) * v;
+    const front = hoodFront(x);
+    const z = front + (HOOD[2] + 0.03 * (1 - (x / 0.73) ** 2) * -1 - front) * v;
     const middle = 0.022 * (1 - ease(0.36, 0.45, Math.abs(x) + (1 - v) * 0.02)) * ease(0, 0.12, v);
-    const y = topAt(Math.max(z, -2.45)) + 0.05 - 0.028 * (x / 0.73) ** 2 + middle - 0.055 * (1 - ease(0, 0.1, v)) ** 2 - (z < -2.45 ? (-2.45 - z) * 0.28 : 0);
+    const y = hoodLine(z, v) + 0.05 - 0.028 * (x / 0.73) ** 2 + middle;
     return [x, y - lower - HOOD[1], z - HOOD[2]];
   };
   const rows = along([0, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.92, 1]);
   const cols = along([0, 0.1, 0.18, 0.2, 0.22, 0.25, 0.4, 0.5, 0.6, 0.75, 0.78, 0.8, 0.82, 0.9, 1]);
   b.surface(14, 10, (u, v) => point(1 - cols(u), rows(v)), { color: PAINT, gloss: GLOSS });
   b.surface(8, 6, (u, v) => point(u, v, 0.03), { color: 0x5c1a1d });
-  b.surface(14, 1, (u, v) => point(1 - cols(u), 0, 0.03 * (1 - v)), { color: 0x6d1014 });
+  b.surface(14, 1, (u, v) => point(1 - cols(u), 0, 0.03 * (1 - v)), { color: PAINT, gloss: GLOSS });
   for (const s of [0, 1]) b.surface(10, 1, (u, v) => point(s, rows(s ? 1 - u : u), 0.03 * (1 - v)), { color: 0x6d1014 });
   // Stiffening ribs, seen when it is open.
   for (const [u0, v0, u1, v1] of [[0.08, 0.14, 0.92, 0.14], [0.08, 0.9, 0.92, 0.9], [0.1, 0.14, 0.1, 0.9], [0.9, 0.14, 0.9, 0.9], [0.2, 0.18, 0.46, 0.88], [0.8, 0.18, 0.54, 0.88]]) {
@@ -320,8 +573,8 @@ function hood() {
   }
   // A steel grip just behind the front edge, to pull it shut with.
   const grip = HOOD_GRIP;
-  for (const s of [-1, 1]) b.box([0.034, 0.006, 0.05], [grip[0] + s * 0.075, grip[1] + 0.052, grip[2]], { color: CHROME, gloss: 0.6 });
-  b.pipe([[-0.075, 0.055, 0], [-0.075, 0.016, 0], [-0.06, 0, 0], [0.06, 0, 0], [0.075, 0.016, 0], [0.075, 0.055, 0]].map(([x, y, z]): V3 => [grip[0] + x, grip[1] + y, grip[2] + z]), 0.0085, { sides: 8, color: 0xb9bcbf, gloss: 0.65 });
+  for (const s of [-1, 1]) b.box([0.034, 0.006, 0.05], [grip[0] + s * 0.075, grip[1] + 0.022, grip[2]], { color: CHROME, gloss: 0.6 });
+  b.pipe([[-0.075, 0.026, 0], [-0.075, 0.016, 0], [-0.06, 0, 0], [0.06, 0, 0], [0.075, 0.016, 0], [0.075, 0.026, 0]].map(([x, y, z]): V3 => [grip[0] + x, grip[1] + y, grip[2] + z]), 0.0085, { sides: 8, color: 0xb9bcbf, gloss: 0.65 });
   return b;
 }
 /** The grip under the front edge of the hood, from its hinge line. */
@@ -467,7 +720,7 @@ function cab(b: Builder, glass: Builder) {
   strip(0, 0, 0.035, 1);
   strip(0.965, 0, 1, 1);
   // Cowl and wipers.
-  b.surface(12, 1, (u, v) => { const x = (0.5 - u) * -1.72; return [x, 1.2 + v * 0.02, -1.45 + v * 0.3]; }, { color: 0x131415 });
+  b.surface(12, 1, (u, v) => { const x = (0.5 - u) * 1.72; return [x, 1.2 + v * 0.02, -1.45 + v * 0.3]; }, { color: 0x131415 });
   for (const x of [-0.45, 0.25]) {
     const [p, q] = [shield(0.5 - (x + 0.28) / 1.69, 0.03, 0.02), shield(0.5 - (x - 0.28) / 1.6, 0.13, 0.02)];
     b.pipe([p, q], 0.008, { sides: 4, color: 0x0c0c0d });
@@ -634,9 +887,9 @@ function rearCover(b: Builder) {
 
 /** What shines while the truck blinks. It is laid over the lamps, and is added to what is seen there. */
 function drawSignals(): Signals {
-  const halo = (b: Builder, at: V3, way: 1 | -1, color: number) => {
+  const halo = (b: Builder, at: V3, way: 1 | -1, color: number, size = 0.24) => {
     // A soft glow in the air round the lamp, facing forward or back.
-    b.surface(16, 3, (u, v) => { const a = way * u * Math.PI * 2; const r = 0.24 * (1 - v); return [at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r, at[2]]; }, { color, tintAt: (_, v) => 0.3 * v * v });
+    b.surface(16, 3, (u, v) => { const a = way * u * Math.PI * 2; const r = size * (1 - v); return [at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r, at[2]]; }, { color, tintAt: (_, v) => 0.3 * v * v });
   };
   const corners = new Builder(onSheet(PLAIN));
   both(corners, (b) => {
@@ -644,8 +897,10 @@ function drawSignals(): Signals {
     pane(b, [WHITE.high, LAMP_HIGH], [0, 1], { color: 0xff3a1c, tintAt: lit }, 0.007);
     halo(b, [0.84, 1.12, REAR + 0.012], 1, 0xe01808);
     const amber = 0xff9a1c;
-    b.surface(6, 5, (u, v) => headlamp(1 - u * 0.26, 0.05 + v * 0.9, 0.006), { color: amber, tintAt: (u, v) => 0.35 + 0.65 * Math.exp(-(((u - 0.4) / 0.35) ** 2) - ((v - 0.5) / 0.3) ** 2) });
-    halo(b, [0.8, 0.9, noseAt(0.8) - 0.045], -1, amber);
+    const glow = (y: number, s: number) => 0.3 + 0.7 * Math.max(...AMBERS.map(([by, bs]) => Math.exp(-(((y - by) / 0.05) ** 2) - ((s - bs) / 0.09) ** 2)));
+    lampGlass(b, 'side', { color: 0xd86a0c, tintAt: glow }, 0.009);
+    lampGlass(b, 'tab', { color: 0xd86a0c, tintAt: glow }, 0.009);
+    halo(b, [0.755, 0.885, noseAt(FACE) - 0.03], -1, amber, 0.16); // small enough that the grille and the bumper do not cut it off
   });
   const mirror = new Builder(onSheet(PLAIN));
   mirror.surface(6, 3, (u, v) => mirrorSkin(0.13 - u * 0.24, 0.32 + v * 0.2, 0.026), { color: 0xffa42a });

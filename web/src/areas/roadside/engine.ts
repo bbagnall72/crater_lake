@@ -24,7 +24,7 @@ export function drawEngine(truck: Object3D, daylight: Daylight, top: number, plu
   // The bay: floor, inner fenders and firewall.
   b.quad([[-0.78, 0.62, back], [0.78, 0.62, back], [0.78, 0.62, front], [-0.78, 0.62, front]].reverse() as [V3, V3, V3, V3], { color: 0x191a1b });
   b.quad([[-0.78, 0.62, front], [0.78, 0.62, front], [0.78, 0.62, back], [-0.78, 0.62, back]].reverse() as [V3, V3, V3, V3], { color: 0x191a1b });
-  for (const x of [-0.75, 0.75]) b.box([0.01, 0.6, back - front], [x, 0.88, (front + back) / 2], { color: 0x5a1014 });
+  for (const x of [-0.75, 0.75]) b.box([0.01, 0.52, back + 2.33], [x, 0.84, (back - 2.33) / 2], { color: 0x5a1014 }); // from the headlamps back, and under the edge of the fenders
   b.box([1.56, 0.62, 0.01], [0, 0.89, back], { color: 0x2a2b2c });
   // Radiator, fan and belts.
   b.box([1.05, 0.42, 0.05], [0, 0.88, -2.41], { color: 0x2c2e30, uv: steel });

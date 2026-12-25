@@ -37,7 +37,7 @@ function parts(place?: Outdoors): Parts {
     look.body.shade(light);
     look.glass.shade(() => 1);
     // The lamps are thinner than what the light is worked out for, so they get the light of the paint round them.
-    look.housings.shade((at, normal) => 0.75 + 0.35 * Math.max(0, normal.y) + 0.2 * Math.max(0, normal.z));
+    look.housings.shade((at, normal) => 0.75 + 0.35 * Math.max(0, normal.y) + 0.2 * Math.abs(normal.z));
     look.body.join(look.housings);
     const move = ({ positions }: Builder, [x, y, z]: V3, s: 1 | -1) => { for (let i = 0; i < positions.length; i += 3) { positions[i] += s * x; positions[i + 1] += s * y; positions[i + 2] += s * z; } };
     // The hood is measured from its hinge line, so it is moved to its place for the light, and back. The doors have to go to theirs.
