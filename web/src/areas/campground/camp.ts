@@ -27,7 +27,7 @@ export function addCamp(area: Area, loose: Placed['loose']) {
   area.zone({ name: 'peabody_tent', parent: area.group([large[0], 0, large[1]], large[2]), at: [0, 1, 0], size: [2.4, 2, 2.4], once: true, onEnter: () => area.remark('no_bags') });
 
   for (let i = 0; i < 6; i++) {
-    area.prop({ name: `log_${i + 1}`, tag: 'log', box: [0.4, 0.14, 0.14], at: here(-3.3, 0.07 + 0.14 * Math.floor(i / 3), 0.9 + 0.15 * (i % 3)), color: 0x7a5533, material: LOG, dress: 'log' });
+    wear(area.prop({ name: `log_${i + 1}`, tag: 'log', box: [0.4, 0.14, 0.14], at: here(-3.3, 0.07 + 0.14 * Math.floor(i / 3), 0.9 + 0.15 * (i % 3)), color: 0x7a5533, material: LOG }), loose('fire_log'));
   }
   const cooler = (name: string, at: V3, look: string, color: number, material: typeof WOOD) => wear(area.prop({ name, tag: name, box: [0.5, 0.26, 0.32], at, color, material }), loose(look));
   cooler('theo_cooler', here(-3, 0.13, 0), 'cooler_blue', 0x2f5f9e, FULL);

@@ -754,6 +754,14 @@ export function tub(b: Gear, [w0, d0]: [number, number], [w1, d1]: [number, numb
   return b.quad([low[3], low[2], low[1], low[0]], look);
 }
 
+/** One log for the fire, 0.4 m long, with its middle at 0. */
+function fireLog(): Model {
+  const b = new Gear();
+  b.loose = true;
+  b.log([-0.2, 0, 0], [0.2, 0, 0], 0.07, { sides: 9 });
+  return gear(b, []);
+}
+
 /** 0.5 x 0.26 x 0.32 m, with its middle at 0. */
 function cooler(color: number): Model {
   const b = new Gear();
@@ -786,6 +794,7 @@ export const MODELS: Models = {
   swing_seat: swingSeat,
   locker,
   locker_door: lockerDoor,
+  fire_log: fireLog,
   cooler_blue: () => cooler(0x2f5f9e),
   cooler_red: () => cooler(0xb23a34),
 };
