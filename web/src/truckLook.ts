@@ -1,3 +1,4 @@
+import { dashboard, steering } from './objects/dashboard';
 import { CylinderGeometry, TorusGeometry, Vector3 } from 'three';
 import { Builder, type Uv } from './engine/build';
 import type { V3 } from './engine/shapes';
@@ -141,7 +142,7 @@ export function drawTruck(): TruckLook {
     doors[`${place}_right`] = right;
     doors[`${place}_left`] = new Builder(onSheet(PLAIN)).join(right, undefined, undefined, true);
   }
-  return { body, glass, housings, covers, signals: drawSignals(), hood: hood(), steering: steering(), doors };
+  return { body, glass, housings, covers, signals: drawSignals(), hood: hood(), steering: steering(onSheet(PLAIN), STEERING), doors };
 }
 
 /** Fenders, doors and the side of the bed in one sheet, with holes for the wheels. */
@@ -916,49 +917,17 @@ export const PANEL_TILT = -14;
 /** Dashboard, wheel, seats and floor. */
 function inside(b: Builder) {
   b.box([1.7, 0.05, 2.3], [0, 0.62, -0.25], { color: 0x2f2d2b });
-  const dash = (v: number): [number, number] => { const a = v * Math.PI * 0.55; return [0.78 + 0.36 * Math.sin(a), -0.93 - 0.28 * (1 - Math.cos(a)) - 0.04 * v]; };
-  b.surface(8, 5, (u, v) => [(u - 0.5) * 1.62, ...dash(v)], { color: 0x343536 });
-  for (const s of [-1, 1]) b.surface(1, 5, (u, v) => { const [y, z] = dash(v); return [s * 0.81, y, s > 0 ? z + (-1.3 - z) * u : -1.3 + (z + 1.3) * u]; }, { color: 0x2c2d2e });
-  b.box([1.6, 0.02, 0.36], [0, 0.775, -1.11], { color: 0x1c1d1e }).box([1.6, 0.6, 0.02], [0, 0.92, -1.27], { color: 0x1c1d1e });
-  // The top of the dashboard goes on under the glass, all the way to its lower edge and into both corners.
-  b.surface(14, 5, (u, v) => {
-    const x = (u - 0.5) * 2 * (0.8 + 0.075 * v);
-    const glass = -1.42 + 0.13 * (x / 0.84) ** 2 - 0.012;
-    return [x, 1.137 + 0.105 * v ** 1.5, -1.235 + (glass + 1.235) * v];
-  }, { color: 0x2a2b2c });
-  for (const s of [-1, 1]) b.surface(3, 3, (u, v) => [s * (0.79 + v * 0.085), 1.1 + v * 0.15, s > 0 ? -1.12 - u * 0.24 : -1.36 + u * 0.24], { color: 0x232425 });
-  for (const s of [-1, 1]) b.box([0.02, 0.2, 0.19], [s * 0.853, 1.135, -1.295], { color: 0x232425 });
-  b.box([0.34, 0.2, 0.03], [0, 1.0, -0.955], { color: 0x1c1d1e, turn: [-14, 0, 0] });
-  b.box([0.2, 0.06, 0.03], [0, 1.045, -0.942], { color: 0x4a6a6e, turn: [-14, 0, 0] });
-  // The frame round the button of the hazard lights.
-  for (const [w, h, dx, dy] of [[0.052, 0.005, 0, 0.0185], [0.052, 0.005, 0, -0.0185], [0.005, 0.042, 0.0235, 0], [0.005, 0.042, -0.0235, 0]]) {
-    b.box([w, h, 0.012], [HAZARD[0] + dx, HAZARD[1] + dy * 0.97, HAZARD[2] - dy * 0.242], { color: 0x323436, turn: [-14, 0, 0] });
-  }
-  b.box([0.32, 0.12, 0.06], [-0.42, 1.09, -0.98], { color: 0x18191a, turn: [-20, 0, 0] });
-  b.pipe([[-0.42, 0.98, -0.98], [-0.42, 1.043, -0.805]], 0.03, { color: 0x222223 });
+  dashboard(b, onSheet(PLAIN), LOCK, HAZARD, PANEL_TILT);
   for (const x of [-0.42, 0.42]) {
     seat(b, x, -0.3, 0.52);
     seat(b, x, 0.58, 0.66);
   }
   b.box([0.2, 0.26, 0.7], [0, 0.78, -0.35], { color: 0x2b2a29 });
-  // The housing of the starter lock, between the wheel and the radio.
-  b.box([0.066, 0.07, 0.12], [LOCK[0], LOCK[1], LOCK[2] - 0.055], { color: 0x202122 });
 }
 
 /** Where the steering wheel turns, and how many degrees it leans back. */
 export const STEERING = { at: [-0.42, 1.05, -0.78] as V3, tilt: -24 };
 
-/** The steering wheel, on its own because it turns: a rim, three spokes and a hub, where they are in the cab. */
-function steering(): Builder {
-  const wheel = new Builder(onSheet(PLAIN));
-  wheel.add(new TorusGeometry(0.17, 0.0155, 8, 28), { color: 0x1a1a1b, gloss: 0.15 });
-  for (const a of [0, 180, 270]) {
-    const [x, y] = [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)];
-    wheel.box([0.125, 0.034, 0.016], [x * 0.105, y * 0.105, -0.004], { turn: [0, 0, a], color: 0x232324 }).box([0.09, 0.008, 0.004], [x * 0.1, y * 0.1, 0.0055], { turn: [0, 0, a], color: 0x8d9194, gloss: 0.5 });
-  }
-  wheel.box([0.105, 0.085, 0.03], [0, -0.004, 0.004], { color: 0x1d1e1f, gloss: 0.12 }).rod(0.02, 0.006, [0, 0, 0.021], { turn: [90, 0, 0], sides: 14, color: 0x8d9194, gloss: 0.5 });
-  return new Builder(onSheet(PLAIN)).join(wheel, STEERING.at, [STEERING.tilt, 0, 0]);
-}
 
 function seat(b: Builder, x: number, z: number, wide: number) {
   b.surface(6, 8, (u, v) => {
