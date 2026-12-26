@@ -115,6 +115,7 @@ const LOCAL = [
   'owl_3', 'owl_4', 'owl_5', 'owl_6', 'pileated', 'pine_warbler', 'radio_off', 'radio_on', 'screen_door_open',
   'screen_door_shut_1', 'screen_door_shut_2', 'song_sparrow_1', 'song_sparrow_2', 'splash_1', 'splash_2', 'squirrel_4',
   'squirrel_5', 'squirrel_6', 'squirrel_7', 'squirrel_8', 'swing_1', 'swing_2', 'swing_3', 'tap_water', 'vireo_1',
+  'pickup_idle', 'pickup_low', 'pickup_mid', 'pickup_start',
   'vireo_2', 'vireo_3', 'warbler_1', 'warbler_2', 'waves_1', 'waves_2', 'waves_3', 'waves_dock', 'white_throat_1',
   'white_throat_2', 'white_throat_3', 'white_throat_4', 'wind_leaves_1', 'wind_leaves_2',
 ] as const;

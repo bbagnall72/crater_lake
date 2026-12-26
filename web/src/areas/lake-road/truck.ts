@@ -1,4 +1,3 @@
-import cast from '../../cast.json';
 import type { TruckScreen } from '../../objects/truckScreen';
 import { MathUtils, Matrix4, Mesh, MeshBasicMaterial, MultiplyBlending, Quaternion, Vector3, type Group } from 'three';
 import type { Area, V3 } from '../../engine/area';
@@ -47,7 +46,7 @@ export class Pickup {
   private seating = false;
   private nudge = { side: -1, left: 0 };
 
-  constructor(private area: Area, at: V3, place: Outdoors, onKey: () => void, onRadio: () => void) {
+  constructor(private area: Area, at: V3, place: Outdoors, onKey: () => void, onRadio: (volume: number) => void) {
     this.group = area.group(at);
     this.group.rotation.order = 'YXZ';
     this.seat = area.group(HEAD, 0, this.group);
@@ -102,28 +101,18 @@ export class Pickup {
     // On a normal screen a click turns it a little, to one side and then to the other.
     this.wheel.click = () => { this.nudge = { side: -this.nudge.side, left: 1.3 }; };
 
-    // The radio comes on by itself, and turning it off makes no difference.
+    // Clockwise raises the volume. A desktop click turns the knob to the next stop.
     const screen = area.find<TruckScreen>('truck_screen');
     const dial = screen.parent!;
     const face = dial.getObjectByName('volume_face')!;
-    let until = 0;
-    const display = (value: number) => {
-      until = area.time + 10;
-      const volume = Math.round((1 - value) * 100);
-      if (volume !== screen.volume) screen.show(volume);
+    this.radio = area.crank({ name: 'radio_knob', parent: dial, at: face.position.toArray(), axis: 'z', turns: -0.7, start: 0.5, sounds: {}, onTurn: onRadio });
+    this.radio.click = () => {
+      const next = this.radio.value;
+      this.radio.moveTo(next >= 0.99 ? 0.5 : next >= 0.49 ? 0 : 1);
     };
-    let heard = false;
-    this.radio = area.crank({ name: 'radio_knob', parent: dial, at: face.position.toArray(), axis: 'z', turns: 0.7, start: 0.5, sounds: {}, onTurn: display,
-      onOpen: () => { if (!heard) { heard = true; onRadio(); } },
-    });
     face.position.set(0, 0, 0);
     face.rotation.z = -this.radio.part.rotation.z;
     this.radio.part.add(face);
-    const radio = cast.radio.name + ': ';
-    area.onUpdate(() => {
-      if (area.game.dialogue.subtitle.startsWith(radio)) display(this.radio.value);
-      else if (screen.volume >= 0 && area.time >= until) screen.show();
-    });
     area.block({ parent: this.radio.part, box: [0.052, 0.052, 0.035], at: [0, 0, 0.015] });
 
     // The truck keeps the light of the sky from the road under it.

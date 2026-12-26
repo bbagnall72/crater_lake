@@ -37,13 +37,19 @@
   "crows": [
     { "who": "wally", "text": "Every crow on that fence is facing the same way. Now they're all facing me." }
   ],
+  "fm_intro": [
+    { "who": "fm_dj", "text": "Ninety-eight seven, The Rim, live from twenty twenty-six, where the trucks drive themselves and nobody can find a signal." },
+    { "who": "fm_dj", "text": "Here's one loud enough to scare the deer off the road. You're welcome, deer." }
+  ],
   "weather": [
-    { "who": "radio", "text": "And here's your weather for June the sixth, nineteen fifty-eight. Clear skies. No lights. Nothing whatsoever over the lake." },
-    { "who": "wally", "text": "Nineteen fifty-eight. Great reception out here." }
+    { "who": "am_announcer", "text": "Well, howdy, folks. Here's your weather for June the sixth, nineteen fifty-eight. Clear skies. No lights. Nothing whatsoever over the lake." },
+    { "who": "am_announcer", "text": "Now ain't that swell. For all you lovebirds parked up at the rim tonight, here's a slow one. Hold her close, fellas, and keep an eye on the sky." }
+  ],
+  "radio_year": [
+    { "who": "wally", "text": "Nineteen fifty-eight? Wow. That was, like, seventy years ago. That is one dedicated oldies station." }
   ],
   "radio_off": [
-    { "who": "wally", "text": "I turned it off. It's off. It is still talking." },
-    { "who": "radio", "text": "Drive safely, now. Or don't drive at all." }
+    { "who": "am_announcer", "text": "Drive safely, now. Or don't drive at all." }
   ],
   "sign_third": [
     { "who": "wally", "text": "Now it says Welcome. Make up your mind." }

@@ -2,14 +2,17 @@ import { Vector3 } from 'three';
 import type { Tester } from '../../../tests/tester';
 import { AT_TREE, TREE_APPROACH } from './layout';
 import type { Pickup } from './truck';
+import type { TruckScreen } from '../../objects/truckScreen';
+import type { Radio } from './radio';
 
 const ON_THE_ROAD = 240;
 
 /** Everything the player does in area 2: drive, get out, lever the tree off with a rock and a branch, drive on. */
 export default async function play(t: Tester) {
   const drive = () => t.area.find<{ stopped: boolean; speed: number }>('drive');
+  const screen = t.area.find<TruckScreen>('truck_screen');
+  const radio = t.area.find<Radio>('truck_radio');
   const truck = t.area.find<Pickup>('pickup');
-  // The key, and the pulse that comes over the sky.
   await t.run(0.5);
   const eye = truck.group.worldToLocal(t.game.player.head());
   const rightShoulder = eye.clone().add(new Vector3(0.2, -0.25, 0.15));
@@ -25,25 +28,41 @@ export default async function play(t: Tester) {
     const far = fromSeat(part.localToWorld(grip)).distanceTo(rightShoulder);
     if (far > 0.65) throw new Error(`${name} is ${far.toFixed(3)} m from the right shoulder`);
   }
-  await t.crank('ignition_key');
-  await t.flag('pulse.seen', 60);
-  await t.until('the engine to run', () => !drive().stopped, 60);
-  await t.quiet();
-  const screen = t.area.find<{ volume: number; destination: string }>('truck_screen');
   const checkMap = (expected: string) => {
     if (screen.destination !== expected) throw new Error(`Expected ${expected}, got ${screen.destination}`);
   };
-  checkMap('Crater Lake 9 mi');
   const checkVolume = (expected: number) => {
     if (screen.volume !== expected) throw new Error(`Expected volume ${expected} (-1 for map), got ${screen.volume}`);
   };
+  const subtitle = () => t.game.dialogue.subtitle;
+  const waitForLine = (words: string, seconds = 30) => t.until(words, () => subtitle().includes(words), seconds);
+
+  checkMap('Crater Lake 9 mi');
   checkVolume(-1);
+  await t.crank('radio_knob', 1);
+  checkVolume(100);
   await t.crank('radio_knob', 0);
-  checkVolume(100);
+  checkVolume(0);
+  if (radio.powered || subtitle().startsWith('AM announcer:')) throw new Error('Radio played before ignition');
   await t.run(9.8);
-  checkVolume(100);
+  checkVolume(0);
   await t.run(0.4);
   checkVolume(-1);
+  await t.crank('radio_knob', 1);
+
+  // The key, the pulse over the sky, then the present-day broadcast.
+  await t.crank('ignition_key');
+  await t.flag('pulse.seen', 60);
+  await t.until('the engine to run', () => !drive().stopped, 60);
+  await waitForLine('twenty twenty-six');
+  await t.until('the FM song', () => radio.program === 'fm', 15);
+  if (screen.station !== '98.7 FM' || !screen.title) throw new Error('FM station and song missing');
+  await t.crank('radio_knob', 0);
+  checkVolume(0);
+  if (screen.title !== 'Radio off' || subtitle().startsWith('AM announcer:')) throw new Error('FM should turn off silently');
+  await t.crank('radio_knob', 1);
+  checkVolume(100);
+  await t.until('the map again', () => screen.volume === -1, 12);
   await t.move('gas', 1);
   await t.until('the truck to move', () => drive().speed > 3, 10);
   // Pulling the lever back stops it, and nothing is lost by stopping.
@@ -60,8 +79,24 @@ export default async function play(t: Tester) {
   await t.crank('steering_wheel', 0, 4);
   if (across() < middle + 0.3) throw new Error(`turning right moved the truck ${(across() - middle).toFixed(2)} m`);
   await t.until('the truck to come back to the middle', () => Math.abs(across()) < 0.25, 15);
-  await t.until('the weather report on the radio', () => screen.volume === 100, ON_THE_ROAD);
+  await t.until('the radio to lose its FM signal', () => radio.program === 'tuning', ON_THE_ROAD);
   checkMap('Crater Lake 3 mi');
+  const tuning = t.area.time;
+  await waitForLine('Well, howdy');
+  if (t.area.time - tuning < 3.9 || t.area.time - tuning > 5) throw new Error('AM should follow four seconds of tuning');
+  await t.until('the AM station display', () => screen.station === '580 AM', 1);
+  await waitForLine('seventy years ago');
+  await t.until('the AM song on the display', () => radio.program === 'am' && screen.title === 'Hold Me at the Rim', 1);
+  await t.crank('radio_knob', 0);
+  checkVolume(0);
+  await waitForLine('Drive safely');
+  await t.quiet();
+  await t.crank('radio_knob', 1);
+  await t.crank('radio_knob', 0);
+  checkVolume(0);
+  await t.run(0.5);
+  if (subtitle().includes('Drive safely')) throw new Error('The AM sign-off repeated');
+  await t.crank('radio_knob', 1);
   await t.until('navigation after the report', () => screen.volume === -1, 30);
   const z = () => truck.group.position.z;
   await t.until('the road before the tree approach', () => z() < TREE_APPROACH + 18, ON_THE_ROAD);
@@ -80,6 +115,8 @@ export default async function play(t: Tester) {
   if (z() !== parked || parked > TREE_APPROACH || parked < AT_TREE + 20) throw new Error(`The truck did not park early: z = ${z()}`);
   const door = truck.group.localToWorld(new Vector3(-1.95, 0, -0.35));
   await t.quiet();
+  if (radio.powered) throw new Error('Radio played with the engine stopped');
+  checkVolume(-1);
 
   // Opening the driver's door puts the player beside the truck.
   await t.move('truck_door_front_left', 1);
@@ -106,7 +143,7 @@ export default async function play(t: Tester) {
   await t.walkTo(-2, door.z);
   await t.walkTo(door.x, door.z);
   await t.move('truck_door_front_left', 1);
-  await t.until('back at the wheel', () => !drive().stopped, 30);
+  await t.until('back at the wheel with the AM song', () => !drive().stopped && radio.powered && radio.program === 'am', 30);
   await t.move('gas', 1);
   await t.flag('town.reached', ON_THE_ROAD);
   checkMap('Arrived');

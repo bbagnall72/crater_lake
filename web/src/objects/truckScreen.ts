@@ -12,6 +12,9 @@ const stops = {
 export class TruckScreen extends Mesh<PlaneGeometry, MeshBasicMaterial> {
   private ctx: CanvasRenderingContext2D;
   volume = -1;
+  station = '';
+  title = '';
+  needle = 20;
 
   constructor(private stop: keyof typeof stops) {
     const canvas = document.createElement('canvas');
@@ -30,7 +33,7 @@ export class TruckScreen extends Mesh<PlaneGeometry, MeshBasicMaterial> {
   moveTo(stop: keyof typeof stops) {
     if (stop === this.stop) return;
     this.stop = stop;
-    if (this.volume < 0) this.show();
+    this.show(this.volume, this.station, this.title, this.needle);
   }
 
   private label(text: string, x: number, y: number, size: number, color = ink) {
@@ -54,23 +57,25 @@ export class TruckScreen extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     else c.fill(path);
   }
 
-  show(volume = -1) {
+  show(volume = -1, station = '', title = '', needle = 20) {
     this.volume = volume;
+    this.station = station;
+    this.title = title;
+    this.needle = needle;
     this.box(0, 0, 496, 384, '#e3e6ed');
     if (volume < 0) this.navigation();
     else {
-      this.label('580 AM', 248, 139, 104);
-      this.label('CRATER LAKE  •  WEATHER', 248, 177, 23, blue);
-      for (let i = 0; i <= 40; i++) this.box(48 + i * 10, 203, 2, i % 5 ? 10 : 19, '#69839d');
-      for (let i = 0; i < 5; i++) this.label(String(560 + i * 10), 48 + i * 100, 245, 17);
-      this.box(246, 194, 6, 31, blue);
+      this.label(station, 248, 138, 86);
+      this.label(title, 248, 195, 31, ink);
+      for (let i = 0; i <= 40; i++) this.box(48 + i * 10, 222, 2, i % 5 ? 10 : 19, '#69839d');
+      this.box(46 + needle * 10, 217, 6, 29, blue);
       this.label('VOL', 62, 302, 22);
       this.box(104, 287, 302, 13, '#b5c5d4');
       this.box(104, 287, 302 * volume / 100, 13, blue);
       this.label(String(volume), 446, 302, 24);
     }
     this.box(0, 0, 496, 38, white);
-    this.label(volume < 0 ? this.destination : 'AM Radio', 101, 27, 21);
+    this.label(this.destination, 101, 27, 21);
     this.label('Outside   61°F', 394, 26, 16);
     for (let i = 0; i < 4; i++) this.box(459 + i * 6, 24 - i * 4, 4, 5 + i * 4, blue);
     this.box(0, 331, 496, 53, '#000f2d');

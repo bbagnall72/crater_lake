@@ -48,8 +48,8 @@ export class Dialogue {
     return `../areas/${area}/voice/${name}.mp3` in clipUrls;
   }
 
-  /** Waits for its turn, then speaks all lines of a node. */
-  async say(area: Area, node: string) {
+  /** Waits for its turn, then speaks all lines of a node. Supply a player to route the clips through a device. */
+  async say(area: Area, node: string, play?: (clip: AudioBuffer) => () => void) {
     const lines = area.script[node];
     if (!lines) throw new Error(`${area.id}/script.json has no node "${node}"`);
     if (this.busy) await area.until(() => !this.busy);
@@ -63,7 +63,7 @@ export class Dialogue {
       this.speaker = area.characters.find((c) => c.who === who) ?? null;
       this.subtitle = `${cast[who].name}: ${text}`;
       this.skipping = false;
-      if (clip) this.silence = area.sound.speak(clip, this.speaker?.head);
+      if (clip) this.silence = play ? play(clip) : area.sound.speak(clip, this.speaker?.head);
       const end = area.time + GAP + (clip?.duration ?? 0.8 + text.length / LETTERS_PER_SECOND);
       await area.until(() => this.skipping || area.time >= end);
       this.silence();

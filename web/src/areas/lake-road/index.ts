@@ -20,6 +20,7 @@ import { makePaints } from './paints';
 import { PICTURES } from './pictures';
 import { addFireBoard, addGauge, addSign } from './signs';
 import { addSky } from './sky';
+import { Radio } from './radio';
 import { HEAD, Pickup } from './truck';
 import { wavingMan } from './wavingMan';
 import { Fields } from './wheat';
@@ -88,7 +89,7 @@ export default function build(area: Area) {
   roadMirrors(area, {
     road: PICTURES.road, trees: PICTURES.forest, wheat: FIELDS.plants, forestAt: FOREST, eye, level, haze: fog.color, light: paints.day,
   });
-  const truck = new Pickup(area, [START_X, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void start(), () => void area.say('radio_off'));
+  const truck = new Pickup(area, [START_X, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void start(), (volume) => radio.setVolume(volume));
   truck.gas.locked = true;
   /** `evening`: how late it is, from 0 to 1. It stays 0 until the tree is gone. */
   const state = { speed: 0, stopAt: AT_TREE, stopped: true, evening: 0 };
@@ -116,6 +117,7 @@ export default function build(area: Area) {
 
   const { sound } = area;
   const screen = area.find<TruckScreen>('truck_screen');
+  const radio = new Radio(area, screen);
   const events: [z: number, run: () => void][] = [
     [FOREST + 10, () => sound.ambience('none')],
     [FOREST, () => screen.moveTo('forest')],
@@ -126,7 +128,7 @@ export default function build(area: Area) {
     [CROWS + 22, () => { watching = true; void area.say('crows'); }],
     [CROWS + 4, () => sound.play('crow_3', flock, 0.95, 0.7, 8)],
     [424, () => void area.say('bears')],
-    [362, () => void area.say('weather')],
+    [362, () => void radio.retune()],
     [226, () => void area.say('fire')],
     [214.5, () => { sound.play('squeak', fire.group, 0.8); void fire.rise(); }],
     [132, () => { back.turn(); sound.play('squeak', back.group, 0.7, 0.5); void area.say('sign_back'); }],
@@ -143,7 +145,10 @@ export default function build(area: Area) {
   events.sort(([a], [b]) => b - a);
 
   // --- Driving ------------------------------------------------------------------------------------------------------
-  const motor = area.loop('engine_idle', truck.group, 3);
+  area.recordings('lake-road');
+  const motor = area.loop('pickup_idle', truck.group, 3);
+  const pull = area.loop('pickup_low', truck.group, 3);
+  const rev = area.loop('pickup_mid', truck.group, 3);
   const tyres = area.loop('tyres_dirt');
   let idle = 0;
   let verge = 0;
@@ -155,7 +160,15 @@ export default function build(area: Area) {
     truck.carry(dt);
     truck.shake(trying ? area.time : null);
     const part = state.speed / SPEED;
-    motor.set(state.stopped ? 0 : 0.28 + 0.2 * truck.gas.value, 0.9 + 0.45 * part + 0.12 * truck.gas.value);
+    const gas = truck.gas.value;
+    const load = Math.min(1, 0.72 * gas + 0.28 * part);
+    const mid = Math.max(0, (load - 0.4) / 0.6);
+    const running = state.stopped ? 0 : area.game.dialogue.busy ? 0.65 : 1;
+    motor.set(running * 0.32 * (1 - load), 0.88 + 0.15 * load);
+    pull.set(running * 0.35 * load * (1 - mid), 0.9 + 0.35 * load);
+    rev.set(running * 0.42 * mid, 1.0 + 0.32 * load);
+    const fade = state.stopAt === AT_LAKE ? Math.min(1, Math.max(0, (truck.group.position.z - AT_LAKE) / 20)) : 1;
+    radio.update(!state.stopped, fade, truck.riding);
     tyres.set(Math.min(1, part * 1.2) * (0.4 + 0.4 * verge), 0.75 + 0.3 * part - 0.12 * verge);
     const { position } = truck.group;
     if (state.evening) state.evening = Math.max(state.evening, Math.min(1, 0.3 + (0.7 * (AT_TREE - position.z)) / 400));
@@ -185,7 +198,7 @@ export default function build(area: Area) {
   async function start() {
     if (!state.stopped || state.stopAt !== AT_TREE || truck.key.locked) return;
     truck.key.locked = true;
-    sound.play('engine', truck.group);
+    sound.play('pickup_start', truck.group, 1, 0.4);
     trying = true;
     if (!area.has('pulse.seen')) await area.cutscene(async () => {
       await area.say('try_start');
@@ -202,7 +215,7 @@ export default function build(area: Area) {
       await area.wait(1);
       sound.ambience('wind', BREEZE);
       await area.say('after_pulse');
-      sound.play('engine', truck.group);
+      sound.play('pickup_start', truck.group, 1, 0.4);
       trying = true;
     });
     await area.wait(1.2);
@@ -211,6 +224,7 @@ export default function build(area: Area) {
     truck.gas.locked = false;
     area.note('town', 'Get to Crater Lake.');
     await area.say('drive');
+    await radio.introduce();
     await area.say('start');
   }
 
@@ -245,6 +259,7 @@ export default function build(area: Area) {
     await truck.getIn(() => { state.evening = 0.3; });
     truck.gas.locked = false;
     state.stopAt = AT_LAKE;
+    sound.play('pickup_start', truck.group, 1, 0.35);
     state.stopped = false;
     void area.say('late');
   });

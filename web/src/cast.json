@@ -1,6 +1,8 @@
 {
   "wally": { "name": "Wally", "color": "#c98a4b", "height": 1.75, "voice": "am_puck", "speed": 1.05 },
   "dot": { "name": "Dot", "color": "#b5557a", "height": 1.6, "voice": "af_bella", "speed": 1.12 },
+  "fm_dj": { "name": "FM DJ", "color": "#888888", "height": 1.7, "voice": "am_fenrir", "speed": 1.12 },
+  "am_announcer": { "name": "AM announcer", "color": "#888888", "height": 1.7, "voice": "am_onyx", "speed": 0.95 },
   "radio": { "name": "Radio", "color": "#888888", "height": 1.7, "voice": "am_michael", "speed": 1.0 },
   "whisper": { "name": "Whisper", "color": "#667788", "height": 1.7, "voice": "af_nicole", "speed": 0.8 },
   "camper": { "name": "Theo", "color": "#5b8f5a", "height": 1.8, "voice": "am_liam", "speed": 1.0 },
