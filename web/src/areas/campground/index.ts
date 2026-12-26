@@ -62,7 +62,7 @@ export default function build(area: Area) {
   addForest(area, daylight, groundReader(), time, gust);
   const placed = placeThings(area, daylight);
   const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER }, !dark && !back);
-  addWorkingThings(area, placed, daylight, wind, time, dark);
+  addWorkingThings(area, placed, daylight, wind, dark);
   const fires = new Fires(area, wind, night);
   fires.add(THINGS.fire_stones[0].slice(0, 2) as Point);
   fires.add(THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false);

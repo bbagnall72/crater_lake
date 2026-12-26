@@ -1,26 +1,24 @@
-import { CylinderGeometry, DoubleSide, Mesh, TorusGeometry, Vector3, type IUniform, type Object3D } from 'three';
+import { CylinderGeometry, Mesh, TorusGeometry, Vector3, type Object3D } from 'three';
 import type { Area } from '../../engine/area';
-import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import { METAL } from '../../engine/physics';
 import { turnOf } from '../../engine/shapes';
-import { change } from '../lake-road/paints';
 import type { Wind } from '../roadside/wind';
 import { wear } from './camp';
 import { addDesk } from './desk';
+import { addFlags } from './flags';
 import { addGoods } from './goods';
 import { THINGS } from './layout';
 import { SWING_BAR } from './models/camping';
 import { TAPS, TAP_TURNS, WOOD_SIGN } from './models/lakeside';
 import { OFFICE_DOOR } from './models/office';
-import { PICTURES } from './pictures';
 import type { Placed } from './place';
 
 /** Small things are only drawn within so many metres. */
 const SEEN = 26;
 
 /** What a campground needs besides its looks: a door and a front desk, running water, swings, horseshoes, a flag and signs. */
-export function addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, time: IUniform<number>, night: boolean) {
+export function addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, night: boolean) {
   const small: { thing: Object3D; at: Vector3 }[] = [];
   const nearby = (thing: Object3D) => { small.push({ thing, at: thing.getWorldPosition(new Vector3()) }); };
   area.onUpdate(() => {
@@ -33,7 +31,7 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
   addTaps(area, places, loose, daylight, nearby);
   addSwings(area, places['swing_frame 0'], loose, wind);
   addHorseshoes(area, daylight);
-  addFlag(area, places['flagpole 0'], daylight, wind, time);
+  addFlags(area, places['flagpole 0'], daylight, wind);
   const board = (i: number, text: string) => {
     const { wide, high, y, front } = WOOD_SIGN;
     const sign = area.sign({ parent: places[`wood_sign ${i}`], at: [0, y, front + 0.004], width: wide - 0.08, height: high - 0.08, ink: '#3a2110', paper: '#c89c68', line: 0.085, centred: true }, text);
@@ -153,36 +151,4 @@ function addHorseshoes(area: Area, daylight: Daylight) {
     });
     area.register(`stake_${i + 1}`, stake);
   });
-}
-
-/** The flags on the pole: size in metres, height of the middle, and where each is on art/flags.webp, from its top to its foot. */
-const FLAGS = [{ wide: 1.35, high: 0.68, y: 0.37, from: 0.003, to: 0.441 }, { wide: 1.35, high: 0.8, y: -0.4, from: 0.448, to: 0.997 }];
-
-/** Both flags of the picture: they lie on the wind, which blows from the west. */
-function addFlag(area: Area, pole: Object3D, daylight: Daylight, wind: Wind, time: IUniform<number>) {
-  const force: IUniform<number> = { value: 0.2 };
-  const cloth = daylight.paint({ map: PICTURES.flags, vertexColors: false, side: DoubleSide });
-  change(cloth, 'camp flag', { time, force }, {
-    head: 'uniform float time; uniform float force; varying float vFold;',
-    // It hangs down when it is calm and stretches out in a gust.
-    place: `
-      float far = position.x;
-      float lift = smoothstep(0.1, 0.75, force);
-      float ripple = sin(far * 5.5 - time * (3.0 + 5.0 * lift) + position.y * 1.3) * (0.05 + 0.07 * lift) * min(1.0, far * 2.0);
-      float reach = mix(0.38, 0.96, lift);
-      transformed.x = far * reach;
-      transformed.y = position.y - far * (1.0 - lift) * 0.75;
-      transformed.z = ripple + sin(far * 9.0) * 0.07 * (1.0 - lift);
-      vFold = 1.0 + ripple * 2.2;`,
-    paintHead: 'varying float vFold;', paint: 'diffuseColor.rgb *= vFold;',
-  });
-  const both = new Builder();
-  for (const { wide, high, y, from, to } of FLAGS) both.surface(18, 4, (u, v) => [u * wide, y + (v - 0.5) * high, 0], { uvAt: (u, v) => [0.004 + 0.99 * u, to + (from - to) * v] });
-  const flag = new Mesh(both.build(), cloth);
-  flag.position.set(0.05, 5.5, 0.05);
-  flag.rotation.y = 0.35;
-  flag.frustumCulled = false;
-  pole.add(flag);
-  const flap = area.loop('flag', flag, 2.2);
-  area.onUpdate(() => { force.value += (wind.force - force.value) * 0.05; flap.set(0.08 + 0.75 * force.value, 0.9 + 0.2 * force.value); });
 }
