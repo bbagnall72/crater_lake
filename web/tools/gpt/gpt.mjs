@@ -1,0 +1,172 @@
+// Hands tasks to GPT (OpenAI's Codex, signed in with a ChatGPT plan), several at the same time. See README.md here.
+import { execFileSync, spawn } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+const WEB = path.resolve(import.meta.dirname, '../..');
+const REPO = path.dirname(WEB);
+const JOBS = process.env.GPT_JOBS ?? '/tmp/gpt';
+const CODEX = path.join(os.homedir(), '.codex');
+const AT_ONCE = Number(process.env.GPT_AT_ONCE) || 3; // four processor cores, and each task draws its own pictures
+
+const git = (dir, ...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const shell = (dir, command) => execFileSync('bash', ['-c', command], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const folder = (name) => path.join(JOBS, name);
+const read = (name) => JSON.parse(fs.readFileSync(path.join(folder(name), 'job.json'), 'utf8'));
+const write = (name, job) => fs.writeFileSync(path.join(folder(name), 'job.json'), JSON.stringify(job, null, 1));
+const jobs = () => (fs.existsSync(JOBS) ? fs.readdirSync(JOBS).filter((name) => fs.existsSync(path.join(folder(name), 'job.json'))) : []);
+const stop = (text) => { console.error(text); process.exit(1); };
+
+/** Installs Codex when it is missing and starts the sign-in when nobody is signed in. */
+function setup() {
+  try { execFileSync('codex', ['--version'], { stdio: 'ignore' }); } catch { shell(WEB, 'npm install -g @openai/codex'); }
+  fs.mkdirSync(CODEX, { recursive: true, mode: 0o700 });
+  const config = path.join(CODEX, 'config.toml');
+  if (!fs.existsSync(config)) fs.writeFileSync(config, 'cli_auth_credentials_store = "file"\n');
+  try {
+    execFileSync('codex', ['login', 'status'], { stdio: 'ignore' });
+    console.log('Signed in.');
+  } catch {
+    console.log('Not signed in. Run in the background: codex login --device-auth');
+  }
+}
+
+/** A copy of the project as it is on main, on no branch, with its own packages. */
+function copy(name) {
+  const tree = path.join(folder(name), 'copy');
+  git(REPO, 'fetch', '-q', 'origin', 'main');
+  fs.mkdirSync(folder(name), { recursive: true });
+  git(REPO, 'worktree', 'add', '-q', '--detach', tree, 'origin/main');
+  if (!fs.existsSync(path.join(WEB, 'node_modules'))) shell(WEB, 'npm ci');
+  shell(WEB, `cp -r node_modules "${tree}/web/node_modules"`);
+  return tree;
+}
+
+/** One turn of GPT in the copy of a task. Everything it does goes to log.jsonl; only the report comes back. */
+function turn(name, text, pictures = []) {
+  const job = read(name);
+  const tree = path.join(folder(name), 'copy');
+  const report = path.join(folder(name), 'report.md');
+  fs.rmSync(report, { force: true });
+  const args = ['exec', ...(job.thread ? ['resume', job.thread] : []), '--json', '-o', report,
+    '-c', 'sandbox_mode="workspace-write"', '-c', 'sandbox_workspace_write.network_access=true', '-c', 'approval_policy="never"',
+    '-c', 'project_doc_max_bytes=0', // CLAUDE.md and the like are for whoever hands out the work
+    ...(process.env.GPT_MODEL ? ['-m', process.env.GPT_MODEL] : []),
+    ...(process.env.GPT_EFFORT ? ['-c', `model_reasoning_effort="${process.env.GPT_EFFORT}"`] : []),
+    ...pictures.flatMap((picture) => ['-i', picture]), '-'];
+  const began = Date.now();
+  return new Promise((done) => {
+    const log = fs.createWriteStream(path.join(folder(name), 'log.jsonl'), { flags: 'a' });
+    const child = spawn('codex', args, { cwd: tree, env: { ...process.env, PORT_SHIFT: String(job.shift) } });
+    let [rest, trouble] = ['', ''];
+    child.stdout.on('data', (data) => {
+      log.write(data);
+      const lines = (rest + data).split('\n');
+      rest = lines.pop();
+      for (const line of lines) {
+        let event;
+        try { event = JSON.parse(line); } catch { continue; }
+        if (event.type === 'thread.started') { job.thread = event.thread_id; write(name, job); }
+        if (event.type === 'turn.completed') for (const [key, count] of Object.entries(event.usage ?? {})) job.tokens[key] = (job.tokens[key] ?? 0) + count;
+        if (event.type === 'turn.failed' || event.type === 'error') trouble = event.error?.message ?? event.message ?? line;
+      }
+    });
+    child.stderr.on('data', (data) => log.write(JSON.stringify({ stderr: String(data) }) + '\n'));
+    child.stdin.end(text);
+    child.on('close', (code) => {
+      log.end();
+      job.minutes += (Date.now() - began) / 60000;
+      write(name, job);
+      const said = fs.existsSync(report) ? fs.readFileSync(report, 'utf8').trim() : '';
+      git(tree, 'add', '-AN');
+      console.log(`\n=== ${name}: ${code ? `FAILED ${trouble}` : 'finished'} after ${job.minutes.toFixed(1)} min\n${said}\n${git(tree, 'diff', '--stat', 'HEAD')}`);
+      done(code);
+    });
+  });
+}
+
+async function run(briefs) {
+  const names = briefs.map((file) => path.basename(file, '.md'));
+  for (const name of names) if (fs.existsSync(folder(name))) stop(`${name} exists already. Use "again", or "drop" it first.`);
+  for (const name of names) {
+    const shift = Math.max(0, ...jobs().map((other) => read(other).shift)) + 20; // its tests use ports of their own
+    copy(name);
+    write(name, { shift, tokens: {}, minutes: 0 });
+  }
+  const rules = fs.readFileSync(path.join(import.meta.dirname, 'RULES.md'), 'utf8');
+  const waiting = briefs.map((file, i) => [names[i], fs.readFileSync(file, 'utf8')]);
+  let bad = 0;
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      const [name, brief] = next;
+      // Lines like "picture: docs/art_reference/x.jpeg" show GPT that picture from the start.
+      const pictures = [...brief.matchAll(/^picture: (.+)$/gm)].map((m) => path.resolve(folder(name), 'copy', m[1].trim()));
+      if (await turn(name, `${rules}\n# The task\n\n${brief}`, pictures)) bad++;
+    }
+  }));
+  usage();
+  process.exit(bad ? 1 : 0);
+}
+
+/** Commits the work of a task, puts it on top of main, checks it and pushes it. One at a time. */
+function land(name, message, areas) {
+  const tree = path.join(folder(name), 'copy');
+  if (!message) stop('land <name> "<message>" [area ...]');
+  const lock = path.join(JOBS, '.landing');
+  try { fs.mkdirSync(lock); } catch { stop('Another task is landing. Try again in a minute.'); }
+  try {
+    git(tree, 'add', '-A');
+    if (git(tree, 'status', '--porcelain')) git(tree, 'commit', '-q', '-m', message);
+    git(tree, 'fetch', '-q', 'origin', 'main');
+    try { git(tree, 'rebase', 'origin/main'); } catch {
+      const files = git(tree, 'diff', '--name-only', '--diff-filter=U');
+      git(tree, 'rebase', '--abort');
+      throw new Error(`Clashes with main in: ${files}\nSend it back: again ${name} "…"`);
+    }
+    const { shift } = read(name);
+    for (const command of ['npm run build', ...areas.map((area) => `npm run test:area ${area}`)]) {
+      try { shell(path.join(tree, 'web'), `PORT_SHIFT=${shift} ${command}`); } catch (e) { throw new Error(`${command} failed:\n${`${e.stdout}${e.stderr}`.slice(-3000)}`); }
+    }
+    git(tree, 'push', '-q', 'origin', 'HEAD:main');
+    console.log(`${name} is on main: ${git(tree, 'log', '-1', '--format=%h %s')}`);
+  } catch (e) {
+    process.exitCode = 1;
+    console.error(e.message);
+  } finally {
+    fs.rmdirSync(lock);
+  }
+}
+
+function drop(name) {
+  git(REPO, 'worktree', 'remove', '--force', path.join(folder(name), 'copy'));
+  fs.rmSync(folder(name), { recursive: true });
+}
+
+/** Tokens and minutes of each task, and how much of the plan is used, as Codex last heard it. */
+function usage() {
+  for (const name of jobs()) {
+    const { tokens, minutes } = read(name);
+    console.log(`${name}: ${minutes.toFixed(1)} min, ${JSON.stringify(tokens)}`);
+  }
+  const sessions = path.join(CODEX, 'sessions');
+  const files = fs.existsSync(sessions) ? fs.readdirSync(sessions, { recursive: true }).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(sessions, f)) : [];
+  let latest;
+  for (const file of files) for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line.includes('"rate_limits"')) continue;
+    const { timestamp, payload } = JSON.parse(line);
+    if (payload?.rate_limits && (!latest || timestamp > latest.timestamp)) latest = { timestamp, limits: payload.rate_limits };
+  }
+  for (const window of latest ? [latest.limits.primary, latest.limits.secondary] : []) {
+    if (window) console.log(`Plan: ${window.used_percent}% of the ${Math.round(window.window_minutes / 60)}-hour allowance used, new at ${new Date(window.resets_at * 1000).toISOString()}`);
+  }
+}
+
+const [command, ...rest] = process.argv.slice(2);
+if (command === 'setup') setup();
+else if (command === 'run' && rest.length) await run(rest);
+else if (command === 'again' && rest[1]) process.exitCode = await turn(rest[0], rest[1]);
+else if (command === 'land') land(rest[0], rest[1], rest.slice(2));
+else if (command === 'drop' && rest[0]) drop(rest[0]);
+else if (command === 'usage') usage();
+else stop('gpt.mjs setup | run <brief.md> ... | again <name> "<what to change>" | land <name> "<message>" [area ...] | drop <name> | usage');

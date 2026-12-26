@@ -6,10 +6,11 @@ import { createServer } from 'vite';
 // Playwright is not a dependency; it is found wherever it is installed on the machine. Set PW to its path if needed.
 const { chromium } = createRequire(import.meta.url)(process.env.PW ?? 'playwright');
 
-/** Each check that runs at the same time needs its own port. */
-export async function launch(port) {
+/** Each check that runs at the same time needs its own port. PORT_SHIFT moves them all, for a second copy of the project that is tested at the same time. */
+export async function launch(base) {
+  const port = base + (Number(process.env.PORT_SHIFT) || 0);
   fs.mkdirSync('tests/out', { recursive: true });
-  const server = await createServer({ server: { port, hmr: false, watch: null }, logLevel: 'error' });
+  const server = await createServer({ server: { port, strictPort: true, hmr: false, watch: null }, logLevel: 'error' });
   await server.listen();
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   let bad = 0;
