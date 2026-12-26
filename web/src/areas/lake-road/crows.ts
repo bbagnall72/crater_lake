@@ -57,7 +57,7 @@ function drawCrow(): { body: Builder; head: Builder } {
 /** The head turns about this point. */
 const TURNS: V3 = [(FEET - 398) * PIXEL, 0, 0];
 
-/** An old split-rail fence on the left of the road, and eleven crows on it. Their heads follow whatever `watch` returns. */
+/** An old split-rail fence on the left of the road, and thirteen crows on it. Their heads follow whatever `watch` returns. */
 export function addCrows(area: Area, daylight: Daylight, paints: Paints, middle: number, watch: () => Vector3 | null): Object3D {
   const roll = dice(31);
   const wood = new Builder();
@@ -88,7 +88,7 @@ export function addCrows(area: Area, daylight: Daylight, paints: Paints, middle:
 
   // Some sit on the posts and some on the rails, no two in the same way.
   const places: { at: Vector3; turn: number; size: number; head: number }[] = [];
-  for (const [along, size] of [[1, 1.12], [1.62, 0.95], [2.45, 1], [3, 1.1], [3.55, 0.92], [4.3, 0.98], [5, 1.06], [5.7, 0.95], [7, 1], [7.6, 0.93], [9, 1.05]]) {
+  for (const [along, size] of [[1, 1.12], [1.62, 0.95], [2.45, 1], [3, 1.1], [3.55, 0.92], [4.3, 0.98], [5, 1.06], [5.7, 0.95], [7, 1], [7.6, 0.93], [8.35, 1.02], [9, 1.05], [10, 0.96]]) {
     const post = Number.isInteger(along);
     const z = from - along * POST;
     places.push({ at: new Vector3(x, ground(z) + (post ? RAIL + 0.103 : RAIL - 0.024), z), turn: (roll() - 0.5) * 1.1 + (roll() < 0.25 ? Math.PI : 0), size, head: (roll() - 0.5) * 1.6 });

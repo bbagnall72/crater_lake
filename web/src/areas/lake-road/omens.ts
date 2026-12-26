@@ -50,20 +50,21 @@ export function addRockfall(area: Area, paints: Paints, z: number, over: number)
   };
 }
 
-/** Pairs of eyes between the trees. They blink, each in its own time, and are gone when the truck comes near. */
+/** Five animals among the trees: metres from the middle of the road, along it, and how high. Each place is one that the driver can see between the trunks. */
+const PLACES = [[-11, 24, 1.95], [10, -4, 1.25], [-9, -8, 3.7], [12, -36, 1.9], [-11, -28, 1.95]];
+/** Their eyes. They blink, each pair in its own time, and are gone when the truck comes near. */
 export function addEyes(area: Area, middle: number) {
   const roll = dice(66);
   const material = new MeshBasicMaterial({ vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: DoubleSide });
-  const pairs = Array.from({ length: 15 }, (_, i) => {
+  const pairs = PLACES.map(([out, along, high]) => {
     const apart = 0.055 + roll() * 0.025;
     const pair = new Builder();
     for (const side of [-1, 1]) for (const [r, tone] of [[0.09, 0x5a4010], [0.03, 0xffcc60]] as const) {
       pair.surface(10, 1, (u, v) => { const a = u * Math.PI * 2; return [side * apart + Math.cos(a) * r * (1 - v), Math.sin(a) * r * (1 - v) * 0.8, r === 0.03 ? 0.004 : 0]; }, { color: tone, tintAt: (_, v) => (r === 0.03 ? 1 : v) });
     }
     const mesh = new Mesh(pair.build(), material);
-    const side = i % 2 ? 1 : -1;
-    const [x, z] = [side * (4.2 + roll() * 1.3), middle + 34 - i * 5];
-    mesh.position.set(x, groundAt(x, z) + 0.95 + roll() * (i % 4 === 0 ? 3.5 : 0.8), z);
+    const z = middle + along;
+    mesh.position.set(out, high, z);
     mesh.renderOrder = 11;
     area.scene.add(mesh);
     return { mesh, phase: roll() * 7, open: 1 };

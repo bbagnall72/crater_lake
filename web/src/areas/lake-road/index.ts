@@ -266,8 +266,8 @@ export default function build(area: Area) {
   gorgeGrove.finish(area, paints);
   lakeGrove.finish(area, paints);
 
-  // --- The cheerful man by the lake. He never stops waving. ---------------------------------------------------------
-  area.character({ who: 'local', at: [2.45, dropAt(AT_LAKE - 4.9), AT_LAKE - 4.9], turn: -28, drawn: (head, body) => wavingMan(head, body, paints.man) });
+  // --- The cheerful man by the lake. He never stops waving, and faces the place where the truck stops. ----------------
+  area.character({ who: 'local', at: [2.45, dropAt(AT_LAKE - 4.9), AT_LAKE - 4.9], turn: -32, notices: false, drawn: (head, body) => wavingMan(head, body, paints.man) });
 
   void area.wait(1).then(() => area.say('seated'));
 }
