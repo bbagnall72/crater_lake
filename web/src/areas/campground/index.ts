@@ -4,6 +4,7 @@ import { Daylight } from '../../engine/paint';
 import { parkTruck } from '../../truck';
 import { Wind } from '../roadside/wind';
 import { addArrival } from './arrival';
+import { addBikes } from './bikes';
 import { addCamp } from './camp';
 import { addLantern, addSocks, addTentDoors, hangLantern } from './camper';
 import { addCheckIn, TENT } from './checkin';
@@ -67,6 +68,7 @@ export default function build(area: Area) {
   fires.add(THINGS.fire_stones[0].slice(0, 2) as Point);
   fires.add(THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false);
   addCamp(area, placed.loose, dark);
+  addBikes(area, dark);
   addSocks(area, placed, daylight, wind);
   addLantern(area, placed, night);
   addTentDoors(area, placed, daylight);

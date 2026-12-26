@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, Color, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { CatmullRomCurve3, Color, SphereGeometry, Vector3 } from 'three';
 import { Builder, type Uv } from '../../../engine/build';
 import type { V3 } from '../../../engine/shapes';
 import type { Block, Model, Models } from './model';
@@ -635,29 +635,6 @@ export function sitePost(n: number): Model {
   return gear(b, [{ box: [0.12, 0.94, 0.12], at: [0, 0.47, 0] }]);
 }
 
-function bicycle(): Model {
-  const b = new Gear();
-  const RED = { sides: 5, color: 0xa03030, gloss: 0.4 };
-  const steel = { sides: 3, color: 0xa4a8ac, gloss: 0.4 };
-  const [BACK, FRONT, R]: [V3, V3, number] = [[-0.52, 0.34, 0], [0.53, 0.34, 0], 0.325];
-  for (const [x, y] of [BACK, FRONT]) {
-    b.add(new TorusGeometry(R, 0.02, 3, 16), { at: [x, y, 0], color: 0x26282a });
-    for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 4 + 0.2; b.pipe([[x - Math.cos(a) * R, y - Math.sin(a) * R, 0], [x + Math.cos(a) * R, y + Math.sin(a) * R, 0]], 0.003, steel); }
-  }
-  const [crank, seat, head]: V3[] = [[-0.08, 0.3, 0], [-0.22, 0.78, 0], [0.33, 0.8, 0]];
-  b.pipe([crank, seat], 0.017, RED).pipe([seat, head], 0.017, RED).pipe([crank, [0.36, 0.72, 0]], 0.019, RED);
-  for (const s of [-1, 1]) {
-    b.pipe([crank, [BACK[0], BACK[1], s * 0.05]], 0.01, { ...RED, sides: 3 }).pipe([seat, [BACK[0], BACK[1], s * 0.05]], 0.009, { ...RED, sides: 3 });
-    b.pipe([[0.37, 0.68, s * 0.03], [FRONT[0], FRONT[1], s * 0.05]], 0.012, { sides: 4, color: 0x2c2f33 });
-    b.pipe([[-0.08 + s * 0.12, 0.3 - s * 0.12, s * 0.08], [-0.08, 0.3, s * 0.06]], 0.009, steel).box([0.09, 0.02, 0.07], [-0.08 + s * 0.12, 0.3 - s * 0.12, s * 0.12], { color: 0x2c2f33 });
-    b.pipe([[0.33, 0.96, 0], [0.31, 0.98, s * 0.2]], 0.012, steel).pipe([[0.31, 0.98, s * 0.2], [0.28, 0.98, s * 0.31]], 0.017, { sides: 4, color: 0x26282a });
-  }
-  b.pipe([[0.36, 0.7, 0], [0.33, 0.96, 0]], 0.016, steel).pipe([seat, [-0.25, 0.9, 0]], 0.012, steel);
-  b.add(new TorusGeometry(0.08, 0.01, 3, 10), { at: [-0.08, 0.3, 0.05], color: 0x5a5d60 });
-  b.pipe([[-0.08, 0.38, 0.05], [-0.52, 0.375, 0.05]], 0.005, { sides: 3, color: 0x3a3c3e }).pipe([[-0.08, 0.22, 0.05], [-0.52, 0.305, 0.05]], 0.005, { sides: 3, color: 0x3a3c3e });
-  b.ball(0.5, [-0.27, 0.92, 0], { sides: 6, scale: [0.27, 0.07, 0.14], color: 0x232527 });
-  return gear(b, [{ box: [1.65, 0.5, 0.05], at: [0, 0.36, 0], shade: true }, { box: [1.7, 0.95, 0.2], at: [0, 0.48, 0], unseen: true }]);
-}
 
 // --- Games ----------------------------------------------------------------------------------------------------------
 
@@ -815,7 +792,6 @@ export const MODELS: Models = {
   backpack,
   firewood,
   site_post: () => sitePost(5),
-  bicycle,
   horseshoe_pit: horseshoePit,
   swing_frame: swingFrame,
   swing_seat: swingSeat,
