@@ -1,4 +1,9 @@
 import { DASH_UP, dashboard, steering } from './objects/dashboard';
+import { doorHandle, doorPanel, handlePlace, type DoorSize } from './objects/doorPanel';
+import { mirrorHousing } from './objects/rearMirror';
+import { gearLever, truckConsole } from './objects/truckConsole';
+import { plain } from './objects/truckInside';
+import { frontSeat, rearBench } from './objects/truckSeats';
 import { CylinderGeometry, TorusGeometry, Vector3 } from 'three';
 import { Builder, type Uv } from './engine/build';
 import type { V3 } from './engine/shapes';
@@ -106,7 +111,7 @@ function both(into: Builder, draw: (half: Builder) => void) {
 /** What lights up while the truck blinks: the lamps at its corners, and one on each mirror, which moves with its door. */
 export interface Signals { corners: Builder; front_right: Builder; front_left: Builder }
 /** `housings` are the insides of the lamps, front and rear, and `covers` the clear and coloured glass over them. */
-export interface TruckLook { body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; steering: Builder; doors: Record<DoorName, Builder> }
+export interface TruckLook { body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; steering: Builder; doors: Record<DoorName, Builder>; cabin: Builder; gear: Builder; panels: Record<DoorName, Builder>; handles: Record<DoorName, Builder> }
 
 /**
  * Wally's red pickup, after docs/art_reference/00.red truck orthogonal.jpeg but without its maker's name. The hood is on
@@ -135,14 +140,27 @@ export function drawTruck(): TruckLook {
   body.box([1.5, 0.22, 4.7], [0, 0.47, 0.05], { color: 0x141414 });
   for (const z of [FRONT_WHEEL, REAR_WHEEL]) body.rod(0.05, 1.5, [0, WHEEL, z], { turn: [0, 0, 90], color: 0x1c1c1c, sides: 6 });
   body.rod(0.035, 1.6, [0.5, 0.33, 1.8], { turn: [90, 0, 0], color: 0x4a4744, sides: 6 });
-  const doors = {} as TruckLook['doors'];
+  const cabin = new Builder(plain);
+  for (const x of [-0.42, 0.42]) frontSeat(cabin, x, -0.3, 0.52);
+  rearBench(cabin, 0.58, 1.5);
+  truckConsole(cabin);
+  mirrorHousing(cabin);
+  const gear = new Builder(plain);
+  gearLever(gear);
+  const [doors, panels, handles] = [{}, {}, {}] as [TruckLook['doors'], TruckLook['panels'], TruckLook['handles']];
   for (const place of ['front', 'rear'] as const) {
     const right = new Builder(onSheet(PLAIN));
     door(right, place === 'front');
     doors[`${place}_right`] = right;
     doors[`${place}_left`] = new Builder(onSheet(PLAIN)).join(right, undefined, undefined, true);
+    const [panel, handle] = [new Builder(plain), new Builder(plain)];
+    const size = panelSize(`${place}_right`);
+    doorPanel(panel, size);
+    doorHandle(handle, handlePlace(size).long);
+    [panels[`${place}_right`], handles[`${place}_right`]] = [panel, handle];
+    [panels[`${place}_left`], handles[`${place}_left`]] = [panel, handle].map((b) => new Builder(plain).join(b, undefined, undefined, true));
   }
-  return { body, glass, housings, covers, signals: drawSignals(), hood: hood(), steering: steering(onSheet(PLAIN), STEERING), doors };
+  return { body, glass, housings, covers, signals: drawSignals(), hood: hood(), steering: steering(onSheet(PLAIN), STEERING), doors, cabin, gear, panels, handles };
 }
 
 /** Fenders, doors and the side of the bed in one sheet, with holes for the wheels. */
@@ -186,10 +204,10 @@ function side(b: Builder) {
   // The frame round the doors: sill, both ends, and the post between them.
   b.box([0.36, 0.06, back - front], [0.72, SILL - 0.028, (front + back) / 2], { color: 0x2a0c0f });
   for (const [z, way] of [[front, 1], [back, -1]]) {
-    b.box([0.085, BELT - SILL + 0.1, 0.01], [0.8625, (BELT + SILL) / 2, z - way * 0.004], { color: 0x4d0c12 });
-    b.box([0.255, 0.54, 0.01], [0.6925, 0.83, z - way * 0.004], { color: 0x4d0c12 }); // lower than the dashboard
+    b.box([0.085, BELT - SILL + 0.1, 0.01], [0.8625, (BELT + SILL) / 2, z - way * 0.004], { color: 0x1d1e21 });
+    b.box([0.255, 0.54, 0.01], [0.6925, 0.83, z - way * 0.004], { color: 0x1d1e21 }); // lower than the dashboard
   }
-  b.box([0.05, BELT - SILL, 0.09], [0.77, (BELT + SILL) / 2, DOORS[1]], { color: 0x4d0c12 });
+  b.box([0.05, BELT - SILL, 0.09], [0.77, (BELT + SILL) / 2, DOORS[1]], { color: 0x1d1e21 });
   // A rocker strip, a side badge and the fuel lid.
   b.box([0.012, 0.028, 0.2], [sideAt(1.06, -1.5) + 0.004, 1.06, -1.5], { color: 0xc4c7c9, gloss: 0.8 });
   b.surface(24, 1, (u, v) => {
@@ -618,10 +636,19 @@ export function doorPlace(name: DoorName): { hinge: V3; handle: V3; long: number
   return { hinge: [side * 0.915, 0, DOORS[i]], handle: [side * (sideAt(1.045, at) + 0.022 - 0.915), 1.045, at - DOORS[i]], long: DOORS[i + 1] - DOORS[i], side };
 }
 
+/** Where the panel of a front door begins, behind the end of the dashboard. */
+const PANEL_FROM = -0.86;
+/** The space for the panel on the inside of a door. */
+export const panelSize = (name: DoorName): DoorSize => {
+  const front = name.startsWith('front');
+  return { front: front ? PANEL_FROM : DOORS[1] + GAP, rear: DOORS[front ? 1 : 2] - GAP, inner: DOOR_INNER, bottom: SILL + GAP, top: BELT };
+};
+const DOOR_INNER = 0.8;
+
 /** A door on the right-hand side, where it is when it is shut. The front window is rolled down; the rear one is dark. */
 function door(b: Builder, front: boolean) {
   const [z0, z1] = front ? [DOORS[0] + GAP, DOORS[1] - GAP] : [DOORS[1] + GAP, DOORS[2] - GAP];
-  const [bottom, inner, middle] = [SILL + GAP, 0.8, (z0 + z1) / 2];
+  const [bottom, inner, middle] = [SILL + GAP, DOOR_INNER, (z0 + z1) / 2];
   const outer = (y: number, z: number): V3 => [sideAt(y, z), y, z];
   b.surface(8, 14, (u, v) => outer(bottom + (BELT - bottom) * v, z1 + (z0 - z1) * u), { color: PAINT, gloss: GLOSS });
   // Its edges, the inner panel with an armrest and a pocket, and the rail under the window.
@@ -633,11 +660,8 @@ function door(b: Builder, front: boolean) {
   edge(z0, -1);
   edge(z1, 1);
   b.box([0.1, 0.012, z1 - z0], [0.845, bottom + 0.004, middle], { color: 0x3a080c });
-  b.surface(3, 4, (u, v) => [inner, bottom + (BELT - bottom) * v, z0 + (z1 - z0) * u], { color: 0x3b3a38 });
-  b.box([0.012, 0.2, (z1 - z0) * 0.8], [inner - 0.004, 1.06, middle], { color: 0x55524e });
-  b.box([0.07, 0.04, (z1 - z0) * 0.55], [inner - 0.03, 0.94, middle], { color: 0x5b5853 });
-  b.box([0.045, 0.12, (z1 - z0) * 0.6], [inner - 0.015, 0.68, middle], { color: 0x2f2e2c });
-  b.box([0.02, 0.022, 0.09], [inner - 0.014, 1.06, z0 + 0.16], { color: CHROME, gloss: 0.5 });
+  // In front of the panel, behind the end of the dashboard.
+  if (front) b.surface(1, 1, (u, v) => [inner, bottom + (BELT - bottom) * v, z0 + (PANEL_FROM - z0) * u], { color: 0x2b2c2f });
   b.box([0.104, 0.024, z1 - z0], [0.84, BELT + 0.002, middle], { color: TRIM });
   const pane = cabPane(b);
   pane([[z1, BELT], [z0, BELT], [z0 - (front ? 0.02 : 0), LOW], [z1, LOW]], TRIM);
@@ -918,28 +942,11 @@ export const PANEL_TILT = -14;
 function inside(b: Builder) {
   b.box([1.7, 0.05, 2.3], [0, 0.62, -0.25], { color: 0x2f2d2b });
   dashboard(b, onSheet(PLAIN), LOCK, PANEL_TILT);
-  for (const x of [-0.42, 0.42]) {
-    seat(b, x, -0.3, 0.52);
-    seat(b, x, 0.58, 0.66);
-  }
-  b.box([0.2, 0.26, 0.7], [0, 0.78, -0.35], { color: 0x2b2a29 });
 }
 
 /** Where the steering wheel turns, and how many degrees it leans back. */
 export const STEERING = { at: [-0.42, 1.05 + DASH_UP, -0.78] as V3, tilt: -24 };
 
-
-function seat(b: Builder, x: number, z: number, wide: number) {
-  b.surface(6, 8, (u, v) => {
-    const place = line([[0, 0.74], [0.12, 0.84], [0.45, 0.8], [0.5, 0.84], [0.92, 1.3], [1, 1.33]]);
-    const back = line([[0, -0.3], [0.12, -0.31], [0.45, 0.06], [0.5, 0.1], [0.92, 0.2], [1, 0.26]]);
-    const round = 0.03 * (1 - (2 * u - 1) ** 4);
-    return [x + (0.5 - u) * wide, place(v) + (v < 0.48 ? round : 0), z + back(v) - (v >= 0.48 ? round : 0)];
-  }, { color: FABRIC });
-  b.box([wide - 0.012, 0.52, 0.12], [x, 1.07, z + 0.215], { turn: [11, 0, 0], color: 0x3c3b3a });
-  b.box([wide - 0.012, 0.2, 0.44], [x, 0.73, z - 0.07], { color: 0x3c3b3a });
-  b.box([wide * 0.5, 0.15, 0.08], [x, 1.42, z + 0.24], { turn: [6, 0, 0], color: FABRIC });
-}
 
 /** For the light: roughly where the truck keeps light away. */
 export function truckBlocks(block: (size: V3, at: V3) => void) {

@@ -7,6 +7,7 @@ export { Pry, Screw, type PryOptions, type ScrewOptions } from './screw';
 export { Tie, type TieOptions } from './tie';
 export { Hinge, Slider, type HingeOptions, type SliderOptions } from './mechanism';
 export { Ladder, type LadderOptions } from './ladder';
+export { Latch, type LatchOptions } from './latch';
 export { Pad, type PadOptions } from './pad';
 export { Socket, type SocketOptions } from './socket';
 export { ToolSpot, type ToolSpotOptions } from './toolSpot';

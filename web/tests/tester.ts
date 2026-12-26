@@ -3,7 +3,7 @@ import type { Area, V3 } from '../src/engine/area';
 import type { Game } from '../src/engine/game';
 import type { Selectable } from '../src/engine/hands';
 import type { Mechanism } from '../src/engine/parts/mechanism';
-import type { Chop, Crank, Pry, Screw, Socket, Tie, ToolSpot } from '../src/engine/parts';
+import type { Chop, Crank, Hinge, Latch, Pry, Screw, Socket, Tie, ToolSpot } from '../src/engine/parts';
 import type { Prop } from '../src/engine/physics';
 import type { StoryFlag } from '../src/story';
 
@@ -97,6 +97,31 @@ export class Tester {
     if (part.locked) throw new Error(`${name} is locked`);
     if (part.value > 0.5 !== value > 0.5) part.click();
     await this.until(`${name} reaches ${value}`, () => Math.abs(part.value - value) < 0.05, 5);
+  }
+
+  /** Opens a door from the inside with one hand: pulls its handle, and pushes the door without letting go. A locked door stays shut. */
+  async pullOpen(name: string, doorName: string) {
+    const [latch, door] = [this.area.find<Latch>(name), this.area.find<Hinge>(doorName)];
+    this.reachable(name, latch.part);
+    const place = latch.part.localToWorld(new Vector3(0, 0, 0.11));
+    const inward = new Vector3(Math.sign(door.part.worldToLocal(place.clone()).x), 0, 0).transformDirection(door.part.matrixWorld);
+    this.hand.position.copy(place);
+    this.area.scene.add(this.hand);
+    if (door.distance(place) < Infinity) throw new Error(`${doorName} can be opened from the inside without its handle`);
+    if (latch.distance(place) > 0.03) throw new Error(`${name} is not where its handle is`);
+    const grip = latch.grab(this.hand);
+    const step = async (metres: number) => {
+      this.hand.position.addScaledVector(inward, metres);
+      grip.update(FRAME);
+      await this.run(FRAME / 2);
+    };
+    for (let i = 0; i < 25; i++) await step(0.0025);
+    if (latch.value < 0.8) throw new Error(`${name} only moved to ${latch.value.toFixed(2)}`);
+    if (door.value > 0.02) throw new Error(`${doorName} moved before it was pushed`);
+    for (let i = 0; i < 60 && door.value < 0.6; i++) await step(-0.012);
+    if (door.locked ? door.value > 0 : door.value < 0.4) throw new Error(`${doorName} is at ${door.value.toFixed(2)} after the push`);
+    grip.release();
+    await this.until(`${name} springs back`, () => latch.value < 0.05, 3);
   }
 
   /** Takes an object and carries it to a place, through the air, bumping into whatever is in the way. */

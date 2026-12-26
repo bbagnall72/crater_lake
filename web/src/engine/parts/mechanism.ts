@@ -12,6 +12,8 @@ const CLOSED_AT = 0.1;
 /** Further than this and it is no longer shut. */
 const AJAR = 0.03;
 const HANDLE_REACH = 0.05;
+/** A hand this far behind a handle is on the other side of the door. */
+const BEHIND = 0.08;
 
 export interface MechanismOptions {
   name: string;
@@ -33,6 +35,8 @@ export interface MechanismOptions {
   onLocked?(): void;
   /** While it is shut only this place on `part` can be taken hold of. */
   handle?: V3;
+  /** The way out from `part`. Then only a hand on that side reaches `handle`, and not one behind the door. */
+  outward?: V3;
   /** Its own sounds instead of the usual ones: when it leaves its place, is all the way open, and is shut again. */
   sounds?: { start?: Effect; open?: Effect; close?: Effect; move?: Effect };
   /** The player walks through it: `open` when it is not shut, as with a car door that swings toward them. */
@@ -84,7 +88,12 @@ export abstract class Mechanism implements Handle {
   }
 
   distance(at: Vector3) {
-    if (this.options.handle && !this.ajar) return Math.max(0, at.distanceTo(this.part.localToWorld(new Vector3(...this.options.handle))) - HANDLE_REACH);
+    const { handle, outward } = this.options;
+    if (handle && !this.ajar) {
+      const place = new Vector3(...handle);
+      if (outward && this.part.worldToLocal(at.clone()).sub(place).dot(new Vector3(...outward)) < -BEHIND) return Infinity;
+      return Math.max(0, at.distanceTo(this.part.localToWorld(place)) - HANDLE_REACH);
+    }
     return Math.min(Infinity, ...this.mover.colliders.map((c) => at.distanceTo(c.projectPoint(at, true)!.point as Vector3)));
   }
 

@@ -12,8 +12,8 @@ import { makeItem } from './items';
 import type { Made, Thing } from './progress';
 import { box, cylinder, METAL, Physics, TIN, WOOD, type Material, type Mover, type Prop, type Surface } from './physics';
 import { knocksOf, listen, type Knocks } from './knock';
-import { Bite, Breakable, Button, Character, Chop, Crank, Hinge, Ladder, Pad, Pry, Screw, Slider, Socket, Tie, ToolSpot, Zone } from './parts';
-import type { BiteOptions, BreakableOptions, ButtonOptions, CharacterOptions, ChopOptions, CrankOptions, HingeOptions, LadderOptions, PadOptions, PryOptions, ScrewOptions, SliderOptions, SocketOptions, TieOptions, ToolSpotOptions, ZoneOptions } from './parts';
+import { Bite, Breakable, Button, Character, Chop, Crank, Hinge, Ladder, Latch, Pad, Pry, Screw, Slider, Socket, Tie, ToolSpot, Zone } from './parts';
+import type { BiteOptions, BreakableOptions, ButtonOptions, CharacterOptions, ChopOptions, CrankOptions, HingeOptions, LadderOptions, LatchOptions, PadOptions, PryOptions, ScrewOptions, SliderOptions, SocketOptions, TieOptions, ToolSpotOptions, ZoneOptions } from './parts';
 import { ShapeStore, solidShape, turnOf, type Shape, type V3 } from './shapes';
 import type { Ambience, Effect, Loop } from './sound';
 import { Panel, type PanelLook } from './text';
@@ -386,6 +386,8 @@ export class Area {
   }
 
   hinge(options: HingeOptions) { return new Hinge(this, options); }
+  /** The handle on the inside of a door that keeps it shut. */
+  latch(options: LatchOptions) { return new Latch(this, options); }
   slider(options: SliderOptions) { return new Slider(this, options); }
   socket(options: SocketOptions) { return new Socket(this, options); }
   /** A push button for a fingertip, which stays in until it is pressed again. */

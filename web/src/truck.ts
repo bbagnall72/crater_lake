@@ -5,6 +5,9 @@ import type { Area, V3 } from './engine/area';
 import { Baker, type Weather } from './engine/bake';
 import type { Builder } from './engine/build';
 import { DASH_UP, volumeFace } from './objects/dashboard';
+import { handlePlace } from './objects/doorPanel';
+import { rearMirror } from './objects/rearMirror';
+import { INSIDE } from './objects/truckInside';
 import { TruckScreen } from './objects/truckScreen';
 import { addHazards, signalPaint } from './hazards';
 import { mirror } from './engine/mirror';
@@ -12,7 +15,7 @@ import { litPaint, type Daylight } from './engine/paint';
 import type { Mechanism } from './engine/parts/mechanism';
 import { objectPaint } from './objects/sheet';
 import { drawToolbox, drawToolboxLid, TOOLBOX } from './objects/toolbox';
-import { BED, doorPlace, drawMirror, drawTruck, HOOD, MIRROR, PANEL_TILT, truckBlocks, type DoorName } from './truckLook';
+import { BED, doorPlace, drawMirror, drawTruck, HOOD, MIRROR, PANEL_TILT, panelSize, truckBlocks, type DoorName } from './truckLook';
 
 export const RED = 0x9f1a1f;
 
@@ -22,9 +25,15 @@ export const { sheet: SHEET } = await loadPictures({ sheet });
 /** Light that was worked out for one place. Without it the lights of the area do the work. */
 export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather }
 
-type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'steering' | DoorName, BufferGeometry>;
+type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'steering' | 'cabin' | 'gear' | DoorName | `${'panel' | 'handle'}_${DoorName}`, BufferGeometry>;
 const DOORS: DoorName[] = ['front_left', 'front_right', 'rear_left', 'rear_right'];
 const drawn = new Map<string, Parts>(); // drawing takes a moment, so it is done once
+
+/** The line that the inner handle of a door turns about, on the truck. */
+function pivotOf(name: DoorName): V3 {
+  const [x, y, z] = handlePlace(panelSize(name)).pivot;
+  return [doorPlace(name).side * x, y, z];
+}
 
 function parts(place?: Outdoors): Parts {
   const key = place ? place.sun.join() : 'lit';
@@ -41,20 +50,29 @@ function parts(place?: Outdoors): Parts {
     // The lamps are thinner than what the light is worked out for, so they get the light of the paint round them.
     look.housings.shade((at, normal) => 0.75 + 0.35 * Math.max(0, normal.y) + 0.2 * Math.abs(normal.z));
     look.body.join(look.housings);
-    const move = ({ positions }: Builder, [x, y, z]: V3, s: 1 | -1) => { for (let i = 0; i < positions.length; i += 3) { positions[i] += s * x; positions[i + 1] += s * y; positions[i + 2] += s * z; } };
+    const move = (b: Builder, [x, y, z]: V3, s: 1 | -1) => { const { positions } = b; for (let i = 0; i < positions.length; i += 3) { positions[i] += s * x; positions[i + 1] += s * y; positions[i + 2] += s * z; } return b; };
     // The hood is measured from its hinge line, so it is moved to its place for the light, and back. The doors have to go to theirs.
     move(look.hood, HOOD, 1);
     look.hood.shade(light);
     move(look.hood, HOOD, -1);
     look.steering.shade(light);
+    look.cabin.shade(light);
+    look.gear.shade(light);
     for (const name of DOORS) move(look.doors[name].shade(light), doorPlace(name).hinge, -1);
     move(look.signals.front_right, doorPlace('front_right').hinge, -1);
     move(look.signals.front_left, doorPlace('front_left').hinge, -1);
     made = {
-      body: look.body.build(), glass: look.glass.build(), covers: look.covers.build(), hood: look.hood.build(), steering: look.steering.build(),
+      body: look.body.build(), glass: look.glass.build(), covers: look.covers.build(), hood: look.hood.build(), steering: look.steering.build(), cabin: look.cabin.build(), gear: look.gear.build(),
       corners: look.signals.corners.build(), signal_right: look.signals.front_right.build(), signal_left: look.signals.front_left.build(),
     } as Parts;
-    for (const name of DOORS) made[name] = look.doors[name].build();
+    for (const name of DOORS) {
+      made[name] = look.doors[name].build();
+      made[`panel_${name}`] = move(look.panels[name].shade(light), doorPlace(name).hinge, -1).build();
+      // The handle is measured from its pivot.
+      const pivot = pivotOf(name);
+      move(look.handles[name], pivot, 1);
+      made[`handle_${name}`] = move(look.handles[name].shade(light), pivot, -1).build();
+    }
     drawn.set(key, made);
   }
   return made;
@@ -70,13 +88,17 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   const paint = place ? place.daylight.paint({ map: SHEET, gloss: true }) : litPaint(SHEET, 0.7);
   const pane = place ? place.daylight.paint({ map: SHEET, gloss: true, transparent: true, opacity: 0.92 }) : litPaint(SHEET, 0.7);
   Object.assign(pane, { transparent: true, opacity: 0.92 });
+  const leather = place ? place.daylight.paint({ map: INSIDE, gloss: true }) : litPaint(INSIDE, 0.4);
   // Coloured glass: the silver bowls and the bulbs of the lamps are seen through it.
   const tinted = new MeshBasicMaterial({ vertexColors: true, blending: MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, fog: false });
   const lit = signalPaint();
   const signals = [new Mesh(made.corners, lit)];
   const steering = new Mesh(made.steering, paint);
   steering.name = 'steering'; // an area where the player drives hangs it on something that turns
-  truck.add(steering, new Mesh(made.body, paint), new Mesh(made.glass, pane), new Mesh(made.covers, tinted), signals[0]);
+  truck.add(steering, new Mesh(made.body, paint), new Mesh(made.glass, pane), new Mesh(made.covers, tinted), signals[0], new Mesh(made.cabin, leather));
+  const gear = new Mesh(made.gear, leather);
+  gear.name = 'gear_lever'; // not where the player drives
+  truck.add(gear);
   area.surface = 'metal';
   const block = (box: V3, at: V3) => area.block({ parent: truck, box, at });
   // Engine bay: a tub, open at the top. Then the cab.
@@ -85,7 +107,8 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   block([1.5, 0.45, 0.12], [0, 0.88, -2.52]);
   // Floor, console, dashboard, back wall and seats.
   block([1.72, 0.2, 2.32], [0, 0.54, -0.25]);
-  block([0.2, 0.3, 0.7], [0, 0.76, -0.35]);
+  block([0.24, 0.26, 0.95], [0, 0.77, -0.4]);
+  block([0.25, 0.08, 0.4], [0, 0.935, -0.13]);
   block([1.6, 0.42 + DASH_UP, 0.24], [0, 0.9 + DASH_UP / 2, -1.14]);
   block([1.7, 0.56, 0.06], [0, 0.92, 0.91]);
   for (const x of [-0.42, 0.42]) for (const [z, wide] of [[-0.3, 0.52], [0.58, 0.66]]) {
@@ -102,10 +125,18 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   for (const name of DOORS) {
     const { hinge, handle, long, side } = doorPlace(name);
     const door = area.hinge({
-      name: `truck_door_${name}`, parent: truck, at: hinge, axis: 'y', degrees: side * 65, handle, ghost: 'open',
+      name: `truck_door_${name}`, parent: truck, at: hinge, axis: 'y', degrees: side * 65, handle, outward: [side, 0, 0], ghost: 'open',
       sounds: { start: 'door_open', close: 'door_shut' },
     });
-    door.part.add(new Mesh(made[name], paint));
+    door.part.add(new Mesh(made[name], paint), new Mesh(made[`panel_${name}`], leather));
+    const pivot = pivotOf(name);
+    const { long: grip } = handlePlace(panelSize(name));
+    const latch = area.latch({
+      name: `inner_handle_${name}`, parent: door.part, at: pivot.map((n, i) => n - hinge[i]) as V3, axis: 'y', degrees: side * -15, pull: [side * -0.045, 0, 0],
+      door,
+    });
+    latch.part.add(new Mesh(made[`handle_${name}`], leather));
+    area.block({ parent: latch.part, box: [0.04, 0.06, grip], at: [side * -0.008, 0, grip / 2 - 0.014] });
     area.block({ parent: door.part, box: [0.1, 0.63, long - 0.02], at: [side * -0.055, 0.88, long / 2] });
     if (name.startsWith('front')) {
       const glass = mirror(area, drawMirror(side).build(), side > 0 ? 0 : 0.2, side > 0 ? -0.32 : 0.14);
@@ -124,6 +155,7 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   index.name = 'volume_face';
   index.position.set(-0.03, -0.103, 0.01);
   panel.add(index);
+  rearMirror(area, truck, place?.daylight);
   addHazards(area, truck, signals, hazards);
   area.surface = 'earth';
   return new Mesh(made.hood, paint);

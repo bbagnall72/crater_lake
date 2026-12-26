@@ -27,6 +27,8 @@ Most of the cost is reading: every step reads the whole conversation again, so a
 | 2026-12-26 | Crater Lake | Phone holder with suction cup, without a picture | Sol, medium | **Good at the first try.** Simple hard shapes do not need Astra. |
 | 2026-12-26 | Crater Lake | Describe a source file, one sentence | Luna, high; Sol, low | Both right, seconds, next to nothing. |
 | 2026-12-26 | Crater Lake | Canyon with river, cliffs and forest from three photos, and a fallen tree with its puzzle | Astra, medium | **Very good** composition and depth, puzzle works. Weak: small rocks look like wood chips, cracks like planks, foam as straight bands. 111 credits. |
+| 2026-12-26 | Crater Lake | Wheel in reach, recentring, and side mirrors that show the moving road by a shader | Sol, high | **Very good.** The mirrors are drawn by a formula and cost almost nothing. Measured the driver's reach in a test by itself. About 31 credits. |
+| 2026-12-26 | Crater Lake | Recorded V8 engine, a radio with DJ, static, a 1958 announcer and songs | Sol, medium | **Good code, weak taste.** Read out generic song titles, looped 33 seconds of saloon piano as the 1950s song, and missed one written wish (map back after 10 seconds). Claude rewrote those. About 47 credits. |
 
 ## How to brief it
 - Goal, files, what must stay, budget, which views to look at, which tests. One thing per task.

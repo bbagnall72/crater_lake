@@ -104,11 +104,14 @@ export default async function play(t: Tester) {
   await t.until('the truck to stand still outside the approach', () => drive().speed === 0, 10);
   await t.run(1.2);
   if (drive().stopped || z() <= TREE_APPROACH || !truck.driver.locked) throw new Error('The truck arrived outside the tree approach');
+  await t.pullOpen('inner_handle_front_left', 'truck_door_front_left'); // locked
   await t.move('gas', 1);
   await t.until('the walkable approach', () => z() < TREE_APPROACH - 1, 15);
   await t.move('gas', 0);
   await t.until('the truck to stand still in the approach', () => drive().speed === 0, 10);
   const parked = z();
+  const dice = t.area.find<{ swing: number }>('fuzzy_dice');
+  if (dice.swing < 0.06) throw new Error(`The dice hang still while the truck brakes: ${dice.swing}`);
   await t.run(0.6);
   if (drive().stopped) throw new Error('The truck arrived too soon after braking');
   await t.until('arrival after a short stop', () => drive().stopped, 2);
@@ -119,7 +122,9 @@ export default async function play(t: Tester) {
   checkVolume(-1);
 
   // Opening the driver's door puts the player beside the truck.
-  await t.move('truck_door_front_left', 1);
+  await t.until('the dice to hang still', () => dice.swing < 0.03, 12);
+  // The inner handle lets the door go.
+  await t.pullOpen('inner_handle_front_left', 'truck_door_front_left');
   await t.until('standing beside the truck', () => !truck.riding && t.game.player.feet().distanceTo(door) < 0.15, 10);
   await t.run(1);
   await t.walkTo(-2, -15.8);

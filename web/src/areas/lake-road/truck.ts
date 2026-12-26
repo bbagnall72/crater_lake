@@ -1,4 +1,5 @@
 import type { TruckScreen } from '../../objects/truckScreen';
+import { DECK } from '../../objects/truckConsole';
 import { MathUtils, Matrix4, Mesh, MeshBasicMaterial, MultiplyBlending, Quaternion, Vector3, type Group } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
@@ -14,7 +15,7 @@ import { HOOD, LOCK, onSheet, PLAIN, STEERING } from '../../truckLook';
 /** During the ride everything but the bed is this much larger, so that there is room for the arms. Outside it is its real size again. */
 const ROOMY = 1.15;
 /** Where the driver's head is during the ride, from the middle of the truck. */
-export const HEAD: V3 = [-0.433, 1.535, -0.596];
+export const HEAD: V3 = [-0.433, 1.675, -0.61];
 /** Next to the driver's door, for getting out. */
 const BESIDE: V3 = [-1.95, 0, -0.35];
 const DOORS = ['front_left', 'front_right', 'rear_left', 'rear_right'];
@@ -55,6 +56,7 @@ export class Pickup {
     const hood = truckBody(area, cab, place);
     hood.position.set(...HOOD);
     cab.add(hood);
+    cab.getObjectByName('gear_lever')!.visible = false; // the gas lever stands there
     area.surface = 'metal';
     area.block({ parent: cab, box: [1.5, 0.05, 1.15], at: [0, 1.18, -1.98] });
     area.surface = 'earth';
@@ -80,10 +82,7 @@ export class Pickup {
     stick.add(new Mesh(part().rod(0.009, 0.24, [0, 0.12, 0], { color: 0xd4d8da, gloss: 0.8 }).ball(0.03, [0, 0.255, 0], { color: 0x18191b, gloss: 0.5, sides: 14 }).rod(0.012, 0.014, [0, 0.222, 0], { color: 0xd4d8da, gloss: 0.8 }).build(), steel));
     area.block({ parent: stick, box: [0.05, 0.3, 0.05], at: [0, 0.15, 0] });
     const boot = part().lathe([[0.062, 0], [0.058, 0.012], [0.044, 0.03], [0.034, 0.045], [0.022, 0.06], [0.012, 0.075]], [0, 0.908, -0.42], { color: 0x1d1e20, sides: 14 });
-    boot.box([0.15, 0.012, 0.22], [0, 0.912, -0.42], { color: 0x232426, gloss: 0.2 });
-    // The handle on the inside of the driver's door.
-    const handle = part().box([0.012, 0.045, 0.13], [0.045, 0.9, 0.86], { color: 0x202123 }).pipe([[0.055, 0.905, 0.81], [0.078, 0.908, 0.83], [0.08, 0.91, 0.88], [0.072, 0.91, 0.91]], 0.008, { color: 0xd4d8da, gloss: 0.8 });
-    this.driver.part.add(new Mesh(handle.build(), steel));
+    boot.box([0.12, 0.012, 0.24], [0, DECK, -0.47], { color: 0x232426, gloss: 0.2 });
     cab.add(new Mesh(boot.build(), steel));
     area.sign({ parent: cab, at: [0, 0.92, -0.27], width: 0.1, height: 0.05, paper: '#1d1e20', ink: '#e8e4d4', line: 0.034, centred: true }, 'GAS').rotation.x = -Math.PI / 3;
 

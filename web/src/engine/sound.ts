@@ -27,6 +27,8 @@ const EFFECTS = {
   pull: { noise: 0.3, tone: 1300, end: 900, seconds: 0.04 },
   hood_open: { noise: 0.5, tone: 300, end: 120, seconds: 0.2 },
   hood_shut: { noise: 0.8, tone: 100, end: 45, seconds: 0.4 },
+  /** The handle on the inside of a door lets the lock go. */
+  latch: { noise: 0.5, tone: 900, end: 300, seconds: 0.08 },
   door_open: { noise: 0.4, tone: 400, end: 200, seconds: 0.12 },
   door_shut: { noise: 0.7, tone: 110, end: 50, seconds: 0.25 },
   /** What small things sound like when they fall: a full tin, a plate, a steel tool, and a pillow. */
