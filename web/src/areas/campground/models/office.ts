@@ -393,7 +393,6 @@ function room(b: Builder) {
 
   for (const { box, at, turn } of rackBlocks()) beam(b, box, [at[0] + RACK.x, at[1] + top, at[2] + RACK.z], { color: 0x191a1e, turn });
 
-  chair(b, [-3.0, FLOOR, 2.55], 65);
   // A rug, and the lamp on a chain.
   const rug = (w: number, d: number, y: number, color: number) => b.quad([[-w, FLOOR + y, 2 + d], [w, FLOOR + y, 2 + d], [w, FLOOR + y, 2 - d], [-w, FLOOR + y, 2 - d]], { color, cells: [3, 2] });
   rug(1.0, 0.7, 0.007, 0x7c3a2c);
@@ -461,17 +460,6 @@ const shelfBlocks = () => SHELVES.flatMap(({ wall: w, from, to, boards, deep }):
   ];
 });
 
-function chair(b: Builder, at: V3, turn: number) {
-  const c = newSheet();
-  beam(c, [0.46, 0.04, 0.44], [0, 0.45, 0], { color: WOOD });
-  for (const x of [-0.2, 0.2]) {
-    pole(c, [x, 0, 0.19], [x, 0.43, 0.19], 0.022, { color: DARK_WOOD, sides: 5 });
-    pole(c, [x, 0, -0.19], [x, 0.98, -0.23], 0.022, { color: DARK_WOOD, sides: 5 });
-  }
-  for (const y of [0.64, 0.78, 0.92]) beam(c, [0.4, 0.07, 0.018], [0, y, -0.215 - (y - 0.6) * 0.05], { color: WOOD });
-  b.join(c, at, [0, turn, 0]);
-}
-
 /** Walls with their holes, the roofs, and whatever one can walk into. */
 function blocks(): Block[] {
   const out: Block[] = [
@@ -509,7 +497,6 @@ function blocks(): Block[] {
     { box: [to - from + 0.06, 0.05, front - back + 0.12], at: [(from + to) / 2 - 0.03, top - 0.025, (front + back) / 2], unseen: true },
     { box: [1.4, 0.42, 0.42], at: [2.15, FLOOR + 0.21, HALF + 0.36], unseen: true }, ...[-3.32, -2.62].map((x): Block => ({ box: CART, at: [x, FLOOR + CART[1] / 2, HALF + 0.42], unseen: true })),
     { box: [0.42, 0.68, 0.68], at: [STOVE.at[0], FLOOR + 0.35, STOVE.at[1]], unseen: true }, { box: [0.13, 1.8, 0.13], at: [STOVE.pipe[0], FLOOR + 1.6, STOVE.pipe[1]], unseen: true }, ...shelfBlocks(),
-    { box: [0.46, 0.9, 0.46], at: [-3.0, FLOOR + 0.45, 2.55], unseen: true },
     { box: [0.8, 0.56, 0.28], at: [HALF - 2.75, 0.86, -HALF - 0.24] }, { box: [1.08, 0.3, 0.6], at: [HALF - 4.27, 0.15, -HALF - 0.44] },
   );
   return out;

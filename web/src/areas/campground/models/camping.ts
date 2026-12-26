@@ -1,4 +1,5 @@
 import { CatmullRomCurve3, Color, SphereGeometry, Vector3 } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Builder, type Uv } from '../../../engine/build';
 import type { V3 } from '../../../engine/shapes';
 import type { Block, Model, Models } from './model';
@@ -408,7 +409,7 @@ const DECK = 0.28;
 /** The front end of the ridge pole of the canvas tent, where a lantern hangs. */
 export const POLE_END: V3 = [0, DECK + 2.265, 2.135];
 /** A cream wall tent on a wooden deck of 4 x 4.5 m. One steps up in front and walks in. Its door is in camper.ts. */
-function canvas(): Model {
+function canvas(cot = false): Model {
   const b = new Gear();
   const [CREAM, SEAM, half, back, front, eaves, ridge] = [0xe6dabc, 0xb8a47c, 1.6, -1.95, 1.15, DECK + 1.45, DECK + 2.3];
   for (let i = 0; i < 10; i++) b.board([4, 0.05, 0.44], [0, DECK - 0.025, -2.03 + i * 0.451], { color: i % 3 ? 0xdcc7a8 : 0xc9b08c });
@@ -447,6 +448,7 @@ function canvas(): Model {
   // A rug and a made bed.
   b.inside(() => {
     b.box([1.5, 0.012, 1.5], [0, DECK + 0.007, 0.1], { color: 0x9a5a44, uv: all('rough', 0.8) }).box([1.24, 0.006, 1.24], [0, DECK + 0.016, 0.1], { color: 0xd8c39a, uv: all('rough', 0.8) });
+    if (cot) return;
     b.box([1.4, 0.3, 1.0], [0.02, DECK + 0.17, back + 0.72], { color: 0xc09a70, uv: all('log', 1) }).box([1.36, 0.16, 0.96], [0.02, DECK + 0.38, back + 0.72], { color: 0xf0ece2, uv: all('cloth', 1.4) });
     b.box([0.95, 0.03, 1.0], [0.24, DECK + 0.465, back + 0.72], { color: 0x83a4ae, uv: all('cloth', 1.2) }).box([0.34, 0.1, 0.62], [-0.46, DECK + 0.51, back + 0.72], { color: 0xffffff, uv: all('cloth', 0.9) });
   });
@@ -457,7 +459,7 @@ function canvas(): Model {
       { box: [0.05, 1.45, 3.05], at: [s * 1.56, DECK + 0.72, -0.4] }, { box: [0.95, 1.75, 0.05], at: [s * 1.08, DECK + 0.87, front - 0.04] },
       { box: [1.7, 0.03, 3.9], at: [s * 0.86, 1.95, 0.05], turn: [0, 0, -s * 28], shade: true }, { box: [0.08, 1.4, 0.08], at: [s * 1.62, DECK + 0.7, front + 0.85], unseen: true },
     ]),
-    { box: [3.1, 1.75, 0.05], at: [0, DECK + 0.87, back + 0.04] }, { box: [1.4, 0.5, 1], at: [0.02, DECK + 0.25, back + 0.72], unseen: true },
+    { box: [3.1, 1.75, 0.05], at: [0, DECK + 0.87, back + 0.04] }, cot ? { box: [1.95, 0.414, 0.62], at: [0, DECK + 0.207, back + 0.72], unseen: true } : { box: [1.4, 0.5, 1], at: [0.02, DECK + 0.25, back + 0.72], unseen: true },
   ]);
 }
 
@@ -556,18 +558,6 @@ function campChair(dye: number, dark: number): Model {
     { box: [0.48, 0.03, 0.38], at: [0, 0.3, 0.03], shade: true }, { box: [0.48, 0.44, 0.01], at: [0, 0.65, -0.345], turn: [-15, 0, 0], shade: true },
     { box: [0.58, 0.42, 0.56], at: [0, 0.21, 0], unseen: true }, { box: [0.56, 0.5, 0.1], at: [0, 0.65, -0.28], unseen: true },
   ]);
-}
-
-/** A petrol lantern, 30 cm high. */
-function lantern(): Model {
-  const b = new Gear();
-  const green = { color: 0x2f5a3c, gloss: 0.14, sides: 10 };
-  b.lathe([[0, 0], [0.07, 0], [0.074, 0.01], [0.074, 0.075], [0.055, 0.098], [0.03, 0.105]], [0, 0, 0], green);
-  b.lathe([[0.03, 0.1], [0.05, 0.105], [0.052, 0.12], [0.05, 0.125]], [0, 0, 0], { color: 0xa9aeb0, gloss: 0.14, sides: 10 });
-  b.lathe([[0.046, 0.122], [0.05, 0.15], [0.05, 0.19], [0.046, 0.215]], [0, 0, 0], { color: 0xf4edd2, gloss: 0.14, sides: 10 });
-  b.lathe([[0.07, 0.212], [0.068, 0.226], [0.04, 0.244], [0.036, 0.262], [0, 0.268]], [0, 0, 0], green);
-  b.pipe(Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * Math.PI; return [Math.cos(a) * 0.075, 0.2 + Math.sin(a) * 0.12, 0]; }), 0.003, { sides: 3, color: 0x8f9496 });
-  return gear(b, round([0.14, 0.26, 0.14], [0, 0.13, 0], 0.4));
 }
 
 /** A box with everything round about it. */
@@ -730,9 +720,9 @@ function lampPost(): Model {
   b.log([0, -0.05, 0], [0, 2.78, 0], 0.075, { cells: 4, top: 0.062, dug: 0.06, color: 0xd9bf9a });
   const iron = { color: 0x2f3130, gloss: 0.2 };
   b.box([0.2, 0.025, 0.2], [0, 2.79, 0], iron);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) b.box([0.014, 0.3, 0.014], [x * 0.085, 2.945, z * 0.085], iron);
-  b.lathe([[0.19, 0], [0.13, 0.06], [0.03, 0.12], [0, 0.125]], [0, 3.09, 0], { ...iron, sides: 8 });
-  b.rod(0.045, 0.16, [0, 2.9, 0], { color: 0xfff3d8, sides: 8 });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.box([0.014, 0.43, 0.014], [x * 0.099, 3.017, z * 0.099], iron);
+  b.lathe([[0, -0.006], [0.19, -0.006], [0.19, 0], [0.13, 0.06], [0.03, 0.12], [0, 0.125]], [0, 3.23, 0], { ...iron, sides: 8 });
+  b.rod(0.006, 0.12, [0, 3.29, 0], iron);
   return gear(b, [{ box: [0.15, 2.8, 0.15], at: [0, 1.4, 0], unseen: true }, { box: [0.06, 2.8, 0.06], at: [0, 1.4, 0], shade: true }]);
 }
 
@@ -753,8 +743,19 @@ function crate(): Model {
 /** The top of the blanket on the bed of the canvas tent. It folds back: its hinge line is at 0 and it reaches to -x. */
 function bedCover(): Model {
   const b = new Gear();
-  b.box([0.5, 0.035, 1.03], [-0.25, 0.012, 0], { color: 0xa9563f, uv: all('cloth', 1.2) }).box([0.09, 0.012, 1.035], [-0.45, 0.034, 0], { color: 0xf0ece2, uv: all('cloth', 1.2) });
-  for (const s of [-1, 1]) b.box([0.5, 0.16, 0.02], [-0.25, -0.07, s * 0.51], { color: 0xa9563f, uv: all('cloth', 1.2) });
+  const cloth = { color: 0xa9563f, uv: all('cloth', 1.2) };
+  // Compressed rounded edges, with each fold slightly offset from the one below.
+  for (let i = 0; i < 3; i++) {
+    const layer = new RoundedBoxGeometry(0.39 - i * 0.003, 0.036, 0.59 - i * 0.004, 1, 0.017);
+    const p = layer.attributes.position;
+    for (let j = 0; j < p.count; j++) {
+      const x = p.getX(j), z = p.getZ(j);
+      p.setXYZ(j, x + 0.003 * Math.sin(z * 14 + i), p.getY(j) * 0.59 + 0.002 * Math.sin(x * 16 + z * 9), z);
+    }
+    layer.computeVertexNormals();
+    b.add(layer, { ...cloth, at: [-0.195, 0.009 + i * 0.019, i === 1 ? 0.004 : 0], color: [0x894332, 0x9b4936, cloth.color][i] });
+  }
+  b.add(new RoundedBoxGeometry(0.055, 0.006, 0.564, 1, 0.003), { ...cloth, at: [-0.3, 0.058, 0], color: 0xe8d9bd });
   return gear(b, []);
 }
 
@@ -783,12 +784,12 @@ export const MODELS: Models = {
   tent_large: family,
   tent_blue: () => dome(blueTent),
   tent_canvas: canvas,
+  tent_site_one: () => canvas(true),
   picnic_table: picnicTable,
   fire_ring: fireRing,
   fire_stones: fireStones,
   camp_chair: () => campChair(0x74879a, 0x3a4450),
   camp_chair_green: () => campChair(0x6d7a58, 0x363d30),
-  lantern,
   backpack,
   firewood,
   site_post: () => sitePost(5),

@@ -1,3 +1,4 @@
+import { addChair } from '../../objects/chair';
 import { CylinderGeometry, Mesh, TorusGeometry, Vector3, type Object3D } from 'three';
 import type { Area } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
@@ -11,7 +12,7 @@ import { addGoods } from './goods';
 import { THINGS } from './layout';
 import { SWING_BAR } from './models/camping';
 import { TAPS, TAP_TURNS, WOOD_SIGN } from './models/lakeside';
-import { OFFICE_DOOR } from './models/office';
+import { FLOOR, OFFICE_DOOR } from './models/office';
 import type { Placed } from './place';
 
 /** Small things are only drawn within so many metres. */
@@ -25,7 +26,7 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
     const eyes = area.game.player.head();
     for (const { thing, at } of small) thing.visible = at.distanceTo(eyes) < SEEN;
   });
-  addOffice(area, places['office 0'], loose);
+  addOffice(area, places['office 0'], loose, night);
   addDesk(area, places['office 0'], loose, night, daylight);
   addGoods(area, places['office 0']);
   addTaps(area, places, loose, daylight, nearby);
@@ -43,9 +44,10 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
   board(3, 'BEACH\nand dock');
 }
 
-function addOffice(area: Area, office: Object3D, loose: Placed['loose']) {
+function addOffice(area: Area, office: Object3D, loose: Placed['loose'], night: boolean) {
   const [[, , turn]] = THINGS.office;
   office.updateWorldMatrix(true, false);
+  addChair(area, office.localToWorld(new Vector3(-3, FLOOR, 2.55)).toArray(), turn + 65, night);
   let slam = false;
   const door = area.hinge({
     name: 'office_door', parent: office, at: OFFICE_DOOR, axis: 'y', degrees: -98, handle: [0.89, 1, 0.03], ghost: 'open', returns: true,

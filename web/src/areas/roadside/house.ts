@@ -1,3 +1,4 @@
+import { addChair } from '../../objects/chair';
 import { AdditiveBlending, CanvasTexture, LatheGeometry, Mesh, MeshBasicMaterial, Quaternion, Sprite, SpriteMaterial, Vector2, Vector3, type Material, type Object3D } from 'three';
 import { plug } from './index';
 import { comesBack, PLUG_THREAD } from './truck';
@@ -211,8 +212,7 @@ function addLivingRoom(area: Area) {
   const [tx, , tz] = TABLE;
   area.block({ box: [1.1, 0.05, 0.7], at: at(tx, 0.73, tz) });
   for (const [dx, dz] of [[-0.48, -0.28], [0.48, -0.28], [-0.48, 0.28], [0.48, 0.28]]) area.block({ box: [0.06, 0.7, 0.06], at: at(tx + dx, 0.35, tz + dz) });
-  area.block({ box: [0.42, 0.45, 0.42], at: at(tx, 0.225, tz + 0.72) });
-  area.block({ box: [0.42, 0.5, 0.05], at: at(tx, 0.7, tz + 0.9) });
+  addChair(area, at(tx, 0, tz + 0.72), 180);
   area.block({ box: [BED_LOOK.wide, BED_LOOK.top, BED_LOOK.long], at: at(BED[0], BED_LOOK.top / 2, BED[2]) });
   area.prop({ name: 'pillow', tag: 'pillow', dress: 'pillow', box: [0.54, 0.11, 0.29], at: at(BED[0], BED_LOOK.top + 0.06, BED[2] + 0.7), color: 0xd8ceb4, material: CLOTH });
   area.surface = 'metal';

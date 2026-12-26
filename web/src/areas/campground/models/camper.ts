@@ -3,7 +3,7 @@ import type { V3 } from '../../../engine/shapes';
 import { cloth, Gear, gear, mix, spot } from './camping';
 import type { Model, Models } from './model';
 
-/** What campers bring along: socks, a clothesline, lanterns and the door of the canvas tent. */
+/** What campers bring along: socks, a clothesline and the door of the canvas tent. */
 
 // --- Socks ----------------------------------------------------------------------------------------------------------
 
@@ -59,29 +59,6 @@ function clothesPeg(): Model {
   return gear(b, []);
 }
 
-// --- The lantern on the tent ----------------------------------------------------------------------------------------
-
-/** How far the light of the electric lantern hangs under its hook. */
-export const DROP = 0.27;
-/** An electric lantern on a short cord. Its hook is at 0. */
-function electricLantern(): Model {
-  const b = new Gear();
-  b.loose = true;
-  const [shell, dark] = [{ color: 0x4f5b3a, gloss: 0.35, sides: 12 }, { color: 0x24272a, gloss: 0.3, sides: 12 }];
-  b.pipe(Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI * 2; return [0, Math.cos(a) * 0.037, Math.sin(a) * 0.037]; }), 0.004, { sides: 4, color: 0x9da2a6, gloss: 0.5 });
-  b.pipe([[0, -0.037, 0], [0, -0.13, 0]], 0.003, { sides: 4, color: 0x9da2a6 });
-  // The handle, the lid, the tube between its bars, and the box with the batteries.
-  b.pipe(Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * Math.PI; return [Math.cos(a) * 0.046, -0.185 + Math.sin(a) * 0.052, 0]; }), 0.004, { sides: 4, color: 0x24272a });
-  b.lathe([[0.052, 0], [0.056, 0.006], [0.05, 0.026], [0.022, 0.036], [0, 0.037]], [0, -0.218, 0], shell);
-  b.disc(12, (u) => [Math.sin(-u * 2 * Math.PI) * 0.052, -0.218, Math.cos(-u * 2 * Math.PI) * 0.052], { color: 0xd8d2c0 });
-  b.lathe([[0.03, 0], [0.034, 0.012], [0.034, 0.088], [0.03, 0.1]], [0, -0.319, 0], { color: 0xfff6dc, sides: 12 });
-  for (let i = 0; i < 4; i++) { const a = (i / 4 + 0.125) * Math.PI * 2; b.box([0.005, 0.104, 0.005], [Math.sin(a) * 0.048, -0.269, Math.cos(a) * 0.048], { color: 0x24272a }); }
-  b.lathe([[0, 0], [0.05, 0], [0.058, 0.008], [0.058, 0.05], [0.052, 0.06], [0.03, 0.062]], [0, -0.38, 0], shell);
-  b.lathe([[0.0585, 0], [0.0585, 0.012]], [0, -0.352, 0], dark);
-  b.box([0.02, 0.014, 0.008], [0, -0.35, 0.06], { color: 0xb23a2c });
-  return gear(b, []);
-}
-
 // --- The door of the canvas tent ------------------------------------------------------------------------------------
 
 /** The door of the tent: where it hangs, how high it is, and half its width. */
@@ -131,5 +108,4 @@ export const MODELS: Models = {
   sock_green: () => sock(0xb9b7a6, 0x4a6b3c),
   line_pole: linePole,
   clothes_peg: clothesPeg,
-  electric_lantern: electricLantern,
 };

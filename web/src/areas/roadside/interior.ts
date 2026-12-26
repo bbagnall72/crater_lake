@@ -80,15 +80,6 @@ function livingRoom(wood: Builder, rest: Builder, tools: Builder) {
   for (let i = 0; i < 5; i++) board(wood, [1.1, 0.035, 0.136], inHouse(tx, 0.7375, tz - 0.28 + i * 0.14), { color: SHABBY });
   for (const dx of [-0.48, 0.48]) for (const dz of [-0.28, 0.28]) board(wood, [0.06, 0.72, 0.06], inHouse(tx + dx, 0.36, tz + dz), { color: 0xa9927a });
   for (const dz of [-0.3, 0.3]) board(wood, [0.96, 0.08, 0.025], inHouse(tx, 0.67, tz + dz), { color: 0xb39c83 });
-  // The chair, pushed back.
-  const chair = (dx: number, dz: number) => inHouse(tx + dx, 0, tz + 0.72 + dz);
-  const [cx, cy, cz] = chair(0, 0);
-  board(wood, [0.42, 0.035, 0.4], [cx, cy + 0.44, cz], { color: SHABBY });
-  for (const dx of [-0.18, 0.18]) {
-    board(wood, [0.04, 0.43, 0.04], [cx + dx, cy + 0.215, cz - 0.17], { color: 0xa48c74 });
-    board(wood, [0.04, 0.95, 0.04], [cx + dx, cy + 0.475, cz + 0.18], { color: 0xa48c74 });
-  }
-  for (const y of [0.6, 0.74, 0.88]) board(wood, [0.36, 0.07, 0.018], [cx, cy + y, cz + 0.18], { color: SHABBY });
   // An iron bed with a crumpled sheet, in the south-west corner, and a chest of drawers against the wall of the generator room.
   tools.join(drawBed(), inHouse(...BED));
   tools.join(drawDresser(), inHouse(...DRESSER), [0, -90, 0]);

@@ -1,11 +1,12 @@
-import { CatmullRomCurve3, Color, CylinderGeometry, Mesh, MeshBasicMaterial, Quaternion, TubeGeometry, Vector3, Vector4 } from 'three';
+import { CatmullRomCurve3, Color, Group, Mesh, Quaternion, TubeGeometry, Vector3, Vector4 } from 'three';
+import { BULB, HANDLE, lantern as drawLantern } from '../../objects/lantern';
 import type { Area, V3 } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
 import { CLOTH, TIN } from '../../engine/physics';
 import { turnOf } from '../../engine/shapes';
 import type { Wind } from '../roadside/wind';
 import { wear } from './camp';
-import { THINGS } from './layout';
+import { LAYOUT, THINGS } from './layout';
 import { FLAP, SOCK, tentDoor } from './models/camper';
 import { haloes, type Night } from './night';
 import type { Placed } from './place';
@@ -62,31 +63,40 @@ export function addSocks(area: Area, { loose }: Placed, daylight: Daylight, wind
   });
 }
 
-/** Glass with a light in it: it is bright whatever falls on it. */
-function shining([x, y, z]: V3, radius: number, high: number, color: number) {
-  const glass = new Mesh(new CylinderGeometry(radius * 0.94, radius, high, 10, 1, true).translate(x, y, z), new MeshBasicMaterial({ color }));
-  glass.material.userData.shines = true;
-  return glass;
-}
-
-/** The petrol lantern beside Theo's tent. It can be carried about, and its light goes along. */
-export function addLantern(area: Area, { loose }: Placed, night?: Night) {
-  const HIGH = 0.27;
-  const prop = area.prop({ name: 'lantern', tag: 'lantern', cylinder: [0.074, HIGH], at: [-46, HIGH / 2 + 0.002, -21.4], turn: [0, 25, 0], color: 0x2f5a3c, material: TIN, knocks: 'tin' });
-  const look = loose('lantern');
+export function addLantern(area: Area, { places }: Placed, night?: Night) {
+  const posts = THINGS.lamp_post.map((_, i) => {
+    const { lamp } = drawLantern(!!night);
+    lamp.position.y = LAYOUT.lampHeight - BULB;
+    const post = places[`lamp_post ${i}`];
+    post.add(lamp);
+    return { lamp, post };
+  });
+  const HIGH = 0.34;
+  const prop = area.prop({ name: 'lantern', tag: 'lantern', cylinder: [0.08, HIGH], at: [-46, HIGH / 2 + 0.002, -21.4], turn: [0, 25, 0], color: 0xaa362b, material: TIN, knocks: 'tin' });
+  const { lamp: look, handle } = drawLantern(!!night);
   look.position.y = -HIGH / 2;
   wear(prop, look);
+  const last = prop.mesh.position.clone(), delta = new Vector3(), forward = new Vector3();
+  // The bail pivots about x. Only movement across its plane pushes it.
+  let speed = 0;
+  area.onUpdate((dt) => {
+    const eyes = area.game.player.head();
+    for (const { lamp, post } of posts) lamp.visible = eyes.distanceToSquared(post.position) < 24 * 24;
+    forward.set(0, 0, 1).applyQuaternion(prop.mesh.quaternion);
+    delta.subVectors(prop.mesh.position, last);
+    last.copy(prop.mesh.position);
+    speed += (-32 * handle.rotation.x - 5 * speed - 18 * forward.y) * dt - 14 * delta.dot(forward);
+    handle.rotation.x = Math.max(-1.5, Math.min(1.5, handle.rotation.x + speed * dt));
+  });
   if (!night) return;
-  const flame = [0, 0.168 - HIGH / 2, 0] as const;
-  look.add(shining([0, 0.168, 0], 0.0515, 0.084, 0xffd79a));
+  const flame = [0, BULB - HIGH / 2, 0] as const;
   const halo = haloes([[0, 0, 0, 0.55]], new Color(0.9, 0.5, 0.2), true);
   area.scene.add(halo);
   const glow = night.glow([0, 0, 0], 0xff9c4a, 0, 8);
   const lamp = night.follow(new Vector4(0, 0, 0, 0.6));
   area.onUpdate(() => {
     halo.position.copy(prop.mesh.localToWorld(new Vector3(...flame)));
-    // The light is a bit above it, or the ground under it would be far too bright.
-    glow.at.copy(halo.position).y += 0.12;
+    glow.at.copy(halo.position);
     glow.power = 0.85 * (1 + 0.04 * Math.sin(area.time * 11) + 0.03 * Math.sin(area.time * 17.3));
     lamp.set(glow.at.x, glow.at.y, glow.at.z, 0.6);
   });
@@ -127,10 +137,12 @@ export function addTentDoors(area: Area, { places }: Placed, daylight: Daylight)
 }
 
 /** The lantern hangs still, but not in a storm. */
-export function hangLantern(area: Area, { places, loose }: Placed, end: V3, wind: Wind, night: boolean) {
-  const lantern = loose('electric_lantern');
+export function hangLantern(area: Area, { places }: Placed, end: V3, wind: Wind, night: boolean) {
+  const lantern = new Group();
+  const { lamp } = drawLantern(night);
+  lamp.position.y = -HANDLE;
+  lantern.add(lamp);
   lantern.position.set(...end);
-  if (night) lantern.add(shining([0, -0.269, 0], 0.036, 0.094, 0xffe0aa));
   places['tent_canvas 0'].add(lantern);
   area.onUpdate(() => { lantern.rotation.set(0.012 * Math.sin(area.time * 1.9) * (0.3 + wind.force), 0, 0.02 * Math.sin(area.time * 2.3) * (0.3 + wind.force)); });
 }

@@ -53,7 +53,7 @@ export function placeThings(area: Area, daylight: Daylight) {
   const [p, n] = [new Vector3(), new Vector3()];
   for (const [name, spots] of Object.entries(THINGS)) {
     spots.forEach(([x, z, turn], i) => {
-      const model = modelOf(name, turn);
+      const model = modelOf(name === 'tent_canvas' && i === 0 ? 'tent_site_one' : name, turn);
       const at: V3 = [x, HEIGHT[name] ?? 0, z];
       const place = places[`${name} ${i}`] = area.group(at, turn);
       const trees = treesNear(x, z);

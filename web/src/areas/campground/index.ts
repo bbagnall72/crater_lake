@@ -7,7 +7,7 @@ import { addArrival } from './arrival';
 import { addBikes } from './bikes';
 import { addCamp } from './camp';
 import { addLantern, addSocks, addTentDoors, hangLantern } from './camper';
-import { addCheckIn, TENT } from './checkin';
+import { addBed, addCheckIn, TENT } from './checkin';
 import { Fires } from './fire';
 import { addForest } from './forest';
 import { addGround, addLake, groundReader } from './ground';
@@ -71,6 +71,7 @@ export default function build(area: Area) {
   addBikes(area, dark);
   addSocks(area, placed, daylight, wind);
   addLantern(area, placed, night);
+  addBed(area, placed.loose, dark);
   addTentDoors(area, placed, daylight);
   hangLantern(area, placed, POLE_END, wind, dark);
   if (night) {

@@ -1,6 +1,8 @@
+import { BULB, lantern as drawLantern } from '../../objects/lantern';
+import { cot } from '../../objects/cot';
 import { Group, Vector3, type IUniform, type Vector4 } from 'three';
 import type { Area, V3 } from '../../engine/area';
-import { METAL, type Prop } from '../../engine/physics';
+import { CLOTH, METAL, type Prop } from '../../engine/physics';
 import { THINGS } from './layout';
 import type { Night } from './night';
 import type { Placed } from './place';
@@ -24,7 +26,6 @@ export const TENT = { at: [TX, 0.28, TZ + 0.35] as V3, turn: 180 };
 export function addCheckIn(area: Area, loose: Placed['loose'], night: Night, ring: IUniform<Vector4>) {
   addRadio(area, night);
   addOwner(area, loose, night, ring);
-  addBed(area, loose);
 }
 
 /** Her radio lies in front of the washroom, below the lamp that she did not get round to. */
@@ -77,11 +78,11 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   area.surface = 'wood';
   area.block({ parent: crate, box: [0.86, CRATE, 0.45], at: [0, CRATE / 2, 0] });
   area.surface = 'earth';
-  const lantern = loose('lantern');
+  const { lamp: lantern } = drawLantern(true);
   lantern.position.set(-0.3, CRATE, -0.05);
   crate.add(lantern);
-  night.glow(dock(-0.66, DECK + CRATE + 0.32, 10.45), 0xffc070, 0.75, 7);
-  area.block({ parent: crate, box: [0.14, 0.26, 0.14], at: [-0.3, CRATE + 0.13, -0.05] });
+  night.glow(dock(-0.66, DECK + CRATE + BULB, 10.5), 0xffc070, 0.75, 7);
+  area.block({ parent: crate, box: [0.16, 0.34, 0.16], at: [-0.3, CRATE + 0.17, -0.05] });
 
   let signed = area.marked('checked_in');
   let met = false;
@@ -159,10 +160,19 @@ async function glow(area: Area, ring: IUniform<Vector4>) {
 }
 
 /** The bed. Folding back its cover is going to bed, for whoever has checked in. */
-function addBed(area: Area, loose: Placed['loose']) {
+export function addBed(area: Area, loose: Placed['loose'], dark: boolean) {
+  const bed = area.group([TX, 0.28, TZ - 1.23]);
+  bed.add(cot());
+  area.prop({ name: 'pillow', tag: 'pillow', dress: 'pillow', box: [0.54, 0.11, 0.29], at: [TX - 0.74, 0.28 + 0.47, TZ - 1.23], turn: [0, 90, 0], color: 0xd8ceb4, material: CLOTH });
+  const blanket = loose('bed_cover');
+  if (!dark) {
+    blanket.position.set(0.9, 0.418, 0);
+    bed.add(blanket);
+    return;
+  }
   let asleep = false;
   const cover = area.hinge({
-    name: 'bed_cover', at: [TX + 0.24, 0.28 + 0.485, TZ - 1.23], axis: 'z', degrees: -140, sounds: { start: 'pillow', open: 'pillow' },
+    name: 'bed_cover', at: [TX + 0.9, 0.28 + 0.418, TZ - 1.23], axis: 'z', degrees: -140, sounds: { start: 'pillow', open: 'pillow' },
     onOpen: async () => {
       if (asleep) return;
       if (!area.marked('checked_in')) {
@@ -177,6 +187,6 @@ function addBed(area: Area, loose: Placed['loose']) {
       area.go('campground');
     },
   });
-  cover.part.add(loose('bed_cover'));
-  area.block({ parent: cover.part, box: [0.5, 0.04, 1.03], at: [-0.25, 0.015, 0] });
+  cover.part.add(blanket);
+  area.block({ parent: cover.part, box: [0.39, 0.06, 0.59], at: [-0.195, 0.03, 0] });
 }

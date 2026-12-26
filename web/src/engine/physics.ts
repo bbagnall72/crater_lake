@@ -95,7 +95,7 @@ export interface Prop {
   worked?: Handle;
   /** A second solid part, such as the head of an axe. */
   head?: Collider;
-  /** The walls of an open cup. */
+  /** Additional solid parts, including the walls of an open cup. */
   walls?: Collider[];
   /** Metres it can lag behind the hand before it slips out. For things to swing hard. */
   slip?: number;
@@ -235,19 +235,25 @@ export class Physics {
     this.propByCollider.set(prop.head.handle, prop);
   }
 
+  /** An additional collider that can be grabbed along with the rest of the prop. */
+  addPart(prop: Prop, shape: ColliderDesc, material: Material) {
+    shape.setDensity(material.density).setRestitution(material.bounce).setFriction(material.friction).setCollisionGroups(LOOSE_GROUP);
+    const part = this.world.createCollider(shape, prop.body);
+    this.propByCollider.set(part.handle, prop);
+    (prop.walls ??= []).push(part);
+    return part;
+  }
+
   /** Puts a wall round a prop that is only a floor so far, so that things can stand in it. */
   addWalls(prop: Prop, radius: number, high: number, thick: number, material: Material) {
     const COUNT = 10;
     const out = radius - thick / 2;
-    prop.walls = Array.from({ length: COUNT }, (_, i) => {
+    for (let i = 0; i < COUNT; i++) {
       const a = (i / COUNT) * Math.PI * 2;
       const shape = box(2 * radius * Math.tan(Math.PI / COUNT), high, thick);
       shape.setTranslation(Math.sin(a) * out, 0, Math.cos(a) * out).setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), a));
-      shape.setDensity(material.density).setRestitution(material.bounce).setFriction(material.friction).setCollisionGroups(LOOSE_GROUP);
-      const wall = this.world.createCollider(shape, prop.body);
-      this.propByCollider.set(wall.handle, prop);
-      return wall;
-    });
+      this.addPart(prop, shape, material);
+    }
   }
 
   propOf(collider: Collider): Prop | undefined {
