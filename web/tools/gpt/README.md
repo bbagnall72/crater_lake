@@ -18,12 +18,25 @@ From OpenAI's guides ([best practices](https://learn.chatgpt.com/docs/learn/best
 - Always give a picture. From imagination it makes something generic. A clear, evenly lit picture from the front, the side and the back works best.
 - List what makes the thing recognisable, then big shapes, then form, then materials, then details, each compared with the picture. `RULES.md` asks for this.
 - One task is one thing. Keep corrections in the same task (`again`), so that it remembers; start a new one for something else.
-- More thinking (`GPT_EFFORT=high`) for shapes, puzzles and hard bugs. Leave it out for small, clear changes; the strongest model does well with little.
 - It sees a tight budget as a reason to leave things out. Give a realistic number of triangles.
+
+## Which model, how much thinking
+Brian (2026-12-26): use a lower model or less effort where that is enough, so that the GPT allowance is not used up too quickly. Put `model:` and `effort:` lines in the brief. Without them it is `gpt-6.2-sol` with `low`.
+
+| Task | model | effort | Cost per token |
+|---|---|---|---|
+| 3D models after a picture, whole scenes, puzzles with new physics, bugs that others did not solve | `gpt-6.3-astra` | `low` for the first version, `high` when it is sent back for looks | 80 |
+| Ordinary code: features in one area, simple models, story scripts, tests | `gpt-6.2-sol` | `low`; `medium` or `high` when it is intricate | 20 |
+| Looking at pictures and describing or comparing them, texts | `gpt-6.1-terra` | `low` | 10 |
+| Many small, exact changes: renaming, moving, numbers, lists | `gpt-6-luna` | `high` | 1 |
+
+The cost is relative, from the [credit rates](https://www.aieatingtheworld.com/guides/codex-usage-limits-how-to-save-tokens) of December 2026. Start with the cheaper one when in doubt, and go up when its work fails the look-over twice. `codex debug models` lists what the plan offers now. Leave `xhigh`, `max`, `ultra`, `persistent` and fast mode alone unless Brian asks: they use much more.
+
+Measured on Plus: the truck dashboard with `gpt-6.3-astra`, three rounds (low, low, high), 12.6 minutes of work: 17 % of the 5-hour allowance, 3 % of the week. So about five such models fit in 5 hours. Run `usage` before handing out a batch.
 
 ## How
 Run in `web/`:
-1. `node tools/gpt/gpt.mjs setup`. When it says "Not signed in", run `codex login --device-auth` in the background and give Brian the link and the code. Each new cloud machine needs its own sign-in. Never copy `~/.codex/auth.json` into the repository, a chat or a log.
+1. `node tools/gpt/gpt.mjs setup`. When it says "Not signed in", run `codex login --device-auth` in the background and give Brian the link and the code. It stays signed in for the life of the thread, so give GPT work to a thread that is signed in already. A new cloud machine needs its own sign-in: OpenAI allows one copy of the login per machine. Never copy `~/.codex/auth.json` into the repository, a chat or a log.
 2. Write one brief per task, outside the repository: `/tmp/briefs/<name>.md`. What to build, which files, what must stay as it is, the budget, which areas to test. A line `picture: docs/art_reference/x.jpeg` shows GPT that picture. `RULES.md` is put in front by itself.
 3. `node tools/gpt/gpt.mjs run /tmp/briefs/a.md /tmp/briefs/b.md`, in the background. Three run at the same time, the rest wait. It prints a short report for each.
 4. `node tools/gpt/gpt.mjs again <name> "<what to change>"` goes on with the same task.
@@ -34,4 +47,4 @@ Every task works in its own copy in `/tmp/gpt/<name>/copy`, on no branch, so tas
 
 `again` and the briefs take `picture:` lines; the remarks can also be a file: `again <name> /tmp/briefs/remarks.md`.
 
-`GPT_MODEL` and `GPT_EFFORT` choose another model or more thinking. `GPT_AT_ONCE` changes how many run at the same time.
+`GPT_AT_ONCE` changes how many run at the same time.

@@ -46,14 +46,16 @@ function copy(name) {
 /** One turn of GPT in the copy of a task. Everything it does goes to log.jsonl; only the report comes back. */
 function turn(name, text, pictures = []) {
   const job = read(name);
+  // Lines like "model: gpt-6.2-sol" and "effort: high" in the text hold until another one says otherwise.
+  job.model = text.match(/^model: (\S+)$/m)?.[1] ?? job.model ?? 'gpt-6.2-sol';
+  job.effort = text.match(/^effort: (\S+)$/m)?.[1] ?? job.effort ?? 'low';
   const tree = path.join(folder(name), 'copy');
   const report = path.join(folder(name), 'report.md');
   fs.rmSync(report, { force: true });
   const args = ['exec', ...(job.thread ? ['resume', job.thread] : []), '--json', '-o', report,
     '-c', 'sandbox_mode="workspace-write"', '-c', 'sandbox_workspace_write.network_access=true', '-c', 'approval_policy="never"',
     '-c', 'project_doc_max_bytes=0', // CLAUDE.md and the like are for whoever hands out the work
-    ...(process.env.GPT_MODEL ? ['-m', process.env.GPT_MODEL] : []),
-    ...(process.env.GPT_EFFORT ? ['-c', `model_reasoning_effort="${process.env.GPT_EFFORT}"`] : []),
+    '-m', job.model, '-c', `model_reasoning_effort="${job.effort}"`,
     ...pictures.flatMap((picture) => ['-i', picture]), '-'];
   const began = Date.now();
   return new Promise((done) => {
@@ -147,8 +149,8 @@ function drop(name) {
 /** Tokens and minutes of each task, and how much of the plan is used, as Codex last heard it. */
 function usage() {
   for (const name of jobs()) {
-    const { tokens, minutes } = read(name);
-    console.log(`${name}: ${minutes.toFixed(1)} min, ${JSON.stringify(tokens)}`);
+    const { tokens, minutes, model, effort } = read(name);
+    console.log(`${name}: ${model} ${effort}, ${minutes.toFixed(1)} min, ${JSON.stringify(tokens)}`);
   }
   const sessions = path.join(CODEX, 'sessions');
   const files = fs.existsSync(sessions) ? fs.readdirSync(sessions, { recursive: true }).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(sessions, f)) : [];
