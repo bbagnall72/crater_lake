@@ -6,6 +6,9 @@ import type { V3 } from '../engine/shapes';
 const black = 0x101217, leather = 0x34363b, rubber = 0x212329, silver = 0xbcc1c4, bronze = 0xb3a8a4, slate = 0x4c4e52;
 const ice = 0xd3f4ff, blue = 0x46baff, red = 0xff593e;
 
+/** Metres that the dashboard was raised, so that its top is level with the lower edge of the glass. Whatever is on it goes along. */
+export const DASH_UP = 0.1;
+
 // Panel dimensions in millimetres. z is the front face.
 function panel(b: Builder) {
   return (x: number, y: number, z: number, w: number, h: number, d: number, color: number, r = 0, gloss = 0.15) => {
@@ -34,14 +37,15 @@ function mould(b: Builder, outline: number[][], z: number, depth: number, r: num
 
 export function dashboard(b: Builder, uv: Uv, lock: V3, tilt: number) {
   const pad = panel(b);
-  pad(0, 916, -993, 1620, 369, 317, leather, 36);
-  pad(0, 1092, -1030, 1620, 92, 275, slate, 35);
+  const up = DASH_UP * 1000;
+  pad(0, 916 + up / 2, -993, 1620, 369 + up, 317, leather, 36); // down to over the knees
+  pad(0, 1092 + up, -1030, 1620, 92, 275, slate, 35);
   pad(0, 870, -1260, 1600, 500, 20, black);
   // The top of the dashboard goes on under the glass, all the way to its lower edge and into both corners.
   b.surface(14, 5, (u, v) => {
     const x = (u - 0.5) * 2 * (0.8 + 0.075 * v);
     const glass = -1.42 + 0.13 * (x / 0.84) ** 2 - 0.012;
-    return [x, 1.137 + 0.105 * v ** 1.5, -1.235 + (glass + 1.235) * v];
+    return [x, 1.137 + DASH_UP + (0.105 - DASH_UP) * v, -1.235 + (glass + 1.235) * v];
   }, { color: 0x2a2b2c });
   for (const s of [-1, 1]) b.surface(3, 3, (u, v) => [s * (0.79 + v * 0.085), 1.1 + v * 0.15, s > 0 ? -1.12 - u * 0.24 : -1.36 + u * 0.24], { color: 0x232425 });
   for (const s of [-1, 1]) b.box([0.02, 0.2, 0.19], [s * 0.853, 1.135, -1.295], { color: 0x232425 });
@@ -75,13 +79,15 @@ export function dashboard(b: Builder, uv: Uv, lock: V3, tilt: number) {
   trim(face);
   navigation(face);
   controls(face);
-  b.join(face, [0, 1, -0.939], [tilt, 0, 0]);
+  b.join(face, [0, 1 + DASH_UP, -0.939], [tilt, 0, 0]);
   pad(lock[0] * 1000, lock[1] * 1000, lock[2] * 1000, 66, 70, 120, rubber, 12);
+  const from = b.corners;
   b.pipe([[-0.42, 0.94, -1.025], [-0.42, 1.045, -0.79]], 0.052, { color: black, sides: 14 });
   b.pipe([[-0.389, 1.017, -0.867], [-0.29, 1.086, -0.885], [-0.223, 1.146, -0.898]], 0.009, { color: rubber, sides: 8 });
   b.lathe([[0.009, 0], [0.016, 0.012], [0.016, 0.053], [0.014, 0.056], [0, 0.056]],
     [-0.258, 1.115, -0.891], { color: rubber, turn: [-11, 0, -48], sides: 14 });
   b.rod(0.0165, 0.004, [-0.221, 1.148, -0.897], { color: silver, turn: [-11, 0, -48], sides: 14, gloss: 0.46 });
+  for (let i = from; i < b.corners; i++) b.positions[i * 3 + 1] += DASH_UP;
 }
 
 // A shallow bow catches the light along the brushed passenger insert.

@@ -1,4 +1,4 @@
-import { dashboard, steering } from './objects/dashboard';
+import { DASH_UP, dashboard, steering } from './objects/dashboard';
 import { CylinderGeometry, TorusGeometry, Vector3 } from 'three';
 import { Builder, type Uv } from './engine/build';
 import type { V3 } from './engine/shapes';
@@ -909,9 +909,9 @@ function drawSignals(): Signals {
 }
 
 /** Where the starter key goes in: right of the steering wheel, for whoever sits behind it. */
-export const LOCK: V3 = [-0.205, 1, -0.945];
+export const LOCK: V3 = [-0.205, 1 + DASH_UP, -0.945];
 /** The button of the hazard lights, above the screen, and how far the panel leans back. */
-export const HAZARD: V3 = [0.024, 1.1989, -0.9845];
+export const HAZARD: V3 = [0.024, 1.1989 + DASH_UP, -0.9845];
 export const PANEL_TILT = -14;
 
 /** Dashboard, wheel, seats and floor. */
@@ -926,7 +926,7 @@ function inside(b: Builder) {
 }
 
 /** Where the steering wheel turns, and how many degrees it leans back. */
-export const STEERING = { at: [-0.42, 1.05, -0.78] as V3, tilt: -24 };
+export const STEERING = { at: [-0.42, 1.05 + DASH_UP, -0.78] as V3, tilt: -24 };
 
 
 function seat(b: Builder, x: number, z: number, wide: number) {

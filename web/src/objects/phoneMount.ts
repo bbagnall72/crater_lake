@@ -1,11 +1,12 @@
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Builder } from '../engine/build';
 import type { V3 } from '../engine/shapes';
+import { DASH_UP } from './dashboard';
 import { PLAIN } from './sheet';
 import { PHONE } from './truckParts';
 
 /** On the sloped passenger pad, beside the centre stack. */
-export const PHONE_MOUNT_AT: V3 = [0.365, 1.16255, -1.095];
+export const PHONE_MOUNT_AT: V3 = [0.365, 1.16255 + DASH_UP, -1.095];
 /** The handset and cradle share this pose, measured from the suction cup. */
 export const MOUNTED_PHONE_AT: V3 = [0, 0.105, 0.037];
 export const MOUNTED_PHONE_YAW = -12;
