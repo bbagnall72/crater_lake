@@ -1,4 +1,4 @@
-import { Color, Mesh, PerspectiveCamera, Quaternion, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderTarget, type BufferGeometry } from 'three';
+import { Color, Mesh, PerspectiveCamera, Quaternion, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderTarget, type BufferGeometry, type IUniform, type Texture } from 'three';
 import type { Area } from './area';
 
 /** Degrees that the picture is high and wide. The rest is the edge of the picture, smeared out. */
@@ -11,14 +11,130 @@ const SHIFTS = 0.4;
 
 const slope = (degrees: number) => Math.tan((degrees * Math.PI) / 360);
 
+interface RoadView {
+  road: Texture;
+  trees: Texture;
+  wheat: Texture;
+  forestAt: number;
+  eye: Vector3;
+  level: IUniform<number>;
+  haze: Color;
+  light: IUniform<Color>;
+}
+
+const roads = new WeakMap<Area, RoadView>();
+
+/** Uses the road behind the cab for any mirrors subsequently made in this area. */
+export function roadMirrors(area: Area, view: RoadView) { roads.set(area, view); }
+
+function roadGlass(geometry: BufferGeometry, view: RoadView, turned: number) {
+  return new Mesh(geometry, new ShaderMaterial({
+    uniforms: {
+      road: { value: view.road }, trees: { value: view.trees }, wheat: { value: view.wheat },
+      forestAt: { value: view.forestAt }, eye: { value: view.eye }, level: view.level,
+      haze: { value: view.haze }, light: view.light, turned: { value: turned },
+    },
+    vertexShader: `
+      uniform vec3 eye; uniform float turned; varying vec3 origin; varying vec2 ray;
+      vec3 facing(vec3 n) {
+        float c = cos(turned), s = sin(turned);
+        return normalize(mat3(modelMatrix) * vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s));
+      }
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        vec3 middle = modelMatrix[3].xyz;
+        vec3 center = reflect(normalize(middle - eye), facing(vec3(0.0, 0.0, 1.0)));
+        vec3 way = reflect(normalize(world.xyz - cameraPosition), facing(normal));
+        float along = dot(way.xz, center.xz);
+        float side = dot(way.xz, vec2(center.z, -center.x));
+        // Aim each mirror's center down the road. The curvature and the viewer's motion still move the view.
+        ray = vec2(0.88 * atan(side, along) - middle.x / 11.0, (way.y - center.y) * 0.94 - 0.073);
+        origin = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: `
+      uniform sampler2D road, trees, wheat;
+      uniform float forestAt, level; uniform vec3 haze, light;
+      varying vec3 origin; varying vec2 ray;
+
+      float fieldAt(float z) { return smoothstep(forestAt - 3.0, forestAt + 3.0, z); }
+      float fogAt(float distance) { return smoothstep(16.0, 150.0, distance); }
+
+      vec3 treeline(vec3 seen, vec3 sky, float ground, float side, float outwards, float tall, float offset) {
+        float across = max(abs(ray.x), 0.001);
+        float wall = (outwards - side * origin.x) / across;
+        float u = origin.z + wall + offset;
+        // Stagger the trees along the verge and break up the height of the canopy.
+        wall += (0.65 * sin(u * 0.27) + 0.33 * sin(u * 0.79)) / across;
+        float z = origin.z + wall;
+        float y = origin.y - level + wall * ray.y;
+        if (wall <= 0.0 || wall >= min(ground, 150.0) || z >= forestAt + 3.0 || y >= tall + 1.8) return seen;
+        u = z + offset + side * 9.1;
+        float top = tall + 1.13 * sin(u * 0.27) + 0.65 * sin(u * 0.85);
+        float v = y / top;
+        vec4 woods = texture2D(trees, vec2(u / (tall * 2.55), clamp(1.0 - v, 0.005, 0.995)));
+        float cover = smoothstep(0.32, 0.68, woods.a) * (1.0 - smoothstep(0.97, 1.0, v)) * (1.0 - fieldAt(z));
+        vec3 shade = woods.rgb * light * mix(0.68, 0.96, smoothstep(0.0, 0.62, v));
+        return mix(seen, mix(shade, sky, fogAt(wall)), cover);
+      }
+
+      void main() {
+        vec3 sky = haze * (1.0 + 0.13 * smoothstep(0.0, 0.4, ray.y));
+        float ground = ray.y < -0.001 ? (origin.y - level) / -ray.y : 180.0;
+        vec2 at = origin.xz + vec2(ray.x, 1.0) * ground;
+        float edge = abs(at.x);
+        float wide = edge <= 5.8 ? edge : 4.2 + abs(mod(edge - 5.8, 3.2) - 1.6);
+        vec3 dirt = texture2D(road, vec2(0.5 + sign(at.x) * wide / 12.0, at.y / 48.0)).rgb;
+        float field = fieldAt(at.y);
+        float verge = smoothstep(1.85, 4.35, edge);
+        float shade = 0.89 + 0.11 * sin(at.y * 0.43 + sin(at.x * 0.91));
+        vec3 brush = mix(vec3(0.67, 0.77, 0.55), vec3(1.65, 1.24, 0.66), field);
+        dirt *= mix(vec3(1.0), brush * shade, verge);
+        vec3 seen = mix(dirt * light, sky, fogAt(ground));
+
+        float side = sign(ray.x);
+        seen = treeline(seen, sky, ground, side, 11.5, 9.7, 5.6);
+        seen = treeline(seen, sky, ground, side, 5.8, 6.5, 0.0);
+
+        // The stalks at the verge stand in front of the continuous top of the field.
+        float tops = ray.y < -0.001 ? (origin.y - level - 0.65) / -ray.y : 180.0;
+        vec2 cropAt = origin.xz + vec2(ray.x, 1.0) * tops;
+        float cover = smoothstep(3.9, 5.3, abs(cropAt.x)) * fieldAt(cropAt.y);
+        float rows = 0.9 + 0.1 * sin(cropAt.x * 2.2 + sin(cropAt.y * 0.81));
+        vec3 gold = vec3(0.43, 0.32, 0.15) * light * rows;
+        seen = mix(seen, mix(gold, sky, fogAt(tops)), cover * (1.0 - fogAt(tops)));
+
+        float wall = (3.9 - side * origin.x) / max(abs(ray.x), 0.001);
+        float z = origin.z + wall;
+        float y = origin.y - level + wall * ray.y;
+        float u = z + side * 9.1;
+        float tall = 1.0 + 0.085 * sin(u * 1.17) + 0.035 * sin(u * 4.6);
+        vec2 stalk = vec2(u * 1.2 + 0.22 * sin(u * 1.3), 1.0 - y / tall);
+        vec2 dx = dFdx(stalk) * 0.496;
+        vec2 dy = dFdy(stalk) * 0.496;
+        if (wall > 0.0 && wall < min(ground, 150.0) && z > forestAt - 3.0 && y < 1.12) {
+          vec2 uv = vec2(0.002, 0.502) + vec2(fract(stalk.x), clamp(stalk.y, 0.0, 1.0)) * 0.496;
+          vec4 crop = textureGrad(wheat, uv, dx, dy);
+          cover = smoothstep(0.25, 0.65, crop.a) * (1.0 - smoothstep(0.96, 1.0, y / tall)) * fieldAt(z);
+          vec3 stalks = mix(crop.rgb * light, sky, fogAt(wall));
+          seen = mix(seen, stalks, cover);
+        }
+        gl_FragColor = vec4(seen * vec3(0.86, 0.89, 0.92), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+}
+
 /**
  * A mirror that costs almost nothing. One picture is taken of what is behind it, once, and each point of the glass shows the
  * part of that picture that lies in the direction it reflects. So the view shifts as the player's head moves, but nothing in
  * it moves by itself. `turned` aims the glass to one side, in radians. Sideways the view shifts less than in a real mirror, and
  * `aside` pushes it over, so that the road and not the inside of the truck is seen from nearly everywhere.
- * `userData.take` takes a new picture, for a truck that has driven on.
+ * On a road registered with `roadMirrors` the glass draws the moving view itself.
  */
 export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside = 0): Mesh {
+  const road = roads.get(area);
+  if (road) return roadGlass(geometry, road, turned);
   const target = new WebGLRenderTarget(SIZE[0], SIZE[1], { colorSpace: SRGBColorSpace });
   target.texture.internalFormat = 'RGBA8';
   // Drawn exactly as for the headset's screen. Otherwise every material would need a second program just for this picture.
@@ -71,7 +187,6 @@ export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside =
     glass.visible = true;
     ready.value = 1;
   };
-  glass.userData.take = take;
   void area.wait(WHEN + before * LATER).then(take);
   const full = area.scene.userData.daylight || 1;
   area.onUpdate(() => { material.uniforms.dim.value = (area.scene.userData.daylight ?? 1) / full; });

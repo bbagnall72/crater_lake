@@ -93,7 +93,7 @@ export function makePaints(area: Area, daylight: Daylight) {
   const [light, night, fog] = [new Color(HAZE), new Color(DUSK_HAZE), haze.value];
   const blue = new Color(0.86, 0.88, 1.12);
   return {
-    foliage, ground, rock: far('rock'), canopy: far('canopy'), farForest: far('forest'), river, puddle, time, dusk, road,
+    foliage, ground, rock: far('rock'), canopy: far('canopy'), farForest: far('forest'), river, puddle, time, dusk, day, road,
     bark: road({ map: PICTURES.bark }), things: road({ map: PICTURES.things }), signs: road({ map: PICTURES.signs }), wall: road({ map: PICTURES.forest, alphaTest: 0.4, side: DoubleSide }),
     man: road({ map: PICTURES.man, vertexColors: false, color: 0xffffff }),
     /** 0 is the grey afternoon, 1 is dusk. The headlights come on in between. `x`, `z` and `turn` say where they are. */

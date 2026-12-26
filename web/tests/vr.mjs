@@ -132,7 +132,16 @@ const result = await page.evaluate(async () => {
   right.updateAxes('thumbstick', 0, 0);
   out.turned = player.rig.rotation.y;
   await wait(200);
-  out.keptPlace = player.feet().z;
+  xrDevice.position.x += 0.24;
+  xrDevice.position.z -= 0.17;
+  xrDevice.quaternion.set(0, Math.sin(0.47 / 2), 0, Math.cos(0.47 / 2));
+  await wait(300);
+  const beforeReset = player.feet();
+  const beforeFacing = facing();
+  xrDevice.recenter();
+  await wait(300);
+  out.keptPlace = beforeReset.distanceTo(player.feet());
+  out.keptFacing = Math.abs(beforeFacing - facing());
   left.updateButtonValue('y-button', 1);
   await wait(200);
   left.updateButtonValue('y-button', 0);
@@ -175,6 +184,7 @@ check('there are two hands and no third, and the fingers close as far as the gri
 check('messages come nearer than the wall behind them', result.wordsFar > 1 && result.wordsNear < 0.7 && result.wordsNear > 0.3, JSON.stringify([result.wordsFar, result.wordsNear]));
 check('left stick walks forward', result.walked > 0.3);
 check('right stick turns 30 degrees, once', Math.abs(result.turned + Math.PI / 6) < 0.02);
+check('reset on foot keeps the same place and heading', result.keptPlace < 0.01 && result.keptFacing < 0.01, JSON.stringify([result.keptPlace, result.keptFacing]));
 check('Y opens the menu, and pointing at a line and pressing the trigger chooses it', result.menu === 22 && result.pointed === 'restart' && result.restarted);
 const pack = await page.evaluate('window.packPicture');
 fs.writeFileSync('tests/out/vr-pack.png', Buffer.from(pack.split(',')[1], 'base64'));
@@ -197,6 +207,42 @@ await page.waitForFunction('!game.renderer.xr.isPresenting', null, { timeout: 40
 await page.waitForTimeout(300);
 check('a lasting error closes VR and is shown on the page', /broken on purpose/.test(await page.textContent('#log')));
 await page.close();
+
+const cab = await open('?emulate&area=lake-road', 640, 360);
+await cab.evaluate(() => {
+  xrDevice.position.set(0.44, 1.21, -0.33);
+  xrDevice.quaternion.set(0, Math.sin(-0.72 / 2), 0, Math.cos(-0.72 / 2));
+});
+await cab.click('#vr');
+await cab.waitForFunction('game.renderer.xr.isPresenting', null, { timeout: 30000 });
+const seat = await cab.evaluate(async () => {
+  const { HEAD } = await import('/src/areas/lake-road/truck.ts');
+  const truck = game.area.find('pickup');
+  const V = truck.group.position.constructor;
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  function offset() {
+    const [left, right] = game.renderer.xr.getCamera().cameras;
+    const eyes = new V().setFromMatrixPosition(left.matrixWorld).lerp(new V().setFromMatrixPosition(right.matrixWorld), 0.5);
+    const ahead = new V(0, 0, -1).transformDirection(left.matrixWorld);
+    return [eyes.distanceTo(truck.group.localToWorld(new V(...HEAD))), Math.abs(Math.atan2(-ahead.x, -ahead.z) - truck.heading)];
+  }
+  await wait(1000);
+  const entry = offset();
+  game.area.find('drive').stopped = false;
+  truck.gas.locked = false;
+  truck.gas.moveTo(1);
+  xrDevice.position.x += 0.28;
+  xrDevice.position.z += 0.21;
+  xrDevice.quaternion.set(0, Math.sin(0.59 / 2), 0, Math.cos(0.59 / 2));
+  await wait(350);
+  const before = offset();
+  xrDevice.recenter();
+  await wait(400);
+  return { entry, before, reset: offset(), speed: game.area.find('drive').speed };
+});
+check('entering VR in the cab centers the eyes and faces forward', seat.entry.every((n) => n < 0.01), JSON.stringify(seat.entry));
+check('reset while driving returns to the moving seat and faces forward', seat.before.every((n) => n > 0.2) && seat.reset.every((n) => n < 0.01) && seat.speed > 0.5, JSON.stringify(seat));
+await cab.close();
 
 const silent = await open('?emulate&area=test-room', 640, 360);
 await silent.evaluate('XRSession.prototype.requestAnimationFrame = () => 1');

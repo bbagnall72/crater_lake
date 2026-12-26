@@ -1,7 +1,7 @@
 import { Mesh, Object3D } from 'three';
 import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
-import { AT_LAKE, AT_TREE, dropAt, GORGE, GORGE_ZONE, groundAt, LAKE_ZONE, lipAt, LOOP, PIECE, ROAD, START, TREE } from './layout';
+import { AT_LAKE, dropAt, GORGE, GORGE_ZONE, groundAt, LAKE_ZONE, lipAt, LOOP, PIECE, ROAD, START, TREE, TREE_APPROACH } from './layout';
 import { MADE, type RoadLoop } from './loop';
 import type { Paints } from './paints';
 
@@ -83,9 +83,11 @@ function addEdges(area: Area) {
     onlyPeople(collider);
     area.physics.markEdge(collider);
   };
-  edge(-5.9, TREE, 1, 50);
-  edge(lipAt(TREE) - 0.35 + 0.5, TREE, 1, 50);
-  edge(0, AT_TREE + 9, 14, 1);
+  const south = TREE_APPROACH + 1;
+  const north = TREE - 25;
+  edge(-5.9, (south + north) / 2, 1, south - north);
+  edge(lipAt(TREE) - 0.35 + 0.5, (south + north) / 2, 1, south - north);
+  edge(0, south, 14, 1);
   edge(0, TREE - 9, 14, 1);
 }
 

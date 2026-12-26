@@ -141,9 +141,10 @@ export class Player {
   private falling = 0;
   private drop = 0; // how far crouching has lowered the rig
   private mouse = new Vector2();
-  private vehicle: { object: Object3D; at: Vector3; yaw: number } | null = null;
+  private vehicle: { object: Object3D; at: Vector3; yaw: number; recenter?: () => void } | null = null;
   private lastSafe = new Vector3();
-  private standAgain = 0;
+  private referenceSpace: XRReferenceSpace | null = null;
+  private stand: (() => void) | null = null;
   private frame = 0;
 
   constructor(readonly renderer: WebGLRenderer, private game: Game) {
@@ -194,30 +195,63 @@ export class Player {
 
   /** Keeps the player's place and direction when the headset takes over the camera, or gives it back. */
   switchView() {
+    this.referenceSpace?.removeEventListener('reset', this.recenter);
+    this.referenceSpace = this.renderer.xr.isPresenting ? this.renderer.xr.getReferenceSpace() : null;
+    this.referenceSpace?.addEventListener('reset', this.recenter);
+    this.stand = null;
+    this.recenter();
+    this.resetView();
+  }
+
+  private recenter = () => {
+    if (this.stand) return;
     const at = this.feet();
     const ahead = this.camera.getWorldDirection(new Vector3());
     const turn = (Math.atan2(-ahead.x, -ahead.z) * 180) / Math.PI;
-    this.resetView();
-    this.stand = () => this.placeAt(at, turn);
-    this.standAgain = this.renderer.xr.isPresenting ? 3 : 1; // the headset needs a moment to report where it is
+    this.stand = () => {
+      if (this.referenceSpace && this.vehicle?.recenter) this.vehicle.recenter();
+      else {
+        this.face(turn);
+        this.placeFeet(at);
+      }
+    };
+  };
+
+  private viewerPose() {
+    return this.referenceSpace && this.renderer.xr.getFrame()?.getViewerPose(this.referenceSpace);
   }
-  private stand = () => {};
 
   /** Stands the player at a spot, looking a certain way (degrees, 0 is north). */
   placeAt(at: Vector3, turn: number) {
+    this.stand = null;
     this.vehicle = null;
     this.locked = false;
     this.climbing = 0;
-    const now = this.camera.getWorldDirection(new Vector3());
-    const angle = (turn * Math.PI) / 180 - Math.atan2(-now.x, -now.z);
+    this.face(turn);
+    this.placeFeet(at);
+  }
+
+  private face(turn: number, localTurn = this.camera.quaternion) {
+    const now = new Vector3(0, 0, -1).applyQuaternion(localTurn);
+    const angle = (turn * Math.PI) / 180;
     if (this.flat || !this.renderer.xr.isPresenting) {
       this.rig.rotation.y = 0;
-      this.yaw = (turn * Math.PI) / 180;
+      this.yaw = angle;
       this.pitch = 0;
       this.camera.rotation.set(0, this.yaw, 0, 'YXZ');
-    } else this.rig.rotation.y += angle;
-    this.rig.updateMatrixWorld(true);
-    this.placeFeet(at);
+    } else this.rig.rotation.y = angle - Math.atan2(-now.x, -now.z);
+  }
+
+  /** Seats the viewer's head itself at a spot, keeping the horizon level when the rig turns. */
+  placeHead(at: Vector3, turn: number) {
+    const pose = this.viewerPose()?.transform;
+    const head = pose ? new Vector3().copy(pose.position) : this.camera.position.clone();
+    this.face(turn, pose ? new Quaternion().copy(pose.orientation) : this.camera.quaternion);
+    this.crouched = false;
+    this.drop = this.falling = 0;
+    this.rig.position.copy(at).sub(head.applyQuaternion(this.rig.quaternion));
+    this.settle();
+    this.physics.jumpToHands();
   }
 
   placeFeet(at: Vector3) {
@@ -243,9 +277,9 @@ export class Player {
     this.settle();
   }
 
-  /** Takes the player along with something that moves, until `ride(null)`. Walking is off meanwhile. */
-  ride(vehicle: Object3D | null) {
-    this.vehicle = vehicle && { object: vehicle, at: vehicle.getWorldPosition(new Vector3()), yaw: this.yawOf(vehicle) };
+  /** Takes the player along with something that moves, until `ride(null)`. Recenter can put them back in their seat. */
+  ride(vehicle: Object3D | null, recenter?: () => void) {
+    this.vehicle = vehicle && { object: vehicle, at: vehicle.getWorldPosition(new Vector3()), yaw: this.yawOf(vehicle), recenter };
   }
 
   letGo(prop: Prop) {
@@ -280,7 +314,19 @@ export class Player {
     if (inVr) for (const { hold } of this.hands) hold.userData.follow();
     for (const { hold } of this.hands) hold.visible &&= inVr;
     this.flatHand.hold.visible = this.flat && !inVr;
-    if (this.standAgain && !--this.standAgain) this.stand();
+    if (this.stand) {
+      // The camera still has the previous frame's pose when the reference space changes.
+      const view = inVr ? this.viewerPose()?.views[0]?.transform : null;
+      if (view || !inVr) {
+        if (view) {
+          this.camera.position.copy(view.position);
+          this.camera.quaternion.copy(view.orientation);
+        }
+        const stand = this.stand;
+        this.stand = null;
+        stand();
+      }
+    }
     this.followVehicle();
     this.physics.keepHeld = this.climbing > 0 || !!this.vehicle;
     if (inVr) {
@@ -351,15 +397,18 @@ export class Player {
     if (feet.y < LOWEST) this.placeFeet(this.lastSafe);
   }
 
-  private followVehicle() {
+  /** Call after moving a ride to keep the viewer and the seat together in the same picture. */
+  followVehicle() {
     if (!this.vehicle) return;
     const { object, at, yaw } = this.vehicle;
     const now = object.getWorldPosition(new Vector3());
     const turned = this.yawOf(object) - yaw;
+    if (!turned && now.equals(at)) return;
     this.rig.position.sub(at).applyAxisAngle(UP, turned).add(now);
     if (this.renderer.xr.isPresenting) this.rig.rotation.y += turned;
-    else this.yaw += turned;
-    this.vehicle = { object, at: now, yaw: yaw + turned };
+    else this.camera.rotation.y = this.yaw += turned;
+    this.vehicle.at.copy(now);
+    this.vehicle.yaw += turned;
     this.settle();
   }
 

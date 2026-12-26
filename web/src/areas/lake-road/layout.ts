@@ -12,6 +12,8 @@ export const FOREST = 744;
 /** Where the tree lies, and where the truck pulls up: at the tree, and by the man at the lake. */
 export const TREE = -20;
 export const AT_TREE = TREE + 7;
+/** The farthest south the driver can park and walk to the tree. */
+export const TREE_APPROACH = TREE + 44;
 export const AT_LAKE = -523;
 /** The plain road is one stretch of LOOP metres, in pieces of PIECE metres that are used again and again: see loop.ts. */
 export const [LOOP, PIECE] = [288, 24];

@@ -15,7 +15,7 @@ import { HOOD, LOCK, onSheet, PLAIN, STEERING } from '../../truckLook';
 /** During the ride everything but the bed is this much larger, so that there is room for the arms. Outside it is its real size again. */
 const ROOMY = 1.15;
 /** Where the driver's head is during the ride, from the middle of the truck. */
-const HEAD: V3 = [-0.47, 1.6, -0.17];
+export const HEAD: V3 = [-0.433, 1.535, -0.596];
 /** Next to the driver's door, for getting out. */
 const BESIDE: V3 = [-1.95, 0, -0.35];
 const DOORS = ['front_left', 'front_right', 'rear_left', 'rear_right'];
@@ -139,13 +139,6 @@ export class Pickup {
   /** The cab trembles while the engine tries to start. */
   shake(time: number | null) { this.cab.rotation.z = time === null ? 0 : Math.sin(time * 60) * 0.004; }
 
-  /** Takes a new picture for one of the two mirrors of a truck that has driven on. */
-  lookBack(side: 0 | 1) {
-    const glasses: Mesh[] = [];
-    this.cab.traverse((part) => { if (part.userData.take) glasses.push(part as Mesh); });
-    glasses[side].userData.take();
-  }
-
   get driver() { return this.doors[0]; }
 
   /** The driver's door, or all of them when they are to be shut. */
@@ -192,6 +185,7 @@ export class Pickup {
     group.position.y = dropAt(z);
     group.rotation.x = Math.atan2(dropAt(z - 1.7) - dropAt(z + 1.7), 3.4); // from axle to axle
     group.updateMatrixWorld();
+    this.area.game.player.followVehicle();
     this.takeAlong(load, group.matrixWorld.clone().multiply(before.invert()));
     return MathUtils.clamp((Math.abs(group.position.x) - VERGE) / (LIMIT - VERGE), 0, 1);
   }
@@ -207,20 +201,17 @@ export class Pickup {
   }
 
   /** Puts the player's head where a driver has it, however tall the player is. */
-  sit() {
+  sit = () => {
     const { player } = this.area.game;
-    player.crouched = false;
-    const tall = player.head().y - player.feet().y;
-    const at = this.seat.getWorldPosition(new Vector3());
-    player.placeAt(at.setY(at.y - tall), MathUtils.radToDeg(this.heading));
+    player.placeHead(this.seat.getWorldPosition(new Vector3()), MathUtils.radToDeg(this.heading));
+    player.ride(this.seat, this.sit);
     this.off = 0;
-  }
+  };
 
-  /** Every frame of the ride, before the truck moves. Being placed somewhere ends a ride, so it starts anew each time. */
+  /** Puts the player back on the seat after they stand up or move too far away. */
   carry(dt: number) {
     const { player } = this.area.game;
     if (!this.riding) return;
-    player.ride(this.seat);
     const away = player.head().sub(this.seat.getWorldPosition(new Vector3()));
     const out = !player.crouched && (Math.abs(away.y) > TOO_HIGH || Math.hypot(away.x, away.z) > TOO_FAR);
     this.off = out ? this.off + dt : 0;
@@ -241,13 +232,13 @@ export class Pickup {
       player.ride(null);
       for (const hand of player.hands) { hand.grip?.release(); hand.grip = null; }
       this.cab.scale.setScalar(1);
-      player.placeAt(this.group.position.clone().add(new Vector3(...BESIDE)), 0);
+      player.placeAt(this.group.localToWorld(new Vector3(...BESIDE)), MathUtils.radToDeg(this.heading));
       this.driver.moveTo(0);
     });
   }
 
   /** The player has opened the driver's door and stands beside it. */
-  get boarding() { return this.driver.value > 0.25 && this.area.game.player.feet().distanceTo(this.group.position.clone().add(new Vector3(-1.2, 0, -0.3))) < 1.7; }
+  get boarding() { return !this.riding && this.driver.value > 0.25 && this.area.game.player.feet().distanceTo(this.group.localToWorld(new Vector3(-1.2, 0, -0.3))) < 1.7; }
 
   /** `meanwhile` happens while it is dark. */
   async getIn(meanwhile: () => void) {
