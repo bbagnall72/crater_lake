@@ -910,14 +910,14 @@ function drawSignals(): Signals {
 
 /** Where the starter key goes in: right of the steering wheel, for whoever sits behind it. */
 export const LOCK: V3 = [-0.205, 1, -0.945];
-/** The button of the hazard lights, left of the screen, and how far the panel leans back. */
-export const HAZARD: V3 = [-0.135, 1.047, -0.951];
+/** The button of the hazard lights, above the screen, and how far the panel leans back. */
+export const HAZARD: V3 = [0.024, 1.1989, -0.9845];
 export const PANEL_TILT = -14;
 
 /** Dashboard, wheel, seats and floor. */
 function inside(b: Builder) {
   b.box([1.7, 0.05, 2.3], [0, 0.62, -0.25], { color: 0x2f2d2b });
-  dashboard(b, onSheet(PLAIN), LOCK, HAZARD, PANEL_TILT);
+  dashboard(b, onSheet(PLAIN), LOCK, PANEL_TILT);
   for (const x of [-0.42, 0.42]) {
     seat(b, x, -0.3, 0.52);
     seat(b, x, 0.58, 0.66);

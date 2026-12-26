@@ -11,6 +11,21 @@ export default async function play(t: Tester) {
   await t.flag('pulse.seen', 60);
   await t.until('the engine to run', () => !drive().stopped, 60);
   await t.quiet();
+  const screen = t.area.find<{ volume: number; destination: string }>('truck_screen');
+  const checkMap = (expected: string) => {
+    if (screen.destination !== expected) throw new Error(`Expected ${expected}, got ${screen.destination}`);
+  };
+  checkMap('Crater Lake 9 mi');
+  const checkVolume = (expected: number) => {
+    if (screen.volume !== expected) throw new Error(`Expected volume ${expected} (-1 for map), got ${screen.volume}`);
+  };
+  checkVolume(-1);
+  await t.crank('radio_knob', 0);
+  checkVolume(100);
+  await t.run(9.8);
+  checkVolume(100);
+  await t.run(0.4);
+  checkVolume(-1);
   await t.move('gas', 1);
   await t.until('the truck to move', () => drive().speed > 3, 10);
   // Pulling the lever back stops it, and nothing is lost by stopping.
@@ -27,6 +42,9 @@ export default async function play(t: Tester) {
   await t.crank('steering_wheel', 0, 4);
   if (across() < middle + 0.3) throw new Error(`turning right moved the truck ${(across() - middle).toFixed(2)} m`);
   await t.until('the truck to come back to the middle', () => Math.abs(across()) < 0.25, 15);
+  await t.until('the weather report on the radio', () => screen.volume === 100, ON_THE_ROAD);
+  checkMap('Crater Lake 3 mi');
+  await t.until('navigation after the report', () => screen.volume === -1, 30);
   await t.until('the fallen tree', () => drive().stopped, ON_THE_ROAD);
   await t.quiet();
 
@@ -57,6 +75,7 @@ export default async function play(t: Tester) {
   await t.until('back at the wheel', () => !drive().stopped, 30);
   await t.move('gas', 1);
   await t.flag('town.reached', ON_THE_ROAD);
+  checkMap('Arrived');
   await t.quiet();
   await t.until('driving into town', () => t.leftFor === 'campground', 20);
 }

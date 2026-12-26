@@ -1,3 +1,5 @@
+import cast from '../../cast.json';
+import type { TruckScreen } from '../../objects/truckScreen';
 import { MathUtils, Matrix4, Mesh, MeshBasicMaterial, MultiplyBlending, Quaternion, Vector3, type Group } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
@@ -8,7 +10,7 @@ import { pickupBed, SHEET, truckBody, type Outdoors } from '../../truck';
 import type { Prop } from '../../engine/physics';
 import { phoneOnDash } from '../roadside/truck';
 import { dropAt } from './layout';
-import { HOOD, LOCK, onSheet, PANEL_TILT, PLAIN, STEERING } from '../../truckLook';
+import { HOOD, LOCK, onSheet, PLAIN, STEERING } from '../../truckLook';
 
 /** During the ride everything but the bed is this much larger, so that there is room for the arms. Outside it is its real size again. */
 const ROOMY = 1.15;
@@ -101,10 +103,28 @@ export class Pickup {
     this.wheel.click = () => { this.nudge = { side: -this.nudge.side, left: 1.3 }; };
 
     // The radio comes on by itself, and turning it off makes no difference.
-    this.radio = area.crank({ name: 'radio_knob', parent: cab, at: [0.115, 0.975, -0.93], axis: 'z', turns: 0.5, onOpen: onRadio });
-    this.radio.part.add(new Mesh(part().rod(0.02, 0.026, [0, 0, 0.013], { turn: [90, 0, 0], sides: 18, color: 0xc9cccd, gloss: 0.6 }).box([0.004, 0.014, 0.004], [0, 0.011, 0.026], { color: 0xb8322a }).build(), steel));
-    area.block({ parent: this.radio.part, box: [0.045, 0.045, 0.03], at: [0, 0, 0.015] });
-    area.sign({ parent: cab, at: [0, 1.0455, -0.9245], width: 0.18, height: 0.045, paper: '#e09a35', ink: '#3a2208', line: 0.034, centred: true }, '580 AM').rotation.x = (PANEL_TILT * Math.PI) / 180;
+    const screen = area.find<TruckScreen>('truck_screen');
+    const dial = screen.parent!;
+    const face = dial.getObjectByName('volume_face')!;
+    let until = 0;
+    const display = (value: number) => {
+      until = area.time + 10;
+      const volume = Math.round((1 - value) * 100);
+      if (volume !== screen.volume) screen.show(volume);
+    };
+    let heard = false;
+    this.radio = area.crank({ name: 'radio_knob', parent: dial, at: face.position.toArray(), axis: 'z', turns: 0.7, start: 0.5, sounds: {}, onTurn: display,
+      onOpen: () => { if (!heard) { heard = true; onRadio(); } },
+    });
+    face.position.set(0, 0, 0);
+    face.rotation.z = -this.radio.part.rotation.z;
+    this.radio.part.add(face);
+    const radio = cast.radio.name + ': ';
+    area.onUpdate(() => {
+      if (area.game.dialogue.subtitle.startsWith(radio)) display(this.radio.value);
+      else if (screen.volume >= 0 && area.time >= until) screen.show();
+    });
+    area.block({ parent: this.radio.part, box: [0.052, 0.052, 0.035], at: [0, 0, 0.015] });
 
     // The truck keeps the light of the sky from the road under it.
     const shade = new Builder().surface(8, 10, (u, v) => [(u - 0.5) * 2.7, 0.012, (0.5 - v) * 6.4], {

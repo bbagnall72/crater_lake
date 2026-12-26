@@ -32,7 +32,7 @@ function mould(b: Builder, outline: number[][], z: number, depth: number, r: num
   b.add(body, { at: [0, 0, (z - depth + r) / 1000], scale: [0.001, 0.001, 0.001], color, gloss });
 }
 
-export function dashboard(b: Builder, uv: Uv, lock: V3, hazard: V3, tilt: number) {
+export function dashboard(b: Builder, uv: Uv, lock: V3, tilt: number) {
   const pad = panel(b);
   pad(0, 916, -993, 1620, 369, 317, leather, 36);
   pad(0, 1092, -1030, 1620, 92, 275, slate, 35);
@@ -45,10 +45,6 @@ export function dashboard(b: Builder, uv: Uv, lock: V3, hazard: V3, tilt: number
   }, { color: 0x2a2b2c });
   for (const s of [-1, 1]) b.surface(3, 3, (u, v) => [s * (0.79 + v * 0.085), 1.1 + v * 0.15, s > 0 ? -1.12 - u * 0.24 : -1.36 + u * 0.24], { color: 0x232425 });
   for (const s of [-1, 1]) b.box([0.02, 0.2, 0.19], [s * 0.853, 1.135, -1.295], { color: 0x232425 });
-  // The frame round the button of the hazard lights.
-  for (const [w, h, dx, dy] of [[0.052, 0.005, 0, 0.0185], [0.052, 0.005, 0, -0.0185], [0.005, 0.042, 0.0235, 0], [0.005, 0.042, -0.0235, 0]]) {
-    b.box([w, h, 0.012], [hazard[0] + dx, hazard[1] + dy * 0.97, hazard[2] - dy * 0.242], { color: 0x323436, turn: [tilt, 0, 0] });
-  }
   const face = new Builder(uv);
   const p = panel(face);
   p(0, -35, -44, 1610, 393, 174, leather, 34);
@@ -103,7 +99,6 @@ function centre(b: Builder) {
   mould(b, crown, -8, 196, 19, 0x747578, 0.28);
   mould(b, crown, -5, 63, 11, leather);
   mould(b, crown, -2, 35, 5, black);
-  // Keep the hazard cap clear of the left vent.
   for (const x of [-136, 191]) {
     p(x, 130, 3, 69, 116, 22, leather, 10);
     vent(b, x, 130, 6, 63, 108);
@@ -111,9 +106,9 @@ function centre(b: Builder) {
   p(191, 37, 5, 64, 60, 20, rubber, 8);
   p(191, 37, 11, 54, 47, 25, leather, 7);
   p(191, 37, 14, 33, 5, 5, silver);
-  for (const x of [-36, 24, 84]) {
-    p(x, 199, 15, 57, 14, 12, leather, 3);
-    p(x, 199, 16, 14, 2, 2, silver);
+  for (const x of [-36, 84]) {
+    p(x, 204, 17, 57, 22, 14, leather, 3);
+    p(x, 204, 18, 14, 2, 2, silver);
   }
 }
 
@@ -205,47 +200,15 @@ function instruments(b: Builder) {
 }
 
 function navigation(b: Builder) {
-  const p = panel(b);
-  // The lower lip steps in beside the working radio knob.
-  const frame = [[-94, -23], [84, -23], [87, -4], [93, 3], [142, 3], [142, 182], [-94, 182]];
-  mould(b, frame, 16, 62, 11, rubber, 0.32);
-  mould(b, frame, 21, 41, 7, 0x080a0e, 0.3);
-  p(24, 130, 22, 231, 108, 3, 0xeaf2ff);
-  p(93, 130, 23, 91, 108, 2, 0xd6e5d6);
-  // The lakeshore and an island beside the route.
-  const shore = [[58, 116], [68, 100], [90, 96], [117, 105], [125, 129], [106, 148], [76, 154], [62, 142]];
-  for (const [i, [x, y]] of shore.entries()) {
-    const [a, c] = shore[(i + 1) % shore.length];
-    b.surface(1, 1, (u, v) => [(90 + (x + u * (a - x) - 90) * (1 - v)) / 1000,
-      (125 + (y + u * (c - y) - 125) * (1 - v)) / 1000, 0.024], { color: 0x89b9d6 });
-  }
-  b.rod(0.006, 0.002, [0.073, 0.123, 0.025], { color: 0xa5c9ad, sides: 6, turn: [90, 0, 0] });
-  for (const y of [94, 114]) {
-    p(126, y, 26, 16, 16, 2, ice);
-    p(126, y, 27, 9, 2, 2, black);
-  }
-  p(126, 114, 27, 2, 9, 2, black);
-  for (let i = 0; i < 6; i++) line(b, -87 + i * 21, 81, 23, 2, ice, [[0, 0], [7, 40], [5, 91]]);
-  for (let i = 0; i < 4; i++) line(b, -90, 89 + i * 19, 23.5, 2, ice, [[0, 0], [60, -6], [131, 7]]);
-  line(b, 0, 0, 24, 2, 0xb0bfcc, [[-85, 172], [-61, 128], [-25, 98], [33, 97], [46, 78]]);
-  line(b, 0, 0, 25, 4, 0x396da3, [[-90, 98], [-25, 98], [12, 135], [12, 156], [47, 175]]);
-  for (const [x, y] of [[-60, 149], [-41, 114], [26, 91], [32, 141], [91, 162]]) {
-    line(b, x, y, 26, 2, 0x71818e, [[-9, 0], [-4, 0]]);
-    line(b, x, y, 26, 2, 0x71818e, [[-2, 0], [8, 0]]);
-    line(b, x, y, 26, 1, 0x71818e, [[-5, -4], [3, -4]]);
-  }
-  p(23, 177, 26, 225, 12, 3, 0xf8fbff);
-  for (let i = 0; i < 4; i++) p(114 + 5 * i, 176, 27, 3, 2 + 2 * i, 2, 0x597091);
-  p(-66, 177, 27, 29, 3, 2, 0x6784a4);
-  b.rod(0.009, 0.003, [-0.006, 0.117, 0.03], { color: red, sides: 3, turn: [90, 0, 0] });
-  p(0, 39, 21.5, 186, 52, 3, 0x243148);
-  for (let i = -9; i <= 9; i++) p(i * 8, 39, 22, 4, 6 + 21 * Math.sin(i * 2) ** 2, 2, blue);
-  p(0, 2, 22, 184, 17, 3, 0x172134);
-  p(-52, 2, 23, 26, 17, 3, 0x1767b3);
-  for (let i = -3; i <= 3; i++) {
-    p(i * 26, 4, 24, 5, 5, 3, i ? silver : blue);
-    p(i * 26, -2, 24, 13, 1, 3, silver);
-  }
+  panel(b)(24, 81, 12, 252, 188, 22, 0x07090c, 0, 0.1);
+}
+
+/** The black centre turns inside the satin ring. */
+export function volumeFace() {
+  return new Builder()
+    .rod(0.014, 0.003, [0, 0, 0.0185], { sides: 20, turn: [90, 0, 0], color: black })
+    .box([0.003, 0.008, 0.002], [0, 0.009, 0.021], { color: ice })
+    .build();
 }
 
 function controls(b: Builder) {
@@ -255,13 +218,15 @@ function controls(b: Builder) {
   p(24, -142, 7, 381, 134, 54, black, 18);
   p(24, -205, 6, 246, 37, 44, 0x0c0d0f, 14);
   p(24, -225, 13, 244, 11, 36, leather, 5);
-  b.rod(0.025, 0.014, [0.115, -0.026, -0.005], { turn: [90, 0, 0], color: rubber, sides: 20 });
+
   p(-707, -112, -25, 166, 135, 61, black, 16);
-  for (const [x, y, radius, z] of [[-715, -102, 21, -22], [-30, -103, 17, 10], [78, -103, 17, 10],
+  for (const [x, y, radius, z] of [[-136, 37, 23, 5], [-715, -102, 21, -22], [-30, -103, 17, 10], [78, -103, 17, 10],
     [-73, -158, 23, 10], [121, -158, 23, 10]]) {
-    for (const [r, depth, color] of [[radius + 3, 7, rubber], [radius, 16, 0xf2f5fc], [radius - 3, 20, black]]) {
-      b.rod(r / 1000, depth / 1000, [x / 1000, y / 1000, (z + depth / 2) / 1000], { color, sides: 20, turn: [90, 0, 0], gloss: 0.5 });
+    for (const [r, depth, color] of [[radius + 3, 7, rubber], [radius, 18, 0xf2f5fc], [radius - 3, 20, black]]) {
+      if (x === -30 && color === black) continue;
+      b.rod(r / 1000, depth / 1000, [x / 1000, y / 1000, (z + depth / 2) / 1000], { color, sides: 20, turn: [90, 0, 0], gloss: color === black ? 0.035 : 0.5 });
     }
+    if (x === -30) continue;
     p(x, y + 9, z + 21, 3, 6, 2, ice);
     p(x, y - 4, z + 21, 12, 3, 2, y === -158 ? (x < 0 ? blue : red) : silver);
   }

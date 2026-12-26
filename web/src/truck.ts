@@ -4,13 +4,15 @@ import { loadPictures } from './engine/art';
 import type { Area, V3 } from './engine/area';
 import { Baker, type Weather } from './engine/bake';
 import type { Builder } from './engine/build';
+import { volumeFace } from './objects/dashboard';
+import { TruckScreen } from './objects/truckScreen';
 import { addHazards, signalPaint } from './hazards';
 import { mirror } from './engine/mirror';
 import { litPaint, type Daylight } from './engine/paint';
 import type { Mechanism } from './engine/parts/mechanism';
 import { objectPaint } from './objects/sheet';
 import { drawToolbox, drawToolboxLid, TOOLBOX } from './objects/toolbox';
-import { BED, doorPlace, drawMirror, drawTruck, HOOD, MIRROR, truckBlocks, type DoorName } from './truckLook';
+import { BED, doorPlace, drawMirror, drawTruck, HOOD, MIRROR, PANEL_TILT, truckBlocks, type DoorName } from './truckLook';
 
 export const RED = 0x9f1a1f;
 
@@ -113,6 +115,15 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
       door.part.add(glass, lamp);
     }
   }
+  const panel = area.group([0, 1, -0.939], 0, truck);
+  panel.rotation.x = PANEL_TILT * Math.PI / 180;
+  const screen = new TruckScreen(area.id === 'roadside' || area.id === 'lake-road' ? 'fields' : 'shore');
+  panel.add(screen);
+  area.register('truck_screen', screen);
+  const index = new Mesh(volumeFace(), new MeshBasicMaterial({ vertexColors: true }));
+  index.name = 'volume_face';
+  index.position.set(-0.03, -0.103, 0.01);
+  panel.add(index);
   addHazards(area, truck, signals, hazards);
   area.surface = 'earth';
   return new Mesh(made.hood, paint);

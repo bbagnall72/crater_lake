@@ -1,14 +1,14 @@
-import { AdditiveBlending, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { AdditiveBlending, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D } from 'three';
 import type { Area } from './engine/area';
 import { Builder } from './engine/build';
 import type { V3 } from './engine/shapes';
-import { objectPaint } from './objects/sheet';
-import { HAZARD, onSheet, PANEL_TILT, PLAIN } from './truckLook';
+import { HAZARD, PANEL_TILT } from './truckLook';
 
 /** Seconds from one flash to the next, and how long a flash lasts. */
 const [BLINK, FLASH] = [0.71, 0.36];
 /** Width, height and depth of the button. */
-const [WIDE, HIGH, DEEP] = [0.041, 0.032, 0.014];
+const [WIDE, HIGH, DEEP] = [0.057, 0.022, 0.014];
 /** The relay is under the dashboard: it is heard in and beside the cab. */
 const RELAY = 0.4;
 
@@ -29,11 +29,11 @@ export function addHazards(area: Area, truck: Object3D, lamps: Object3D[], on: b
     sounds: { in: 'switch_in', out: 'switch_out' },
     onChange: () => { since = 0; }, // the first flash comes at once
   });
-  const look = new Builder(onSheet(PLAIN)).box([WIDE, HIGH, DEEP], [0, 0, 0], { color: 0x17181a, gloss: 0.2 });
-  triangle(triangle(look, 0.0115, 0.0013, 0xb51217), 0.0062, 0.0009, 0xb51217);
-  const cap = new Mesh(look.build(), objectPaint());
+  const look = new Builder().add(new RoundedBoxGeometry(WIDE, HIGH, DEEP, 1, 0.003), { color: 0x34363b, gloss: 0.2 });
+  triangle(triangle(look, 0.009, 0.0013, 0xf52b31), 0.0045, 0.0009, 0xf52b31);
+  const cap = new Mesh(look.build(), new MeshLambertMaterial({ vertexColors: true }));
   // Its triangle lights up with the lamps.
-  const lit = new Mesh(triangle(triangle(new Builder(), 0.0115, 0.0016, 0xff3a2a), 0.0062, 0.0011, 0xff3a2a).build(), signalPaint());
+  const lit = new Mesh(triangle(triangle(new Builder(), 0.009, 0.0016, 0xff3a2a), 0.0045, 0.0011, 0xff3a2a).build(), signalPaint());
   for (const part of [cap, lit]) part.position.z = -DEEP / 2 + 0.004;
   button.cap.add(cap, lit);
   const all = [...lamps, lit];

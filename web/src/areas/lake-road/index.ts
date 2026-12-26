@@ -8,6 +8,7 @@ import { addCrows } from './crows';
 import { addForest, addForestWall, addGorgeForest, Grove } from './forest';
 import { addGorge } from './gorge';
 import { addGround } from './ground';
+import type { TruckScreen } from '../../objects/truckScreen';
 import { addLake } from './lake';
 import { AT_LAKE, AT_TREE, dropAt, FOREST, GORGE_ZONE, HAZE, LAKE_ZONE, lipAt, LOOP, SHACK, START, START_X, SUN, TREE, WEATHER } from './layout';
 import { MADE, RoadLoop } from './loop';
@@ -109,9 +110,11 @@ export default function build(area: Area) {
   const nature = addNature(area, () => (state.stopped ? 0 : 0.4 + (0.6 * state.speed) / SPEED), () => paints.dusk.value > 0.45, () => truck.group.position.z > FOREST);
 
   const { sound } = area;
+  const screen = area.find<TruckScreen>('truck_screen');
   const events: [z: number, run: () => void][] = [
     ...LOOK_BACK.flatMap((z): [number, () => void][] => [[z, () => truck.lookBack(0)], [z - 5, () => truck.lookBack(1)]]),
     [FOREST + 10, () => sound.ambience('none')],
+    [FOREST, () => screen.moveTo('forest')],
     [708, () => area.remark('sign_first')],
     [668, () => void area.say('whisper_home')],
     [618, () => void area.say('sign_second')],
@@ -130,7 +133,7 @@ export default function build(area: Area) {
     [-237, () => { speed.turn(); sound.play('squeak', speed.group, 0.9, 0.5); }],
     [-326, () => void area.say('eyes')],
     [-415, () => { welcome.turn(); sound.play('squeak', welcome.group, 0.75, 0.5); void area.say('sign_third'); }],
-    [-440, () => lake.clear()],
+    [-440, () => { lake.clear(); screen.moveTo('shore'); }],
     [-466, () => void area.say('lake')],
   ];
   events.sort(([a], [b]) => b - a);
