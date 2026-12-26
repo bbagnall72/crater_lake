@@ -28,19 +28,21 @@ export function addGround(area: Area, paints: Paints, loop: RoadLoop) {
   const draw = (z: number, to: number) => {
     const long = z - to;
     const builder = new Builder();
-    const sheet = (list: number[], cells: number, right: boolean) => {
+    const notch = z > TREE && to < TREE;
+    const sheet = (list: number[], cells: number) => {
       const place = (u: number, v: number): [number, number] => {
-        const at = z - v * long;
+        // The last 24 rows match the rim at 1/3 metre intervals.
+        const at = notch ? z - Math.min(v, 0.5) * 80 - Math.max(0, v - 0.5) * 16 : z - v * long;
         const x = pick(list, u);
-        return [right ? Math.min(x, lipAt(at) - 0.02 * (1 - u)) : x, at];
+        return [Math.min(x, lipAt(at)), at];
       };
-      builder.surface(cells, Math.round(long / 1.85), (u, v) => { const [x, at] = place(u, v); return [x, groundAt(x, at), at]; }, {
+      builder.surface(cells, notch ? 48 : Math.round(long / 1.85), (u, v) => { const [x, at] = place(u, v); return [x, groundAt(x, at), at]; }, {
         uvAt: (u, v) => { const [x, at] = place(u, v); return [across(x), at / LONG]; },
         tintAt: (u, v) => shade(place(u, v)[0]),
       });
     };
-    sheet(columns, last, false);
-    sheet(outer, outer.length - 1, true);
+    sheet(columns, last);
+    sheet(outer, outer.length - 1);
     return builder.build();
   };
   for (let key = MADE / PIECE; key < (MADE + LOOP) / PIECE; key++) loop.add(key, draw((key + 1) * PIECE, key * PIECE), paints.ground, 3);
@@ -70,7 +72,13 @@ export function addGround(area: Area, paints: Paints, loop: RoadLoop) {
   const slab = (from: number, to: number, right: number, thick: number) => area.block({ box: [right + 60, thick, from - to], at: [(right - 60) / 2, -thick / 2, (from + to) / 2] });
   slab(SOUTH + 40, GORGE[0] + 8, 60, 1);
   slab(GORGE[1] - 8, AT_LAKE - 25, 60, 1);
-  for (let z = GORGE[0] + 8; z > GORGE[1] - 8; z -= 4) slab(z, z - 4, lipAt(z - 2), 14);
+  for (let z = GORGE[0] + 8; z > GORGE[1] - 8; z -= 4) {
+    const steps = Math.abs(z - 2 - TREE) < 4 ? 8 : 1;
+    for (let i = 0; i < steps; i++) {
+      const at = z - i * 4 / steps;
+      slab(at, at - 4 / steps, lipAt(at - 2 / steps), 14);
+    }
+  }
   addEdges(area);
 }
 
@@ -86,7 +94,13 @@ function addEdges(area: Area) {
   const south = TREE_APPROACH + 1;
   const north = TREE - 25;
   edge(-5.9, (south + north) / 2, 1, south - north);
-  edge(lipAt(TREE) - 0.35 + 0.5, (south + north) / 2, 1, south - north);
+  edge(8.65, (south + TREE + 3) / 2, 8, south - TREE - 3);
+  edge(8.65, (north + TREE - 3) / 2, 8, TREE - 3 - north);
+  // Along the washed-out piece the limit follows the broken edge.
+  for (let z = TREE - 3; z < TREE + 3; z += 0.5) {
+    const limit = Math.min(lipAt(z), lipAt(z + 0.25), lipAt(z + 0.5));
+    edge(limit + 3.9, z + 0.25, 8, 0.5);
+  }
   edge(0, south, 14, 1);
   edge(0, TREE - 9, 14, 1);
 }

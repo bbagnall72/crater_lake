@@ -25,7 +25,7 @@ export const ROAD = 2.2;
 /** The gorge on the right is open between these two places. */
 export const GORGE = [28, -76] as const;
 /** How far below the road the river runs. */
-export const RIVER = -38;
+export const RIVER = -32;
 
 /** A bright, overcast day: no hard shadows, as in the pictures. */
 export const SUN: V3 = [0.25, 1, 0.1];
@@ -44,7 +44,8 @@ export function lipAt(z: number): number {
   const [south, north] = GORGE;
   const wide = 3.4 * Math.max(ease((z - 2) / 16), ease((-34 - z) / 14));
   const closes = 13 * Math.max(ease((z - south + 10) / 14), ease((north + 10 - z) / 14));
-  return 5.15 + wide + closes + 0.16 * Math.sin(z * TURN * 50) + 0.12 * Math.sin(z * TURN * 124 + 1);
+  const notch = 3.76 * (1 - ease((Math.abs(z - TREE) - 0.65) / 2.4));
+  return 5.15 - notch + wide + closes + 0.16 * Math.sin(z * TURN * 50) + 0.12 * Math.sin(z * TURN * 124 + 1);
 }
 
 /** Over the last metres the road goes down to the edge above the lake, so that the hood of the truck does not hide the view. */
@@ -55,7 +56,7 @@ export function dropAt(z: number): number {
 }
 
 /** The middle of the river. It comes round a bend and goes round the next one. */
-export const riverAt = (z: number) => 40 + 0.0055 * (z + 25) ** 2 + 4 * Math.sin(z / 19);
+export const riverAt = (z: number) => 35 + 5 * Math.sin((z + 16) / 11) + 0.0028 * (z + 23) ** 2 + 9 * ease((-z - 86) / 24);
 
 /** How high the ground looks. It is flat where the player walks, and goes up a little under the trees. */
 export function groundAt(x: number, z: number): number {

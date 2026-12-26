@@ -1,5 +1,8 @@
 import { Mesh } from 'three';
 import type { Area } from '../../engine/area';
+import { loadPictures } from '../../engine/art';
+import gravelUrl from './art/gravel.webp?url';
+import bluffUrl from './art/bluff.webp?url';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import type { V3 } from '../../engine/shapes';
@@ -8,15 +11,16 @@ import { GORGE, lipAt, RIVER, riverAt, TREE, dice } from './layout';
 import type { Grove } from './forest';
 import type { Paints } from './paints';
 
-const [FROM, TO] = [GORGE[0] + 92, GORGE[1] - 48];
+const pictures = await loadPictures({ bluff: bluffUrl, gravel: gravelUrl });
+const [FROM, TO] = [GORGE[0] + 92, GORGE[1] - 104];
 /** Half the width of the river. */
 const HALF = 8;
 /** The foot of the cliff, as metres out from its edge, and how high that is. */
-const FOOT = { out: 2.4, y: -15 };
+const FOOT = { out: 2.4, y: -13 };
 
 const wave = (a: number, b: number) => Math.sin(a * 0.9 + Math.sin(b * 0.7) * 1.3) * Math.sin(b * 0.8 + a * 0.23);
 /** The haze between the truck and there. */
-const veil = (x: number, y: number, z: number) => 0.62 * (1 - Math.exp(-Math.max(0, Math.hypot(x, y, z - TREE) - 25) / 150));
+const veil = (x: number, y: number, z: number) => 0.64 * Math.min(1, Math.max(0, (Math.hypot(x, y, z - TREE) - 67) / 158)) ** 1.7;
 
 /** The slope under the cliff: how high it is, `out` metres to the right of the cliff's edge. */
 export function slopeAt(x: number, z: number) {
@@ -28,6 +32,15 @@ export function slopeAt(x: number, z: number) {
 
 /** The cliff beside the road, the forest under it, the river, and the other side of the valley. */
 export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: Paints) {
+  const mapped = (paint: Paints['rock'], map: typeof pictures.bluff) => {
+    const copy = daylight.follow(paint.clone());
+    copy.map = map;
+    copy.onBeforeCompile = paint.onBeforeCompile;
+    copy.customProgramCacheKey = paint.customProgramCacheKey;
+    return copy;
+  };
+  const faces = mapped(paints.farForest, pictures.bluff);
+  const gravel = mapped(paints.rock, pictures.gravel);
   const add = (builder: Builder, material: Paints['rock'], order = 5) => {
     const mesh = new Mesh(builder.build(), material);
     mesh.renderOrder = order;
@@ -46,14 +59,23 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
     const block = Math.floor(z / 2.6 + layer * 0.37);
     return 0.42 * Math.sin(layer * 12.9 + 1) + 0.5 * Math.sin(block * 7.3 + layer * 2.1) * Math.min(1, -y / 3);
   };
-  rock.surface(100, 13, (u, v) => {
-    // From below to the top; seen from the valley, u goes from north to south... which is to the left.
-    const z = north + (south - north) * (1 - u);
+  const cliffZ = (u: number) => {
+    // More samples around the broken shoulder, shared with the road.
+    const i = u * 120;
+    return i < 48 ? south - (south + 16) * i / 48 : i < 72 ? -16 - (i - 48) / 3 : -24 + (north + 24) * (i - 72) / 48;
+  };
+  rock.surface(120, 5, (u, v) => {
+    const z = cliffZ(u);
     const y = FOOT.y * (1 - v) - 0.02;
     const deep = -y / -FOOT.y;
-    const x = lipAt(z) - 0.03 + Math.min(1, -y * 1.3) * (0.18 + ledge(y, z) * 0.8) + FOOT.out * deep ** 2;
+    const x = lipAt(z) - 0.04 + Math.min(1, -y * 1.3) * (0.18 + ledge(y, z) * 0.8) + FOOT.out * deep ** 2;
     return [x, y, z];
-  }, { uvAt: (u, v) => [((south - north) * (1 - u)) / 14, (v * FOOT.y) / 14], tintAt: (_, v) => 0.62 + 0.5 * v });
+  }, { uvAt: (u, v) => [cliffZ(u) / 10, 1 - v], tintAt: (_, v) => 0.62 + 0.5 * v });
+  // A broken soil cap closes the seam between the road and the sandstone.
+  rock.surface(120, 2, (u, v) => {
+    const z = cliffZ(u);
+    return [lipAt(z) - 0.055 + 0.1 * Math.sin(v * Math.PI) + 0.07 * wave(z * 5, v), -(0.3 + 0.16 * wave(z * 3, 1)) * (1 - v) - 0.012, z];
+  }, { uvAt: (u, v) => [cliffZ(u) / 3, v * 0.24], color: 0x8f7a68, tintAt: (u, v) => 0.6 + 0.3 * v + 0.2 * wave(cliffZ(u) * 6, v * 3) });
   // Boulders along the edge, half in the ground.
   const stones = new Builder();
   const roll = dice(5);
@@ -61,8 +83,8 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
     const size = 0.22 + roll() * 0.5;
     if (Math.abs(z - TREE) < 2.2 && size > 0.3) continue; // the log has to get past
     const at: V3 = [lipAt(z) - 0.12 + roll() * 0.3, -size * 0.35, z];
-    const stone = drawBoulder(4);
-    const [wide, high, deep] = [size * (5.5 + roll() * 2), size * (3.6 + roll() * 1.6), size * (8 + roll() * 5)];
+    const stone = drawBoulder(Math.abs(z - TREE) < 10 ? 2 : 1);
+    const [wide, high, deep] = [size * (5.5 + roll() * 2), size * (2.3 + roll() * 1.2), size * (8 + roll() * 5)];
     for (let i = 0; i < stone.corners; i++) {
       const p = stone.positions;
       // No two of them alike: pushed over a little, and narrower at one end.
@@ -73,6 +95,16 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
     }
     stones.join(stone, at, [(roll() - 0.5) * 24, roll() * 50 - 25 + (roll() < 0.5 ? 180 : 0), (roll() - 0.5) * 24]);
   }
+  // Fractured blocks and gravel on the torn shoulder.
+  for (let i = 0; i < 95; i++) {
+    const z = TREE + (roll() - 0.5) * 9;
+    const size = 0.09 + roll() ** 3 * 0.75;
+    const out = lipAt(z) - roll() ** 2 * 0.85;
+    if (out < 1.05) continue;
+    const stone = drawBoulder(1);
+    for (let j = 0; j < stone.positions.length; j++) stone.positions[j] *= j % 3 === 1 ? size * 0.72 : size * 1.4;
+    stones.join(stone, [out, -0.008, z], [roll() * 25, roll() * 180, roll() * 15]);
+  }
   stones.shade((_, n) => 0.7 + 0.45 * Math.max(0, n.y));
   const boulders = new Mesh(stones.build(), daylight.paint({ map: ROADBLOCK }));
   boulders.renderOrder = 3;
@@ -80,74 +112,113 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
   haze(rock);
   add(rock, paints.rock);
 
+  // A spur of the west bank rises in front of the last bend.
+  const spur = (z: number) => Math.exp(-(((z + 128) / 19) ** 2));
   // Forest from the foot of the cliff to the river.
   const near = new Builder();
-  near.surface(46, 9, (u, v) => {
+  near.surface(72, 4, (u, v) => {
     const z = TO + (FROM - TO) * (1 - u);
-    const foot = lipAt(z) + FOOT.out - 1.2;
-    const x = foot + (riverAt(z) - HALF - 0.5 - foot) * (1 - v);
-    return [x, slopeAt(x, z) + 1.4 * wave(x * 0.4, z * 0.33) * Math.min(1, (1 - v) * 3) * Math.min(1, v * 4) - (v > 0.99 ? 2 : 0), z];
+    const foot = lipAt(z) - 2;
+    const x = foot + (riverAt(z) - HALF - 1.7 - foot) * (1 - v);
+    return [x, slopeAt(x, z) + 18 * spur(z) * Math.sin(Math.PI * v) + 0.8 * wave(x * 0.4, z * 0.33) * Math.min(1, (1 - v) * 3) * Math.min(1, v * 4) + (v > 0.99 ? 2 : 0), z];
   }, {
     uvAt: (u, v) => {
       const z = TO + (FROM - TO) * (1 - u);
-      const foot = lipAt(z) + FOOT.out - 1.2;
-      return [((FROM - TO) * u) / 34, ((riverAt(z) - HALF - foot) * (1 - v)) / 24];
+      const foot = lipAt(z) - 2;
+      return [((FROM - TO) * u) / 34, ((riverAt(z) - HALF - foot) * (1 - v)) / 24 + 0.45 * spur(z) * (1 - v)];
     }, tintAt: (_, v) => 0.8 + 0.12 * v,
   });
   // The other side: up from the stony shore to a band of bare rock, and forest above it.
-  const wall = (z: number, t: number): [number, number] => {
-    const from = riverAt(z) + HALF + 0.5;
-    const rough = 2 * wave(z * 0.12, t * 5) + 1.4 * wave(z * 0.35, t * 11);
-    return [from + 40 * t + rough * Math.min(1, t * 4), RIVER + 0.3 + (38 + 3 * Math.sin(z * 0.05)) * t ** 0.85];
+  const span = FROM - TO;
+  const along = (u: number) => TO + span * u;
+  const bluff = (z: number) => 71 + 5 * Math.sin(z * 0.063) + 0.002 * z * z + 9 * Math.max(0, Math.sin(z * 0.23 + 1)) ** 5;
+  const rim = (z: number) => 1 + 1.5 * Math.sin(z * 0.07) + 0.38 * Math.sin(z * 0.26);
+  const base = (z: number) => rim(z) - 15 + 0.75 * Math.sin(z * 0.19);
+  const wall = (z: number, v: number): V3 => {
+    const shore = riverAt(z) + HALF + 1.5;
+    return [shore + (bluff(z) + 3 - shore) * v, RIVER - 0.35 + (base(z) - RIVER) * v ** 1.12 + 1.6 * wave(z * 0.24, v * 7) * Math.sin(v * Math.PI), z];
   };
-  near.surface(58, 9, (u, v) => {
-    const z = TO - 45 + (FROM - TO + 90) * u;
-    const [x, y] = wall(z, v);
-    return [x, y, z];
-  }, { uvAt: (u, v) => [((FROM - TO + 90) * u) / 40, -v * 1.35] });
+  near.surface(100, 5, (u, v) => wall(along(u), v), { uvAt: (u, v) => [u * 9, 1 - v] });
   const band = new Builder();
-  band.surface(58, 4, (u, v) => {
-    const z = TO - 45 + (FROM - TO + 90) * u;
-    const [x, y] = wall(z, 1);
-    const top = 8 + 2.5 * Math.sin(z * 0.043 + 1) + 1.2 * Math.sin(z * 0.17);
-    return [x + 1.6 * v + 1.3 * Math.sin(Math.floor(z / 7) * 5) * (v > 0 && v < 1 ? 1 : 0.4), y - 1 + (top + 1) * v, z];
-  }, { uvAt: (u, v) => [((FROM - TO + 90) * u) / 22, -v * 0.62], tintAt: (_, v) => 1.02 + 0.1 * v });
-  near.surface(58, 5, (u, v) => {
-    const z = TO - 45 + (FROM - TO + 90) * u;
-    const [x, y] = wall(z, 1);
-    const top = 8 + 2.5 * Math.sin(z * 0.043 + 1) + 1.2 * Math.sin(z * 0.17);
-    return [x + 1.6 + 46 * v, y + top + (13 + 4 * Math.sin(z * 0.03 + 2)) * v ** 0.8 + (v < 1 ? 1.3 * wave(z * 0.3, v * 9) : 0), z];
-  }, { uvAt: (u, v) => [((FROM - TO + 90) * u) / 40, -v * 1.2] });
-  // Hills in the haze where the valley bends out of sight.
-  near.surface(40, 4, (u, v) => {
-    const a = -0.93 + u * 2.35;
-    const far = 212 - 14 * (1 - v);
-    return [Math.cos(a) * far, -44 + (38 + (34 + 9 * Math.sin(a * 5) + 4 * Math.sin(a * 17)) * Math.min(1, u * 5) ** 0.7) * v, TREE + Math.sin(a) * far];
-  }, { uvAt: (u, v) => [u * 11, -v * 1.6] });
-  // The end of the valley on this side, with the forest by the lake on top of it. The river goes round it.
-  near.surface(16, 6, (u, v) => {
-    const [x, z] = u < 0.75 ? [17 + 88 * u, -119 - 6 * u] : [83, -123.5 - 160 * (u - 0.75)];
-    return [x + (1 - v) * 3 + 2 * wave(u * 12, v * 4), RIVER - 4 + (4 - RIVER) * v * (1 - 1.5 * Math.max(0, u - 0.55) ** 1.4), z + (1 - v) * 14 + 2 * wave(u * 9, v * 6)];
-  }, { uvAt: (u, v) => [u * 3.4, -v * 1.3] });
+  band.surface(100, 4, (u, v) => {
+    const z = along(u);
+    return [bluff(z) + 1.5 * v + wave(z, v * 7) * 0.38, base(z) - 2 + (rim(z) - base(z) + 2) * v, z];
+  }, { uvAt: (u, v) => [u * 4.2, 0.49 - v * 0.48], tintAt: (_, v) => 0.68 + 0.49 * v });
+  near.surface(100, 3, (u, v) => {
+    const z = along(u);
+    return [bluff(z) + 46 * v, rim(z) - 0.4 + (9 + 3 * Math.sin(z * 0.04)) * v, z];
+  }, { uvAt: (u, v) => [u * 9, 1 - v] });
+  // Successive wooded skylines across the bends, terminating both ends of the valley.
+  for (const far of [166, 218]) {
+    near.surface(84, 2, (u, v) => {
+      const a = (u - 0.5) * 3.45;
+      const d = far - 10 * (1 - v);
+      return [Math.cos(a) * d, -46 + (far * 0.11 + 44 + 6 * Math.sin(a * 7 + far) + 2 * Math.sin(a * 26)) * v, TREE + Math.sin(a) * d];
+    }, { uvAt: (u, v) => [u * 12, -v * 1.5] });
+  }
+  // The canopy continues behind the roadside trees.
+  near.surface(36, 3, (u, v) => {
+    const z = 80 - u * 204;
+    return [-11 - 65 * v, 5 + v * 9 + 1.6 * wave(z, v * 12), z];
+  }, { uvAt: (u, v) => [u * 7, v * 2] });
   haze(near);
   haze(band);
   add(near, paints.canopy);
-  add(band, paints.rock);
-
-  // Rows of tree tops against the sky, over the rock, and along both shores.
+  add(band, faces);
   const rows = new Builder();
-  const row = (tall: number, tint: number, place: (z: number) => [number, number]) => rows.surface(50, 1, (u, v) => {
-    const z = TO - 45 + (FROM - TO + 90) * u;
-    const [x, y] = place(z);
-    return [x, y + v * tall - 0.6, z];
-  }, { uvAt: (u, v) => [((FROM - TO + 90) * u) / (tall * 2.4), 0.99 - v * 0.98], tintAt: (_, v) => tint * (0.8 + 0.2 * v) });
-  row(10, 1.1, (z) => { const [x, y] = wall(z, 1); return [x + 46, y + 19.5 + 2.5 * Math.sin(z * 0.043 + 1) + 1.2 * Math.sin(z * 0.17) + 4 * Math.sin(z * 0.03 + 2)]; });
-  row(7, 1.1, (z) => { const [x, y] = wall(z, 1); return [x + 3, y + 7.5 + 2.5 * Math.sin(z * 0.043 + 1)]; });
-  row(5, 1.1, (z) => { const [x, y] = wall(z, 0.05); return [x, y]; });
+  for (const out of [2, 15, 30, 44]) {
+    rows.surface(100, 1, (u, v) => {
+      const z = along(u);
+      return [bluff(z) + out, rim(z) - 2 + out * 0.19 + v * (10 + 2 * Math.sin(z * 0.29 + out)), z];
+    }, { uvAt: (u, v) => [u * 13 + out, 0.99 - v * 0.98] });
+  }
   haze(rows);
   add(rows, paints.farForest, 6);
+  const crowns = new Builder();
+  // Crowns on overlapping planes. Lean the cards uphill so they also read from above.
+  for (let i = 0; i < 920; i++) {
+    const z = -137 + roll() * 214;
+    const t = 0.04 + roll() * 0.96;
+    const west = i % 3 === 0;
+    const [x, y] = wall(z, t);
+    const cx = west ? lipAt(z) + 3 + t * (riverAt(z) - HALF - lipAt(z) - 4) : x;
+    if (west && Math.abs(z - TREE - 2) < 5) continue;
+    const cy = west ? slopeAt(cx, z) + 18 * spur(z) * Math.sin(Math.PI * t) : y;
+    const height = (5 + roll() * 6) * (west ? 0.74 : 1);
+    const width = height * (0.95 + roll() * 0.46);
+    const angle = Math.atan2(cx, TREE - z) + (roll() - 0.5) * 0.85;
+    const offset = Math.floor(roll() * 4) / 4;
+    crowns.surface(1, 1, (u, v) => [
+      cx + (u - 0.5) * width * Math.cos(angle) + (v - 0.5) * 2,
+      cy - 1.8 + height * v, z + (u - 0.5) * width * Math.sin(angle),
+    ], { uvAt: (u, v) => [offset + 0.002 + u * 0.246, 0.996 - v * 0.49], tintAt: (_, v) => 0.45 + v * 0.95 });
+  }
+  // Crowns follow the steep north face around the bend.
+  for (let i = 0; i < 160; i++) {
+    const z = -145 + roll() * 47;
+    const t = 0.5 + roll() * 0.48;
+    const x = lipAt(z) - 2 + t * (riverAt(z) - HALF - lipAt(z) + 0.3);
+    const y = slopeAt(x, z) + 18 * spur(z) * Math.sin(t * Math.PI);
+    const start = (i % 4) / 4;
+    crowns.surface(1, 1, (u, v) => [x + (u - 0.5) * 9, y - 2 + v * 9, z + 2 * u],
+      { uvAt: (u, v) => [start + 0.002 + u * 0.246, 0.996 - v * 0.49], tintAt: (_, v) => 0.5 + 0.64 * v });
+  }
+  // Young trees in the fissures break up the horizontal line at the cap.
+  for (let i = 0; i < 100; i++) {
+    const z = -125 + roll() * 188;
+    const h = 2.3 + roll() * 4.7;
+    const x = bluff(z) - 0.6;
+    const start = Math.floor(roll() * 4) / 4;
+    crowns.surface(1, 1, (u, v) => [x + u * 2, rim(z) + h * (v - 0.3), z + (u - 0.5) * h],
+      { uvAt: (u, v) => [start + 0.002 + u * 0.246, 0.996 - v * 0.49] });
+  }
+  haze(crowns);
+  add(crowns, faces, 6);
 
-  addRiver(area, paints, add, haze);
+  addRiver(area, paints, gravel, add, haze);
+  for (const z of [-30, -34, -41, -49, -53, -65, -68, -72, -4, 6]) {
+    grove.tree('pine', lipAt(z) - 1, 0, z, 10 + roll() * 6, 0.85);
+  }
   // Trees below the road, whose tops come up to the edge.
   for (let z = 20; z > -74; z -= 3.4 + grove.roll() * 2.6) {
     const x = lipAt(z) + 5 + grove.roll() * 9;
@@ -163,16 +234,38 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
   }
 }
 
-function addRiver(area: Area, paints: Paints, add: (b: Builder, m: Paints['rock'], order?: number) => void, haze: (b: Builder, from?: number) => void) {
+/** Pushes the corners made since `from` about, so that a ball looks like a stone. Corners in one place move together. */
+function dent(stones: Builder, from: number, deep: number, seed: number) {
+  const p = stones.positions;
+  for (let i = from * 3; i < p.length; i += 3) {
+    const [x, y, z] = [p[i], p[i + 1], p[i + 2]];
+    p[i] += deep * Math.sin(y * 2.7 / (deep * 6) + seed) * Math.sin(z * 1.9 / (deep * 6) + seed * 2);
+    p[i + 1] += deep * Math.sin(x * 2.2 / (deep * 6) + seed * 3) * Math.sin(z * 2.4 / (deep * 6) + 1);
+    p[i + 2] += deep * Math.sin(x * 2.9 / (deep * 6) + seed) * Math.sin(y * 2.1 / (deep * 6) + 2);
+  }
+}
+
+function addRiver(area: Area, paints: Paints, gravel: Paints['rock'], add: (b: Builder, m: Paints['rock'], order?: number) => void, haze: (b: Builder, from?: number) => void) {
   const water = new Builder();
   const at = (u: number, v: number): V3 => { const z = TO - 25 + (FROM - TO + 50) * v; return [riverAt(z) + (1 - 2 * u) * (HALF + 1.5), RIVER, z]; };
-  water.surface(8, 70, at, { uvAt: (u, v) => [u * 0.9, v * 12] });
-  // Rapids in three places, and white water along the stones.
+  water.surface(10, 130, at, { uvAt: (u, v) => [u * 0.9, v * 12] });
+  // Rapids in four places, and white water along the stones.
+  const shoals = [-2, -38, -82, 34];
   for (let i = 0; i < water.corners; i++) {
     const z = water.positions[i * 3 + 2];
     const side = Math.abs(water.positions[i * 3] - riverAt(z)) / HALF;
-    const rapid = Math.max(...[-2, -38, -82, 34].map((r) => Math.exp(-(((z - r) / 5.5) ** 2))));
-    water.gloss[i] = 0.12 + 0.75 * rapid + 0.25 * Math.max(0, side - 0.7);
+    const x = water.positions[i * 3];
+    // Each shoal runs slantwise across the river, wider here and narrower there, so that no straight band shows.
+    const rapid = Math.max(...shoals.map((r, k) => {
+      const across = x - riverAt(z);
+      const middle = r + across * (k % 2 ? 0.55 : -0.5) + 2.2 * Math.sin(across * 0.8 + k * 2);
+      return Math.exp(-(((z - middle) / (4.2 + 2 * Math.sin(across * 0.55 + k))) ** 2)) * (0.75 + 0.25 * Math.sin(x * 1.7 + z * 1.1));
+    }));
+    const shade = Math.min(1, 0.47 + rapid + 0.004 * Math.abs(z - TREE) + 0.28 * (1 - side));
+    water.colors[3 * i] = shade * 0.85;
+    water.colors[3 * i + 1] = shade;
+    water.colors[3 * i + 2] = shade;
+    water.gloss[i] = 0.01 + 0.78 * rapid + 0.25 * Math.max(0, side - 0.7);
   }
   const mesh = new Mesh(water.build(), paints.river);
   mesh.renderOrder = 5;
@@ -180,25 +273,28 @@ function addRiver(area: Area, paints: Paints, add: (b: Builder, m: Paints['rock'
 
   const stones = new Builder();
   const roll = dice(23);
-  for (let i = 0; i < 230; i++) {
-    const z = TO + roll() * (FROM - TO);
-    const rapid = roll() < 0.22;
-    const zz = rapid ? [-2, -38, -82, 34][Math.floor(roll() * 4)] + (roll() - 0.5) * 9 : z;
+  for (let i = 0; i < 210; i++) {
+    const z = -111 + roll() * 162;
+    const rapid = roll() < 0.1;
+    const zz = rapid ? shoals[Math.floor(roll() * shoals.length)] + (roll() - 0.5) * 9 : z;
     const side = roll() < 0.5 ? -1 : 1;
-    const size = 0.5 + roll() ** 2 * 1.5;
-    stones.ball(1, [riverAt(zz) + (rapid ? (roll() - 0.5) * 13 : side * (HALF - 0.4 + roll() * 2)), RIVER + 0.1, zz], {
-      sides: 5, scale: [size, size * 0.55, size * (0.8 + roll() * 0.6)], turn: [roll() * 20, roll() * 360, roll() * 20], color: roll() < 0.3 ? 0xf0dcc0 : 0xe6e6e2, uv: (p) => [p.x * 0.06 + i * 0.13, p.y * 0.06 + p.z * 0.03],
+    const size = 0.48 + roll() ** 2 * 1.04;
+    const from = stones.corners;
+    stones.ball(1, [riverAt(zz) + (rapid ? (roll() - 0.5) * 13 : side * (HALF - 1.15 + roll() * 1.65)), RIVER + 0.24, zz], {
+      sides: 6, scale: [size, size * 0.66, size * (0.8 + roll() * 0.6)], turn: [roll() * 20, roll() * 360, roll() * 20], color: roll() < 0.3 ? 0xd8d2cc : 0xb4c4dc, uv: (p) => [p.x * 0.06 + i * 0.13, p.y * 0.06 + p.z * 0.03],
     });
+    dent(stones, from, size * 0.16, i);
   }
   // A shore of pebbles on both sides.
   for (const side of [-1, 1]) {
-    stones.surface(2, 60, (u, v) => {
+    stones.surface(1, 100, (u, v) => {
       const z = TO + (FROM - TO) * (side > 0 ? 1 - v : v);
-      const wide = 2.2 + 1.3 * Math.sin(z * 0.21) + 0.8 * Math.sin(z * 0.53);
-      return [riverAt(z) + side * (HALF - 0.8 + u * (wide + 1.6)), RIVER - 0.12 + u * 0.75, z];
-    }, { uvAt: (u, v) => [u * 0.25, v * 10], color: 0xd9c9ae });
+      const wide = 2.5 + 1.2 * Math.sin(z * 0.21) + 0.8 * Math.sin(z * 0.53);
+      const edge = HALF - 0.7 + 0.85 * wave(z, side);
+      return [riverAt(z) + side * (edge + u * (wide + 1.6)), RIVER + 0.04 + u * 0.95, z];
+    }, { uvAt: (u, v) => [u * 0.7, v * 42], color: 0xc6cedb });
   }
   stones.shade((_, n) => 0.62 + 0.42 * Math.max(0, n.y));
   haze(stones);
-  add(stones, paints.rock);
+  add(stones, gravel);
 }

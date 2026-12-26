@@ -327,20 +327,43 @@ def rock(rng, n=1024):
     return mix(c, (96, 104, 62), step(1.3, 2.4, tile_noise(rng, n, n, 5, 50) + 0.8 * np.exp(-(line / 14) ** 2)) * 0.6)
 
 
-def canopy(rng, n=512):
-    """Forest from far above: round crowns, each brightest at the upper left. Repeats both ways."""
-    out = np.zeros((n, n, 3), np.float32) + np.array([24, 32, 20])
-    yy, xx = np.mgrid[-40:41, -40:41].astype(np.float32)
-    colors = [(92, 108, 58), (74, 94, 54), (112, 118, 62), (62, 84, 54), (130, 122, 66), (84, 102, 60)]
-    for i in range(760):
-        r, cx, cy = rng.uniform(13, 30) * (1.1 - 0.4 * i / 760), rng.integers(n), rng.integers(n)
-        ragged = r * (1 + 0.13 * np.sin(np.arctan2(yy, xx) * rng.integers(5, 9) + i))
-        d = np.hypot(xx, yy) / ragged
-        light = np.clip(1.05 - 0.55 * d ** 2 - 0.4 * (xx + yy) / r * 0.7, 0.2, 1.6) * rng.uniform(0.75, 1.15)
-        ys, xs = (cy + yy.astype(int)) % n, (cx + xx.astype(int)) % n
-        leaf = 1 + 0.25 * rng.standard_normal(d.shape)
-        out[ys, xs] = np.where((d < 1)[..., None], np.array(colors[rng.integers(6)]) * (light * leaf)[..., None], out[ys, xs] * np.where(d < 1.2, 0.7, 1)[..., None])
-    return out
+def canyon(out):
+    """Unroll the face from cap to talus. Below it, keep four separate crowns for the slope."""
+    edge = Image.open(REFERENCE / '02.Canyon edge.jpeg').convert('RGB')
+    forest = Image.open(REFERENCE / '02.Canyon top view.jpeg').convert('RGB')
+    tile = seamless(seamless(forest.crop((1030, 0, 1334, 304)), 48, 0), 48, 1)
+    save(out / 'canopy.webp', tile, 92)
+    atlas = Image.new('RGBA', (1024, 512))
+    x = np.arange(500, 1190)
+    cap = np.interp(x, [500, 560, 690, 750, 851, 945, 1040, 1189], [235, 214, 222, 242, 228, 237, 252, 257])
+    foot = np.interp(x, [500, 560, 680, 740, 850, 937, 1020, 1189], [318, 351, 325, 344, 370, 395, 347, 361])
+    y = cap + (foot - cap) * np.linspace(0, 1, 160)[:, None]
+    face = np.asarray(edge)[y.astype(int), x]
+    atlas.paste(Image.fromarray(seamless(face, 26, 1).astype('uint8')).resize((1024, 256)), (0, 0))
+    rng = np.random.default_rng(133)
+    y, x = np.mgrid[-1:1:256j, -1:1:256j]
+    for i, (cx, cy) in enumerate([(555, 452), (809, 466), (1032, 503), (1225, 480)]):
+        crown = edge.crop((cx - 60, cy - 66, cx + 60, cy + 66)).resize((256, 256))
+        light = np.asarray(crown).mean(-1)
+        radius = 0.81 + tile_noise(rng, 256, 256, 3, 55) * 0.045 + (light - 65) / 550
+        crown.putalpha(Image.fromarray((np.hypot(x, y) < np.minimum(radius, 0.98)).astype('uint8') * 255))
+        atlas.paste(crown, (i * 256, 256))
+    atlas.save(out / 'bluff.webp', quality=92)
+    # Bank gravel. The colours come from the exposed bar inside the bend.
+    palette = np.asarray(forest.crop((649, 260, 666, 284))).reshape(-1, 3)
+    bed = Image.new('RGB', (256, 256), (66, 54, 44))
+    draw = ImageDraw.Draw(bed)
+    for i in range(1900):
+        x, y = rng.integers(0, 256, 2)
+        r = rng.uniform(1, 4 + 6 * i / 1900)
+        rgb = palette[rng.integers(len(palette))].astype(float)
+        for dx in (0, -256 if x > 128 else 256):
+            for dy in (0, -256 if y > 128 else 256):
+                for offset, light in [(2, 0.45), (0, 1)]:
+                    a, b = x + dx, y + dy + offset
+                    draw.polygon([(a - r, b), (a - 0.6*r, b - 0.6*r), (a + 0.8*r, b - 0.4*r),
+                                  (a + r, b + 0.3*r), (a, b + 0.65*r)], tuple((rgb * light).astype(int)))
+    bed.save(out / 'gravel.webp', quality=90)
 
 
 def crow():
@@ -401,7 +424,7 @@ def make(out, shared):
     save(out / 'road.webp', road(np.random.default_rng(7)), 86)
     save(out / 'grit.webp', grit(np.random.default_rng(8)), 84)
     save(out / 'rock.webp', rock(np.random.default_rng(9)), 84)
-    save(out / 'canopy.webp', canopy(np.random.default_rng(10)), 82)
+    canyon(out)
     # Small things on one sheet: crow, sawn wood, the sign.
     things = Image.new('RGB', (1024, 512), (128, 128, 128))
     things.paste(crow(), (0, 0))

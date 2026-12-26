@@ -8,7 +8,7 @@ import { drawKey, drawLock } from '../../objects/truckParts';
 import { pickupBed, SHEET, truckBody, type Outdoors } from '../../truck';
 import type { Prop } from '../../engine/physics';
 import { phoneOnDash } from '../roadside/truck';
-import { dropAt } from './layout';
+import { dropAt, TREE } from './layout';
 import { HOOD, LOCK, onSheet, PLAIN, STEERING } from '../../truckLook';
 
 /** During the ride everything but the bed is this much larger, so that there is room for the arms. Outside it is its real size again. */
@@ -167,6 +167,9 @@ export class Pickup {
     const load = this.area.physics.props.filter((prop) => !prop.held && this.area.game.things.onTruck(prop));
     const most = Math.max(LIMIT + 0.1, Math.abs(x));
     group.position.x = MathUtils.clamp(x - Math.sin(this.heading) * step, -most, most);
+    // Keep both wheel tracks on the remaining road through the washout.
+    const clear = MathUtils.smoothstep(Math.abs(group.position.z - TREE), 5, 14);
+    if (clear < 1) group.position.x = Math.min(group.position.x, 0.05 + clear * LIMIT);
     group.position.z -= Math.cos(this.heading) * step;
     if (left - step < 0.05) [group.position.x, this.heading] = [0, 0];
     group.rotation.y = this.heading;

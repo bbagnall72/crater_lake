@@ -64,7 +64,7 @@ export class Grove {
 
   /** A trunk that leans a little and gets thinner. */
   trunk(kind: keyof typeof BARK, [x, y, z]: V3, tall: number, radius: number, lean: [number, number], sides = 8, dark = 1) {
-    const rows = 5;
+    const rows = Math.abs(z - TREE) < 110 ? 2 : 5;
     this.piece(this.wood, z).surface(sides, rows, (u, v) => {
       const a = u * Math.PI * 2;
       const flare = 1 + 0.5 * Math.max(0, 1 - v * tall / 0.7) ** 2;
@@ -87,7 +87,7 @@ export class Grove {
     const [from, count, longest, shortest] = {
       maple: [0.24, 26, 3.1, 1.7], oak: [0.27, 25, 3.3, 1.8], pine: [0.42, 26, 2.6, 1.5], spruce: [0.08, 40, 2.9, 0.7], birch: [0.4, 18, 2.1, 1.2],
     }[kind];
-    const number = Math.round(count * rich);
+    const number = Math.round(count * rich * (Math.abs(z - TREE) < 110 ? 0.74 : 1));
     for (let i = 0; i < number; i++) {
       const up = from + (1 - from) * ((i + roll() * 0.7) / number);
       const a = i * 2.39996 + roll() * 0.8;
@@ -120,10 +120,20 @@ export class Grove {
     const { bark } = paints;
     for (const [pieces, material, order] of [[this.wood, bark, 1], [this.leaves, paints.foliage, 2]] as const) {
       for (const [key, piece] of pieces) {
-        if (loop) { loop.add(key, piece.build(), material, order); continue; }
+        if (loop) {
+          const mesh = loop.add(key, piece.build(), material, order);
+          area.onUpdate(() => {
+            const z = area.game.player.head().z;
+            if (Math.abs(z - TREE) < 48 && Math.abs(mesh.position.z + (key + 0.5) * PIECE - z) > 72) mesh.visible = false;
+          });
+          continue;
+        }
         const mesh = new Mesh(piece.build(), material);
         const middle = (key + 0.5) * PIECE;
-        area.onUpdate(() => { mesh.visible = Math.abs(area.game.player.head().z - middle) < fog.far + PIECE / 2; });
+        area.onUpdate(() => {
+          const z = area.game.player.head().z;
+          mesh.visible = Math.abs(z - middle) < (Math.abs(middle - TREE) < 110 ? 50 : fog.far + PIECE / 2);
+        });
         mesh.renderOrder = order;
         area.scene.add(mesh);
       }
@@ -132,7 +142,8 @@ export class Grove {
 }
 
 /** Room for the player, the truck and the puzzle: nothing taller than a hand grows here. */
-const cleared = (x: number, z: number) => z < TREE + 13 && z > TREE - 5 && x > -4.8 && x < 6;
+const cleared = (x: number, z: number) => (z < TREE + 13 && z > TREE - 5 && x > -4.8 && x < 6)
+  || (Math.abs(z - TREE) < 3.5 && x > -7.2 && x < -4.7);
 
 /** The forest on both sides of the road between two places. */
 export function addForest(grove: Grove, south: number, north: number) {
@@ -159,6 +170,7 @@ export function addForest(grove: Grove, south: number, north: number) {
     const out = roll();
     const x = side * (2.35 + out * out * 9);
     if (x > lipAt(z) - 0.1) continue;
+    if (south === GORGE_ZONE[0] && Math.abs(x) > 6) continue;
     const open = cleared(x, z);
     if (open && (roll() < 0.45 || Math.abs(x) < 2.7)) continue;
     const y = groundAt(x, z);
@@ -209,7 +221,8 @@ export function addForestWall(area: Area, paints: Paints, loop: RoadLoop) {
     { points: [[13, from], [13, south + 22], [14, south + 12], [17, south + 6], [17.5, 60], [17.5, from]], tall: 14, dark: 1.15 },
     { points: [[19, from], [19, south + 30]], tall: 19, dark: 0.95 },
     { points: [[17.5, -100], [17, north - 5], [14, north - 10], [13, -92], [13, to]], tall: 14, dark: 1.15 },
-    { points: [[13.5, -108], [22, -119], [72, -123]], tall: 14, dark: 1.15, ends: true },
+    { points: [[5, -85], [5, to]], tall: 13, dark: 0.95 },
+    { points: [[-6, -63], [-6, to]], tall: 13, dark: 0.95 },
   ], [
     { points: [[-13, lake], [-13.4, AT_LAKE + 12], [-19, AT_LAKE + 1], [-46, AT_LAKE - 4]], tall: 14, dark: 1.05 },
     { points: [[-19, lake], [-19, AT_LAKE + 14], [-30, AT_LAKE + 5], [-60, AT_LAKE + 3]], tall: 19, dark: 0.9 },
