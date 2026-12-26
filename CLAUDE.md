@@ -26,7 +26,7 @@ The plan, the story and the status of each area: `docs/PROTOTYPE_PLAN.md`. How t
 The prototype is the WebXR page in `web/` (three.js, Rapier physics, TypeScript, Vite). The Unity, C# and Lua rules above do not apply there.
 - One area is one folder, `web/src/areas/<id>/`. Sessions work at the same time: stay in your folder.
 - `web/src/story.ts` fixes the order, flags, items and exits. `web/src/engine` is shared by all areas.
-- Hand 3D models and larger coding tasks to GPT to save Claude usage, several at once: `web/tools/gpt/README.md`.
+- Hand 3D models and larger coding tasks to GPT to save Claude usage, several at once: `web/tools/gpt/README.md`. Look its work over critically and send it back until the quality is high enough (Brian, 2026-12-26).
 - Before pushing, run `npm run build` and `npm run test:area <id>` in `web/`; after a change in `engine`, `npm test`.
 Page: https://bbagnall72.github.io/crater_lake/ , published by `.github/workflows/pages.yml` on every push to `main`. `?area=<id>` opens an area.
 - [ ] Brian plays each area on the Quest 3 (area 1: 72 FPS everywhere, 2026-12-24). Record the frame rate (Y menu, top line) in `docs/HISTORY.md`.

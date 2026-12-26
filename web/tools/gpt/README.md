@@ -2,8 +2,26 @@
 
 Brian (2026-12-26): GPT does as much of the work as it can, on the ChatGPT Plus plan, so that the Claude allowance lasts. Codex is OpenAI's coding agent; it signs in with the ChatGPT account. No API key, no bought credits.
 
-Claude writes a brief, GPT builds, looks at its own pictures and tests, Claude looks at two or three pictures and puts it on `main`. Do not read GPT's log or rewrite its code: send it back with one clear remark instead.
+Claude writes a brief, GPT builds, looks at its own pictures and tests, Claude judges it and puts it on `main`. Do not read GPT's log or rewrite its code: send it back instead.
 
+## Look it over before it lands
+Brian (2026-12-26): "look over its work first critically, and send it back for refinement if you don't think the quality is high enough."
+- Never put GPT's work on `main` unseen, however good its report sounds. Its first version is usually a good start, not the end.
+- Put its pictures beside the reference and look at them yourself, from where the player is. Outline, proportions, materials, colours, then details. For code: does it do what was asked, does it stay in its files, do the tests pass.
+- Not good enough: `again`, with a numbered list of what is wrong and what it looks like in the reference, the most visible first, and the reference picture again. Say what you see, not how to code it.
+- After about three rounds without real progress, stop: change the brief, split the task, or tell Brian what is still off.
+
+## Getting the best out of GPT
+From OpenAI's guides ([best practices](https://learn.chatgpt.com/docs/learn/best-practices.md), [GPT-6.3 Astra](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra.md)) and from others who build 3D with it ([image to three.js](https://www.uwarp.design/blog/img2threejs-image-to-procedural-threejs-guide), [3D worlds](https://somethingbig.ai/3d-worlds)), read on 2026-12-26:
+- A brief has four parts: the goal, the context (files, pictures), the limits (what must stay, the budget), and "done when" (which tests, which views).
+- Say what it should be like, not how to do it. Long lists of style rules make the newer models worse; `RULES.md` has what is needed every time.
+- Always give a picture. From imagination it makes something generic. A clear, evenly lit picture from the front, the side and the back works best.
+- List what makes the thing recognisable, then big shapes, then form, then materials, then details, each compared with the picture. `RULES.md` asks for this.
+- One task is one thing. Keep corrections in the same task (`again`), so that it remembers; start a new one for something else.
+- More thinking (`GPT_EFFORT=high`) for shapes, puzzles and hard bugs. Leave it out for small, clear changes; the strongest model does well with little.
+- It sees a tight budget as a reason to leave things out. Give a realistic number of triangles.
+
+## How
 Run in `web/`:
 1. `node tools/gpt/gpt.mjs setup`. When it says "Not signed in", run `codex login --device-auth` in the background and give Brian the link and the code. Each new cloud machine needs its own sign-in. Never copy `~/.codex/auth.json` into the repository, a chat or a log.
 2. Write one brief per task, outside the repository: `/tmp/briefs/<name>.md`. What to build, which files, what must stay as it is, the budget, which areas to test. A line `picture: docs/art_reference/x.jpeg` shows GPT that picture. `RULES.md` is put in front by itself.
@@ -13,5 +31,7 @@ Run in `web/`:
 6. `node tools/gpt/gpt.mjs usage` shows the tokens of each task and how much of the plan is used.
 
 Every task works in its own copy in `/tmp/gpt/<name>/copy`, on no branch, so tasks do not disturb each other. GPT can write only in its copy and cannot commit. Tasks that change the same file at the same time will clash when they land: split the work by file, or do them one after the other.
+
+`again` and the briefs take `picture:` lines; the remarks can also be a file: `again <name> /tmp/briefs/remarks.md`.
 
 `GPT_MODEL` and `GPT_EFFORT` choose another model or more thinking. `GPT_AT_ONCE` changes how many run at the same time.

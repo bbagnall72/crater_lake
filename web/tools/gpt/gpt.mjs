@@ -86,6 +86,9 @@ function turn(name, text, pictures = []) {
   });
 }
 
+/** Lines like "picture: docs/art_reference/x.jpeg" show GPT that picture from the start. */
+const picturesIn = (name, text) => [...text.matchAll(/^picture: (.+)$/gm)].map((m) => path.resolve(folder(name), 'copy', m[1].trim()));
+
 async function run(briefs) {
   const names = briefs.map((file) => path.basename(file, '.md'));
   for (const name of names) if (fs.existsSync(folder(name))) stop(`${name} exists already. Use "again", or "drop" it first.`);
@@ -100,9 +103,7 @@ async function run(briefs) {
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     for (let next = waiting.shift(); next; next = waiting.shift()) {
       const [name, brief] = next;
-      // Lines like "picture: docs/art_reference/x.jpeg" show GPT that picture from the start.
-      const pictures = [...brief.matchAll(/^picture: (.+)$/gm)].map((m) => path.resolve(folder(name), 'copy', m[1].trim()));
-      if (await turn(name, `${rules}\n# The task\n\n${brief}`, pictures)) bad++;
+      if (await turn(name, `${rules}\n# The task\n\n${brief}`, picturesIn(name, brief))) bad++;
     }
   }));
   usage();
@@ -165,8 +166,11 @@ function usage() {
 const [command, ...rest] = process.argv.slice(2);
 if (command === 'setup') setup();
 else if (command === 'run' && rest.length) await run(rest);
-else if (command === 'again' && rest[1]) process.exitCode = await turn(rest[0], rest[1]);
-else if (command === 'land') land(rest[0], rest[1], rest.slice(2));
+else if (command === 'again' && rest[1]) {
+  // The remarks themselves, or a file with them.
+  const text = fs.existsSync(rest[1]) ? fs.readFileSync(rest[1], 'utf8') : rest[1];
+  process.exitCode = await turn(rest[0], text, picturesIn(rest[0], text));
+} else if (command === 'land') land(rest[0], rest[1], rest.slice(2));
 else if (command === 'drop' && rest[0]) drop(rest[0]);
 else if (command === 'usage') usage();
 else stop('gpt.mjs setup | run <brief.md> ... | again <name> "<what to change>" | land <name> "<message>" [area ...] | drop <name> | usage');
