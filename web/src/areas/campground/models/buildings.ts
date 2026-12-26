@@ -238,10 +238,29 @@ export function railing(b: Builder, from: V3, to: V3, count: number, { color = 0
 const TRIM = 0xe9e6dc;
 const DECK = 0xaba59c;
 
+/** Its windows: the wall, metres from the left end of it, half the width, and the height of the foot. All are 1.08 m high. */
+const COTTAGE = { half: [2.2, 1.85] as [number, number], z: -0.75, windows: [[0, 0.95, 0.42, 1.12], [0, 3.45, 0.42, 1.12], [1, 1.0, 0.38, 1.2], [1, 2.7, 0.38, 1.2], [3, 1.0, 0.38, 1.2], [3, 2.7, 0.38, 1.2], [2, 1.2, 0.42, 1.2], [2, 3.2, 0.42, 1.2]] as const };
+/** A pane that light can come out of: its middle, half its width and height, and the way it looks, in degrees. */
+export interface Pane { at: V3; half: [number, number]; turn: number; caravan: boolean }
+/** The panes of a cottage or a trailer, inside the frames that are on the picture. */
+export function panesOf(name: string): Pane[] {
+  if (name.startsWith('cottage')) return COTTAGE.windows.map(([side, a, w, low]) => {
+    const wall = wallOf(side, COTTAGE.half, COTTAGE.z);
+    return { at: wall.at(a, low + 0.545, 0.05), half: [w * 0.835, 0.465], turn: wall.turn, caravan: false };
+  });
+  const { outline, windows } = TRAILERS[name as keyof typeof TRAILERS];
+  const [, front, back] = outline[0];
+  return windows.map(({ side, z, w, y }) => {
+    const wall = side < 2 ? wallOf(side ? 3 : 1, [1.2, 0]) : wallOf(side === 2 ? 0 : 2, [1.2, side === 2 ? front : -back]);
+    const a = side < 2 ? (side ? z : -z) : 1.2;
+    return { at: wall.at(a, (y[0] + y[1]) / 2, 0.03), half: [w * 0.455, (y[1] - y[0]) * 0.42], turn: wall.turn, caravan: true };
+  });
+}
+
 /** A summer cottage of painted boards. The roof goes on over the porch, as on the picture of the beach. */
 export function cottage(color: ColorRepresentation, { roof = 0x7d7a78, door = 0xf2efe6 }: { roof?: ColorRepresentation; door?: ColorRepresentation } = {}): Model {
   const b = newSheet();
-  const [hx, hz, z] = [2.2, 1.85, -0.75];
+  const [[hx, hz], z] = [COTTAGE.half, COTTAGE.z];
   const [foot, floor, eave, ridge] = [0.3, 0.36, 2.88, 4.05];
   const [front, end] = [z + hz, 2.6];
   const pitch = 0.6;
@@ -289,13 +308,9 @@ export function cottage(color: ColorRepresentation, { roof = 0x7d7a78, door = 0x
   for (const s of [-1, 1]) beam(b, [0.05, 0.1, 0.6], [s * 0.52, 0.05, end + 0.3], { color: 0x8d8375 });
 
   // Door, windows and a lamp.
-  const glaze = (i: number, a: number, y: number, w = 0.42) => plate(b, walls[i], 'window', [a - w, a + w], [y, y + 1.08], 0, { back: TRIM, painted: true, rim: 0.08, gloss: 0.3 });
+  const glaze = (i: number, a: number, y: number, w: number) => plate(b, walls[i], 'window', [a - w, a + w], [y, y + 1.08], 0, { back: TRIM, painted: true, rim: 0.08, gloss: 0.3 });
   plate(b, walls[0], 'door', [hx - 0.44, hx + 0.44], [floor + 0.02, floor + 2], 0, { back: TRIM, painted: true, rim: 0.07, color: door, gloss: 0.15 });
-  glaze(0, 0.95, 1.12);
-  glaze(0, 3.45, 1.12);
-  for (const i of [1, 3]) { glaze(i, 1.0, 1.2, 0.38); glaze(i, 2.7, 1.2, 0.38); }
-  glaze(2, 1.2, 1.2);
-  glaze(2, 3.2, 1.2);
+  for (const [i, a, w, low] of COTTAGE.windows) glaze(i, a, low, w);
   b.box([0.09, 0.16, 0.1], walls[0].at(hx + 0.68, 2.05, 0.05), { color: 0x2a2a28, gloss: 0.2 });
   pole(b, [1.3, at(z - 0.8) - 0.1, z - 0.8], [1.3, ridge + 0.35, z - 0.8], 0.07, { color: 0x9a9c9c, strip: null, gloss: 0.35, sides: 7 });
   disc(b, null, 0.11, [1.3, ridge + 0.36, z - 0.8], 'up', { color: 0x7c7e7e });
@@ -446,41 +461,43 @@ function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning
   return { looks: { buildings: b }, blocks };
 }
 
-/** Cream fibreglass with brown waves, slanted front, awning. */
-const trailerA = () => trailer({
-  body: 0xf1ede2, ribbed: false, door: 0.3, axles: [-1.65, -0.9],
-  outline: [[0.5, 3.2, -3.9], [1.1, 3.3, -3.9], [1.9, 3.2, -3.9], [2.5, 2.75, -3.9], [2.85, 2.3, -3.82], [3, 1.9, -3.6]],
-  swooshes: [
-    { color: 0x7a5c44, from: -3.85, to: 3.1, y: (t) => 1.08 + 0.5 * t * t, high: (t) => 0.3 * (1 - t) + 0.03 },
-    { color: 0xb79c78, from: -3.85, to: 2.9, y: (t) => 0.86 + 0.42 * t * t, high: (t) => 0.1 * (1 - t) + 0.03 },
-    { color: 0x4a4440, from: -3.4, to: 3.0, y: (t) => 1.34 + 0.44 * t * t, high: (t) => 0.05 },
-  ],
-  windows: [{ side: 0, z: 1.75, w: 1.2, y: [1.65, 2.35] }, { side: 0, z: -2.2, w: 1.1, y: [1.65, 2.35] }, { side: 1, z: 1.6, w: 1.2, y: [1.65, 2.35] }, { side: 1, z: -0.6, w: 0.7, y: [1.8, 2.3] }, { side: 1, z: -2.8, w: 1.1, y: [1.65, 2.35] }, { side: 3, z: 0, w: 1.3, y: [1.6, 2.3] }],
-  awning: { from: -3.2, to: 1.1, colors: [0x5d7d5c, 0xe8e2d0] },
-});
+const TRAILERS = {
+  /** Cream fibreglass with brown waves, slanted front, awning. */
+  trailer_a: {
+    body: 0xf1ede2, ribbed: false, door: 0.3, axles: [-1.65, -0.9],
+    outline: [[0.5, 3.2, -3.9], [1.1, 3.3, -3.9], [1.9, 3.2, -3.9], [2.5, 2.75, -3.9], [2.85, 2.3, -3.82], [3, 1.9, -3.6]],
+    swooshes: [
+      { color: 0x7a5c44, from: -3.85, to: 3.1, y: (t) => 1.08 + 0.5 * t * t, high: (t) => 0.3 * (1 - t) + 0.03 },
+      { color: 0xb79c78, from: -3.85, to: 2.9, y: (t) => 0.86 + 0.42 * t * t, high: (t) => 0.1 * (1 - t) + 0.03 },
+      { color: 0x4a4440, from: -3.4, to: 3.0, y: (t) => 1.34 + 0.44 * t * t, high: (t) => 0.05 },
+    ],
+    windows: [{ side: 0, z: 1.75, w: 1.2, y: [1.65, 2.35] }, { side: 0, z: -2.2, w: 1.1, y: [1.65, 2.35] }, { side: 1, z: 1.6, w: 1.2, y: [1.65, 2.35] }, { side: 1, z: -0.6, w: 0.7, y: [1.8, 2.3] }, { side: 1, z: -2.8, w: 1.1, y: [1.65, 2.35] }, { side: 3, z: 0, w: 1.3, y: [1.6, 2.3] }],
+    awning: { from: -3.2, to: 1.1, colors: [0x5d7d5c, 0xe8e2d0] },
+  },
 
-/** White ribbed aluminium with a red and a blue stripe, an older one that never moves. */
-const trailerB = () => trailer({
-  body: 0xf4f4ef, ribbed: true, door: 1.2, axles: [-0.6], skirt: 0xcfc9ba,
-  outline: [[0.5, 2.85, -3.15], [0.95, 2.95, -3.15], [1.4, 3, -3.15], [1.85, 2.98, -3.15], [2.3, 2.85, -3.12], [2.72, 2.62, -2.98], [2.95, 2.3, -2.7]],
-  swooshes: [
-    { color: 0xa8342c, from: -3.13, to: 2.9, y: () => 1.18, high: () => 0.16 },
-    { color: 0x2f4d74, from: -3.13, to: 2.88, y: () => 1.0, high: () => 0.07 },
-  ],
-  windows: [{ side: 0, z: 2.2, w: 0.85, y: [1.55, 2.2] }, { side: 0, z: -1.6, w: 1.4, y: [1.55, 2.2] }, { side: 1, z: 1.8, w: 1.3, y: [1.55, 2.2] }, { side: 1, z: -1.7, w: 1.3, y: [1.55, 2.2] }, { side: 3, z: 0, w: 1.4, y: [1.5, 2.2] }],
-});
+  /** White ribbed aluminium with a red and a blue stripe, an older one that never moves. */
+  trailer_b: {
+    body: 0xf4f4ef, ribbed: true, door: 1.2, axles: [-0.6], skirt: 0xcfc9ba,
+    outline: [[0.5, 2.85, -3.15], [0.95, 2.95, -3.15], [1.4, 3, -3.15], [1.85, 2.98, -3.15], [2.3, 2.85, -3.12], [2.72, 2.62, -2.98], [2.95, 2.3, -2.7]],
+    swooshes: [
+      { color: 0xa8342c, from: -3.13, to: 2.9, y: () => 1.18, high: () => 0.16 },
+      { color: 0x2f4d74, from: -3.13, to: 2.88, y: () => 1.0, high: () => 0.07 },
+    ],
+    windows: [{ side: 0, z: 2.2, w: 0.85, y: [1.55, 2.2] }, { side: 0, z: -1.6, w: 1.4, y: [1.55, 2.2] }, { side: 1, z: 1.8, w: 1.3, y: [1.55, 2.2] }, { side: 1, z: -1.7, w: 1.3, y: [1.55, 2.2] }, { side: 3, z: 0, w: 1.4, y: [1.5, 2.2] }],
+  },
 
-/** The big one: white with grey and blue sweeps, an upright front. */
-const trailerC = () => trailer({
-  body: 0xf7f7f5, ribbed: false, door: 2.1, axles: [-1.2, -0.35],
-  outline: [[0.5, 3.3, -4], [1.2, 3.42, -4], [2.3, 3.4, -4], [2.7, 3.25, -4], [2.9, 3, -3.92], [3.02, 2.6, -3.7]],
-  swooshes: [
-    { color: 0x8c9297, from: -3.96, to: 3.3, y: (t) => 0.86 + 0.02 * t, high: () => 0.42 },
-    { color: 0x2b5b84, from: -3.96, to: 3.1, y: (t) => 1.18 + 0.75 * Math.pow(1 - t, 3), high: (t) => 0.05 + 0.26 * (1 - t) },
-    { color: 0x3a3f45, from: -3.96, to: 2.6, y: (t) => 1.62 + 0.85 * Math.pow(1 - t, 2.4), high: (t) => 0.03 + 0.08 * (1 - t) },
-  ],
-  windows: [{ side: 0, z: 0.3, w: 1.5, y: [1.72, 2.45] }, { side: 0, z: -2.2, w: 0.8, y: [1.72, 2.45] }, { side: 1, z: 2.0, w: 1.1, y: [1.72, 2.45] }, { side: 1, z: 0, w: 1.5, y: [1.72, 2.45] }, { side: 1, z: -2.4, w: 0.8, y: [1.72, 2.45] }, { side: 2, z: 0, w: 1.6, y: [1.6, 2.25] }],
-});
+  /** The big one: white with grey and blue sweeps, an upright front. */
+  trailer_c: {
+    body: 0xf7f7f5, ribbed: false, door: 2.1, axles: [-1.2, -0.35],
+    outline: [[0.5, 3.3, -4], [1.2, 3.42, -4], [2.3, 3.4, -4], [2.7, 3.25, -4], [2.9, 3, -3.92], [3.02, 2.6, -3.7]],
+    swooshes: [
+      { color: 0x8c9297, from: -3.96, to: 3.3, y: (t) => 0.86 + 0.02 * t, high: () => 0.42 },
+      { color: 0x2b5b84, from: -3.96, to: 3.1, y: (t) => 1.18 + 0.75 * Math.pow(1 - t, 3), high: (t) => 0.05 + 0.26 * (1 - t) },
+      { color: 0x3a3f45, from: -3.96, to: 2.6, y: (t) => 1.62 + 0.85 * Math.pow(1 - t, 2.4), high: (t) => 0.03 + 0.08 * (1 - t) },
+    ],
+    windows: [{ side: 0, z: 0.3, w: 1.5, y: [1.72, 2.45] }, { side: 0, z: -2.2, w: 0.8, y: [1.72, 2.45] }, { side: 1, z: 2.0, w: 1.1, y: [1.72, 2.45] }, { side: 1, z: 0, w: 1.5, y: [1.72, 2.45] }, { side: 1, z: -2.4, w: 0.8, y: [1.72, 2.45] }, { side: 2, z: 0, w: 1.6, y: [1.6, 2.25] }],
+  },
+} satisfies Record<string, Trailer>;
 
 // ---- Washroom and garage ----
 
@@ -581,5 +598,5 @@ export const MODELS = {
   cottage_purple: () => cottage(0x75569a),
   cottage_orange: () => cottage(0xd27a35, { roof: 0x74675c }),
   cottage_green: () => cottage(0x7fa050),
-  trailer_a: trailerA, trailer_b: trailerB, trailer_c: trailerC, washroom, garage,
+  trailer_a: () => trailer(TRAILERS.trailer_a), trailer_b: () => trailer(TRAILERS.trailer_b), trailer_c: () => trailer(TRAILERS.trailer_c), washroom, garage,
 } satisfies Models;

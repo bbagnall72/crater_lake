@@ -109,7 +109,7 @@ const EFFECTS = {
  * (`area.recordings`), and until then they are silent.
  */
 const LOCAL = [
-  'boat_knocks', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
+  'boat_knocks', 'camper_song', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
   'cooling_1', 'cooling_2', 'cooling_3', 'cooling_4', 'cooling_5', 'cooling_6', 'cooling_7', 'cooling_8', 'coyote_1',
   'coyote_2', 'crow_4', 'crow_5', 'crow_6', 'crow_7', 'crow_8', 'crow_9', 'desk_bell', 'dove_1', 'dove_2', 'dove_3',
   'fire', 'flag', 'frogs_1', 'frogs_2', 'gull_1', 'gull_2', 'gull_3', 'gull_4', 'hermit_thrush', 'horseshoe_1',

@@ -152,5 +152,35 @@
   ],
   "theo_gone": [
     { "who": "wally", "text": "Theo's tent is empty. His boots are still here. Nobody hikes without their boots." }
+  ],
+  "ouch_1": [
+    { "who": "wally", "text": "Ouch!" }
+  ],
+  "ouch_2": [
+    { "who": "wally", "text": "Ow! Hot!" }
+  ],
+  "ouch_3": [
+    { "who": "wally", "text": "Ow, ow, ow!" }
+  ],
+  "ouch_4": [
+    { "who": "wally", "text": "Ouch! Ouch!" }
+  ],
+  "ouch_5": [
+    { "who": "wally", "text": "Yow! Still hot!" }
+  ],
+  "ouch_after": [
+    { "who": "wally", "text": "Good news. The fire works." }
+  ],
+  "burns_log": [
+    { "who": "wally", "text": "Now that's a campfire." }
+  ],
+  "burns_cooler": [
+    { "who": "wally", "text": "A cooler, on a fire. That's going to be a long argument with itself." }
+  ],
+  "burns_other": [
+    { "who": "wally", "text": "I'm fairly sure somebody owned that." }
+  ],
+  "tent_door": [
+    { "who": "wally", "text": "A lantern, a rug and a door that ties shut. Fancy." }
   ]
 }

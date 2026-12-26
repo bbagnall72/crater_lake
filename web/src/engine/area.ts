@@ -46,6 +46,8 @@ export interface PropLook extends Look {
   head?: { box: V3; at: V3 };
   /** Where the business end is. */
   tip?: V3;
+  /** An open cup: the cylinder is hollow, with walls so thick. Things can stand in it. */
+  hollow?: number;
 }
 
 export interface OutdoorOptions {
@@ -59,6 +61,9 @@ export interface OutdoorOptions {
 }
 
 const SURFACES = new Map<Material, Surface>([[WOOD, 'wood'], [METAL, 'metal'], [TIN, 'tin']]);
+
+/** The bottom of an open cup. */
+const cupFloor = ({ cylinder: [radius, high] = [0, 0], hollow = 0 }: PropLook) => solidShape({ cylinder: [radius, hollow] }).setTranslation(0, (hollow - high) / 2, 0);
 
 /** What src/areas/<id>/index.ts has to export. It fills the area once, each time the player arrives. */
 export type BuildArea = (area: Area) => void;
@@ -292,7 +297,8 @@ export class Area {
 
   /** A loose object that falls, collides and can be picked up. */
   prop(look: PropLook): Prop {
-    const prop = this.physics.addProp(this.decor({ ...look, parent: this.scene }), solidShape(look), look.material ?? WOOD);
+    const prop = this.physics.addProp(this.decor({ ...look, parent: this.scene }), look.hollow ? cupFloor(look) : solidShape(look), look.material ?? WOOD);
+    if (look.hollow) this.physics.addWalls(prop, ...look.cylinder!, look.hollow, look.material ?? WOOD);
     if (look.dress) dress(prop.mesh as Mesh, look.dress);
     prop.tag = look.tag ?? '';
     prop.heavy = look.heavy;

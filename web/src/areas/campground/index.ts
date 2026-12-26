@@ -4,17 +4,24 @@ import { Daylight } from '../../engine/paint';
 import { parkTruck } from '../../truck';
 import { Wind } from '../roadside/wind';
 import { addArrival } from './arrival';
-import { addCamp, addFire } from './camp';
+import { addCamp } from './camp';
+import { addLantern, addSocks, addTentDoors, hangLantern } from './camper';
 import { addCheckIn, TENT } from './checkin';
+import { Fires } from './fire';
 import { addForest } from './forest';
 import { addGround, addLake, groundReader } from './ground';
 import { HAZE, LAYOUT, SHORE, THINGS, TRUCK, type Point } from './layout';
+import { POLE_END } from './models/camping';
 import { SUN, sunFor, WEATHER } from './models/light';
 import { Night, NIGHT_HAZE } from './night';
+import { addLitWindows } from './litWindows';
 import { placeThings } from './place';
 import { addSky } from './sky';
 import { addSounds } from './sounds';
 import { addWorkingThings } from './working';
+
+/** Metres at which loose things are still drawn. */
+const SEEN = 24;
 
 /**
  * Area 3, after Brian's map and pictures (docs/art_reference/03.*). The truck is parked at the office; the story is on
@@ -56,16 +63,27 @@ export default function build(area: Area) {
   const placed = placeThings(area, daylight);
   const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER }, !dark && !back);
   addWorkingThings(area, placed, daylight, wind, time, dark);
-  addFire(area, THINGS.fire_stones[0].slice(0, 2) as Point, 1, true, night);
-  addFire(area, THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false, night);
+  const fires = new Fires(area, wind, night);
+  fires.add(THINGS.fire_stones[0].slice(0, 2) as Point);
+  fires.add(THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false);
   addCamp(area, placed.loose, dark);
+  addSocks(area, placed, daylight, wind);
+  addLantern(area, placed, night);
+  addTentDoors(area, placed, daylight);
+  hangLantern(area, placed, POLE_END, wind, dark);
   if (night) {
+    addLitWindows(area);
     addArrival(area, truck, night);
     addCheckIn(area, placed.loose, night, ring);
   }
   // The truck and the people have many corners. From across the campground, behind all the trees, nobody can see them.
   const far = [truck, ...area.characters.map(({ group }) => group)].map((thing) => ({ thing, at: thing.position.clone() }));
   area.onUpdate(() => { const eyes = area.game.player.head(); for (const { thing, at } of far) thing.visible = at.distanceTo(eyes) < 58; });
+  // Loose things are small. From across the road they are a few dots.
+  area.onUpdate(() => {
+    const eyes = area.game.player.head();
+    for (const { mesh, body } of area.physics.props) if (body.isEnabled()) mesh.visible = mesh.position.distanceToSquared(eyes) < SEEN * SEEN;
+  });
   addEdges(area);
   addSounds(area, wind, dark);
   addWayOut(area, truck, dark);

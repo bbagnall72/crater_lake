@@ -5,6 +5,7 @@ import type { Mechanism } from '../../engine/parts/mechanism';
 import type { Socket } from '../../engine/parts';
 import type { Prop } from '../../engine/physics';
 import type { Tester } from '../../../tests/tester';
+import type { Fires } from './fire';
 import { CAMP } from './layout';
 import type { Nature } from './sounds';
 
@@ -55,6 +56,16 @@ async function findTheOwner(t: Tester) {
     const at = t.area.find<Prop>(name).mesh.position.clone();
     await t.carry(name, at.clone().setY(at.y + 0.2), at.setY(at.y + 0.02));
   }
+  // A pen that is let go over the cup stands in it, also when the cup is moved.
+  const cup = t.area.find<Prop>('pen_jar').mesh.position;
+  await t.carry('pen_red', cup.clone().setY(cup.y + 0.35), cup.clone().setY(cup.y + 0.17));
+  await t.run(1);
+  await t.carry('pen_jar', cup.clone().setY(cup.y + 0.25), cup.clone().setY(cup.y + 0.02));
+  await t.run(0.8);
+  const inCup = t.area.find<Prop>('pen_red').mesh.position.clone().sub(cup);
+  if (Math.hypot(inCup.x, inCup.z) > 0.045 || inCup.y > 0.07) throw new Error(`The pen is not in the cup but ${inCup.toArray().map((n) => n.toFixed(2))} from it`);
+  // What stands on the shelves is loose too.
+  if (t.area.physics.props.filter((p) => p.name.startsWith('store_')).length < 40) throw new Error('The shelves are nearly empty');
   await t.hold('office_note');
   await t.quiet();
   await outOfOffice(t);
@@ -72,6 +83,7 @@ async function findTheOwner(t: Tester) {
   await walk(0.6, 0.6);
   await t.select('camper_dad.talk');
   await t.quiet();
+  await playWithFire(t);
   if (!t.area.find<Mechanism>('locker').locked) throw new Error('The locker can be opened at night');
 
   // The washroom with the lamp that flickers, and her radio.
@@ -128,11 +140,35 @@ async function slap(t: Tester) {
   hold.position.copy(home);
 }
 
+/** A log burns up and there is another one, and a hand in the flames hurts until it is out. */
+async function playWithFire(t: Tester) {
+  const fires = t.area.find<Fires>('fires');
+  const log = t.area.find<Prop>('log_1');
+  const [x, z] = [CAMP[0], CAMP[1] - 1];
+  t.area.physics.moveTo(log, new Vector3(x, 0.6, z));
+  await t.until('the log catching fire', () => fires.flameOf(log) > 0.9, 8);
+  const { hold } = t.game.player.hands[0];
+  const home = hold.position.clone();
+  for (let i = 0; i < 300; i++) {
+    hold.position.copy(hold.parent!.worldToLocal(new Vector3(x, 0.3, z + 0.1)));
+    await t.run(1 / 72);
+  }
+  hold.position.copy(home);
+  if (fires.ouches < 3) throw new Error(`A hand in the fire hurt ${fires.ouches} times in four seconds`);
+  const { ouches } = fires;
+  await t.run(3);
+  if (fires.ouches !== ouches) throw new Error('The hand still hurts outside the fire');
+  await t.until('another log on the pile', () => fires.flameOf(log) === 0 && log.mesh.visible && log.mesh.position.distanceTo(log.home) < 0.3, 180);
+  await t.quiet();
+}
+
 async function goToBed(t: Tester) {
   await t.walkTo(-11.3, 10);
   await t.walkTo(-12, -9.7);
   await t.walkTo(-13, -30.5);
   await t.walkTo(-29.3, -31.6);
+  await t.walkTo(-29.3, -33.6);
+  for (const side of [1, 2]) await t.move(`tent_1_door_${side}`, 1);
   await t.walkTo(-29.3, -36);
   const night = t.area;
   await t.move('bed_cover', 1);

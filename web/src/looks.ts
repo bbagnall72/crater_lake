@@ -5,6 +5,7 @@ import { drawGasCan, drawOilCan } from './objects/cans';
 import { drawBeans, drawCorn, drawCup, drawHam, drawPillow, drawPlate, drawTuna } from './objects/pantry';
 import { drawBoulder, drawStick, roadblockPaint } from './objects/roadblock';
 import { objectPaint } from './objects/sheet';
+import { drawCereal, drawMap, drawOats, drawTill, drawWhiskey, drawWine, storePaint } from './objects/store';
 import { drawHalfLog, drawLog } from './objects/timber';
 import { drawWasherCap } from './objects/truckParts';
 import { drawCrowbar, drawDipstick, drawFlashlight, drawFrame, drawPlug, drawRadiatorCap, drawTankCap, drawWrench, wrenchPaint } from './objects/tools';
@@ -44,10 +45,16 @@ const LOOKS = {
   half_log: drawHalfLog,
   boulder: () => drawBoulder(),
   stick: drawStick,
+  cereal: drawCereal,
+  oats: drawOats,
+  wine: drawWine,
+  whiskey: drawWhiskey,
+  till: drawTill,
+  camp_map: drawMap,
 };
 export type LookName = keyof typeof LOOKS;
 const GLOSS: Partial<Record<LookName, number>> = { picnic_photo: 0.3 };
-const PAINTS: Partial<Record<LookName, () => Material>> = { axe: axePaint, wrench: wrenchPaint, boulder: roadblockPaint, stick: roadblockPaint };
+const PAINTS: Partial<Record<LookName, () => Material>> = { axe: axePaint, wrench: wrenchPaint, boulder: roadblockPaint, stick: roadblockPaint, cereal: storePaint, oats: storePaint, wine: storePaint, whiskey: storePaint, till: storePaint, camp_map: storePaint };
 const drawn = new Map<LookName, BufferGeometry>();
 
 /** Puts a drawing in the place of the plain shape. */

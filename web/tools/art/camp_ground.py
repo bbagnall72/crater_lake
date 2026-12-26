@@ -85,6 +85,8 @@ def plant(l, things):
     west, east = -62, 41
     ring = lambda x, z: x < west or x > east or z < -40.2 or (x < -39.6 and z > -0.6)
     add(5200, (-84, -60, 62, 46), 2.7, ['pine', 'pine', 'spruce', 'spruce', 'birch', 'maple'], ring)
+    # Felled later on. They are taken out last, so that all others stay where they are.
+    trees = [t for t in trees if [t[1], t[2]] not in l['felled']]
     return trees
 
 
@@ -269,7 +271,7 @@ def lamps(l, things):
     posts = [(px, pz, l['lampHeight'], 1.0) for px, pz, _ in things['lamp_post']]
     total = np.zeros((h, w), np.float32)
     way = np.zeros((h, w, 2), np.float32)
-    for lx, lz, up, power in posts + [tuple(v) for v in l['lamps']]:
+    for lx, lz, up, power in posts + [tuple(v) for v in l['lamps'] + l['windows']]:
         dx, dz = lx - x, lz - z
         d = np.hypot(dx, dz)
         near = d < 17
@@ -313,20 +315,26 @@ def night(rng, w=2048, h=512):
     return np.clip(c, 0, 255)
 
 
-def make(area):
+def make(area, only_lamps=False):
     l, things = (json.loads((area / f'{name}.json').read_text()) for name in ('layout', 'things'))
     trees = plant(l, things)
     print(len(trees), 'trees')
     (area / 'trees.json').write_text('[\n' + ',\n'.join(json.dumps(t) for t in trees) + '\n]\n')
-    save(area / 'art/ground.webp', ground(l, things, trees), 86)
-    save(area / 'art/fine.webp', fine(np.random.default_rng(8)), 84)
-    save(area / 'art/sky.webp', sky(np.random.default_rng(3)), 84)
-    save(area / 'art/night.webp', night(np.random.default_rng(4)), 92)
+    if not only_lamps:
+        pictures(area, l, things, trees)
     light, side = lamps({**l, 'trees': trees}, things)
     save(area / 'art/lamps.webp', light, 92)
     save(area / 'art/lampsides.webp', side, 92)
 
 
+def pictures(area, l, things, trees):
+    save(area / 'art/ground.webp', ground(l, things, trees), 86)
+    save(area / 'art/fine.webp', fine(np.random.default_rng(8)), 84)
+    save(area / 'art/sky.webp', sky(np.random.default_rng(3)), 84)
+    save(area / 'art/night.webp', night(np.random.default_rng(4)), 92)
+
+
 if __name__ == '__main__':
+    import sys
     from pathlib import Path
-    make(Path(__file__).parents[2] / 'src/areas/campground')
+    make(Path(__file__).parents[2] / 'src/areas/campground', 'lamps' in sys.argv[1:])

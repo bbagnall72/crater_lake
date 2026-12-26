@@ -1,5 +1,6 @@
-import { CanvasTexture, CylinderGeometry, DoubleSide, Mesh, PlaneGeometry, SRGBColorSpace, TorusGeometry, Vector3, type IUniform, type Object3D } from 'three';
+import { CylinderGeometry, DoubleSide, Mesh, TorusGeometry, Vector3, type IUniform, type Object3D } from 'three';
 import type { Area } from '../../engine/area';
+import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import { METAL } from '../../engine/physics';
 import { turnOf } from '../../engine/shapes';
@@ -7,10 +8,12 @@ import { change } from '../lake-road/paints';
 import type { Wind } from '../roadside/wind';
 import { wear } from './camp';
 import { addDesk } from './desk';
+import { addGoods } from './goods';
 import { THINGS } from './layout';
 import { SWING_BAR } from './models/camping';
 import { TAPS, TAP_TURNS, WOOD_SIGN } from './models/lakeside';
 import { OFFICE_DOOR } from './models/office';
+import { PICTURES } from './pictures';
 import type { Placed } from './place';
 
 /** Small things are only drawn within so many metres. */
@@ -26,6 +29,7 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
   });
   addOffice(area, places['office 0'], loose);
   addDesk(area, places['office 0'], loose, night);
+  addGoods(area, places['office 0']);
   addTaps(area, places, loose, daylight, nearby);
   addSwings(area, places['swing_frame 0'], loose, wind);
   addHorseshoes(area, daylight);
@@ -151,30 +155,13 @@ function addHorseshoes(area: Area, daylight: Daylight) {
   });
 }
 
+/** The flags on the pole: size in metres, height of the middle, and where each is on art/flags.webp, from its top to its foot. */
+const FLAGS = [{ wide: 1.35, high: 0.68, y: 0.37, from: 0.003, to: 0.441 }, { wide: 1.35, high: 0.8, y: -0.4, from: 0.448, to: 0.997 }];
+
 /** Both flags of the picture: they lie on the wind, which blows from the west. */
 function addFlag(area: Area, pole: Object3D, daylight: Daylight, wind: Wind, time: IUniform<number>) {
-  const canvas = document.createElement('canvas');
-  Object.assign(canvas, { width: 512, height: 540 });
-  const g = canvas.getContext('2d')!;
-  const fill = (color: string, x: number, y: number, w: number, h: number) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
-  for (let i = 0; i < 13; i++) fill(i % 2 ? '#f2efe8' : '#b02a35', 0, (i * 270) / 13, 512, 270 / 13 + 1);
-  fill('#2c3560', 0, 0, 205, (270 * 7) / 13);
-  g.fillStyle = '#f6f4ee';
-  for (let row = 0; row < 9; row++) for (let i = 0; i < (row % 2 ? 5 : 6); i++) {
-    const [x, y] = [17 + i * 34 + (row % 2) * 17, 15 + row * 14.4];
-    g.beginPath();
-    for (let k = 0; k < 10; k++) { const a = (k * Math.PI) / 5 - Math.PI / 2; const r = k % 2 ? 2.6 : 6; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-    g.fill();
-  }
-  fill('#f4f1ea', 0, 270, 512, 270); fill('#c8202c', 0, 270, 128, 270); fill('#c8202c', 384, 270, 128, 270);
-  g.beginPath();
-  const leaf = [[0, -100], [18, -66], [42, -78], [32, -24], [58, -50], [64, -34], [92, -38], [82, -8], [94, 2], [46, 38], [52, 56], [6, 50], [8, 96]];
-  for (const [x, y] of [...leaf, ...leaf.map(([lx, ly]) => [-lx, ly]).reverse()]) g.lineTo(256 + x, 405 + y);
-  g.fill();
-  const map = new CanvasTexture(canvas);
-  Object.assign(map, { colorSpace: SRGBColorSpace, anisotropy: 4 });
   const force: IUniform<number> = { value: 0.2 };
-  const cloth = daylight.paint({ map, vertexColors: false, side: DoubleSide });
+  const cloth = daylight.paint({ map: PICTURES.flags, vertexColors: false, side: DoubleSide });
   change(cloth, 'camp flag', { time, force }, {
     head: 'uniform float time; uniform float force; varying float vFold;',
     // It hangs down when it is calm and stretches out in a gust.
@@ -189,7 +176,9 @@ function addFlag(area: Area, pole: Object3D, daylight: Daylight, wind: Wind, tim
       vFold = 1.0 + ripple * 2.2;`,
     paintHead: 'varying float vFold;', paint: 'diffuseColor.rgb *= vFold;',
   });
-  const flag = new Mesh(new PlaneGeometry(1.35, 1.42, 18, 6).translate(0.675, 0, 0), cloth);
+  const both = new Builder();
+  for (const { wide, high, y, from, to } of FLAGS) both.surface(18, 4, (u, v) => [u * wide, y + (v - 0.5) * high, 0], { uvAt: (u, v) => [0.004 + 0.99 * u, to + (from - to) * v] });
+  const flag = new Mesh(both.build(), cloth);
   flag.position.set(0.05, 5.5, 0.05);
   flag.rotation.y = 0.35;
   flag.frustumCulled = false;

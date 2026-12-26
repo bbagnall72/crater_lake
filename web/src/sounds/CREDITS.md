@@ -149,3 +149,4 @@
 - `lake-road/radio/am.mp3` is an original song, worked out by `tools/music/doowop.py`. It uses nobody else's recording or tune.
 - `lake-road/radio/tuning.mp3` combines original procedural receiver noise and sweeps, a CC0 excerpt of ShggothSlave's track, and snatches of the game's FM DJ and AM announcer.
 - The DJ, announcer and Wally clips in `areas/lake-road/voice/` were generated for the game with the [Apache-2.0 Kokoro model](https://huggingface.co/hexgrad/Kokoro-82M).
+- `campground/camper_song.mp3` is the same original song as `lake-road/radio/am.mp3`, muffled, as it comes out of a window.

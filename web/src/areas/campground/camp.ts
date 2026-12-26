@@ -1,10 +1,8 @@
-import { AdditiveBlending, Group, Mesh, PlaneGeometry, ShaderMaterial, type Object3D } from 'three';
+import { Group, type Material, type Mesh, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { WOOD, type Prop } from '../../engine/physics';
 import { CAMP, inland, onDock, THINGS } from './layout';
-import type { Night } from './night';
 import type { Placed } from './place';
-import { PICTURES } from './pictures';
 
 const LOG = { density: 500, bounce: 0.1, friction: 0.8 };
 const FULL = { density: 250, bounce: 0.05, friction: 0.8 };
@@ -22,8 +20,7 @@ export function addCamp(area: Area, loose: Placed['loose'], night: boolean) {
   area.sign({ at: [tent[0] + 1.4, 0.75, tent[1] + 1.9], turn: 20, width: 0.7, height: 0.2, paper: '#2d5a3c', line: 0.075, centred: true }, "THEO'S\n(sorry)");
   area.decor({ box: [0.73, 0.23, 0.015], at: [tent[0] + 1.396, 0.75, tent[1] + 1.889], turn: [0, 20, 0], color: 0x8a6a48 });
   area.solid({ box: [0.05, 0.7, 0.05], at: [tent[0] + 1.38, 0.33, tent[1] + 1.855], color: 0x8a6a48 });
-  // His things lie about. The tent of the Peabodys is perfectly empty.
-  for (const [x, z, turn] of [[1.5, 1.2, 40], [0.7, 2.1, 100], [2, 0.7, -20], [1.1, 2.6, 160]]) area.decor({ box: [0.08, 0.035, 0.2], at: [tent[0] + x, 0.016, tent[1] + z], turn: [0, turn, 0], color: 0xd9d4c4 });
+  // His things lie about (camper.ts). The tent of the Peabodys is perfectly empty.
   if (gone) for (const x of [0.75, 0.98]) area.decor({ box: [0.12, 0.2, 0.28], at: [tent[0] + x, 0.1, tent[1] + 1.75], turn: [0, 25, 0], color: 0x5a3d28 });
   area.zone({ name: 'peabody_tent', parent: area.group([large[0], 0, large[1]], large[2]), at: [0, 1, 0], size: [2.4, 2, 2.4], once: true, onEnter: () => area.remark('no_bags') });
 
@@ -41,7 +38,7 @@ export function addCamp(area: Area, loose: Placed['loose'], night: boolean) {
 /** Shows a drawing in the place of the plain box. */
 export function wear(prop: Prop, look: Object3D) {
   const mesh = prop.mesh as Mesh;
-  mesh.material = Object.assign((mesh.material as ShaderMaterial).clone(), { visible: false });
+  mesh.material = Object.assign((mesh.material as Material).clone(), { visible: false });
   mesh.add(look);
   return prop;
 }
@@ -59,49 +56,6 @@ function bringBack(area: Area) {
         area.sound.play(Math.random() < 0.5 ? 'splash_1' : 'splash_2', wet, 1, 0.8);
       }
       if (inLake || x > 41.5 || x < -63.5 || z < -41 || z > 50) area.physics.sendHome(prop);
-    }
-  });
-}
-
-/** A fire that burns: flames that are always turned to the eyes, a light, and its crackle. */
-export function addFire(area: Area, [x, z]: [number, number], size = 1, light = true, night?: Night) {
-  const place = area.group([x, 0.1, z]);
-  const paint = new ShaderMaterial({
-    transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { fine: { value: PICTURES.fine }, time: { value: x } },
-    vertexShader: `varying vec2 vAt; void main() {
-      vAt = uv;
-      vec3 foot = modelMatrix[3].xyz;
-      vec2 to = normalize(cameraPosition.xz - foot.xz);
-      vec3 world = foot + vec3(position.x * to.y, position.y, -position.x * to.x);
-      gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
-    }`,
-    fragmentShader: `uniform sampler2D fine; uniform float time; varying vec2 vAt; void main() {
-      float a = texture2D(fine, vAt * vec2(0.21, 0.13) - vec2(0.02 * time, time * 0.21)).b;
-      float b = texture2D(fine, vAt * vec2(0.43, 0.22) + vec2(0.31, -time * 0.34)).g;
-      float side = abs(vAt.x - 0.5 + (a - 0.5) * 0.7 * vAt.y) * 2.0;
-      float body = (1.0 - vAt.y) * 1.25 - side * 1.25 + (a + b - 1.0) * 1.5 * (0.35 + vAt.y);
-      float heat = smoothstep(0.05, 0.75, body) * smoothstep(0.0, 0.07, vAt.y);
-      gl_FragColor = vec4(vec3(1.0, 0.16 + 0.46 * heat, 0.01 + 0.22 * heat * heat) * heat * 1.1, 1.0);
-      #include <colorspace_fragment>
-    }`,
-  });
-  const flames = new Mesh(new PlaneGeometry(0.75 * size, 0.85 * size).translate(0, 0.42 * size, 0), paint);
-  flames.renderOrder = 14;
-  flames.frustumCulled = false;
-  place.add(flames);
-  // At night the light comes from low in the flames, so that faces are lit from below.
-  const lamp = light ? area.lamp([x, night ? 0.4 : 0.8, z], { color: night ? 0xff8a3a : 0xffa050, strength: 3, reach: night ? 9 : 6 }) : null;
-  const glow = night?.glow([x, 0.55, z], 0xff8c3c, 0, 12);
-  const crackle = area.loop('fire', place, 1.8);
-  area.onUpdate((dt) => {
-    const t = paint.uniforms.time.value += dt;
-    crackle.set(0.55 * size, 1.05);
-    if (!night) return;
-    const flicker = 1 + 0.1 * Math.sin(t * 9.1) + 0.09 * Math.sin(t * 14.7 + 1) + 0.12 * Math.sin(t * 3.3) * Math.sin(t * 5.9);
-    glow!.power = 3.4 * size * flicker;
-    if (lamp) {
-      lamp.intensity = 7 * flicker;
-      lamp.position.set(x + 0.05 * Math.sin(t * 7.3), 0.4 + 0.04 * Math.sin(t * 11), z + 0.05 * Math.cos(t * 6.1));
     }
   });
 }

@@ -5,17 +5,20 @@ import type { Daylight } from '../../engine/paint';
 import { turnOf } from '../../engine/shapes';
 import { inland, THINGS, throughTrees, treesNear } from './layout';
 import { MODELS as BUILDINGS } from './models/buildings';
+import { MODELS as CAMPER } from './models/camper';
 import { MODELS as CAMPING, sitePost } from './models/camping';
 import { MODELS as LAKESIDE } from './models/lakeside';
 import { lightModel } from './models/light';
 import type { Model, Models, Sheet } from './models/model';
 import { MODELS as OFFICE } from './models/office';
 import { SHEETS } from './pictures';
+import { OBJECTS } from '../../objects/sheet';
+import { STORE } from '../../objects/store';
 
-const ALL: Models = { ...BUILDINGS, ...CAMPING, ...LAKESIDE, ...OFFICE };
+const ALL: Models = { ...BUILDINGS, ...CAMPER, ...CAMPING, ...LAKESIDE, ...OFFICE };
 const PIECE = 26; // metres: what stands in one square is drawn in one go
 /** Small things with many corners. Beyond `SEEN` metres they are a few dots, so they are left out. */
-const SMALL = /fire_|chair|lantern|backpack|firewood|bicycle|hookup|horseshoe|locker|picnic|kayak|canoe|life_ring|pad_log|post_|swing|bins/;
+const SMALL = /fire_|chair|lantern|backpack|firewood|bicycle|hookup|horseshoe|locker|picnic|kayak|canoe|life_ring|pad_log|post_|swing|bins|line_pole/;
 const SEEN = 44;
 /** What sounds of wood or metal when something hits it. */
 const WOODEN = /office|cottage|washroom|dock|table|fence|post|board|log|sign|canvas/;
@@ -42,6 +45,7 @@ export function modelOf(name: string, turn = 0): Model {
 export function placeThings(area: Area, daylight: Daylight) {
   const paints = {
     buildings: daylight.paint({ map: SHEETS.buildings, gloss: true, alphaTest: 0.4 }), gear: daylight.paint({ map: SHEETS.gear, gloss: true, alphaTest: 0.4 }),
+    store: daylight.paint({ map: STORE, gloss: true }), objects: daylight.paint({ map: OBJECTS, gloss: true }),
     glass: daylight.paint({ map: SHEETS.buildings, gloss: true, transparent: true, opacity: 0.5, depthWrite: false }),
   };
   const pieces = new Map<string, Builder>();

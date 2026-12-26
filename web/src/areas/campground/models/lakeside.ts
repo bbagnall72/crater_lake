@@ -1,3 +1,4 @@
+import { drawCart, newStore } from '../../../objects/store';
 import { TorusGeometry } from 'three';
 import type { V3 } from '../../../engine/shapes';
 import { all, cloth, Gear, gear, mix, soft, spot, tub, wrinkles } from './camping';
@@ -387,21 +388,11 @@ function boatRamp(): Model {
   return gear(b, [{ box: [WIDE, 0.2, 5.05], at: [0, y(2.5) - 0.1, 2.5], turn: [8.2, 0, 0], unseen: true }]);
 }
 
-/** A green one and a blue one, side by side, with their fronts to z. */
+/** One for garbage and one for bottles, side by side, with their fronts to z. */
 function trashBins(): Model {
-  const b = new Gear();
-  for (const [x, color, lid] of [[-0.34, 0x3f6244, 0x2f4a34], [0.34, 0x2f62a4, 0x244c82]]) {
-    const bin = new Gear();
-    tub(bin, [0.46, 0.5], [0.58, 0.66], 0.05, 0.94, { color, gloss: 0.12 });
-    bin.box([0.62, 0.05, 0.7], [0, 0.965, 0.005], { color: lid, gloss: 0.15 }).box([0.5, 0.035, 0.54], [0, 1.005, 0], { color: lid, gloss: 0.15 });
-    bin.box([0.5, 0.05, 0.05], [0, 0.93, -0.38], { color: lid });
-    for (const s of SIDES) bin.rod(0.1, 0.05, [s * 0.25, 0.1, -0.24], { sides: 9, turn: [0, 0, 90], color: 0x26282a });
-    bin.box([0.26, 0.2, 0.006], [0, 0.62, 0.304], { color: 0xe9e8e0, turn: [5.1, 0, 0] });
-    // What goes in: a row of lines on the label.
-    for (const [i, wide] of [0.18, 0.2, 0.12].entries()) bin.box([wide, 0.022, 0.004], [0, 0.67 - i * 0.05, 0.312 - i * 0.0045], { color: i ? 0x55605a : color, turn: [5.1, 0, 0] });
-    b.join(bin, [x, 0, 0]);
-  }
-  return gear(b, SIDES.flatMap((s): Block[] => [{ box: [0.6, 1.02, 0.68], at: [s * 0.34, 0.51, 0], unseen: true }, { box: [0.4, 0.85, 0.44], at: [s * 0.34, 0.48, 0], shade: true }]));
+  const b = newStore();
+  b.join(drawCart('garbage'), [-0.38, 0, 0], [0, 4, 0]).join(drawCart('bin'), [0.38, 0, 0], [0, -3, 0]);
+  return { looks: { store: b }, blocks: SIDES.flatMap((s): Block[] => [{ box: [0.62, 1.05, 0.7], at: [s * 0.38, 0.525, 0], unseen: true }, { box: [0.4, 0.85, 0.44], at: [s * 0.38, 0.48, 0], shade: true }]) };
 }
 
 /** 1.5 m wide, with a little roof. */

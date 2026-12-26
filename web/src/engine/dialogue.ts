@@ -73,6 +73,24 @@ export class Dialogue {
     this.busy = false;
   }
 
+  /**
+   * Calls out the first line of a node at once, whoever is speaking: ouch! The player's own line breaks off for it. Returns
+   * how many seconds it takes.
+   */
+  shout(area: Area, node: string): number {
+    const [{ who, text }] = area.script[node];
+    const clip = this.clips.get(clipName(node, 0, who));
+    if (this.busy && !this.speaker) this.skip();
+    if (clip) area.sound.speak(clip);
+    const words = `${cast[who].name}: ${text}`;
+    const seconds = clip?.duration ?? 0.8 + text.length / LETTERS_PER_SECOND;
+    if (!this.busy) {
+      this.subtitle = words;
+      void area.wait(seconds).then(() => { if (!this.busy && this.subtitle === words) this.subtitle = ''; });
+    }
+    return seconds;
+  }
+
   /** Jumps to the next line. */
   skip() { this.skipping = true; }
 

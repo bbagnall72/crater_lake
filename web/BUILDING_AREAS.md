@@ -96,6 +96,10 @@ area.chop({ name: 'split', target: () => stump.prop, onChop: (log) => { ... } })
 ```
 **Doors of cars, latches, light strings.** Hinges and sliders take `handle` (the only place to take hold of while it is shut), `sounds: { start, open, close }` (its own instead of the usual ones), `ghost: 'open'` (the player walks through it while it stands open) and, for a short lever, `pull` (which way and how far the hand has to go). `outward` keeps hands on the other side of the door from reaching `handle`. `area.latch({ ..., door })` is the handle on the inside: pull it, and the same hand pushes the door open (see `src/truck.ts`).
 
+**Open cups.** `area.prop({ cylinder: [0.045, 0.11], hollow: 0.007, ... })` has a floor and walls instead of a solid middle, so that small things can stand in it and be carried along.
+
+**Calling out.** `area.game.dialogue.shout(area, 'ouch_1')` says the first line of a node at once, over whatever is being said, and returns its length in seconds. For everything else use `say` and `remark`.
+
 **Knocks.** Every loose thing is heard when it falls or bumps into something; its `material` decides how. `area.prop({ ..., knocks: 'dish' })` chooses another sound: the kinds are at the top of `engine/knock.ts`. What it hits is wood, metal or tin after the `material` of a loose thing; for solids set `area.surface = 'wood'` before making them, and back to `'earth'` afterwards. A tool with a head takes `head` and `tip`. An mp3 in `src/sounds` with the name of an effect in `engine/sound.ts` takes the place of the made-up sound. Only use recordings that are free to use, and list them in `CREDITS.md` there. `area.loop('river_far', place, 8)` is a recording that goes on until the player leaves; `set(loud, pitch)` makes it heard, and may be called every frame.
 
 A tool lies along its z axis with the working end at -z. For your own movements use `TurnTracker` and `Feel` in `engine/parts/motion.ts`.

@@ -5,7 +5,8 @@ import {
 import type { Area, V3 } from '../../engine/area';
 import { Panel } from '../../engine/text';
 import { dice, LAYOUT, THINGS } from './layout';
-import { SUN } from './models/light';
+import { LAMP } from './models/office';
+import { addMoon } from './moon';
 import { PICTURES } from './pictures';
 
 /** What is left of the light of the day, when it comes from the moon. The shadows in the pictures are its shadows. */
@@ -75,6 +76,9 @@ export class Night {
     return glow;
   }
 
+  /** A lamp that is carried about: x, y, z and how strong it is, to be kept up to date. */
+  follow(lamp: Vector4) { this.spots.push(lamp); return lamp; }
+
   /** Lets the night fall on everything that has its light in its colours. Call it when all of the area has been made. */
   fall(besides: Object3D) {
     const look = (object: Object3D) => {
@@ -130,8 +134,9 @@ export class Night {
   }
 
   /** Hands, people and loose things are lit by the lamp nearest to the player. There is one real light, and it goes along. */
+  private spots = lampSpots();
   private followPlayer() {
-    const spots = lampSpots();
+    const { spots } = this;
     const light = new PointLight(0xffb870, 0, 11, 1.3);
     this.area.scene.add(light);
     let power = 0;
@@ -141,7 +146,8 @@ export class Night {
       const near = spots.reduce((a, b) => (Math.hypot(a.x - eyes.x, a.z - eyes.z) < Math.hypot(b.x - eyes.x, b.z - eyes.z) ? a : b));
       // It goes out before it lights up somewhere else.
       power = near === here ? Math.min(1, power + dt * 2) : power - dt * 4;
-      if (power <= 0) { here = near; light.position.set(near.x, near.y, near.z); power = 0; }
+      if (power <= 0) { here = near; power = 0; }
+      if (here) light.position.set(here.x, here.y, here.z);
       light.intensity = 7 * power * (here?.w ?? 0);
     });
   }
@@ -162,10 +168,9 @@ export class Night {
     const stars = new Points(sky, new PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false, blending: AdditiveBlending }));
     stars.renderOrder = 11;
     stars.frustumCulled = false;
-    const moon = haloes([[...new Vector3(...SUN).normalize().multiplyScalar(232).toArray(), 12]], new Color(0.93, 0.95, 1), 0.36);
-    moon.renderOrder = 11;
-    area.onUpdate(() => { const { x, z } = area.game.player.head(); for (const thing of [stars, moon]) thing.position.set(x, 0, z); });
-    area.scene.add(stars, moon);
+    area.onUpdate(() => { const { x, z } = area.game.player.head(); stars.position.set(x, 0, z); });
+    area.scene.add(stars);
+    addMoon(area);
   }
 
   private addLamps() {
@@ -173,13 +178,20 @@ export class Night {
   }
 }
 
-/** Where a lamp hangs, and how strong it is. */
-function lampSpots(): Vector4[] {
-  return [...THINGS.lamp_post.map(([x, z]) => new Vector4(x, LAYOUT.lampHeight, z, 1)), ...LAYOUT.lamps.map(([x, z, up, power]) => new Vector4(x, up, z, power)), new Vector4(THINGS.office[0][0], 2.4, THINGS.office[0][1], 0.9)];
+/** The lamp in the office, just under its shade. */
+function officeLamp() {
+  const [[x, z, turn]] = THINGS.office;
+  const at = new Vector3(...LAMP).applyAxisAngle(new Vector3(0, 1, 0), (turn * Math.PI) / 180);
+  return new Vector4(x + at.x, at.y - 0.02, z + at.z, 0.9);
 }
 
-/** Round lights in the air, all drawn in one go: x, y, z and half the width of each in metres. `sharp` makes the middle a disc of that size. */
-export function haloes(spots: number[][], color: Color, sharp = 0): Points {
+/** Where a lamp hangs, and how strong it is. */
+function lampSpots(): Vector4[] {
+  return [...THINGS.lamp_post.map(([x, z]) => new Vector4(x, LAYOUT.lampHeight, z, 1)), ...LAYOUT.lamps.map(([x, z, up, power]) => new Vector4(x, up, z, power)), officeLamp()];
+}
+
+/** Round lights in the air, all drawn in one go: x, y, z and half the width of each in metres. With `soft` there is no bright middle: for the glow round something that is drawn itself. */
+export function haloes(spots: number[][], color: Color, soft = false): Points {
   const geometry = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(spots.flatMap(([x, y, z]) => [x, y, z]), 3)).setAttribute('wide', new Float32BufferAttribute(spots.map((s) => s[3]), 1));
   const material = new ShaderMaterial({
     transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { color: { value: color }, high: { value: 900 }, power: { value: 1 } },
@@ -191,7 +203,7 @@ export function haloes(spots: number[][], color: Color, sharp = 0): Points {
     fragmentShader: `uniform vec3 color; uniform float power; void main() {
       float out_ = length(gl_PointCoord - 0.5) * 2.0;
       float soft = max(0.0, 1.0 - out_);
-      float glow = ${sharp ? `smoothstep(${sharp.toFixed(2)}, ${(sharp - 0.05).toFixed(2)}, out_) + soft * soft * soft * 0.35` : 'soft * soft * soft * 0.7 + smoothstep(0.2, 0.06, out_)'};
+      float glow = ${soft ? 'soft * soft * soft' : 'soft * soft * soft * 0.7 + smoothstep(0.2, 0.06, out_)'};
       gl_FragColor = vec4(color * glow * power, 1.0);
       #include <colorspace_fragment>
     }`,

@@ -1,12 +1,17 @@
-import { Group, Vector3, type Object3D } from 'three';
+import { Group, Mesh, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Knocks } from '../../engine/knock';
-import { METAL, WOOD, type Material, type Prop } from '../../engine/physics';
+import { WOOD, type Material, type Prop } from '../../engine/physics';
+import { turnOf } from '../../engine/shapes';
+import { BELL, drawBellCap, drawBellFoot, drawBellKnob, MAP, storePaint, TILL } from '../../objects/store';
 import { wear } from './camp';
 import { THINGS } from './layout';
-import { COUNTER_TOP, type DeskThing } from './models/office';
+import { COUNTER_TOP, RACK, rackBlocks, type DeskThing } from './models/office';
 import type { Placed } from './place';
 
+/** The cup for the pens: half its width, height and the thickness of its wall. */
+const JAR = { r: 0.045, high: 0.11, wall: 0.007, x: 1.02, z: -0.98 };
+const PEN = 0.15;
 const PAPER: Material = { density: 90, bounce: 0.05, friction: 0.7 };
 /** Metres a second at which a hand has to come down on the bell, and how near. */
 const [SLAP, NEAR] = [0.45, 0.095];
@@ -17,12 +22,7 @@ const DESK: OnDesk[] = [
   { name: 'pen_blue', tag: 'pen', size: [0.013, 0.013, 0.15], x: 0.92, z: -0.72, turn: 65, knocks: 'small', color: 0x2a3d8a },
   { name: 'pen_red', tag: 'pen', size: [0.013, 0.013, 0.15], x: 1.12, z: -0.7, turn: 20, knocks: 'small', color: 0xb23a2c },
   { name: 'pen_yellow', tag: 'pen', size: [0.013, 0.013, 0.15], x: 1.2, z: -0.86, turn: -50, knocks: 'small', color: 0xd8b23c },
-  { name: 'pen_jar', size: [0.085, 0.11, 0.085], x: 1.02, z: -0.98, turn: 0, material: METAL, knocks: 'tin', color: 0x4d6d8a },
-  { name: 'map_1', size: [0.12, 0.012, 0.21], x: -0.62, z: -0.76, turn: 8, material: PAPER, knocks: 'paper', color: 0xe8e2d2 },
-  { name: 'map_2', size: [0.12, 0.012, 0.21], x: -0.8, z: -0.8, turn: -12, material: PAPER, knocks: 'paper', color: 0xe8e2d2 },
-  { name: 'map_3', size: [0.12, 0.012, 0.21], x: -0.98, z: -0.76, turn: 3, material: PAPER, knocks: 'paper', color: 0xe8e2d2 },
   { name: 'postcards', size: [0.15, 0.031, 0.1], x: -1.22, z: -0.8, turn: 14, material: PAPER, knocks: 'paper', color: 0xe8e2d2 },
-  { name: 'till', size: [0.42, 0.22, 0.4], x: -1.75, z: -0.9, turn: 0, material: { density: 140, bounce: 0.05, friction: 0.8 }, knocks: 'tool', color: 0x3f4446 },
 ];
 
 /** The front desk: a bell to slap, and everything else is there to be picked up. */
@@ -41,6 +41,9 @@ export function addDesk(area: Area, office: Object3D, loose: Placed['loose'], ni
   book.slip = 1.2; // doors swing shut on it
   let read = false;
   book.onGrab = () => { if (!read && night) area.remark('book'); read = true; };
+  area.prop({ name: 'till', tag: 'till', dress: 'till', box: TILL, at: at(-1.62, TILL[1] / 2 + 0.001, -0.9), turn: [0, turn, 0], color: 0x8e1f1c, material: { density: 90, bounce: 0.05, friction: 0.8 }, knocks: 'tool' });
+  addPenJar(area, at, loose);
+  addMaps(area, office, at, turn);
   addBell(area, office, at, night);
   if (!night) return;
   const note = area.page({ name: 'office_note', at: at(-0.24, 0.004, -0.74), turn: [-90, turn - 9, 0], size: [0.16, 0.2] }, 'GONE TO FIX THE LIGHT.\nBack in 5 min.\n   - Bev\n\n(Longer? Ask at the fire, site 9.)');
@@ -53,15 +56,63 @@ export function addDesk(area: Area, office: Object3D, loose: Placed['loose'], ni
   };
 }
 
+/** The cup for the pens. One that is let go above it slides in, and it can be carried about with the pens in it. */
+function addPenJar(area: Area, at: (x: number, y: number, z: number) => V3, loose: Placed['loose']) {
+  const jar = area.prop({ name: 'pen_jar', tag: 'pen_jar', cylinder: [JAR.r, JAR.high], hollow: JAR.wall, at: at(JAR.x, JAR.high / 2 + 0.001, JAR.z), color: 0x4d6d8a, material: { density: 900, bounce: 0.05, friction: 0.6 }, knocks: 'tin' });
+  const look = loose('pen_jar');
+  look.position.y = -JAR.high / 2;
+  wear(jar, look);
+  const pens = area.physics.props.filter((p) => p.tag === 'pen');
+  const [up, off] = [new Vector3(), new Vector3()];
+  pens.forEach((pen, i) => {
+    pen.onRelease = () => {
+      up.set(0, 1, 0).applyQuaternion(jar.mesh.quaternion);
+      if (jar.held || up.y < 0.9) return;
+      const mouth = jar.mesh.position.clone().addScaledVector(up, JAR.high / 2);
+      off.copy(pen.mesh.position).sub(mouth);
+      // Its middle, or its tip, is over the opening.
+      const tip = pen.mesh.localToWorld(pen.tip!.clone()).sub(mouth);
+      const near = (v: Vector3) => Math.hypot(v.x, v.z) < 0.085 && v.y > -0.09 && v.y < 0.24;
+      if (!near(off) && !near(tip)) return;
+      const a = i * 2.1;
+      const stand = mouth.addScaledVector(up, PEN / 2 - 0.03).add(new Vector3(Math.cos(a) * 0.012, 0, Math.sin(a) * 0.012));
+      area.physics.moveTo(pen, stand, turnOf([90, a * 57, 0]));
+    };
+  });
+}
+
+/** Maps to take along, in a rack of three pockets that stand one behind the other. */
+function addMaps(area: Area, office: Object3D, at: (x: number, y: number, z: number) => V3, turn: number) {
+  const { x, z, pockets, step, lean, lift } = RACK;
+  area.surface = 'wood';
+  const rack = area.group([x, COUNTER_TOP[1], z], 0, office);
+  for (const block of rackBlocks()) area.block({ parent: rack, ...block });
+  area.surface = 'earth';
+  for (let i = 0; i < pockets * 2; i++) {
+    const [pocket, second] = [Math.floor(i / 2), i % 2];
+    const a = (lean * Math.PI) / 180;
+    // Upright, leaning on the board behind it: its middle is half its height up along that board.
+    const up = MAP[2] / 2 + 0.004;
+    const out = 0.004 + 0.0062 * second + MAP[1] / 2;
+    const y = pocket * lift + 0.012 + up * Math.cos(a) + out * Math.sin(a);
+    const back = -pocket * step + RACK.foot - up * Math.sin(a) + out * Math.cos(a);
+    area.prop({ name: `map_${i + 1}`, tag: 'map', dress: 'camp_map', box: MAP, at: at(x + (second ? 0.004 : -0.003), y, z + back), turn: [90 - lean, turn, 0], color: 0xe8e2d2, material: PAPER, knocks: 'paper' });
+  }
+}
+
 /** It rings when a hand comes down on it, or when something falls on it. */
 function addBell(area: Area, office: Object3D, at: (x: number, y: number, z: number) => V3, night: boolean) {
   const bell = area.group(COUNTER_TOP, 0, office);
-  area.decor({ parent: bell, cylinder: [0.045, 0.012], at: [0, 0.006, 0], color: 0x2a2a2a });
+  const paint = storePaint();
+  bell.rotation.y = 0.12;
+  bell.add(new Mesh(drawBellFoot().build(), paint));
   const cap = new Group();
   bell.add(cap);
-  const dome = area.decor({ parent: cap, ball: 0.038, at: [0, 0.016, 0], color: 0xd9dcdf, glow: night ? 0.08 : 0.35 });
-  const knob = area.decor({ parent: bell, cylinder: [0.006, 0.016], at: [0, 0.06, 0], color: 0xb9bdc0, glow: night ? 0.05 : 0.2 });
-  const top = new Vector3(...at(COUNTER_TOP[0], 0.06, COUNTER_TOP[2]));
+  const dome = new Mesh(drawBellCap().build(), paint);
+  cap.add(dome);
+  const knob = new Mesh(drawBellKnob().build(), paint);
+  bell.add(knob);
+  const top = new Vector3(...at(COUNTER_TOP[0], BELL.high, COUNTER_TOP[2]));
   let [since, rings, said, swing] = [9, 0, 0, 0];
   const ring = (loud: number) => {
     if (since < 0.12) return;
@@ -72,7 +123,7 @@ function addBell(area: Area, office: Object3D, at: (x: number, y: number, z: num
   };
   const state = { get rings() { return rings; } };
   area.register('office_bell', state);
-  const collider = area.makeSolid(area.block({ parent: bell, box: [0.07, 0.05, 0.07], at: [0, 0.025, 0] }), { box: [0.072, 0.052, 0.072] });
+  const collider = area.makeSolid(area.block({ parent: bell, box: [0.09, 0.09, 0.09], at: [0, 0.045, 0] }), { box: [0.092, 0.092, 0.092] });
   area.physics.onTouch(collider, ({ push, other }) => { if (other) ring(0.3 + push * 0.4); });
   const headset = () => area.game.player.renderer.xr.isPresenting;
   area.selectable({ name: 'office_bell.ring', object: dome, label: 'Hit the bell', range: 1.6, enabled: () => !headset(), action: () => ring(0.8) });
@@ -84,7 +135,7 @@ function addBell(area: Area, office: Object3D, at: (x: number, y: number, z: num
     since += dt;
     // The knob goes down with the blow and the dome shivers.
     swing = Math.max(0, swing - dt * 2.5);
-    knob.position.y = 0.06 - 0.006 * Math.max(0, 1 - since * 12);
+    knob.position.y = -0.006 * Math.max(0, 1 - since * 12);
     cap.rotation.z = Math.sin(area.time * 70) * 0.02 * swing;
     area.game.player.hands.forEach((hand, i) => {
       hand.hold.getWorldPosition(spot);

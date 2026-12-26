@@ -405,7 +405,9 @@ function family(): Model {
 // --- The canvas tent ------------------------------------------------------------------------------------------------
 
 const DECK = 0.28;
-/** A cream wall tent on a wooden deck of 4 x 4.5 m. One steps up in front and walks in. */
+/** The front end of the ridge pole of the canvas tent, where a lantern hangs. */
+export const POLE_END: V3 = [0, DECK + 2.265, 2.135];
+/** A cream wall tent on a wooden deck of 4 x 4.5 m. One steps up in front and walks in. Its door is in camper.ts. */
 function canvas(): Model {
   const b = new Gear();
   const [CREAM, SEAM, half, back, front, eaves, ridge] = [0xe6dabc, 0xb8a47c, 1.6, -1.95, 1.15, DECK + 1.45, DECK + 2.3];
@@ -436,15 +438,6 @@ function canvas(): Model {
       cloth(b, 1, 1, (u, v) => { const px = 0.6 * (s > 0 ? u : 1 - u); return [s * px, mix(DECK + 1.92, edge(px), v), front]; }, { color: CREAM });
     });
     cloth(b, 3, 3, (u, v) => { const px = half * (s < 0 ? u : 1 - u); return [-s * -px, mix(DECK, edge(px), v), back]; }, { color: CREAM, uvAt: wrinkles(s < 0 ? 0.5 : 0, 0, s < 0 ? 1 : 0.5, 1) });
-    // A front flap, gathered with a strap.
-    const flap = (u: number, v: number): V3 => {
-      const tight = 1 - 0.62 * Math.exp(-(((v - 0.45) / 0.22) ** 2));
-      const t = s > 0 ? u : 1 - u;
-      const px = 0.52 + 0.5 * t * tight + (1 - tight) * 0.12;
-      return [s * px, mix(DECK + 0.03, Math.min(DECK + 1.95, roof(px) - 0.04), v), front + 0.07 + 0.045 * Math.cos(t * 15)];
-    };
-    b.inside(() => cloth(b, 8, 4, flap, { color: 0xf0e6cc, uvAt: (u, v) => spot('cloth', 0.2 + 0.4 * u, 1 - v), tintAt: (u) => 0.88 + 0.12 * Math.cos((s > 0 ? u : 1 - u) * 15) }));
-    b.box([0.24, 0.05, 0.13], [s * 0.76, DECK + 0.89, front + 0.075], { color: 0x8a6a42 });
     // The poles of the porch.
     b.log([s * 1.62, DECK, front + 0.85], [s * 1.62, eaves - 0.07, front + 0.85], 0.035, { sides: 6, ends: false });
     b.rope([s * 1.78, eaves - 0.12, 2], [s * 2.35, 0, 2.3]).rope([s * 1.78, eaves - 0.12, -1.9], [s * 2.35, 0, -2.2]);
@@ -568,10 +561,10 @@ function campChair(dye: number, dark: number): Model {
 /** A petrol lantern, 30 cm high. */
 function lantern(): Model {
   const b = new Gear();
-  const green = { color: 0x2f5a3c, gloss: 0.45, sides: 10 };
+  const green = { color: 0x2f5a3c, gloss: 0.14, sides: 10 };
   b.lathe([[0, 0], [0.07, 0], [0.074, 0.01], [0.074, 0.075], [0.055, 0.098], [0.03, 0.105]], [0, 0, 0], green);
-  b.lathe([[0.03, 0.1], [0.05, 0.105], [0.052, 0.12], [0.05, 0.125]], [0, 0, 0], { color: 0xa9aeb0, gloss: 0.5, sides: 10 });
-  b.lathe([[0.046, 0.122], [0.05, 0.15], [0.05, 0.19], [0.046, 0.215]], [0, 0, 0], { color: 0xf4edd2, gloss: 0.5, sides: 10 });
+  b.lathe([[0.03, 0.1], [0.05, 0.105], [0.052, 0.12], [0.05, 0.125]], [0, 0, 0], { color: 0xa9aeb0, gloss: 0.14, sides: 10 });
+  b.lathe([[0.046, 0.122], [0.05, 0.15], [0.05, 0.19], [0.046, 0.215]], [0, 0, 0], { color: 0xf4edd2, gloss: 0.14, sides: 10 });
   b.lathe([[0.07, 0.212], [0.068, 0.226], [0.04, 0.244], [0.036, 0.262], [0, 0.268]], [0, 0, 0], green);
   b.pipe(Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * Math.PI; return [Math.cos(a) * 0.075, 0.2 + Math.sin(a) * 0.12, 0]; }), 0.003, { sides: 3, color: 0x8f9496 });
   return gear(b, round([0.14, 0.26, 0.14], [0, 0.13, 0], 0.4));

@@ -93,6 +93,8 @@ export interface Prop {
   worked?: Handle;
   /** A second solid part, such as the head of an axe. */
   head?: Collider;
+  /** The walls of an open cup. */
+  walls?: Collider[];
   /** Metres it can lag behind the hand before it slips out. For things to swing hard. */
   slip?: number;
   /** Where the business end of a tool is, measured from its middle. */
@@ -231,6 +233,21 @@ export class Physics {
     this.propByCollider.set(prop.head.handle, prop);
   }
 
+  /** Puts a wall round a prop that is only a floor so far, so that things can stand in it. */
+  addWalls(prop: Prop, radius: number, high: number, thick: number, material: Material) {
+    const COUNT = 10;
+    const out = radius - thick / 2;
+    prop.walls = Array.from({ length: COUNT }, (_, i) => {
+      const a = (i / COUNT) * Math.PI * 2;
+      const shape = box(2 * radius * Math.tan(Math.PI / COUNT), high, thick);
+      shape.setTranslation(Math.sin(a) * out, 0, Math.cos(a) * out).setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), a));
+      shape.setDensity(material.density).setRestitution(material.bounce).setFriction(material.friction).setCollisionGroups(LOOSE_GROUP);
+      const wall = this.world.createCollider(shape, prop.body);
+      this.propByCollider.set(wall.handle, prop);
+      return wall;
+    });
+  }
+
   propOf(collider: Collider): Prop | undefined {
     return this.propByCollider.get(collider.handle);
   }
@@ -341,7 +358,7 @@ export class Physics {
   removeProp(prop: Prop) {
     this.carries = this.carries.filter((c) => c.prop !== prop);
     this.props = this.props.filter((p) => p !== prop);
-    for (const collider of [prop.collider, prop.head]) {
+    for (const collider of [prop.collider, prop.head, ...(prop.walls ?? [])]) {
       if (!collider) continue;
       this.listeners.delete(collider.handle);
       this.propByCollider.delete(collider.handle);
@@ -371,7 +388,7 @@ export class Physics {
     let best: Prop | null = null;
     for (const prop of this.props) {
       if (prop.held || prop.heavy) continue;
-      const distance = at.distanceTo(prop.collider.projectPoint(at, true)!.point as Vector3);
+      const distance = Math.min(...[prop.collider, ...(prop.walls ?? [])].map((c) => at.distanceTo(c.projectPoint(at, true)!.point as Vector3)));
       if (distance < reach) [best, reach] = [prop, distance];
     }
     return best;
@@ -459,7 +476,7 @@ export class Physics {
         body.setNextKinematicTranslation(object.getWorldPosition(new Vector3()));
         body.setNextKinematicRotation(object.getWorldQuaternion(new Quaternion()));
       }
-      const speeds = new Map(this.listeners.size ? this.props.map((p) => [p, new Vector3().copy(p.body.linvel() as Vector3)]) : []);
+      const speeds = new Map(this.listeners.size ? this.props.filter((p) => !p.body.isSleeping()).map((p) => [p, new Vector3().copy(p.body.linvel() as Vector3)]) : []);
       this.world.step(this.events);
       this.reportTouches(speeds);
     }
