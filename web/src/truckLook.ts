@@ -111,7 +111,7 @@ function both(into: Builder, draw: (half: Builder) => void) {
 /** What lights up while the truck blinks: the lamps at its corners, and one on each mirror, which moves with its door. */
 export interface Signals { corners: Builder; front_right: Builder; front_left: Builder }
 /** `housings` are the insides of the lamps, front and rear, and `covers` the clear and coloured glass over them. */
-export interface TruckLook { body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; steering: Builder; doors: Record<DoorName, Builder>; cabin: Builder; gear: Builder; panels: Record<DoorName, Builder>; handles: Record<DoorName, Builder> }
+export interface TruckLook { body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; tailgate: Builder; tailgateHandle: Builder; steering: Builder; doors: Record<DoorName, Builder>; cabin: Builder; gear: Builder; panels: Record<DoorName, Builder>; handles: Record<DoorName, Builder> }
 
 /**
  * Wally's red pickup, after docs/art_reference/00.red truck orthogonal.jpeg but without its maker's name. The hood is on
@@ -140,6 +140,9 @@ export function drawTruck(): TruckLook {
   body.box([1.5, 0.22, 4.7], [0, 0.47, 0.05], { color: 0x141414 });
   for (const z of [FRONT_WHEEL, REAR_WHEEL]) body.rod(0.05, 1.5, [0, WHEEL, z], { turn: [0, 0, 90], color: 0x1c1c1c, sides: 6 });
   body.rod(0.035, 1.6, [0.5, 0.33, 1.8], { turn: [90, 0, 0], color: 0x4a4744, sides: 6 });
+  const [gate, flap] = [new Builder(onSheet(PLAIN)), new Builder(onSheet(PLAIN))];
+  tailgate(gate);
+  tailgateHandle(flap);
   const cabin = new Builder(plain);
   for (const x of [-0.42, 0.42]) frontSeat(cabin, x, -0.3, 0.52);
   rearBench(cabin, 0.58, 1.5);
@@ -160,7 +163,7 @@ export function drawTruck(): TruckLook {
     [panels[`${place}_right`], handles[`${place}_right`]] = [panel, handle];
     [panels[`${place}_left`], handles[`${place}_left`]] = [panel, handle].map((b) => new Builder(plain).join(b, undefined, undefined, true));
   }
-  return { body, glass, housings, covers, signals: drawSignals(), hood: hood(), steering: steering(onSheet(PLAIN), STEERING), doors, cabin, gear, panels, handles };
+  return { body, glass, housings, covers, signals: drawSignals(), hood: hood(), tailgate: gate, tailgateHandle: flap, steering: steering(onSheet(PLAIN), STEERING), doors, cabin, gear, panels, handles };
 }
 
 /** Fenders, doors and the side of the bed in one sheet, with holes for the wheels. */
@@ -787,7 +790,7 @@ function bed(b: Builder) {
   b.surface(76, 1, (u, v) => {
     const t = ribs(u);
     const phase = (t * 19) % 1;
-    return [(t - 0.5) * 2 * wide, floor + (phase > 0.45 && phase < 0.95 ? 0.0 : -0.014), south - v * (south - north)];
+    return [(t - 0.5) * 2 * wide, floor + (phase > 0.45 && phase < 0.95 ? 0.0 : -0.014), south + 0.02 - v * (south + 0.02 - north)];
   }, { color: 0x27282a });
   for (const s of [-1, 1]) {
     b.surface(24, 2, (u, v) => {
@@ -802,22 +805,44 @@ function bed(b: Builder) {
     }, { color: 0x1b1c1e, gloss: 0.12 });
   }
   b.surface(24, 1, (u, v) => [(u - 0.5) * 2 * wide, floor + v * 0.49, north + (Math.round(u * 24) % 2) * 0.012], { color: 0x222325 });
-  b.surface(12, 1, (u, v) => [(0.5 - u) * 2 * wide, floor + v * 0.49, south], { color: 0x1d1e20 });
   b.box([1.72, 0.03, 0.05], [0, 1.262, 0.94], { color: 0x1b1c1e });
 }
 
-function back(b: Builder) {
-  // Tailgate with a pressed panel, a black edge on top, a handle and a plain badge.
+/** The line that the tailgate turns about, and what its handle hangs from. */
+export const GATE: V3 = [0, 0.725, 2.575];
+export const GATE_HANDLE: V3 = [0, 1.158, 2.612];
+
+/** Tailgate with a pressed panel, a black edge on top, a plain badge, and the liner of the bed on its inside. Drawn as it is when shut. */
+function tailgate(b: Builder) {
+  const [low, high, inner, outer, half] = [0.7, 1.26, 2.53, 2.615, 0.75];
   b.surface(18, 10, (u, v) => {
-    const x = (u - 0.5) * 1.5;
-    const y = 0.7 + v * 0.56;
-    const inner = ease(0.72, 0.66, Math.abs(x)) * ease(0.02, 0.1, v) * ease(0.86, 0.78, v);
-    return [x, y, 2.615 - inner * 0.02 + 0.012 * Math.exp(-(((v - 0.9) / 0.06) ** 2))];
+    const x = (u - 0.5) * half * 2;
+    const y = low + v * (high - low);
+    const pressed = ease(0.72, 0.66, Math.abs(x)) * ease(0.02, 0.1, v) * ease(0.86, 0.78, v);
+    return [x, y, outer - pressed * 0.02 + 0.012 * Math.exp(-(((v - 0.9) / 0.06) ** 2))];
   }, { color: PAINT, gloss: GLOSS });
+  for (const s of [-1, 1]) {
+    b.surface(1, 4, (u, v) => [s * half, low + v * (high - low), s > 0 ? outer + (inner - outer) * u : inner + (outer - inner) * u], { color: 0x5c0f14 });
+    b.box([0.008, 0.56, 0.004], [s * 0.745, 0.98, 2.614], { color: 0x250507 });
+  }
+  b.surface(1, 1, (u, v) => [(u - 0.5) * half * 2, low, inner + (outer - inner) * v], { color: 0x3d0a0e });
+  // The liner: flat, with three ribs across.
+  b.surface(2, 24, (u, v) => [(0.5 - u) * half * 2, low + v * (high - low), inner + (Math.sin(v * Math.PI * 7) > 0.2 ? 0.006 : 0)], { color: 0x1d1e20 });
   b.box([1.52, 0.035, 0.09], [0, 1.27, 2.575], { color: 0x1b1c1e });
-  b.box([0.2, 0.085, 0.012], [0, 1.13, 2.608], { color: 0x141516 }).box([0.15, 0.03, 0.022], [0, 1.14, 2.615], { color: 0x2a2b2d, gloss: 0.2 });
+  b.box([0.2, 0.085, 0.012], [0, 1.13, 2.608], { color: 0x141516 });
   b.add(new CylinderGeometry(0.05, 0.05, 0.012, 20), { at: [0, 0.965, 2.6], turn: [90, 0, 0], scale: [1.6, 1, 0.85], color: CHROME, gloss: 0.7 });
   b.box([0.2, 0.022, 0.008], [-0.5, 0.965, 2.6], { color: CHROME, gloss: 0.7 });
+}
+/** The flap in the middle of the tailgate that opens it. */
+function tailgateHandle(b: Builder) {
+  const [x, y, z] = GATE_HANDLE;
+  b.box([0.155, 0.05, 0.012], [x, y - 0.025, z + 0.008], { color: 0x2a2b2d, gloss: 0.25 }).box([0.155, 0.01, 0.022], [x, y - 0.049, z + 0.006], { color: 0x3a3c3e, gloss: 0.3 });
+}
+
+function back(b: Builder) {
+  // What the tailgate shuts against: the end of the floor, and the posts beside it.
+  b.box([1.5, 0.1, 0.02], [0, 0.697, 2.545], { color: 0x3d0a0e });
+  for (const s of [-1, 1]) b.box([0.03, 0.5, 0.012], [s * 0.764, 1.01, 2.524], { color: 0x1b1c1e });
   // Bumper with a step and the licence plate.
   b.surface(24, 7, (u, v) => {
     const x = (u - 0.5) * 1.78;
@@ -826,7 +851,6 @@ function back(b: Builder) {
     return [x, 0.56 + 0.09 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.7 - dip, 2.6 + 0.12 * Math.cos(a) ** 0.4 - Math.max(0, (Math.abs(x) - 0.76) / 0.13) ** 2 * 0.1];
   }, { color: 0x808386, gloss: 0.92 });
   b.box([0.9, 0.012, 0.13], [0, 0.625, 2.65], { color: 0x1d1e20 }).box([0.72, 0.13, 0.02], [0, 0.55, 2.712], { color: 0x232426 });
-  for (const s of [-1, 1]) for (const wide of [0.008]) b.box([wide, 0.56, 0.004], [s * 0.745, 0.98, 2.614], { color: 0x250507 });
   b.quad([[-0.155, 0.475, 2.728], [0.155, 0.475, 2.728], [0.155, 0.625, 2.728], [-0.155, 0.625, 2.728]], { uvAt: spread(PLATE) });
   b.box([0.1, 0.07, 0.16], [0, 0.42, 2.62], { color: 0x1a1a1a });
 }

@@ -4,16 +4,37 @@ import type { Tester } from '../../../tests/tester';
 export default async function play(t: Tester) {
   await t.quiet();
 
-  // Dot calls.
+  // The phone rings once the song is over. It is answered from the passenger's seat.
+  const area = t.game.area;
+  const song = area.find<{ over: boolean }>('opening_song');
+  const phone = area.find<{ ringing: boolean }>('phone_state');
+  const seats = area.find<{ side: number }>('truck_seats');
+  await t.until('the phone rings', () => phone.ringing, 60);
+  if (!song.over) throw new Error('The phone rings while the song still plays');
   await t.walkTo(1.8, -1.9);
+  await t.move('truck_door_front_right', 1);
+  await t.select('sit_passenger');
+  await t.until('the player sits on the right', () => seats.side === 1, 5);
+  await t.run(0.5);
   await t.select('phone');
   await t.choose(0);
   await t.quiet();
+  await t.select('get_out_passenger');
+  await t.until('the player stands again', () => seats.side === 0, 5);
+  await t.run(0.5);
+  await t.move('truck_door_front_right', 0);
 
-  // The wrench is in the truck bed, the bad plug under the hood.
-  await t.walkTo(1.7, -0.3);
+  // The wrench and the crowbar are in the toolbox, behind the tailgate.
+  await t.walkTo(1.8, 2.6);
+  await t.walkTo(0.4, 2.4);
+  await t.lower('tailgate_handle', 'tailgate');
   await t.move('toolbox', 1);
+  await t.stow('crowbar');
   await t.hold('wrench');
+  await t.move('tailgate', 0);
+  await t.run(0.3);
+  if (!area.find<{ locked: boolean }>('tailgate').locked) throw new Error('The tailgate does not stay shut');
+  await t.walkTo(1.8, 2.6);
   await t.walkTo(1.9, -3.6);
   await t.walkTo(1.3, -4.8);
   await t.move('hood_latch', 1);
@@ -29,10 +50,9 @@ export default async function play(t: Tester) {
   await t.walkTo(1.8, -5);
   await t.stow('wrench');
   await t.walkTo(6, -1.4);
-  // Round the back for the crowbar, then the boards.
+  // Round the back for the axe, then the boards.
   await t.walkTo(17, -1.4);
   await t.walkTo(17.6, -6.2);
-  await t.stow('crowbar');
   // A piece of firewood goes on the block, and the axe through it. Then the axe comes along.
   await t.walkTo(17.6, -7.6);
   await t.fill('firewood_6', 'stump');
@@ -43,6 +63,9 @@ export default async function play(t: Tester) {
   await t.walkTo(12.2, -1.6);
   await t.walkTo(12.2, -3.4);
   await t.chop('axe', 'chop_3');
+  await t.run(1.5);
+  // The board that has come off breaks in two.
+  await t.chop('axe', 'break_plank_3');
   t.game.player.letGoOfAll();
   await t.unpack('crowbar');
   for (const board of [1, 2]) await t.pry('crowbar', `nails_${board}`);
@@ -80,7 +103,7 @@ export default async function play(t: Tester) {
   await t.quiet();
 
   // Back in the dark, with the plug in one hand.
-  for (const [x, z] of [[14, -6.1], [12, -6], [12.1, -3.4], [12.2, -1.6], [6, -1.8], [1.9, -5], [1.3, -4.8]]) await t.walkTo(x, z);
+  for (const [x, z] of [[14, -6.1], [12.3, -6], [12.3, -3.4], [12.2, -1.6], [6, -1.8], [1.9, -5], [1.3, -4.8]]) await t.walkTo(x, z);
   await t.fill('good_plug', 'plug_socket');
   await t.unpack('wrench');
   await t.screw('plug_thread', 'wrench');

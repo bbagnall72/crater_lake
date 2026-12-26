@@ -35,6 +35,8 @@ export interface Selectable {
   label: string | (() => string);
   /** Metres. */
   range: number;
+  /** It can be chosen through whatever stands in the way: something that is loud, or lights up. */
+  through?: boolean;
   enabled(): boolean;
   action(): void;
 }

@@ -1,14 +1,14 @@
-import { MathUtils, Mesh, MeshBasicMaterial, Vector3, type Object3D } from 'three';
+import { Mesh, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { METAL, type Prop } from '../../engine/physics';
 import type { Hinge, Screw, Socket } from '../../engine/parts';
 import { draw, OBJECTS, objectPaint } from '../../objects/sheet';
-import { drawPhoneMount, MOUNTED_PHONE_AT, MOUNTED_PHONE_YAW, PHONE_MOUNT_AT } from '../../objects/phoneMount';
 import { drawPlug } from '../../objects/tools';
-import { drawHoodLever, drawHoodPlate, drawPhone, drawPhoneScreen, HOOD_HINGE, WASHER_CAP } from '../../objects/truckParts';
-import { pickupBed, truckBody, type Outdoors } from '../../truck';
+import { drawHoodLever, drawHoodPlate, HOOD_HINGE, WASHER_CAP } from '../../objects/truckParts';
+import { pickupBed, TOOLBOX_AT, truckBody, type Outdoors } from '../../truck';
 import { BED, HOOD, HOOD_GRIP } from '../../truckLook';
 import { DIPSTICK, drawEngine, RADIATOR, WASHER } from './engine';
+import { addPhone } from './phone';
 import { addSteam } from './steam';
 
 const ENGINE_TOP = 0.94;
@@ -20,6 +20,7 @@ const BAD = 1;
 export const PLUG_THREAD = { turns: 2, stiff: 0.4, tighten: 0.25, tool: 'wrench', rise: 0.02 };
 
 export interface Truck {
+  group: Object3D;
   hood: Hinge;
   plugHole: Socket;
   thread: Screw;
@@ -30,10 +31,25 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   const truck = area.group(at);
   const hoodLook = truckBody(area, truck, place, true);
   area.block({ parent: truck, box: [0.62, 0.16, 0.88], at: [0.02, ENGINE_TOP - 0.08, -1.96] });
+  // What a tool can be put down on: the radiator, the battery, the washer bottle, and a floor under the pipes and hoses, so
+  // that nothing drops out of reach between them.
+  const rest = (box: V3, place: V3, turn: V3 = [0, 0, 0]) => area.block({ parent: truck, box, at: place, turn });
+  rest([1.08, 0.36, 0.09], [0, 0.932, -2.41]);
+  rest([1.5, 0.1, 1.02], [0, 0.79, -1.94]);
+  rest([0.27, 0.18, 0.14], [0.56, 0.935, -1.66]);
+  rest([0.16, 0.19, 0.09], [-0.6, 0.96, -2.2]);
+  rest([0.22, 0.06, 0.8], [-0.46, ENGINE_TOP - 0.085, -1.945], [0, 0, 32]);
+  rest([0.3, 0.1, 0.7], [-0.135, 0.945, -1.93]);
+  rest([0.23, 0.22, 0.2], [-0.48, 0.98, -1.56]);
+  rest([1.56, 0.6, 0.12], [0, 0.88, -1.4]); // the firewall
   const plugs = [0, 1, 2, 3].map((i): V3 => [0.18, ENGINE_TOP + 0.05, -2.26 + i * 0.2]);
   const engine = drawEngine(truck, place.daylight, ENGINE_TOP, plugs);
   pickupBed(area, truck);
-  area.item('wrench', [at[0] + 0.5, 0.782, at[2] + BED[2] - 0.32], [0, 8, 0]);
+  // In the toolbox: the wrench in front, the crowbar behind it.
+  const inBox = (x: number, z: number): V3 => [at[0] + BED[0] + TOOLBOX_AT[0] + x, BED[1] + 0.013, at[2] + BED[2] + TOOLBOX_AT[2] + z];
+  area.item('wrench', inBox(-0.06, 0.07), [0, 82, 0]);
+  const bar = area.item('crowbar', inBox(0, -0.04), [0, 90, 90]);
+  if (bar) bar.onGrab = () => { bar.onGrab = undefined; area.remark('crowbar'); };
 
   let seen = false;
   const hood = area.hinge({
@@ -115,7 +131,7 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
 
   addSteam(area, truck, () => area.time < 60);
   area.onUpdate(() => { engine.visible = hood.value > 0.005; });
-  return { hood, plugHole, thread };
+  return { group: truck, hood, plugHole, thread };
 }
 
 /** Puts something back in its place that has been let go of, once it has lain somewhere for a while. */
@@ -176,55 +192,4 @@ function addWasherCap(area: Area, truck: Object3D) {
     onOut: () => { if (area.marked('washer')) return; area.mark('washer'); area.remark('washer'); },
   });
   comesBack(area, cap, neck, 5, () => cap.mesh.position.y < 0.5);
-}
-
-/** One ring, and the silence after it. */
-export const RING = 3.5;
-const PAUSE = 1.4;
-
-/** The mounted phone. `at` is where the truck is, as seen from `parent`. */
-export function phoneOnDash(area: Area, [x, y, z]: V3 = [0, 0, 0], parent?: Object3D) {
-  const [dx, dy, dz] = PHONE_MOUNT_AT;
-  const phone = area.group([x + dx, y + dy, z + dz], 0, parent);
-  phone.name = 'mounted_phone';
-  const look = drawPhoneMount().join(drawPhone(), MOUNTED_PHONE_AT, [0, MOUNTED_PHONE_YAW, 0]);
-  phone.add(new Mesh(look.build(), objectPaint()));
-  return phone;
-}
-
-/** Rings on the dashboard until Wally answers. It is silent while somebody speaks. */
-function addPhone(area: Area, at: V3) {
-  const phone = phoneOnDash(area, at);
-  const screen = new Mesh(drawPhoneScreen().build(), new MeshBasicMaterial({ map: OBJECTS }));
-  screen.visible = false;
-  screen.position.set(...MOUNTED_PHONE_AT);
-  screen.rotation.y = MathUtils.degToRad(MOUNTED_PHONE_YAW);
-  phone.add(screen);
-  const state = { ringing: false };
-  area.register('phone_state', state);
-  let next = 0;
-  let hush = () => {};
-  area.onUpdate(() => {
-    screen.visible = state.ringing && Math.sin(area.time * 12) > -0.3;
-    if (state.ringing && area.time > next && !area.game.dialogue.busy) {
-      next = area.time + RING + PAUSE;
-      hush = area.sound.play('ring', phone);
-    }
-  });
-  area.selectable({
-    name: 'phone', object: phone, label: 'Answer the phone', range: 3.5, enabled: () => state.ringing,
-    action: () => {
-      state.ringing = false;
-      hush();
-      void talkToDot(area);
-    },
-  });
-}
-
-async function talkToDot(area: Area) {
-  await area.say('phone_hello');
-  const answer = await area.choose(['"I was run off the road!"', '"The truck broke down."']);
-  area.progress.tell(answer === 0 ? 'tall' : 'straight', 'RUN OFF THE ROAD');
-  await area.say(answer === 0 ? 'phone_tall' : 'phone_straight');
-  await area.say('phone_end');
 }

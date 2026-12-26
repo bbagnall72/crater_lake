@@ -1,0 +1,87 @@
+import { Mesh, MeshBasicMaterial, BoxGeometry, Vector3, type Object3D } from 'three';
+import type { Area } from '../../engine/area';
+import type { Hinge } from '../../engine/parts';
+
+/** Where the head of somebody on a front seat is: metres to the side, up and back, from the middle of the truck. */
+const HEAD = { x: 0.42, y: 1.47, z: -0.4 };
+/** Where one stands to get in, and is put down again. */
+const BESIDE = { x: 1.5, z: -0.2 };
+/** The opening of a front door, for feet. */
+const SILL = { from: 0.7, to: 1.42, front: -0.95, back: 0.35 };
+/** A door is open enough to get in. */
+const OPEN = 0.5;
+/** Seconds of walking against the seat to get in, and against the door to get out. */
+const [IN, OUT] = [0.22, 0.45];
+/** Further off than this, somebody has stood up or put the headset on somebody else. */
+const [HIGH, WIDE] = [0.26, 0.6];
+
+/**
+ * The front seats of the parked truck. With a door open, whoever walks on into the truck sits down, and whoever walks toward
+ * the door gets out again. `free` says whether a side can be sat on now.
+ */
+export function addSeats(area: Area, truck: Object3D, free: (side: -1 | 1) => boolean) {
+  const { player } = area.game;
+  let on: -1 | 1 | 0 = 0;
+  let [busy, pushed, off] = [false, 0, 0];
+  const state = { get side() { return on; } };
+  area.register('truck_seats', state);
+
+  const doorOf = (side: -1 | 1) => area.find<Hinge>(side < 0 ? 'truck_door_front_left' : 'truck_door_front_right');
+  const seats = ([-1, 1] as const).map((side) => ({ side, place: area.group([side * HEAD.x, HEAD.y, HEAD.z], 0, truck) }));
+  const seatOf = (side: number) => seats.find((s) => s.side === side)!.place;
+
+  const settle = () => {
+    if (!on) return;
+    player.placeHead(seatOf(on).getWorldPosition(new Vector3()), 0);
+    player.ride(seatOf(on), settle);
+    off = 0;
+  };
+  const move = async (then: () => void) => {
+    if (busy) return;
+    busy = true;
+    await area.game.fade(then);
+    [busy, pushed] = [false, 0];
+  };
+  const getIn = (side: -1 | 1) => move(() => { on = side; settle(); });
+  const getOut = () => {
+    const side = on as -1 | 1;
+    const door = doorOf(side);
+    if (door.value < OPEN) door.moveTo(1);
+    return move(() => {
+      on = 0;
+      player.ride(null);
+      player.placeAt(truck.localToWorld(new Vector3(side * BESIDE.x, 0, BESIDE.z)), side < 0 ? -80 : 80);
+    });
+  };
+
+  area.onUpdate((dt) => {
+    if (busy) return;
+    const { push } = player;
+    if (on) {
+      pushed = push.x * on > 0.6 ? pushed + dt : 0;
+      if (pushed > OUT) return void getOut();
+      const away = player.head().sub(seatOf(on).getWorldPosition(new Vector3()));
+      off = !player.crouched && (Math.abs(away.y) > HIGH || Math.hypot(away.x, away.z) > WIDE) ? off + dt : 0;
+      if (off > 0.8) void move(settle);
+      return;
+    }
+    const at = truck.worldToLocal(player.feet());
+    const side = at.x < 0 ? -1 : 1;
+    const inside = Math.abs(at.x) > SILL.from && Math.abs(at.x) < SILL.to && at.z > SILL.front && at.z < SILL.back;
+    pushed = inside && push.x * side < -0.6 && doorOf(side).value > OPEN && free(side) ? pushed + dt : 0;
+    if (pushed > IN) void getIn(side);
+  });
+
+  // The same by pointing at a seat, or at the door from inside.
+  const unseen = new MeshBasicMaterial({ visible: false });
+  for (const { side } of seats) {
+    const seat = new Mesh(new BoxGeometry(0.5, 0.75, 0.55), unseen);
+    seat.position.set(side * 0.42, 1.0, -0.2);
+    const door = new Mesh(new BoxGeometry(0.06, 0.4, 0.8), unseen);
+    door.position.set(side * 0.86, 1.0, -0.35);
+    truck.add(seat, door);
+    area.selectable({ name: `sit_${side < 0 ? 'driver' : 'passenger'}`, object: seat, label: 'Get in', range: 2.4, enabled: () => !on && !busy && doorOf(side).value > OPEN && free(side), action: () => void getIn(side) });
+    area.selectable({ name: `get_out_${side < 0 ? 'driver' : 'passenger'}`, object: door, label: 'Get out', range: 1.4, enabled: () => on === side && !busy, action: () => void getOut() });
+  }
+  return state;
+}

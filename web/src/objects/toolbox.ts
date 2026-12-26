@@ -4,12 +4,12 @@ import type { V3 } from '../engine/shapes';
 import { draw, PLAIN, slide, threeWays } from './sheet';
 
 /** Outside, in metres: from the back to the latches (x), the box and its lid (y), and along (z). */
-export const TOOLBOX = { deep: 0.27, low: 0.155, lid: 0.09, long: 0.48 };
+export const TOOLBOX = { deep: 0.32, low: 0.175, lid: 0.1, long: 0.58 };
 const { deep, low, lid, long } = TOOLBOX;
 const HIGH = low + lid;
 const STEEL = 0x8d8c86;
 /** How light the plastic is. */
-const BLACK = 0.015;
+const BLACK = 0.045;
 
 /** The pictures of the box, laid on so that the latches look along x. `floor` is where its underside is. */
 const pictures = (floor: number) => {
@@ -53,10 +53,10 @@ export function drawToolboxLid(): Builder {
   const under = (n: Vector3) => n.y < -0.5;
   b.project((p, n) => (under(n) ? PLAIN : outside)(p, n)).shade((_, n) => (under(n) ? BLACK : 1));
   // Handle.
-  for (const z of [-0.075, 0.075]) b.box([0.03, 0.022, 0.018], [0, HIGH + 0.006, z], { color: 0x1a1b1d, uv: PLAIN });
-  b.rod(0.011, 0.14, [0, HIGH + 0.013, 0], { turn: [90, 0, 0], sides: 10, color: 0x141516, uv: PLAIN });
+  for (const z of [-0.085, 0.085]) b.box([0.034, 0.026, 0.02], [0, HIGH + 0.006, z], { color: 0x1a1b1d, uv: PLAIN });
+  b.rod(0.0125, 0.16, [0, HIGH + 0.015, 0], { turn: [90, 0, 0], sides: 10, color: 0x141516, uv: PLAIN });
   // Latches, which hang down over the box.
-  for (const z of [-0.128, 0.128]) {
+  for (const z of [-0.155, 0.155]) {
     b.box([0.012, 0.075, 0.046], [deep / 2 + 0.005, low - 0.008, z], { color: STEEL, gloss: 0.45 });
     b.box([0.012, 0.022, 0.054], [deep / 2 + 0.009, low + 0.022, z], { color: 0xa9a7a0, gloss: 0.5 });
   }

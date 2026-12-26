@@ -70,7 +70,7 @@ export class Game {
     this.curtain.position.z = -0.3;
     this.curtain.renderOrder = 995;
     this.subtitles.position.set(0, -0.42, -1.3);
-    this.toasts.position.set(0, 0.4, -1.3);
+    this.toasts.position.set(0, -0.02, -1.3);
     this.messages.show(this.subtitles).show(this.toasts);
     this.bars.forEach((bar, i) => {
       bar.visible = false;
@@ -134,7 +134,7 @@ export class Game {
     await this.untilFaded();
   }
 
-  /** A short message above the view. One that comes while another is up waits its turn. */
+  /** A short message in the middle of the view, where eyes in a headset can read it. One that comes while another is up waits its turn. */
   toast(text: string, seconds = 2.5) {
     if (this.toastLeft > 0) {
       this.nextToasts = [...this.nextToasts, { text, seconds }].slice(-2);

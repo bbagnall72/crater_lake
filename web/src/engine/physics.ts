@@ -84,6 +84,8 @@ export interface Prop {
   heavy?: boolean;
   /** How it sits in the hand. Without this it is held the way it was picked up. */
   hold?: { offset: Vector3; turn: Quaternion };
+  /** Where the hand has it when it comes out of the backpack: the end of the handle. It then points straight ahead. */
+  grip?: Vector3;
   /** Trigger while held. On a normal screen: the F key. */
   use?(pressed: boolean): void;
   onFree?(): void;
@@ -396,13 +398,14 @@ export class Physics {
 
   /** Holds a prop as it lies in the hand now, or brings it to the middle of the hand from wherever it is. */
   carry(prop: Prop, hand: Object3D, centred = false): Carry {
+    const hold = prop.hold ?? (centred && prop.grip ? { offset: prop.grip.clone().negate(), turn: new Quaternion() } : undefined);
     const at = hand.getWorldPosition(new Vector3());
     const undo = hand.getWorldQuaternion(new Quaternion()).invert();
     const carry: Carry = {
       prop,
       hand,
-      offset: prop.hold?.offset.clone() ?? (centred ? new Vector3() : prop.mesh.position.clone().sub(at).applyQuaternion(undo)),
-      turn: prop.hold?.turn.clone() ?? undo.multiply(prop.mesh.quaternion),
+      offset: hold?.offset.clone() ?? (centred ? new Vector3() : prop.mesh.position.clone().sub(at).applyQuaternion(undo)),
+      turn: hold?.turn.clone() ?? undo.multiply(prop.mesh.quaternion),
       velocity: new Vector3(),
       spin: new Vector3(),
       from: prop.mesh.position.clone(),
@@ -410,7 +413,11 @@ export class Physics {
     prop.held = prop.taken = true;
     prop.body.setGravityScale(0, true);
     if (centred && prop.stuck !== Infinity) this.free(prop);
-    if (centred && !prop.stuck) prop.body.setTranslation(at, true);
+    if (centred && !prop.stuck) {
+      const pose = this.target(carry);
+      prop.body.setTranslation(prop.grip ? pose.at : at, true);
+      if (prop.grip) prop.body.setRotation(pose.turn, true);
+    }
     if (prop.stuck === Infinity) prop.onRefuse?.();
     prop.onGrab?.();
     this.carries.push(carry);

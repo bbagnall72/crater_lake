@@ -27,6 +27,11 @@ const EFFECTS = {
   pull: { noise: 0.3, tone: 1300, end: 900, seconds: 0.04 },
   hood_open: { noise: 0.5, tone: 300, end: 120, seconds: 0.2 },
   hood_shut: { noise: 0.8, tone: 100, end: 45, seconds: 0.4 },
+  /** The tailgate: its handle, when it comes down, when it hangs flat, and when it is pushed shut. */
+  tailgate_handle: { noise: 0.5, tone: 700, end: 300, seconds: 0.08 },
+  tailgate_groan: { noise: 0.2, tone: 300, end: 380, seconds: 0.4 },
+  tailgate_down: { noise: 0.7, tone: 120, end: 50, seconds: 0.3 },
+  tailgate_shut: { noise: 0.8, tone: 130, end: 50, seconds: 0.25 },
   /** The handle on the inside of a door lets the lock go. */
   latch: { noise: 0.5, tone: 900, end: 300, seconds: 0.08 },
   door_open: { noise: 0.4, tone: 400, end: 200, seconds: 0.12 },
@@ -109,12 +114,12 @@ const EFFECTS = {
  * (`area.recordings`), and until then they are silent.
  */
 const LOCAL = [
-  'boat_knocks', 'camper_song', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
+  'boat_knocks', 'camper_song', 'valleys_promise', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
   'cooling_1', 'cooling_2', 'cooling_3', 'cooling_4', 'cooling_5', 'cooling_6', 'cooling_7', 'cooling_8', 'coyote_1',
   'coyote_2', 'crow_4', 'crow_5', 'crow_6', 'crow_7', 'crow_8', 'crow_9', 'desk_bell', 'dove_1', 'dove_2', 'dove_3',
   'fire', 'flag', 'frogs_1', 'frogs_2', 'gull_1', 'gull_2', 'gull_3', 'gull_4', 'hermit_thrush', 'horseshoe_1',
   'horseshoe_2', 'lake_hum', 'lamp_buzz', 'loon_1', 'loon_2', 'loon_3', 'night_lake', 'nuthatch', 'owl_1', 'owl_2',
-  'owl_3', 'owl_4', 'owl_5', 'owl_6', 'pileated', 'pine_warbler', 'radio_off', 'radio_on', 'screen_door_open',
+  'owl_3', 'owl_4', 'owl_5', 'owl_6', 'pileated', 'pine_warbler', 'plank_break_1', 'plank_break_2', 'radio_off', 'radio_on', 'screen_door_open',
   'screen_door_shut_1', 'screen_door_shut_2', 'song_sparrow_1', 'song_sparrow_2', 'splash_1', 'splash_2', 'squirrel_4',
   'squirrel_5', 'squirrel_6', 'squirrel_7', 'squirrel_8', 'swing_1', 'swing_2', 'swing_3', 'tap_water', 'vireo_1',
   'pickup_idle', 'pickup_low', 'pickup_mid', 'pickup_start',
@@ -250,6 +255,33 @@ export class Sound {
     this.output(gain, from, clip.duration / pitch, reach);
     source.start();
     return () => { try { source.stop(); } catch { /* already over */ } };
+  }
+
+  /** A piece of music, everywhere at once. It starts as soon as it can. Call `set` every frame: it returns whether it has begun. */
+  song(effect: Effect): { set(loud: number): boolean; stop(): void } {
+    let playing: { gain: GainNode; source: AudioBufferSourceNode } | null = null;
+    return {
+      set: (loud) => {
+        const clip = this.context.state === 'running' && this.clips.get(RECORDED[effect] ?? '');
+        if (!playing && clip) {
+          const [gain, source] = [this.context.createGain(), this.context.createBufferSource()];
+          gain.gain.value = loud;
+          source.buffer = clip;
+          source.connect(gain).connect(this.listener.getInput());
+          source.start();
+          this.played.push(effect);
+          playing = { gain, source };
+        }
+        playing?.gain.gain.setTargetAtTime(loud, this.context.currentTime, 0.35);
+        return !!playing;
+      },
+      stop: () => {
+        if (!playing) return;
+        const { gain, source } = playing;
+        gain.gain.setTargetAtTime(0, this.context.currentTime, 0.2);
+        source.stop(this.context.currentTime + 1);
+      },
+    };
   }
 
   /** Use `Area.loop`, which stops it when the player leaves. Without a recording there is nothing to hear. */

@@ -15,6 +15,7 @@ import { addChime } from './chime';
 import { drawGenerator, FILLER } from './generator';
 import { addInterior, BED, BENCH, DRESSER, HEIGHT, inHouse as at, LIGHT, SHELF, STOVE, TABLE, WALL_X, WAY } from './interior';
 import { LAYOUT } from './layout';
+import { breaks } from './breakBoards';
 import { addPorchBoards } from './porchBoards';
 import { PICTURES } from './pictures';
 import { BULB, drawString, KNOB } from './workshop';
@@ -42,7 +43,10 @@ export function buildHouse(area: Area) {
   area.block({ box: [0.12, HEIGHT, south - WAY[1]], at: at(WALL_X, HEIGHT / 2, (south + WAY[1]) / 2) });
   area.block({ box: [0.12, HEIGHT - 2.05, 1], at: at(WALL_X, (HEIGHT + 2.05) / 2, (WAY[0] + WAY[1]) / 2) });
   addDoor(area, wood, sheet);
-  addPorchBoards(area, (prop, size, row) => cover(prop.mesh, wood, size, row, 0xcdb9a4));
+  addPorchBoards(area, (prop, size, row) => {
+    cover(prop.mesh, wood, size, row, 0xcdb9a4);
+    breaks(area, prop, { size, row, tint: 0xcdb9a4, paint: wood });
+  });
   addWoodpile(area, wood);
   addLivingRoom(area);
   addGenerator(area);
@@ -74,7 +78,7 @@ function addDoor(area: Area, paint: Material, metal: Material) {
   const open = area.marked('door_free');
   door.locked = !open;
   for (const [i, [height, tilt]] of (open ? [] : [[0.7, -6], [1.25, 8], [1.7, -4]]).entries()) {
-    const place: V3 = [DOOR_X, FLOOR + height, SOUTH + 0.085];
+    const place: V3 = [DOOR_X, FLOOR + height, SOUTH + 0.0535];
     const plank = area.prop({ name: `plank_${i + 1}`, tag: 'plank', box: [1.3, 0.15, 0.035], at: place, turn: [0, 0, tilt], color: 0xa08c70, material: WOOD, knocks: 'board' });
     cover(plank.mesh, paint, [1.3, 0.15, 0.035], i * 5 + 2);
     for (const end of [-0.55, 0.55]) area.decor({ parent: plank.mesh, box: [0.022, 0.022, 0.01], at: [end, 0.02, 0.02], color: 0x2b2622 });
@@ -87,6 +91,7 @@ function addDoor(area: Area, paint: Material, metal: Material) {
       area.note('crowbar', 'Find something to pry the boards off the door.');
       area.remark('planks');
     };
+    breaks(area, plank, { size: [1.3, 0.15, 0.035], row: i * 5 + 2, tint: 0xe6d2ba, paint, free: () => !plank.stuck });
     // The claw goes behind the end of the board, and the handle sticks out toward the player.
     const [x, y, z] = place;
     const turn = plank.mesh.quaternion.clone();
@@ -123,7 +128,7 @@ function cover(object: Object3D, paint: Material, size: V3, row: number, tint = 
   mesh.material = paint;
 }
 
-/** Behind the house: the hermit's firewood, and the crowbar he nailed the door up with. */
+/** Behind the house: the hermit's firewood, and his axe. */
 function addWoodpile(area: Area, paint: Material) {
   const [x, z] = [WEST + house.width + 0.75, NORTH + 1.5];
   const look = new Builder();
@@ -147,16 +152,15 @@ function addWoodpile(area: Area, paint: Material) {
   look.shade((p, n) => (0.42 + 0.4 * Math.max(0, n.y) + 0.12 * n.x) * Math.min(1, 0.55 + p.y));
   area.scene.add(new Mesh(look.build(), paint));
   addFirewood(area, [x, 0.37, z], block);
-  // The axe still stands in the block, and the crowbar leans against it.
+  // The axe still stands in the block.
   const axe = area.prop({
     name: 'axe', tag: 'axe', dress: 'axe', box: [0.03, 0.045, 0.66], at: [block[0] + 0.130, 0.685, block[2] + 0.067], turn: [-18, 62, 0], color: 0x9a7448, material: WOOD,
     knocks: 'axe', head: { box: [0.03, 0.154, 0.1], at: [0, -0.045, -0.302] }, tip: [0, -0.115, -0.302],
   });
+  axe.grip = new Vector3(0, 0, 0.27);
   axe.slip = 1.5; // it may lag behind a good swing
   area.physics.fix(axe, 0.08);
   axe.onGrab = () => { axe.onGrab = undefined; area.remark('axe'); };
-  const bar = area.item('crowbar', [block[0] + 0.1, 0.515, block[2] + 0.06], [0, 65, 90]);
-  if (bar) bar.onGrab = () => { bar.onGrab = undefined; area.remark('crowbar'); };
 }
 
 /** Loose pieces on top of the pile. One that is put on the block can be split. */

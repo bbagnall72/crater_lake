@@ -27,6 +27,7 @@ export class Latch extends Hinge {
 
   override grab(hand: Object3D): Grip {
     const { door } = this;
+    if (door.value > 0.05) return door.grab(hand); // it is open already
     const pull = super.grab(hand);
     let push: Grip | null = null;
     return {

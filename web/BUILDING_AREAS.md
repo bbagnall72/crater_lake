@@ -98,9 +98,9 @@ area.chop({ name: 'split', target: () => stump.prop, onChop: (log) => { ... } })
 
 **Open cups.** `area.prop({ cylinder: [0.045, 0.11], hollow: 0.007, ... })` has a floor and walls instead of a solid middle, so that small things can stand in it and be carried along.
 
-**Calling out.** `area.game.dialogue.shout(area, 'ouch_1')` says the first line of a node at once, over whatever is being said, and returns its length in seconds. For everything else use `say` and `remark`.
+**Calling out.** `area.game.dialogue.shout(area, 'ouch_1')` says the first line of a node at once, over whatever is being said, and returns its length in seconds. For everything else use `say` and `remark`. `dialogue.hearFrom('dot', phone, 1)` makes a voice come out of a thing, such as a phone, as loud as it gets within 1 m of it.
 
-**Knocks.** Every loose thing is heard when it falls or bumps into something; its `material` decides how. `area.prop({ ..., knocks: 'dish' })` chooses another sound: the kinds are at the top of `engine/knock.ts`. What it hits is wood, metal or tin after the `material` of a loose thing; for solids set `area.surface = 'wood'` before making them, and back to `'earth'` afterwards. A tool with a head takes `head` and `tip`. An mp3 in `src/sounds` with the name of an effect in `engine/sound.ts` takes the place of the made-up sound. Only use recordings that are free to use, and list them in `CREDITS.md` there. `area.loop('river_far', place, 8)` is a recording that goes on until the player leaves; `set(loud, pitch)` makes it heard, and may be called every frame.
+**Knocks.** Every loose thing is heard when it falls or bumps into something; its `material` decides how. `area.prop({ ..., knocks: 'dish' })` chooses another sound: the kinds are at the top of `engine/knock.ts`. What it hits is wood, metal or tin after the `material` of a loose thing; for solids set `area.surface = 'wood'` before making them, and back to `'earth'` afterwards. A tool with a head takes `head` and `tip`. An mp3 in `src/sounds` with the name of an effect in `engine/sound.ts` takes the place of the made-up sound. Only use recordings that are free to use, and list them in `CREDITS.md` there. `area.loop('river_far', place, 8)` is a recording that goes on until the player leaves; `set(loud, pitch)` makes it heard, and may be called every frame. `area.sound.song('valleys_promise')` plays a recording once, everywhere: `set(loud)` says whether it is playing, `stop()` ends it.
 
 A tool lies along its z axis with the working end at -z. For your own movements use `TurnTracker` and `Feel` in `engine/parts/motion.ts`.
 
@@ -114,7 +114,7 @@ const amos = area.character({ who: 'codger', at, turn, onTalk: async () => {
   area.progress.tell(answer === 0 ? 'tall' : 'straight');
 } });
 amos.walkTo(3, -2);  amos.patrol([[0, 0], [4, 0]]);  amos.shutDown();
-area.selectable({ name: 'phone', object: mesh, label: 'Answer the phone', action });  // anything to point at
+area.selectable({ name: 'phone', object: mesh, label: 'Answer the phone', action });  // anything to point at; `through: true` also through a windshield
 area.remark('too_heavy');                                    // dropped when someone is speaking
 area.note('find_key', 'Find the key.');  area.check('find_key');  area.check('roadside.pulse');
 await area.cutscene(async () => { ... });                    // black bars, no walking, the head stays free
@@ -139,7 +139,7 @@ Recordings that only one area needs go in `src/sounds/<area>/` and in the list `
 
 ## Things that go wrong
 - `area.item(id, at)` puts the only one there in the area that `gives` it. In any other area it is a spare, which appears only when the player does not have theirs in the backpack or lying here. Give every item that a puzzle needs a spare.
-- An area that can be reached by road parks the truck beside `area.start`: `parkTruck(area, at, turn)` from `src/truck.ts`. The player should see it on arrival, and its right side, with the toolbox, should be the near one. Leave 1 m to walk round it.
+- An area that can be reached by road parks the truck beside `area.start`: `parkTruck(area, at, turn)` from `src/truck.ts`. The player should see it on arrival. The toolbox is at the end of the bed, behind the tailgate: leave 1.5 m to stand there, and 1 m to walk round the rest.
 - What would be impossible bare-handed needs a tool: nailed boards take the crowbar (`area.physics.fix(prop, Infinity)`, `prop.onRefuse` for a comment, and `area.pry`).
 - Flags, notes, the backpack and carried items wherever they were put down survive leaving and reloading. So does everything in the bed of the truck. Loose objects of an area do not: they start again with it. For a lasting change, such as a door that was pried open, use `area.mark('door_free')` and `area.marked('door_free')`. When the player can come back, let `build` look at `area.has(...)` and set the area up accordingly.
 - Words before the player's eyes go through `area.say`, `game.toast` or a menu, which keep them nearer than whatever is behind. Never hang a text of your own on the camera, or draw one over nearer things: it makes people cross-eyed.

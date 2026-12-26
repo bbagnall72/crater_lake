@@ -43,8 +43,7 @@ function takeView(area: Area): View {
   const lamps: Object3D[] = [];
   group.traverse((object) => { if (object instanceof Light) lamps.push(object); });
   for (const lamp of lamps) lamp.removeFromParent();
-  horizon.dome.removeFromParent();
-  horizon.hills.removeFromParent();
+  for (const mesh of Object.values(horizon)) if (mesh !== horizon.trees) mesh.removeFromParent();
   return { group, horizon, daylight: area.find('daylight'), wind: area.find('plants_wind') };
 }
 

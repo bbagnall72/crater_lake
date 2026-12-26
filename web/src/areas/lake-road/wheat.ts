@@ -54,7 +54,7 @@ export class Fields {
     this.addVerge();
     this.addEdge();
     this.addTurnIn();
-    for (const [mesh, depth, order] of [[horizon.dome, 0.99998, 10], [horizon.hills, 0.99996, 9]] as const) {
+    for (const [mesh, depth, order] of [[horizon.dome, 0.99998, 10], [horizon.sun, 0.99997, 10.1], [horizon.hills, 0.99996, 9], [horizon.mist, 0.99995, 10.2]] as const) {
       goesAlong(mesh, depth);
       mesh.material.transparent = true;
       mesh.renderOrder = order;
@@ -92,8 +92,11 @@ export class Fields {
     fog.color.set(SUNNY_HAZE).lerp(new Color(HAZE), cloud);
     view.daylight.set(1 - 0.2 * cloud, new Color(1, 1, 1).lerp(new Color(0.9, 0.97, 1.08), cloud));
     this.daylight.set(1, new Color(1.1, 1.0, 0.86).lerp(new Color(1, 1, 1), cloud));
-    for (const { material } of [view.horizon.dome, view.horizon.hills]) material.opacity = 1 - cloud;
-    for (const mesh of [view.horizon.dome, view.horizon.hills]) mesh.visible = cloud < 1;
+    const { dome, hills, sun, mist } = view.horizon;
+    for (const mesh of [dome, hills, sun, mist]) {
+      mesh.material.opacity = 1 - cloud;
+      mesh.visible = cloud < 1;
+    }
     if (cloud === 1) area.game.player.see();
   }
 

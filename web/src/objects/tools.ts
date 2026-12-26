@@ -41,17 +41,17 @@ export function drawWrench(): Builder {
 
 /** A crowbar of 62 cm: the flat tip in front, the bent claw at the back. */
 export function drawCrowbar(): Builder {
-  const [long, high] = [0.62, 0.119];
+  const [long, high] = [0.5, 0.096];
   const middle: [number, number] = [0.478, 0.41];
-  const b = draw().add(along(plate('crowbar_side', [long, high], middle, 0.024, 0.006), Z.clone().negate(), Y, X));
+  const b = draw().add(along(plate('crowbar_side', [long, high], middle, 0.021, 0.005), Z.clone().negate(), Y, X));
   // Both ends are wider than the bar.
   for (let i = 0; i < b.corners; i++) {
     const z = b.positions[i * 3 + 2];
-    b.positions[i * 3] *= 1 + 0.9 * Math.max(0, (-0.2 - z) / 0.12) + 0.75 * Math.max(0, (z - 0.22) / 0.08);
+    b.positions[i * 3] *= 1 + 0.9 * Math.max(0, (-0.16 - z) / 0.097) + 0.75 * Math.max(0, (z - 0.177) / 0.065);
   }
   const u = (p: Vector3) => middle[0] - p.z / long;
   const side = slide('crowbar_side', u, (p) => middle[1] - p.y / high);
-  const top = slide('crowbar_top', u, (p) => 0.5 + p.x / 0.05);
+  const top = slide('crowbar_top', u, (p) => 0.5 + p.x / 0.043);
   return b.project(threeWays(side, top, side));
 }
 

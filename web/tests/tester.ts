@@ -99,6 +99,28 @@ export class Tester {
     await this.until(`${name} reaches ${value}`, () => Math.abs(part.value - value) < 0.05, 5);
   }
 
+  /** Pulls the flap of a tailgate, swings it out with the same hand, and lets go: it has to come down by itself. */
+  async lower(name: string, gateName: string) {
+    const [latch, gate] = [this.area.find<Latch>(name), this.area.find<Hinge>(gateName)];
+    this.reachable(name, latch.part);
+    if (!gate.locked) throw new Error(`${gateName} is not shut`);
+    this.area.scene.add(this.hand);
+    this.hand.position.copy(latch.part.getWorldPosition(new Vector3()));
+    const out = new Vector3(0, 0, 1).transformDirection(gate.part.matrixWorld);
+    const grip = latch.grab(this.hand);
+    const step = async (way: Vector3, metres: number) => {
+      this.hand.position.addScaledVector(way, metres);
+      grip.update(FRAME);
+      await this.run(FRAME / 2);
+    };
+    for (let i = 0; i < 25; i++) await step(out, 0.002);
+    if (latch.value < 0.8) throw new Error(`${name} only moved to ${latch.value.toFixed(2)}`);
+    for (let i = 0; i < 40 && gate.value < 0.3; i++) await step(out, 0.012);
+    if (gate.value < 0.2) throw new Error(`${gateName} is at ${gate.value.toFixed(2)} after the pull`);
+    grip.release();
+    await this.until(`${gateName} comes down`, () => gate.value > 0.99, 3);
+  }
+
   /** Opens a door from the inside with one hand: pulls its handle, and pushes the door without letting go. A locked door stays shut. */
   async pullOpen(name: string, doorName: string) {
     const [latch, door] = [this.area.find<Latch>(name), this.area.find<Hinge>(doorName)];
@@ -234,7 +256,7 @@ export class Tester {
       if (!i) {
         start.copy(thread.position()).sub(tip);
         upright.copy(this.hand.quaternion);
-        await this.reach(start.clone().addScaledVector(axis, 0.2));
+        await this.reach(start.clone().addScaledVector(axis, 0.2), () => thread.tool === prop); // it may click on along the way
       }
       await this.reach(start, () => thread.tool === prop);
       if (thread.tool !== prop) throw new Error(`${tool} does not fit on ${thread.options.name}: its tip is ${prop.mesh.localToWorld((prop.tip ?? new Vector3()).clone()).distanceTo(thread.position()).toFixed(2)} m away, held: ${prop.held}, stroke ${i + 1}, ${thread.in.toFixed(2)} turns in`);

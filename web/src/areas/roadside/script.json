@@ -80,16 +80,16 @@
     { "who": "wally", "text": "That goes in the backpack. Over the shoulder, and let go. I practiced that for the intro." }
   ],
   "planks": [
-    { "who": "wally", "text": "Nailed shut. With enthusiasm. And I have the upper body of a podcaster. I need a crowbar. Maybe round the back?" }
+    { "who": "wally", "text": "Nailed shut. With enthusiasm. And I have the upper body of a podcaster. I need a crowbar. Maybe in the toolbox?" }
   ],
   "planks_short": [
-    { "who": "wally", "text": "Not with my bare hands. Crowbar first. Round the back." }
+    { "who": "wally", "text": "Not with my bare hands. Crowbar first. It's in the truck." }
   ],
   "axe": [
     { "who": "wally", "text": "An axe. In a block. Behind an empty house. I have seen this movie, and the guy with the camera goes first." }
   ],
   "crowbar": [
-    { "who": "wally", "text": "A crowbar. Whoever nailed that door shut didn't even put his tools away." }
+    { "who": "wally", "text": "A crowbar. They packed me a crowbar, but no spark plug. Good to know what they think I do out here." }
   ],
   "planks_off": [
     { "who": "wally", "text": "And that's the last one. I'm keeping the crowbar. You never know who nails what shut around here." }

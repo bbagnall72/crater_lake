@@ -149,4 +149,9 @@
 - `lake-road/radio/am.mp3` is an original song, worked out by `tools/music/doowop.py`. It uses nobody else's recording or tune.
 - `lake-road/radio/tuning.mp3` combines original procedural receiver noise and sweeps, a CC0 excerpt of ShggothSlave's track, and snatches of the game's FM DJ and AM announcer.
 - The DJ, announcer and Wally clips in `areas/lake-road/voice/` were generated for the game with the [Apache-2.0 Kokoro model](https://huggingface.co/hexgrad/Kokoro-82M).
+- `roadside/valleys_promise.mp3` is "The Valley's Promise", Brian's own composition (docs/music), with a fade at its end.
 - `campground/camper_song.mp3` is the same original song as `lake-road/radio/am.mp3`, muffled, as it comes out of a window.
+- `tailgate_handle.mp3`, `tailgate_down.mp3`: cut from ["open and close tailgate RAM 1500"](https://freesound.org/people/PostProdDog/sounds/537843/) by PostProdDog on Freesound. Public domain (CC0 1.0).
+- `tailgate_shut.mp3`: cut from ["Truck tailgate shutting"](https://freesound.org/people/DigPro120/sounds/811949/) by DigPro120 on Freesound. Public domain (CC0 1.0).
+- `tailgate_groan.mp3`: cut from ["Truck Tailgate Groaning, Dry, Needs Grease."](https://freesound.org/people/dbache/sounds/834362/) by dbache on Freesound. Public domain (CC0 1.0).
+- `roadside/plank_break_1.mp3`, `roadside/plank_break_2.mp3`: cut from ["WOODBrk_Layered Cracking Thin Plywood Board Splinters x 7"](https://freesound.org/people/harrisonlace/sounds/873248/) by harrisonlace on Freesound. Public domain (CC0 1.0).

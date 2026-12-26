@@ -33,20 +33,24 @@ const first = await page.evaluate(async () => {
   const out = {};
   const { area, player } = game;
   const Vector3 = player.rig.position.constructor;
-  await t.walkTo(1.7, -0.3);
+  await t.walkTo(1.8, 2.6);
+  await t.walkTo(0.4, 2.4);
+  await t.lower('tailgate_handle', 'tailgate');
   await t.move('toolbox', 1);
   await t.stow('wrench');
   out.stowed = game.progress.sack.includes('wrench') && !window.items('wrench').length;
+  area.physics.moveTo(area.find('crowbar'), new Vector3(2.4, 0.05, 1)); // out of the way
   // The flashlight goes in the toolbox, a loose cup too, and the photo on the ground.
-  const box = (dx) => area.truck.localToWorld(new Vector3(0.5 + dx, 0.06, -0.3));
-  for (const [name, at] of [['flashlight', box(-0.12)], ['cup', box(0.12)], ['picnic_photo', new Vector3(3, 0.02, -3)]]) {
+  const box = (dx) => area.truck.localToWorld(new Vector3(0.28 + dx, 0.06, 0.6));
+  for (const [name, at] of [['flashlight', box(-0.14)], ['cup', box(0.14)], ['picnic_photo', new Vector3(3, 0.02, -3)]]) {
     const prop = area.find(name);
     area.physics.free(prop);
     prop.taken = true;
-    area.physics.moveTo(prop, at);
+    area.physics.moveTo(prop, at, name === 'flashlight' ? prop.mesh.quaternion.clone().identity() : undefined); // the lamp lies flat
   }
   await t.run(1);
   await t.move('toolbox', 0);
+  await t.move('tailgate', 0);
   // Something loose in the backpack, and the crowbar in the hand.
   const plate = area.find('plate');
   player.give(plate);
@@ -83,6 +87,8 @@ const second = await page.evaluate(async () => {
     };
   }
   // Take the lamp out at the last stop: it is gone from the truck.
+  const behind = (x, z) => game.area.truck.localToWorld(game.player.feet().set(x, 0, z));
+  for (const at of [behind(1.7, 0.9), behind(0.9, 1.5)]) await t.walkTo(at.x, at.z);
   await t.stow('flashlight');
   await window.travel('campground');
   out.taken = !window.items('flashlight').length && game.progress.sack.includes('flashlight');

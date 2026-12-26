@@ -16,7 +16,9 @@ import { PICTURES } from './pictures';
 import { addPlants } from './plants';
 import { drawShack, meter, shackBlocks } from './shack';
 import { addSky } from './sky';
-import { buildTruck, RING } from './truck';
+import { RING } from './phone';
+import { addSeats } from './seats';
+import { buildTruck } from './truck';
 import { addVane } from './vane';
 import { addVerge } from './verge';
 import { keepView } from './view';
@@ -28,12 +30,15 @@ const [tx, tz] = LAYOUT.truck;
 const TO_LAKE = LAYOUT.sign[1] - 1.5;
 const TO_HOME = 21;
 const REASONS = 4;
+/** Seconds: how long the song at the beginning is, the silence after it, and when Wally begins to talk. */
+const [SONG, SILENCE, FIRST_WORDS] = [30, 2.5, 4.5];
 export const BREEZE = 0.15;
 /** Where the player stands to get in, from the middle of the truck, how close to it, and the seconds that the door takes. */
 const [BY_DOOR, NEAR, DOOR] = [new Vector3(-1.2, 0, -0.3), 1.7, 0.6];
 
 /** Area 1. The truck dies on the way to Crater Lake, and the only spare spark plug is in a boarded-up house. */
 export default function build(area: Area) {
+  area.recordings('roadside');
   const daylight = buildSurroundings(area);
   area.start = { at: [3.1, 0, 5.2], turn: -6 };
   // The truck's own plugs. The third one is cracked.
@@ -47,6 +52,8 @@ export default function build(area: Area) {
     if (!truck.thread.tight) return 'not_tight';
     return truck.hood.open ? 'hood_open' : null;
   };
+  // Once the truck is ready, the driver's door is the way out of here.
+  addSeats(area, truck.group, (side) => side > 0 || !!lacks());
   // The key, right of the steering wheel. As long as something is missing it does nothing; it starts the engine in area 2.
   const lock: V3 = [tx + LOCK[0], LOCK[1], tz + LOCK[2]];
   const slot = new Mesh(drawLock().build(), objectPaint());
@@ -74,16 +81,34 @@ export default function build(area: Area) {
 
 /** The video diary, then the phone. Everything can be touched meanwhile; the story does not hold the player up. */
 async function opening(area: Area) {
-  await area.wait(1.5);
+  const song = playSong(area);
+  await area.wait(FIRST_WORDS);
   area.note('fix_truck', 'Find out what is wrong with the truck.');
   await area.say('intro');
   await area.wait(4);
-  await area.until(() => !area.game.dialogue.busy);
+  await area.until(() => song.over && !area.game.dialogue.busy);
   const phone = area.find<{ ringing: boolean }>('phone_state');
   phone.ringing = true;
   // It is heard ringing before Wally says so.
   await area.wait(RING + 0.3);
   if (phone.ringing) area.remark('phone_ring');
+}
+
+/** Brian's own song opens the game. It goes down under Wally's voice, and it is over well before the phone rings. */
+function playSong(area: Area) {
+  const song = area.sound.song('valleys_promise');
+  const state = { over: false };
+  area.register('opening_song', state);
+  let [played, waited] = [0, 0];
+  area.onUpdate((dt) => {
+    if (state.over) return;
+    waited += dt;
+    if (song.set(area.game.dialogue.busy ? 0.24 : 0.75)) played += dt;
+    // Without sound the story goes on as well.
+    state.over = played > SONG + SILENCE || (!played && waited > SONG + SILENCE + 6);
+  });
+  area.onLeave(() => song.stop());
+  return state;
 }
 
 /** Wally will not walk to the lake, and not home either. He has another reason each time. */
@@ -100,7 +125,7 @@ function addLimits(area: Area) {
   }
 }
 
-/** The first time the player picks up something worth keeping. The message above the view says the same in fewer words. */
+/** The first time the player picks up something worth keeping. The message before the eyes says the same in fewer words. */
 async function explainBackpack(area: Area) {
   if (area.progress.marked('hint.stowed')) return;
   await area.until(() => area.game.player.held.some((p) => p.item));
@@ -147,7 +172,7 @@ function buildSurroundings(area: Area): Daylight {
   const daylight = new Daylight(1, new Vector3(...SUN));
   area.register('daylight', daylight);
   addGround(area, daylight);
-  addSky(area, daylight);
+  addSky(area, daylight, wind);
   addPlants(area, daylight);
   const baker = new Baker(SUN, WEATHER);
   shackBlocks(baker);

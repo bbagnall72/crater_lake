@@ -6,6 +6,7 @@ import { Baker, type Weather } from './engine/bake';
 import type { Builder } from './engine/build';
 import { DASH_UP, volumeFace } from './objects/dashboard';
 import { handlePlace } from './objects/doorPanel';
+import { addTailgate } from './tailgate';
 import { rearMirror } from './objects/rearMirror';
 import { INSIDE } from './objects/truckInside';
 import { TruckScreen } from './objects/truckScreen';
@@ -15,7 +16,7 @@ import { litPaint, type Daylight } from './engine/paint';
 import type { Mechanism } from './engine/parts/mechanism';
 import { objectPaint } from './objects/sheet';
 import { drawToolbox, drawToolboxLid, TOOLBOX } from './objects/toolbox';
-import { BED, doorPlace, drawMirror, drawTruck, HOOD, MIRROR, PANEL_TILT, panelSize, truckBlocks, type DoorName } from './truckLook';
+import { BED, doorPlace, drawMirror, drawTruck, GATE, GATE_HANDLE, HOOD, MIRROR, PANEL_TILT, panelSize, truckBlocks, type DoorName } from './truckLook';
 
 export const RED = 0x9f1a1f;
 
@@ -25,7 +26,7 @@ export const { sheet: SHEET } = await loadPictures({ sheet });
 /** Light that was worked out for one place. Without it the lights of the area do the work. */
 export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather }
 
-type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'steering' | 'cabin' | 'gear' | DoorName | `${'panel' | 'handle'}_${DoorName}`, BufferGeometry>;
+type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'tailgate' | 'tailgate_handle' | 'steering' | 'cabin' | 'gear' | DoorName | `${'panel' | 'handle'}_${DoorName}`, BufferGeometry>;
 const DOORS: DoorName[] = ['front_left', 'front_right', 'rear_left', 'rear_right'];
 const drawn = new Map<string, Parts>(); // drawing takes a moment, so it is done once
 
@@ -55,6 +56,8 @@ function parts(place?: Outdoors): Parts {
     move(look.hood, HOOD, 1);
     look.hood.shade(light);
     move(look.hood, HOOD, -1);
+    move(look.tailgate.shade(light), GATE, -1);
+    move(look.tailgateHandle.shade(light), GATE_HANDLE, -1);
     look.steering.shade(light);
     look.cabin.shade(light);
     look.gear.shade(light);
@@ -62,7 +65,7 @@ function parts(place?: Outdoors): Parts {
     move(look.signals.front_right, doorPlace('front_right').hinge, -1);
     move(look.signals.front_left, doorPlace('front_left').hinge, -1);
     made = {
-      body: look.body.build(), glass: look.glass.build(), covers: look.covers.build(), hood: look.hood.build(), steering: look.steering.build(), cabin: look.cabin.build(), gear: look.gear.build(),
+      body: look.body.build(), glass: look.glass.build(), covers: look.covers.build(), hood: look.hood.build(), tailgate: look.tailgate.build(), tailgate_handle: look.tailgateHandle.build(), steering: look.steering.build(), cabin: look.cabin.build(), gear: look.gear.build(),
       corners: look.signals.corners.build(), signal_right: look.signals.front_right.build(), signal_left: look.signals.front_left.build(),
     } as Parts;
     for (const name of DOORS) {
@@ -80,7 +83,7 @@ function parts(place?: Outdoors): Parts {
 
 /**
  * Wally's pickup, the same one everywhere. In its own terms it looks north: the hood is at the north end and the bed at
- * the south end. Its four doors open. Returns the hood, which whoever opens it hangs on its hinge.
+ * the south end. Its four doors and its tailgate open. Returns the hood, which whoever opens it hangs on its hinge.
  * `hazards` is whether its hazard lights are on already; the button on the dashboard turns them on and off.
  */
 export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards = false): Mesh {
@@ -146,6 +149,7 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
       door.part.add(glass, lamp);
     }
   }
+  addTailgate(area, truck, new Mesh(made.tailgate, paint), new Mesh(made.tailgate_handle, paint));
   const panel = area.group([0, 1 + DASH_UP, -0.939], 0, truck);
   panel.rotation.x = PANEL_TILT * Math.PI / 180;
   const screen = new TruckScreen(area.id === 'roadside' || area.id === 'lake-road' ? 'fields' : 'shore');
@@ -161,6 +165,9 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   return new Mesh(made.hood, paint);
 }
 
+/** Where the toolbox stands in the bed, well behind the wheels. */
+export const TOOLBOX_AT: V3 = [0.28, 0, 0.58];
+
 /** The bed of the parked truck, with the toolbox. What is put in here goes along to the next area. */
 export function pickupBed(area: Area, truck: Object3D): Mechanism {
   const bed = area.group(BED, 0, truck);
@@ -168,16 +175,15 @@ export function pickupBed(area: Area, truck: Object3D): Mechanism {
   area.surface = 'metal';
   block([1.76, 0.12, 1.72], [0, -0.06, 0]);
   for (const side of [-0.84, 0.84]) block([0.13, 0.5, 1.7], [side, 0.25, 0]);
-  block([1.76, 0.5, 0.1], [0, 0.25, 0.83]);
   block([1.76, 0.5, 0.06], [0, 0.25, -0.84]);
   area.surface = 'earth';
   return toolbox(area, bed);
 }
 
-/** The black toolbox with red corners. Its latches look east, to whoever stands beside the truck, and the lid opens westward. */
+/** The black toolbox with red corners, at the end of the bed. Its latches look at whoever stands behind the lowered tailgate. */
 function toolbox(area: Area, bed: Object3D) {
   const { deep, low, lid: thick, long } = TOOLBOX;
-  const box = area.group([0.5, 0, -0.3], 0, bed);
+  const box = area.group(TOOLBOX_AT, -90, bed);
   const paint = objectPaint(0.4);
   box.add(new Mesh(drawToolbox().build(), paint));
   for (const side of [-1, 1]) {

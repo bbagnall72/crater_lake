@@ -1,3 +1,4 @@
+import type { Object3D } from 'three';
 import cast from '../cast.json';
 import type { Area } from './area';
 import type { Character, Who } from './parts/character';
@@ -22,14 +23,20 @@ export class Dialogue {
   subtitle = '';
   speaker: Character | null = null;
   busy = false;
+  /** Where somebody who is not here is heard from, such as a telephone, and the metres at which it is as loud as it gets. */
+  private devices = new Map<string, { object: Object3D; reach: number }>();
   private skipping = false;
   private silence: () => void = () => {};
   private clips = new Map<string, AudioBuffer>();
   private loading = new Set<string>();
 
+  /** From now on this voice comes out of a thing in the area. */
+  hearFrom(who: Who, object: Object3D, reach: number) { this.devices.set(who, { object, reach }); }
+
   /** Starts downloading the voice clips of an area. */
   prepare(area: Area) {
     this.stop();
+    this.devices.clear();
     this.clips.clear();
     this.loading.clear();
     for (const [path, url] of Object.entries(clipUrls)) {
@@ -63,7 +70,8 @@ export class Dialogue {
       this.speaker = area.characters.find((c) => c.who === who) ?? null;
       this.subtitle = `${cast[who].name}: ${text}`;
       this.skipping = false;
-      if (clip) this.silence = play ? play(clip) : area.sound.speak(clip, this.speaker?.head);
+      const device = this.devices.get(who);
+      if (clip) this.silence = play ? play(clip) : device ? area.sound.speak(clip, device.object, 1, 1, device.reach) : area.sound.speak(clip, this.speaker?.head);
       const end = area.time + GAP + (clip?.duration ?? 0.8 + text.length / LETTERS_PER_SECOND);
       await area.until(() => this.skipping || area.time >= end);
       this.silence();

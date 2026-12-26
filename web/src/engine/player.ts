@@ -129,6 +129,8 @@ export class Player {
   flat = false;
   /** No walking, during cutscenes and rides. */
   locked = false;
+  /** Where the thumbstick or the keys want to go, in the world, also while something keeps the player from going there. */
+  readonly push = new Vector3();
   /** Number of hands on a ladder. */
   climbing = 0;
   /** Lowered by a button, for crawling while seated. */
@@ -361,6 +363,7 @@ export class Player {
   /** Walks for one frame, x to the right and y backward, as on a thumbstick. */
   walk(x: number, y: number, dt: number) {
     const push = Math.hypot(x, y);
+    this.push.set(push < DEAD_ZONE ? 0 : x, 0, push < DEAD_ZONE ? 0 : y).applyQuaternion(this.headTurn());
     if (push < DEAD_ZONE || this.locked || this.climbing || this.vehicle) return;
     const wish = new Vector3(x, 0, y).applyQuaternion(this.headTurn()).multiplyScalar(((this.crouched ? 0.6 : 1) * WALK_SPEED * dt) / Math.max(1, push));
     this.shift(wish);
@@ -576,7 +579,7 @@ export class Player {
       const hit = this.hit(ray, [selectable.object]);
       if (hit && hit.distance < Math.min(selectable.range, best?.distance ?? Infinity)) best = { selectable, distance: hit.distance };
     }
-    if (!best || menu) return best;
+    if (!best || menu || best.selectable.through) return best;
     const clear = this.physics.clearDistance(ray.ray.origin, ray.ray.direction, best.distance);
     return clear < best.distance - 0.35 ? null : best;
   }

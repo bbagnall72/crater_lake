@@ -8,7 +8,7 @@ import { objectPaint } from '../../objects/sheet';
 import { drawKey, drawLock } from '../../objects/truckParts';
 import { pickupBed, SHEET, truckBody, type Outdoors } from '../../truck';
 import type { Prop } from '../../engine/physics';
-import { phoneOnDash } from '../roadside/truck';
+import { phoneOnDash } from '../roadside/phone';
 import { dropAt, TREE } from './layout';
 import { HOOD, LOCK, onSheet, PLAIN, STEERING } from '../../truckLook';
 
