@@ -25,8 +25,6 @@ export class Wind {
   private since = 0;
   private pause = 3;
   private stops = () => {};
-  /** Holding its breath. */
-  quiet = false;
   private listeners: ((strength: Strength) => void)[] = [];
 
   constructor(private area: Area) {
@@ -37,15 +35,6 @@ export class Wind {
   /** Calls back when a gust has reached its strength. */
   onGust(listener: (strength: Strength) => void) { this.listeners.push(listener); }
 
-  /** Holds its breath, or goes on. */
-  still(quiet: boolean) {
-    this.quiet = quiet;
-    if (!quiet) return;
-    this.stops();
-    this.gust = null;
-    this.pause = SHORT;
-  }
-
   blow(strength: Strength) {
     this.gust = strength;
     this.since = 0;
@@ -55,8 +44,8 @@ export class Wind {
 
   private update(dt: number) {
     if (!this.gust) {
-      this.force += (CALM * (this.quiet ? 0.2 : 1) - this.force) * Math.min(1, dt);
-      if (this.quiet || (this.pause -= dt) > 0) return;
+      this.force += (CALM - this.force) * Math.min(1, dt);
+      if ((this.pause -= dt) > 0) return;
       return this.blow(pick());
     }
     const { force, seconds } = GUSTS[this.gust];

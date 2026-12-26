@@ -1,10 +1,13 @@
-import { BackSide, BufferAttribute, Color, IcosahedronGeometry, Mesh, SphereGeometry } from 'three';
+import { BackSide, BufferAttribute, Color, IcosahedronGeometry, Mesh, SphereGeometry, type BufferGeometry, type MeshBasicMaterial } from 'three';
 import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import { dice, HAZE, SUN } from './layout';
 
 const FAR = 246;
+
+/** What is so far away that it goes along with whoever drives. The trees are not: they stand in the fields. */
+export interface Horizon { dome: Mesh<SphereGeometry, MeshBasicMaterial>; hills: Mesh<BufferGeometry, MeshBasicMaterial>; trees: Mesh }
 
 /** A hazy afternoon: pale blue-grey above, cream at the horizon, brighter toward the sun. */
 export function addSky(area: Area, daylight: Daylight) {
@@ -22,11 +25,12 @@ export function addSky(area: Area, daylight: Daylight) {
   ball.setAttribute('color', new BufferAttribute(colors, 3));
   const dome = new Mesh(ball, daylight.paint({ side: BackSide, fog: false, depthWrite: false, dithering: true }));
   dome.renderOrder = 10; // last, so that only what shows is drawn
-  area.scene.add(dome);
-  area.scene.add(new Mesh(hills().build(), daylight.paint({ fog: false })));
+  const [far, near] = [hills(), trees()].map((builder) => new Mesh(builder.build(), daylight.paint({ fog: false })));
+  area.scene.add(dome, far, near);
+  area.register('horizon', { dome, hills: far, trees: near } satisfies Horizon);
 }
 
-/** Two rows of low hills in the haze, with dark patches of trees, and a few trees in the fields. */
+/** Two rows of low hills in the haze, with dark patches of trees. */
 function hills() {
   const builder = new Builder();
   const roll = dice(4);
@@ -54,7 +58,14 @@ function hills() {
       builder.colors.splice(i * 3, 3, c.r, c.g, c.b);
     }
   }
-  // Clumps of trees near the end of the road and along the far fields.
+  return builder;
+}
+
+/** Clumps of trees near the end of the road and along the far fields. */
+function trees() {
+  const builder = new Builder();
+  const roll = dice(7);
+  const [haze, c] = [new Color(HAZE), new Color()];
   for (let i = 0; i < 110; i++) {
     const group = Math.floor(roll() * 9);
     const a = [0.2, 0.27, 0.12, -0.5, -0.95, 1.1, 1.9, 2.8, -2.2][group] + (roll() - 0.5) * 0.12;

@@ -2,7 +2,6 @@ import { Group, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Effect } from '../../engine/sound';
 import { LAYOUT } from './layout';
-import type { Wind } from './wind';
 
 const { truck, house } = LAYOUT;
 /** Where crickets sit: in the grass on both sides of the road, round the house, and one under the porch. */
@@ -32,11 +31,10 @@ const [SOON, LATE] = [20, 200];
 const between = ([low, high]: readonly number[]) => low + (high - low) * Math.random();
 
 /** Crickets in the fields, each in its own place and louder close by, and now and then a bird. Nothing of it is seen. */
-export function addWildlife(area: Area, wind: Wind) {
-  let hushed = false;
+export function addWildlife(area: Area) {
   const chirping = CRICKETS.map((at, i) => {
     const place = area.group(at);
-    return { place, call: CHIRPS[i % CHIRPS.length], pitch: 0.94 + Math.random() * 0.1, next: 1 + Math.random() * 9, stop: () => {} };
+    return { place, call: CHIRPS[i % CHIRPS.length], pitch: 0.94 + Math.random() * 0.1, next: 1 + Math.random() * 9 };
   });
   const bird = new Group();
   area.scene.add(bird);
@@ -46,16 +44,11 @@ export function addWildlife(area: Area, wind: Wind) {
   area.register('wildlife', { crickets: CRICKETS, call: () => { next = 0; } });
   area.onUpdate((dt) => {
     bird.position.addScaledVector(way, dt);
-    if (wind.quiet !== hushed) {
-      hushed = wind.quiet;
-      for (const cricket of chirping) { cricket.stop(); cricket.next = area.time + between([3, 14]); }
-    }
-    if (hushed) return;
     for (const cricket of chirping) {
       if (area.time < cricket.next) continue;
       if (cricket.place.position.distanceTo(area.game.player.head()) > EARSHOT) { cricket.next = area.time + 2; continue; }
       cricket.next = area.time + CHIRPING + between(REST);
-      cricket.stop = area.sound.play(cricket.call, cricket.place, cricket.pitch, 0.5, 1.7);
+      area.sound.play(cricket.call, cricket.place, cricket.pitch, 0.5, 1.7);
     }
     if (area.time < next) return;
     // More often soon than late.

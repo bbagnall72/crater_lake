@@ -1,13 +1,15 @@
 import { DirectionalLight, Vector3, type Fog } from 'three';
 import type { Area } from '../../engine/area';
 import { Daylight } from '../../engine/paint';
+import { BREEZE } from '../roadside';
+import { skyPulse } from '../roadside/pulse';
 import { buildBlockage } from './blockage';
 import { addCrows } from './crows';
 import { addForest, addForestWall, addGorgeForest, Grove } from './forest';
 import { addGorge } from './gorge';
 import { addGround } from './ground';
 import { addLake } from './lake';
-import { AT_LAKE, AT_TREE, dropAt, GORGE_ZONE, HAZE, LAKE_ZONE, lipAt, LOOP, START, SUN, TREE, WEATHER } from './layout';
+import { AT_LAKE, AT_TREE, dropAt, FOREST, GORGE_ZONE, HAZE, LAKE_ZONE, lipAt, LOOP, SHACK, START, START_X, SUN, TREE, WEATHER } from './layout';
 import { MADE, RoadLoop } from './loop';
 import { addNature } from './nature';
 import { addEyes, addPuddle, addRockfall } from './omens';
@@ -16,6 +18,7 @@ import { addFireBoard, addGauge, addSign } from './signs';
 import { addSky } from './sky';
 import { Pickup } from './truck';
 import { wavingMan } from './wavingMan';
+import { Fields } from './wheat';
 
 /** Metres a second with the lever right forward. Steady, so that nobody gets sick. */
 const SPEED = 7;
@@ -42,8 +45,12 @@ function shownBetween<T>(area: Area, south: number, north: number, build: () => 
   return made;
 }
 
+/** Where the mirrors get a new picture. The left one takes it here, the right one a little later. */
+const LOOK_BACK = [START - 25, START - 70, START - 150, START - 270, FOREST + 60, FOREST - 60, FOREST - 170];
+
 /**
- * Area 2. The drive into town, which would rather Wally did not. The road is made of stretches of 96 m, and on each of them
+ * Area 2. It starts on the same spot where area 1 ended, in the cab, and goes in one drive through the wheat into the forest.
+ * The drive into town, which would rather Wally did not. The road is made of stretches of 96 m, and on each of them
  * something is wrong. In the middle a fallen tree has to be levered off the road and over a cliff. After that it gets dark.
  */
 export default function build(area: Area) {
@@ -53,7 +60,7 @@ export default function build(area: Area) {
   const sun = new DirectionalLight(0xfff6e8, 1.1);
   sun.position.set(...SUN).multiplyScalar(20);
   area.scene.add(sun);
-  area.start = { at: [-0.47, 0, START - 0.17], turn: 0 };
+  area.start = { at: [START_X - 0.47, 0, START - 0.17], turn: 0 };
 
   const daylight = new Daylight(1, new Vector3(...SUN));
   const paints = makePaints(area, daylight);
@@ -72,10 +79,13 @@ export default function build(area: Area) {
   addForest(lakeGrove, LAKE_ZONE[0], AT_LAKE + 8);
   const lake = shownBetween(area, LAKE_ZONE[0] + 90, -1e4, () => addLake(area, lakeGrove, daylight, paints));
   addSky(area, paints);
+  const fields = new Fields(area, paints, daylight);
+  area.sound.ambience('wind', BREEZE);
 
-  const truck = new Pickup(area, [0, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void area.say('radio_off'));
+  const truck = new Pickup(area, [START_X, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void start(), () => void area.say('radio_off'));
+  truck.gas.locked = true;
   /** `evening`: how late it is, from 0 to 1. It stays 0 until the tree is gone. */
-  const state = { speed: 0, stopAt: AT_TREE, stopped: false, evening: 0 };
+  const state = { speed: 0, stopAt: AT_TREE, stopped: true, evening: 0 };
   area.register('drive', state);
   area.register('pickup', truck);
 
@@ -96,10 +106,12 @@ export default function build(area: Area) {
   addSign(area, paints, -344, ['miles']);
   addEyes(area, -350);
   const welcome = addSign(area, paints, -430, ['back', 'welcome']);
-  const nature = addNature(area, () => (state.stopped ? 0 : 0.4 + (0.6 * state.speed) / SPEED), () => paints.dusk.value > 0.45);
+  const nature = addNature(area, () => (state.stopped ? 0 : 0.4 + (0.6 * state.speed) / SPEED), () => paints.dusk.value > 0.45, () => truck.group.position.z > FOREST);
 
   const { sound } = area;
   const events: [z: number, run: () => void][] = [
+    ...LOOK_BACK.flatMap((z): [number, () => void][] => [[z, () => truck.lookBack(0)], [z - 5, () => truck.lookBack(1)]]),
+    [FOREST + 10, () => sound.ambience('none')],
     [708, () => area.remark('sign_first')],
     [668, () => void area.say('whisper_home')],
     [618, () => void area.say('sign_second')],
@@ -121,14 +133,20 @@ export default function build(area: Area) {
     [-440, () => lake.clear()],
     [-466, () => void area.say('lake')],
   ];
+  events.sort(([a], [b]) => b - a);
 
   // --- Driving ------------------------------------------------------------------------------------------------------
   const motor = area.loop('engine_idle', truck.group, 3);
   const tyres = area.loop('tyres_dirt');
   let idle = 0;
   let verge = 0;
+  let [seated, trying] = [false, false];
   area.onUpdate((dt) => {
+    // While the screen is still black, or it would go black once more for whoever is tall.
+    if (!seated) truck.sit();
+    seated = true;
     truck.carry(dt);
+    truck.shake(trying ? area.time : null);
     const part = state.speed / SPEED;
     motor.set(state.stopped ? 0 : 0.28 + 0.2 * truck.gas.value, 0.9 + 0.45 * part + 0.12 * truck.gas.value);
     tyres.set(Math.min(1, part * 1.2) * (0.4 + 0.4 * verge), 0.75 + 0.3 * part - 0.12 * verge);
@@ -143,7 +161,7 @@ export default function build(area: Area) {
     verge = truck.drive(Math.min(state.speed, left / dt), dt, left);
     // The rough edge of the road is felt in the wheel.
     if (verge > 0.15 && part > 0.2 && truck.wheel.held) for (const hand of area.game.player.hands) if (hand.grip) area.game.player.pulse(hand.hold, 0.5 * verge, 25);
-    if (verge > 0.6) area.remark('verge');
+    if (verge > 0.6 && position.z < FOREST) area.remark('verge');
     idle = state.speed > 0.1 ? 0 : idle + dt;
     if (idle > 14) {
       idle = 0;
@@ -152,6 +170,39 @@ export default function build(area: Area) {
     while (events.length && position.z < events[0][0]) events.shift()![1]();
     if (position.z - state.stopAt < 0.05) void arrive();
   });
+
+  /** The key is turned. The first time the sky has something to say about it. */
+  async function start() {
+    if (!state.stopped || state.stopAt !== AT_TREE || truck.key.locked) return;
+    truck.key.locked = true;
+    sound.play('engine', truck.group);
+    trying = true;
+    if (!area.has('pulse.seen')) await area.cutscene(async () => {
+      await area.say('try_start');
+      trying = false;
+      sound.ambience('none');
+      await area.wait(1.5);
+      fields.busy = true;
+      // A little lower than it was meant to be, or the roof of the cab would hide it.
+      await skyPulse(area, fields, new Vector3(SHACK.x, -12, SHACK.z));
+      fields.busy = false;
+      area.set('pulse.seen');
+      area.note('roadside.pulse', 'What was that light in the sky?');
+      area.note('roadside.noise', 'Who are "they", and why do they hate noise?');
+      await area.wait(1);
+      sound.ambience('wind', BREEZE);
+      await area.say('after_pulse');
+      sound.play('engine', truck.group);
+      trying = true;
+    });
+    await area.wait(1.2);
+    trying = false;
+    state.stopped = false;
+    truck.gas.locked = false;
+    area.note('town', 'Get to Crater Lake.');
+    await area.say('drive');
+    await area.say('start');
+  }
 
   async function arrive() {
     state.stopped = true;
@@ -193,6 +244,5 @@ export default function build(area: Area) {
   // --- The cheerful man by the lake. He never stops waving. ---------------------------------------------------------
   area.character({ who: 'local', at: [2.45, dropAt(AT_LAKE - 4.9), AT_LAKE - 4.9], turn: -28, drawn: (head, body) => wavingMan(head, body, paints.man) });
 
-  area.note('town', 'Get to Crater Lake.');
-  void area.wait(1.5).then(() => area.say('start'));
+  void area.wait(1).then(() => area.say('seated'));
 }

@@ -87,11 +87,9 @@ export default async function play(t: Tester) {
   await t.stow('wrench');
   await t.quiet();
   await t.move('hood', 0);
-  // The key is on the driver's side.
+  // Opening the driver's door is getting in.
   await t.walkTo(-1.3, -4.8);
   await t.walkTo(-1.35, -2.1);
   await t.move('truck_door_front_left', 1);
-  await t.crank('ignition_key');
-  await t.flag('truck.fixed', 90);
   await t.until('driving off', () => t.leftFor === 'lake-road');
 }

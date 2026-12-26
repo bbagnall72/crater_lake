@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, DoubleSide, Fog, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
+import { AdditiveBlending, Color, DoubleSide, Fog, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three';
 import type { Area } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
 
@@ -7,9 +7,9 @@ const RINGS = 4;
 
 /**
  * The afternoon goes dark, as in an eclipse. Rings of pale light race across the sky from the south and close in behind the
- * hills, where the lake is. Then the daylight comes back.
+ * hills, where the lake is. Then the daylight comes back. `middle` is the place on the ground that they pass over.
  */
-export async function skyPulse(area: Area, daylight: Daylight) {
+export async function skyPulse(area: Area, daylight: Pick<Daylight, 'set'>, middle = new Vector3()) {
   const rings = Array.from({ length: RINGS }, () => {
     const material = new MeshBasicMaterial({ color: 0xffd9b8, transparent: true, opacity: 0, side: DoubleSide, blending: AdditiveBlending, fog: false, depthWrite: false });
     const ring = new Mesh(new RingGeometry(0.86, 1, 64), material);
@@ -37,7 +37,7 @@ export async function skyPulse(area: Area, daylight: Daylight) {
   await area.animate(7, (part) => {
     rings.forEach(({ ring, material }, i) => {
       const own = Math.max(0, Math.min(1, part * 1.5 - i * 0.14));
-      ring.position.set(0, HEIGHT - own * 30, 70 - own * 210);
+      ring.position.set(0, HEIGHT - own * 30, 70 - own * 210).add(middle);
       ring.scale.setScalar(90 - own * 70);
       material.opacity = Math.sin(own * Math.PI) * 0.8;
     });

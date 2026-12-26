@@ -17,8 +17,8 @@ export interface StoryArea {
 }
 
 export const STORY = [
-  { id: 'roadside', number: 1, act: 1, title: 'Roadside and abandoned house', sets: ['pulse.seen', 'truck.fixed'], gives: ['wrench', 'crowbar', 'flashlight', 'picnic_photo'], exits: ['lake-road'] },
-  { id: 'lake-road', number: 2, act: 1, title: 'Lake road', sets: ['town.reached'], gives: [], exits: ['campground'] },
+  { id: 'roadside', number: 1, act: 1, title: 'Roadside and abandoned house', sets: ['truck.fixed'], gives: ['wrench', 'crowbar', 'flashlight', 'picnic_photo'], exits: ['lake-road'] },
+  { id: 'lake-road', number: 2, act: 1, title: 'Lake road', sets: ['pulse.seen', 'town.reached'], gives: [], exits: ['campground'] },
   { id: 'campground', number: 3, act: 2, title: 'Campground', sets: ['camper.met', 'campers.odd'], gives: [], exits: ['main-street'] },
   { id: 'main-street', number: 4, act: 2, title: 'Main street', sets: ['town.explored'], gives: [], exits: ['motel', 'campground', 'scout-camp', 'fire-tower', 'codger'] },
   { id: 'motel', number: 5, act: 2, title: 'Motel', sets: ['motel.window_seen'], gives: [], exits: ['scout-camp', 'main-street'] },

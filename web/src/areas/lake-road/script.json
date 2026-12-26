@@ -1,4 +1,22 @@
 {
+  "seated": [
+    { "who": "wally", "text": "New plug's in, hood's down. All right, old girl. The key's right by the wheel." }
+  ],
+  "try_start": [
+    { "who": "wally", "text": "Come on, old girl. Come on..." }
+  ],
+  "pulse": [
+    { "who": "whisper", "text": "Turn... back..." },
+    { "who": "wally", "text": "What is that? What is that?" }
+  ],
+  "after_pulse": [
+    { "who": "wally", "text": "It went right over me. The whole sky. It went down behind the hills, where the lake is." },
+    { "who": "wally", "text": "And the camera is in the glove box. Switched off. Of course it is." },
+    { "who": "wally", "text": "Nobody is going to believe me. And for once, I didn't make it up." }
+  ],
+  "drive": [
+    { "who": "wally", "text": "She's running. All right, Crater Lake. Let's see what you've got." }
+  ],
   "start": [
     { "who": "wally", "text": "Spark plug's holding. Gas lever's on my right. Push it to go, pull it back to stop." },
     { "who": "wally", "text": "And the wheel's right in front of me. She follows the ruts, mostly, but she'll listen if I turn it." }

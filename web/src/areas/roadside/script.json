@@ -132,21 +132,6 @@
   "hood_open": [
     { "who": "wally", "text": "Hood first. I like to see where I'm driving." }
   ],
-  "try_start": [
-    { "who": "wally", "text": "Come on, old girl. Come on..." }
-  ],
-  "pulse": [
-    { "who": "whisper", "text": "Turn... back..." },
-    { "who": "wally", "text": "What is that? What is that?" }
-  ],
-  "after_pulse": [
-    { "who": "wally", "text": "It went right over me. The whole sky. It went down behind the hills, where the lake is." },
-    { "who": "wally", "text": "And the camera is in the glove box. Switched off. Of course it is." },
-    { "who": "wally", "text": "Nobody is going to believe me. And for once, I didn't make it up." }
-  ],
-  "drive": [
-    { "who": "wally", "text": "She's running. All right, Crater Lake. Let's see what you've got." }
-  ],
   "firewood": [
     { "who": "wally", "text": "Firewood. Never split by hand. Well, by my hand. There's a block, and there's an axe. What could go wrong?" }
   ],

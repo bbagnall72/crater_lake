@@ -5,9 +5,47 @@ import type { Daylight } from '../../engine/paint';
 import { dice, edgeAt, LAYOUT, WHEAT_LEFT, WHEAT_RIGHT } from './layout';
 import { PICTURES } from './pictures';
 
-type Kind = 'dry' | 'green' | 'wheat' | 'seed';
+export type Kind = 'dry' | 'green' | 'wheat' | 'seed';
 const CELL: Record<Kind, [number, number]> = { dry: [0, 0], green: [0.5, 0], wheat: [0, 0.5], seed: [0.5, 0.5] };
 const PIECE = 16; // metres: each piece is drawn only when it is in view
+
+/** A tuft of flat pictures that stand on the ground at `x`, `y`, `z`. `roll` throws the dice for its small differences. */
+export function drawClump(piece: Builder, roll: () => number, kind: Kind, x: number, z: number, wide: number, high: number, cards: number, y = 0, tint = 0.85 + roll() * 0.3) {
+  const [u0, v0] = CELL[kind];
+  const start = roll() * Math.PI;
+  const flip = roll() > 0.5;
+  for (let i = 0; i < cards; i++) {
+    const a = start + (i / cards) * Math.PI;
+    const [dx, dz] = [(Math.cos(a) * wide) / 2, (Math.sin(a) * wide) / 2];
+    const [lx, lz] = [(roll() - 0.5) * high * 0.35, (roll() - 0.5) * high * 0.35];
+    const warm = 1 + (roll() - 0.5) * 0.1;
+    // Beside each other rather than through each other, or they look like crosses from above.
+    const [ox, oz] = cards > 1 ? [(roll() - 0.5) * wide * 0.7, (roll() - 0.5) * wide * 0.7] : [0, 0];
+    const first = piece.corners;
+    for (const [s, t] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
+      piece.positions.push(x + ox + dx * s + lx * t, y - 0.03 + high * t, z + oz + dz * s + lz * t);
+      piece.normals.push(0, 1, 0);
+      piece.uvs.push(u0 + (((flip ? -s : s) + 1) / 2) * 0.5, v0 + (1 - t) * 0.496 + 0.002);
+      const shade = tint * (0.74 + 0.26 * t);
+      piece.colors.push(shade * warm, shade, shade / warm);
+      piece.gloss.push(0);
+    }
+    piece.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  }
+}
+
+/** The material of grass and wheat. `wind` is a clock that makes them sway. */
+export function plantPaint(daylight: Daylight, wind: IUniform<number>) {
+  const material = daylight.paint({ map: PICTURES.plants, alphaTest: 0.42, side: DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.wind = wind;
+    shader.vertexShader = `uniform float wind;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float tip = step(position.y, 0.0) < 0.5 ? 1.0 : 0.0;
+      transformed.x += tip * 0.022 * sin(wind * 1.7 + position.x * 0.8 + position.z * 0.5);`);
+  };
+  material.customProgramCacheKey = () => 'plants';
+  return material;
+}
 
 /** Grass and weeds along the road and round the house, and the edge of the wheat. They sway a little. */
 export function addPlants(area: Area, daylight: Daylight) {
@@ -17,27 +55,7 @@ export function addPlants(area: Area, daylight: Daylight) {
     const key = `${Math.floor((x + 22) / PIECE)} ${Math.floor((z + 44) / PIECE)}`;
     let piece = pieces.get(key);
     if (!piece) pieces.set(key, piece = new Builder());
-    const [u0, v0] = CELL[kind];
-    const start = roll() * Math.PI;
-    const flip = roll() > 0.5;
-    for (let i = 0; i < cards; i++) {
-      const a = start + (i / cards) * Math.PI;
-      const [dx, dz] = [(Math.cos(a) * wide) / 2, (Math.sin(a) * wide) / 2];
-      const [lx, lz] = [(roll() - 0.5) * high * 0.35, (roll() - 0.5) * high * 0.35];
-      const warm = 1 + (roll() - 0.5) * 0.1;
-      // Beside each other rather than through each other, or they look like crosses from above.
-      const [ox, oz] = cards > 1 ? [(roll() - 0.5) * wide * 0.7, (roll() - 0.5) * wide * 0.7] : [0, 0];
-      const first = piece.corners;
-      for (const [s, t] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
-        piece.positions.push(x + ox + dx * s + lx * t, y - 0.03 + high * t, z + oz + dz * s + lz * t);
-        piece.normals.push(0, 1, 0);
-        piece.uvs.push(u0 + (((flip ? -s : s) + 1) / 2) * 0.5, v0 + (1 - t) * 0.496 + 0.002);
-        const shade = tint * (0.74 + 0.26 * t);
-        piece.colors.push(shade * warm, shade, shade / warm);
-        piece.gloss.push(0);
-      }
-      piece.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
-    }
+    drawClump(piece, roll, kind, x, z, wide, high, cards, y, tint);
   };
 
   const { road, house, truck } = LAYOUT;
@@ -86,14 +104,8 @@ export function addPlants(area: Area, daylight: Daylight) {
   }
 
   const wind: IUniform<number> = { value: 0 };
-  const material = daylight.paint({ map: PICTURES.plants, alphaTest: 0.42, side: DoubleSide });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.wind = wind;
-    shader.vertexShader = `uniform float wind;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
-      float tip = step(position.y, 0.0) < 0.5 ? 1.0 : 0.0;
-      transformed.x += tip * 0.022 * sin(wind * 1.7 + position.x * 0.8 + position.z * 0.5);`);
-  };
-  material.customProgramCacheKey = () => 'plants';
+  const material = plantPaint(daylight, wind);
+  area.register('plants_wind', wind);
   area.onUpdate((dt) => { wind.value += dt; });
   for (const piece of pieces.values()) {
     const mesh = new Mesh(piece.build(), material);

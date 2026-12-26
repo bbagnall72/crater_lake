@@ -8,11 +8,11 @@ import { PICTURES } from './pictures';
 
 /** How high the wheat stands. Its top is one closed surface; plants.ts puts stalks along the edge. */
 export const WHEAT = 0.68;
-const END = 256;
+export const END = 256;
 const RAISED = -0.012; // the engine's floor is at 0; the picture lies just under the feet
 
 /** The land goes up gently a long way from the road, so that the fields are seen above each other. */
-function rise(x: number, z: number) {
+export function rise(x: number, z: number) {
   const right = Math.max(0, x - 30) / 170;
   const left = Math.max(0, -x - 40) / 190;
   const roll = 0.75 + 0.35 * Math.sin(z * 0.021 + x * 0.008) + 0.2 * Math.sin(z * 0.047 + 1.3);
@@ -20,7 +20,7 @@ function rise(x: number, z: number) {
 }
 
 /** Stones and straw over a picture of the ground from above: loose stones where it is grey, grit where it is brown, straw where it is golden. */
-function withDetail(material: MeshBasicMaterial, detail: Texture) {
+export function withDetail(material: MeshBasicMaterial, detail: Texture) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.detail = { value: detail };
     shader.vertexShader = `varying vec2 vPlace;\n${shader.vertexShader}`

@@ -34,9 +34,10 @@ const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
 /**
  * The forest: wind that never stops, the river below the cliff, and animals now and then, each from its own place and never
- * the same call twice in a row. `engine` is how much the truck drowns out, from 0 to 1. After dark crickets sing, not birds.
+ * the same call twice in a row. `engine` is how much the truck drowns out, from 0 to 1. After dark crickets sing, not birds,
+ * and so they do in the `fields`, where there are no trees.
  */
-export function addNature(area: Area, engine: () => number, dark: () => boolean) {
+export function addNature(area: Area, engine: () => number, dark: () => boolean, fields: () => boolean) {
   const { player } = area.game;
   const wind = area.loop('wind_trees');
   // The river is heard from two places far apart, so that it is as wide as it looks.
@@ -52,7 +53,8 @@ export function addNature(area: Area, engine: () => number, dark: () => boolean)
   area.onUpdate((dt) => {
     const drowned = engine();
     const swell = 0.5 + 0.3 * Math.sin(area.time * 0.21) + 0.2 * Math.sin(area.time * 0.53 + 1);
-    wind.set((0.12 + 0.2 * swell) * (1 - 0.35 * drowned), 0.94 + 0.1 * swell);
+    const open = fields();
+    wind.set((open ? 0 : 1) * (0.12 + 0.2 * swell) * (1 - 0.35 * drowned), 0.94 + 0.1 * swell);
     rivers.forEach((river, i) => river.set(0.55 * (1 - 0.6 * drowned), 1 - i * 0.07));
     hushed = Math.max(0, hushed - dt);
     const near = Math.abs(player.head().z - TREE) < 25;
@@ -60,7 +62,8 @@ export function addNature(area: Area, engine: () => number, dark: () => boolean)
       group.place.position.addScaledVector(group.way, dt);
       if (area.time < group.next || hushed) continue;
       group.next = area.time + between(group.rest) * (near ? 1 : CALMER);
-      const animals = group.animals === SONG && dark() ? NIGHT : group.animals;
+      if (open && group.animals === GROUND) continue;
+      const animals = group.animals === SONG && (open || dark()) ? NIGHT : group.animals;
       const animal = pick(animals.filter((a) => a !== group.last || animals.length === 1));
       const call = pick(animal.calls.filter((c) => c !== group.call));
       const [turn, far, heading] = [Math.random() * Math.PI * 2, between(animal.far), Math.random() * Math.PI * 2];

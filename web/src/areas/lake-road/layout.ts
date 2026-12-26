@@ -3,7 +3,12 @@ import type { Weather } from '../../engine/bake';
 import type { V3 } from '../../engine/shapes';
 
 /** The road runs straight to the north, along z. Straight and level, so that nobody gets sick. */
-export const START = 744;
+/** Area 1, as it is seen at the start: where its middle lies. */
+export const SHACK = { x: 2.4, z: 1174 };
+/** The truck stands there where it stood in area 1: on the right half of the road. */
+export const [START_X, START] = [SHACK.x + 0.2, SHACK.z - 1.5];
+/** The wheat ends here and the forest begins. A multiple of PIECE. */
+export const FOREST = 744;
 /** Where the tree lies, and where the truck pulls up: at the tree, and by the man at the lake. */
 export const TREE = -20;
 export const AT_TREE = TREE + 7;

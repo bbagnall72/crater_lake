@@ -49,6 +49,7 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - 2026-12-25 · Area 1: Wally says that he has been travelling all day, first an early flight and then a long drive, and is tired and hungry. The truck belongs to the show and was waiting at the airport.
 - 2026-12-25 · Area 2 after Brian's second list: a road five times as long, driven twice as fast, from recycled pieces, something strange on every stretch, a steering wheel that works, dusk after the tree, the lake after Brian's picture, the log floats downstream, and a waving man with bones made from one picture with four views.
 - 2026-12-25 · The front of the truck, in every area that has it: headlamps with clear glass over a round reflector and bulbs, amber glass at the side and below, a thick grille frame with mesh, a bumper with pads, round fog lamps and tow hooks. Paint, lamps, bumper and hood follow one curve (`nose` in `web/src/truckLook.ts`), and the gaps are closed, also under the open hood and in the wheel wells.
+- 2026-12-26 · One drive from the shack to Crater Lake: getting into the repaired truck changes areas 1 and 2 behind the short blackout, and area 2 starts at the shack as it was left. The key, the pulse and 430 m of wheat are now part of area 2.
 
 ## Measurements
 (record headset build times, frame rates, and playtest results here with dates)
@@ -65,3 +66,4 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-25 · Area 3 at night**, widest of eight views at ten places: at most 143 draws and 120,000 triangles. Leaves get their night light at their corners, because they lie in many layers. Not yet measured on the Quest 3.
 - **2026-12-25 · Area 2 after the second list**, 60 to 75 degree views from the driver's seat along the road: at most 71 draws and 125,000 triangles, at the lake 37 draws and 71,000. The drive takes about 3 minutes with the gas fully open, without the tree. Not yet measured on the Quest 3.
 - **2026-12-25 · Area 1 with the new front of the truck:** draws 92, 129, 87, 94, 78; triangles 148,000 at the widest view. Not yet measured on the Quest 3.
+- **2026-12-26 · Area 2 with the shack and the wheat**, 100 degree views from the driver's seat on the way to the forest: at most 132 draws and 140,000 triangles, at the shack; at the edge of the forest at most about 90 draws and 122,000 (75 degrees). Loading behind the blackout: 0.6 s on the computer that builds the game. Not yet measured on the Quest 3.

@@ -22,7 +22,6 @@ export interface Truck {
   hood: Hinge;
   plugHole: Socket;
   thread: Screw;
-  shake(on: boolean): void;
 }
 
 /** Wally's pickup. It looks north; the hood is at the north end and the bed at the south end. */
@@ -113,13 +112,9 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   addWasherCap(area, truck);
   addPhone(area, at);
 
-  let shaking = false;
-  addSteam(area, truck, () => area.time < 60 && !shaking);
-  area.onUpdate(() => {
-    engine.visible = hood.value > 0.005;
-    truck.rotation.z = shaking ? Math.sin(area.time * 60) * 0.004 : 0;
-  });
-  return { hood, plugHole, thread, shake: (on) => { shaking = on; } };
+  addSteam(area, truck, () => area.time < 60);
+  area.onUpdate(() => { engine.visible = hood.value > 0.005; });
+  return { hood, plugHole, thread };
 }
 
 /** Puts something back in its place that has been let go of, once it has lain somewhere for a while. */
@@ -186,12 +181,18 @@ function addWasherCap(area: Area, truck: Object3D) {
 export const RING = 3.5;
 const PAUSE = 1.4;
 
-/** Rings on the dashboard until Wally answers. It is silent while somebody speaks. */
-function addPhone(area: Area, [x, , z]: V3) {
-  const phone = area.group([x + 0.5, 1.212, z - 1.16]);
+/** The phone on its stand on the dashboard. `at` is where the truck is, as seen from `parent`. */
+export function phoneOnDash(area: Area, [x, y, z]: V3 = [0, 0, 0], parent?: Object3D) {
+  const phone = area.group([x + 0.5, y + 1.212, z - 1.16], 0, parent);
   phone.rotation.set(-0.3, 0.6, 0, 'YXZ');
   phone.add(new Mesh(drawPhone().build(), objectPaint()));
   area.decor({ parent: phone, box: [0.05, 0.03, 0.035], at: [0, -0.078, -0.012], color: 0x17181a }); // its stand
+  return phone;
+}
+
+/** Rings on the dashboard until Wally answers. It is silent while somebody speaks. */
+function addPhone(area: Area, at: V3) {
+  const phone = phoneOnDash(area, at);
   const glass = new PlaneGeometry(PHONE[0] - 0.003, PHONE[1] - 0.003);
   const { uv } = glass.attributes;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, ...spot('phone_lit', uv.getX(i), 1 - uv.getY(i)));

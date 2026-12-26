@@ -15,6 +15,32 @@ const STONE = [0x9a8b7b, 0x857769, 0xab9a86, 0x766a5f];
 /** The pole with the transformer: the one beside the house, from which its wire comes. They run from south to north. */
 const HOUSE_POLE = LAYOUT.poles.findIndex(([, z]) => z < LAYOUT.house.z);
 
+/** The post and the crossbar of a telephone pole. Returns where its three wires hang. */
+export function drawPole(wood: Builder, x: number, z: number, sides = 5): V3[] {
+  wood.rod(0.15, TALL, [x, TALL / 2, z], { top: 0.1, sides, color: 0xab8f78, uv: (p, f) => [p.y * 0.12, 0.02 + (Math.atan2(f.z, f.x) / 6.28 + 0.5) * 0.03] });
+  board(wood, [2.3, 0.12, 0.1], [x, TALL - 0.55, z + 0.13], { row: 3, color: 0x9c8570 });
+  return [-1.05, -0.35, 1.05].map((dx): V3 => [x + dx, TALL - 0.36, z + 0.13]);
+}
+
+/** A wire between two places, as short lines: thinner things flicker in the headset. It gets paler away from `near`. */
+export function hangWire(points: number[], colors: number[], a: V3, b: V3, sag: number, { pieces = 20, dark = 0.3, near = new Vector3(0, 2, 0) } = {}) {
+  const at = (t: number) => new Vector3(...a).lerp(new Vector3(...b), t).setY(a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t));
+  for (let i = 0; i < pieces; i++) {
+    for (const p of [at(i / pieces), at((i + 1) / pieces)]) {
+      points.push(...p.toArray());
+      const pale = Math.min(0.52, dark + p.distanceTo(near) * 0.004);
+      colors.push(pale, pale, pale * 1.02);
+    }
+  }
+}
+
+export function wires(points: number[], colors: number[], daylight: Daylight) {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  return new LineSegments(geometry, daylight.follow(new LineBasicMaterial({ vertexColors: true })));
+}
+
 /** Poles with their wires, the road sign, the fence and loose stones. `wood` and `sheet` are the drawings they become part of. */
 export function addVerge(area: Area, wood: Builder, sheet: Builder, baker: Baker, daylight: Daylight) {
   const roll = dice(21);
@@ -24,13 +50,8 @@ export function addVerge(area: Area, wood: Builder, sheet: Builder, baker: Baker
   const fence: [V3, V3][] = [];
   LAYOUT.poles.forEach(([x, z], i) => {
     const near = Math.abs(z) < 30;
-    wood.rod(0.15, TALL, [x, TALL / 2, z], { top: 0.1, sides: near ? 9 : 5, color: 0xab8f78, uv: (p, f) => [p.y * 0.12, 0.02 + (Math.atan2(f.z, f.x) / 6.28 + 0.5) * 0.03] });
-    board(wood, [2.3, 0.12, 0.1], [x, TALL - 0.55, z + 0.13], { row: 3, color: 0x9c8570 });
-    const tops: V3[] = [];
-    for (const dx of [-1.05, -0.35, 1.05]) {
-      if (near) sheet.rod(0.035, 0.12, [x + dx, TALL - 0.43, z + 0.13], { sides: 6, color: 0x8d9a94, uv: onSheet(PLAIN) });
-      tops.push([x + dx, TALL - 0.36, z + 0.13]);
-    }
+    const tops = drawPole(wood, x, z, near ? 9 : 5);
+    if (near) for (const [tx, ty, tz] of tops) sheet.rod(0.035, 0.12, [tx, ty - 0.07, tz], { sides: 6, color: 0x8d9a94, uv: onSheet(PLAIN) });
     ends.push(tops);
     if (near) {
       for (const s of [-1, 1]) sheet.box([0.72, 0.03, 0.02], [x + s * 0.32, TALL - 0.82, z + 0.17], { turn: [0, 0, s * 38], color: 0x6d6a64, uv: onSheet(PLAIN) });
@@ -82,28 +103,14 @@ export function addVerge(area: Area, wood: Builder, sheet: Builder, baker: Baker
   sheet.shade(baker.light, fromSheet);
 }
 
-/** Wires are lines: thinner things flicker in the headset. */
 function addWires(area: Area, daylight: Daylight, ends: V3[][], fence: [V3, V3][]) {
   const points: number[] = [];
   const colors: number[] = [];
-  const hang = (a: V3, b: V3, sag: number, pieces = 20, dark = 0.3) => {
-    const at = (t: number) => new Vector3(...a).lerp(new Vector3(...b), t).setY(a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t));
-    for (let i = 0; i < pieces; i++) {
-      for (const p of [at(i / pieces), at((i + 1) / pieces)]) {
-        points.push(...p.toArray());
-        const pale = Math.min(0.52, dark + p.distanceTo(new Vector3(0, 2, 0)) * 0.004);
-        colors.push(pale, pale, pale * 1.02);
-      }
-    }
-  };
-  for (let i = 1; i < ends.length; i++) ends[i].forEach((b, j) => hang(ends[i - 1][j], b, 1.1));
+  for (let i = 1; i < ends.length; i++) ends[i].forEach((b, j) => hangWire(points, colors, ends[i - 1][j], b, 1.1));
   const { house } = LAYOUT;
   addHouseWire(area, daylight, new Vector3(ends[HOUSE_POLE][1][0] + 0.45, TALL - 1.2, ends[HOUSE_POLE][1][2]), new Vector3(house.x - house.width / 2 - 0.25, house.ridge - 0.45, house.z - 0.2));
-  for (const [a, b] of fence) hang(a, b, 0.05, 2, 0.22);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  area.scene.add(new LineSegments(geometry, daylight.follow(new LineBasicMaterial({ vertexColors: true }))));
+  for (const [a, b] of fence) hangWire(points, colors, a, b, 0.05, { pieces: 2, dark: 0.22 });
+  area.scene.add(wires(points, colors, daylight));
 }
 
 /** The wire from the pole to the house. It hangs loose, so the wind gets hold of it. */

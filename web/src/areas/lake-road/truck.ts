@@ -6,6 +6,7 @@ import { objectPaint } from '../../objects/sheet';
 import { drawKey, drawLock } from '../../objects/truckParts';
 import { pickupBed, SHEET, truckBody, type Outdoors } from '../../truck';
 import type { Prop } from '../../engine/physics';
+import { phoneOnDash } from '../roadside/truck';
 import { dropAt } from './layout';
 import { HOOD, LOCK, onSheet, PANEL_TILT, PLAIN, STEERING } from '../../truckLook';
 
@@ -30,6 +31,7 @@ export class Pickup {
   group: Group;
   gas: Hinge;
   wheel: Crank;
+  key: Crank;
   /** Radians that the truck points to the left of the road. */
   heading = 0;
   /** Where the driver's head belongs. */
@@ -43,7 +45,7 @@ export class Pickup {
   private seating = false;
   private nudge = { side: -1, left: 0 };
 
-  constructor(private area: Area, at: V3, place: Outdoors, onRadio: () => void) {
+  constructor(private area: Area, at: V3, place: Outdoors, onKey: () => void, onRadio: () => void) {
     this.group = area.group(at);
     this.group.rotation.order = 'YXZ';
     this.seat = area.group(HEAD, 0, this.group);
@@ -59,10 +61,14 @@ export class Pickup {
     this.doors = DOORS.map((name) => area.find<Hinge>(`truck_door_${name}`));
     this.lock(true);
 
-    // The key that was turned in area 1.
-    const key = new Mesh(drawLock().join(drawKey(), [0, 0, 0.01], [0, 0, -65]).build(), objectPaint());
-    key.position.set(...LOCK);
-    cab.add(key);
+    // The key, right of the wheel. Turn it clockwise; it springs back.
+    const lock = new Mesh(drawLock().build(), objectPaint());
+    lock.position.set(...LOCK);
+    cab.add(lock);
+    this.key = area.crank({ name: 'ignition_key', parent: cab, at: [LOCK[0], LOCK[1], LOCK[2] + 0.01], axis: 'z', turns: -0.25, returns: true, onOpen: onKey });
+    this.key.part.add(new Mesh(drawKey().build(), objectPaint()));
+    area.block({ parent: this.key.part, box: [0.022, 0.048, 0.1], at: [0, 0, 0.055] });
+    phoneOnDash(area, [0, 0, 0], cab);
 
     const steel = place.daylight.paint({ map: SHEET, gloss: true });
     const part = () => new Builder(onSheet(PLAIN));
@@ -110,6 +116,16 @@ export class Pickup {
     cab.scale.setScalar(ROOMY);
   }
 
+  /** The cab trembles while the engine tries to start. */
+  shake(time: number | null) { this.cab.rotation.z = time === null ? 0 : Math.sin(time * 60) * 0.004; }
+
+  /** Takes a new picture for one of the two mirrors of a truck that has driven on. */
+  lookBack(side: 0 | 1) {
+    const glasses: Mesh[] = [];
+    this.cab.traverse((part) => { if (part.userData.take) glasses.push(part as Mesh); });
+    glasses[side].userData.take();
+  }
+
   get driver() { return this.doors[0]; }
 
   /** The driver's door, or all of them when they are to be shut. */
@@ -139,13 +155,16 @@ export class Pickup {
     const outward = -Math.sign(wish) === Math.sign(x);
     if (outward) wish *= MathUtils.clamp((LIMIT - Math.abs(x)) / (LIMIT - VERGE), 0, 1);
     if (Math.abs(x) > LIMIT - 0.1 && -Math.sign(this.heading) === Math.sign(x)) wish = back;
+    // It starts beside the road, and drives up onto it whatever the hands do.
+    if (Math.abs(x) > LIMIT + 0.1) wish = Math.sign(x) * Math.max(Math.abs(back), wish * Math.sign(x));
     wish = MathUtils.lerp(MathUtils.clamp(x * 0.16, -MOST, MOST), wish, MathUtils.smoothstep(left, 22, 60));
     const step = speed * dt;
     this.heading += (wish - this.heading) * (1 - Math.exp(-step * 0.32));
     group.updateMatrixWorld();
     const before = group.matrixWorld.clone();
     const load = this.area.physics.props.filter((prop) => !prop.held && this.area.game.things.onTruck(prop));
-    group.position.x = MathUtils.clamp(x - Math.sin(this.heading) * step, -LIMIT - 0.1, LIMIT + 0.1);
+    const most = Math.max(LIMIT + 0.1, Math.abs(x));
+    group.position.x = MathUtils.clamp(x - Math.sin(this.heading) * step, -most, most);
     group.position.z -= Math.cos(this.heading) * step;
     if (left - step < 0.05) [group.position.x, this.heading] = [0, 0];
     group.rotation.y = this.heading;
@@ -168,7 +187,7 @@ export class Pickup {
   }
 
   /** Puts the player's head where a driver has it, however tall the player is. */
-  private sit() {
+  sit() {
     const { player } = this.area.game;
     player.crouched = false;
     const tall = player.head().y - player.feet().y;

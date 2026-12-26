@@ -3,6 +3,7 @@ import type { Area, V3 } from '../../engine/area';
 import { Baker } from '../../engine/bake';
 import { Builder } from '../../engine/build';
 import { Daylight } from '../../engine/paint';
+import type { Hinge } from '../../engine/parts';
 import { METAL, type Prop } from '../../engine/physics';
 import { SHEET } from '../../truck';
 import { LOCK, onSheet, PLAIN } from '../../truckLook';
@@ -13,12 +14,12 @@ import { buildHouse } from './house';
 import { HAZE, LAYOUT, SUN, WEATHER } from './layout';
 import { PICTURES } from './pictures';
 import { addPlants } from './plants';
-import { skyPulse } from './pulse';
 import { drawShack, meter, shackBlocks } from './shack';
 import { addSky } from './sky';
 import { buildTruck, RING } from './truck';
 import { addVane } from './vane';
 import { addVerge } from './verge';
+import { keepView } from './view';
 import { addWildlife } from './wildlife';
 import { Wind } from './wind';
 
@@ -27,7 +28,9 @@ const [tx, tz] = LAYOUT.truck;
 const TO_LAKE = LAYOUT.sign[1] - 1.5;
 const TO_HOME = 21;
 const REASONS = 4;
-const BREEZE = 0.15;
+export const BREEZE = 0.15;
+/** Where the player stands to get in, from the middle of the truck, how close to it, and the seconds that the door takes. */
+const [BY_DOOR, NEAR, DOOR] = [new Vector3(-1.2, 0, -0.3), 1.7, 0.6];
 
 /** Area 1. The truck dies on the way to Crater Lake, and the only spare spark plug is in a boarded-up house. */
 export default function build(area: Area) {
@@ -38,7 +41,13 @@ export default function build(area: Area) {
   const truck = buildTruck(area, [tx, 0, tz], old, { daylight, sun: SUN, weather: WEATHER });
   buildHouse(area);
 
-  // The key, right of the steering wheel, for whoever opens the driver's door. Turn it clockwise; it springs back.
+  /** What keeps the truck from driving, as something for Wally to say. */
+  const lacks = () => {
+    if (!truck.plugHole.prop || truck.plugHole.prop === old) return 'not_yet';
+    if (!truck.thread.tight) return 'not_tight';
+    return truck.hood.open ? 'hood_open' : null;
+  };
+  // The key, right of the steering wheel. As long as something is missing it does nothing; it starts the engine in area 2.
   const lock: V3 = [tx + LOCK[0], LOCK[1], tz + LOCK[2]];
   const slot = new Mesh(drawLock().build(), objectPaint());
   slot.position.set(...lock);
@@ -46,19 +55,19 @@ export default function build(area: Area) {
   const key = area.crank({
     name: 'ignition_key', at: [lock[0], lock[1], lock[2] + 0.01], axis: 'z', turns: -0.25, returns: true,
     onOpen: () => {
-      if (area.has('truck.fixed') || area.game.player.locked) return;
-      if (!truck.plugHole.prop || truck.plugHole.prop === old) return area.remark('not_yet');
-      if (!truck.thread.tight) return area.remark('not_tight');
-      if (truck.hood.open) return area.remark('hood_open');
-      key.locked = true;
-      void leave(area, truck.shake, daylight);
+      const missing = lacks();
+      if (missing) area.remark(missing);
     },
   });
   key.part.add(new Mesh(drawKey().build(), objectPaint()));
   area.block({ parent: key.part, box: [0.022, 0.048, 0.1], at: [0, 0, 0.055] });
-  // The page was closed between starting the engine and leaving: drive on.
+  area.onLeave(() => { if (area.has('truck.fixed')) keepView(area); });
+  // The truck has been repaired before: drive on.
   if (area.has('truck.fixed')) void area.wait(1).then(() => area.go('lake-road'));
-  else void opening(area);
+  else {
+    void opening(area);
+    void boarding(area, lacks);
+  }
   addLimits(area);
   void explainBackpack(area);
 }
@@ -100,31 +109,22 @@ async function explainBackpack(area: Area) {
   if (!area.progress.marked('hint.stowed')) await area.say('backpack');
 }
 
-async function leave(area: Area, shake: (on: boolean) => void, daylight: Daylight) {
-  await area.cutscene(async () => {
-    area.sound.play('engine');
-    shake(true);
-    await area.say('try_start');
-    shake(false);
-    area.sound.ambience('none');
-    // Not a breath of wind, and not a cricket.
-    const wind = area.find<Wind>('wind');
-    wind.still(true);
-    await area.wait(1.5);
-    await skyPulse(area, daylight);
-    area.set('pulse.seen');
-    area.note('pulse', 'What was that light in the sky?');
-    area.note('noise', 'Who are "they", and why do they hate noise?');
-    await area.wait(1);
-    area.sound.ambience('wind', BREEZE);
-    wind.still(false);
-    await area.say('after_pulse');
-    area.sound.play('engine');
-    shake(true);
-    area.check('fix_truck');
-    area.set('truck.fixed');
-    await area.say('drive');
+/** Once the truck is ready, opening the driver's door is getting in. The drive begins in area 2, on this same spot. */
+async function boarding(area: Area, lacks: () => string | null) {
+  const door = area.find<Hinge>('truck_door_front_left');
+  const beside = BY_DOOR.clone().add(new Vector3(tx, 0, tz));
+  let told = false;
+  await area.until(() => {
+    const open = door.value > 0.25 && area.game.player.feet().distanceTo(beside) < NEAR;
+    if (!open) { told = false; return false; }
+    const missing = lacks();
+    // Whoever looks into the cab before that is not told each time what is still to be done.
+    if (missing === 'hood_open' && !told) { told = true; area.remark(missing); }
+    return !missing;
   });
+  area.check('fix_truck');
+  await area.wait(DOOR);
+  area.set('truck.fixed');
   area.go('lake-road');
 }
 
@@ -145,6 +145,7 @@ function buildSurroundings(area: Area): Daylight {
   for (const light of area.scene.children) if (light instanceof DirectionalLight) light.position.set(...SUN).multiplyScalar(20);
 
   const daylight = new Daylight(1, new Vector3(...SUN));
+  area.register('daylight', daylight);
   addGround(area, daylight);
   addSky(area, daylight);
   addPlants(area, daylight);
@@ -154,7 +155,7 @@ function buildSurroundings(area: Area): Daylight {
   drawShack(wood, tin, sheet, baker);
   addVerge(area, wood, sheet, baker, daylight);
   addVane(area, wind, daylight);
-  addWildlife(area, wind);
+  addWildlife(area);
   for (const [builder, map] of [[wood, PICTURES.boards], [tin, PICTURES.tin], [sheet, SHEET]] as const) area.scene.add(new Mesh(builder.build(), daylight.paint({ map, side: map === PICTURES.tin ? DoubleSide : FrontSide })));
   const [works, glass] = meter(baker);
   area.scene.add(new Mesh(works.build(), daylight.paint({ map: OBJECTS, gloss: true })), new Mesh(glass.build(), daylight.paint({ map: OBJECTS, gloss: true, transparent: true, opacity: 0.28 })));
