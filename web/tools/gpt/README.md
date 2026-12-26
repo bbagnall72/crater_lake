@@ -4,6 +4,8 @@ Brian (2026-12-26): GPT does as much of the work as it can, on the ChatGPT Plus 
 
 Claude writes a brief, GPT builds, looks at its own pictures and tests, Claude judges it and puts it on `main`. Do not read GPT's log or rewrite its code: send it back instead.
 
+What it is good and bad at, for all projects: `docs/GPT_NOTES.md`. Add a line after each task.
+
 ## Look it over before it lands
 Brian (2026-12-26): "look over its work first critically, and send it back for refinement if you don't think the quality is high enough."
 - Never put GPT's work on `main` unseen, however good its report sounds. Its first version is usually a good start, not the end.
@@ -32,7 +34,7 @@ Brian (2026-12-26): use a lower model or less effort where that is enough, so th
 
 The cost is relative, from the [credit rates](https://www.aieatingtheworld.com/guides/codex-usage-limits-how-to-save-tokens) of December 2026. Start with the cheaper one when in doubt, and go up when its work fails the look-over twice. `codex debug models` lists what the plan offers now. Leave `xhigh`, `max`, `ultra`, `persistent` and fast mode alone unless Brian asks: they use much more.
 
-Measured on Plus: the truck dashboard with `gpt-6.3-astra`, three rounds (low, low, high), 12.6 minutes of work: 17 % of the 5-hour allowance, 3 % of the week. So about five such models fit in 5 hours. Run `usage` before handing out a batch.
+Measured on Plus: the truck dashboard with `gpt-6.3-astra`, three rounds (low, low, high), 12.6 minutes of work: 17 % of the 5-hour allowance, 3 % of the week. The 5 hours are about 300 credits, a big scene takes 110. `usage` shows the credits of each task: run it before handing out a batch, and put what matters most first.
 
 ## How
 Run in `web/`:
@@ -40,6 +42,7 @@ Run in `web/`:
 2. Write one brief per task, outside the repository: `/tmp/briefs/<name>.md`. What to build, which files, what must stay as it is, the budget, which areas to test. A line `picture: docs/art_reference/x.jpeg` shows GPT that picture. `RULES.md` is put in front by itself.
 3. `node tools/gpt/gpt.mjs run /tmp/briefs/a.md /tmp/briefs/b.md`, in the background. Three run at the same time, the rest wait. It prints a short report for each.
 4. `node tools/gpt/gpt.mjs again <name> "<what to change>"` goes on with the same task.
+   When the plan's limit cuts tasks off, `go` goes on with all of them once there is allowance again.
 5. `node tools/gpt/gpt.mjs land <name> "<commit message>" <area> ...` commits it, puts it on top of `main`, builds, tests the areas and pushes. Then `drop <name>`.
 6. `node tools/gpt/gpt.mjs usage` shows the tokens of each task and how much of the plan is used.
 

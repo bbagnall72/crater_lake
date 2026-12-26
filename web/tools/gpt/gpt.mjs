@@ -78,6 +78,7 @@ function turn(name, text, pictures = []) {
     child.stdin.end(text);
     child.on('close', (code) => {
       log.end();
+      job.cut = !!code; // `go` goes on with it
       job.minutes += (Date.now() - began) / 60000;
       write(name, job);
       const said = fs.existsSync(report) ? fs.readFileSync(report, 'utf8').trim() : '';
@@ -91,6 +92,22 @@ function turn(name, text, pictures = []) {
 /** Lines like "picture: docs/art_reference/x.jpeg" show GPT that picture from the start. */
 const picturesIn = (name, text) => [...text.matchAll(/^picture: (.+)$/gm)].map((m) => path.resolve(folder(name), 'copy', m[1].trim()));
 
+/** Lets GPT work on several tasks, a few at a time. */
+async function pool(work) {
+  let bad = 0;
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    for (let next = work.shift(); next; next = work.shift()) if (await next()) bad++;
+  }));
+  usage();
+  process.exit(bad ? 1 : 0);
+}
+
+/** Goes on with tasks that were cut off, for example by the limit of the plan. Without names: all of them. */
+async function go(names) {
+  const text = (name) => (read(name).tokens?.output_tokens || spent(read(name))?.output_tokens ? 'You were cut off by the usage limit. Look at the state of your working copy and finish the task as it was given.' : fs.readFileSync(path.join(folder(name), 'task.md'), 'utf8'));
+  await pool((names.length ? names : jobs().filter((name) => read(name).cut)).map((name) => () => turn(name, text(name), picturesIn(name, fs.readFileSync(path.join(folder(name), 'task.md'), 'utf8')))));
+}
+
 async function run(briefs) {
   const names = briefs.map((file) => path.basename(file, '.md'));
   for (const name of names) if (fs.existsSync(folder(name))) stop(`${name} exists already. Use "again", or "drop" it first.`);
@@ -100,16 +117,12 @@ async function run(briefs) {
     write(name, { shift, tokens: {}, minutes: 0 });
   }
   const rules = fs.readFileSync(path.join(import.meta.dirname, 'RULES.md'), 'utf8');
-  const waiting = briefs.map((file, i) => [names[i], fs.readFileSync(file, 'utf8')]);
-  let bad = 0;
-  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-    for (let next = waiting.shift(); next; next = waiting.shift()) {
-      const [name, brief] = next;
-      if (await turn(name, `${rules}\n# The task\n\n${brief}`, picturesIn(name, brief))) bad++;
-    }
+  await pool(briefs.map((file, i) => () => {
+    const brief = fs.readFileSync(file, 'utf8');
+    const text = `${rules}\n# The task\n\n${brief}`;
+    fs.writeFileSync(path.join(folder(names[i]), 'task.md'), text);
+    return turn(names[i], text, picturesIn(names[i], brief));
   }));
-  usage();
-  process.exit(bad ? 1 : 0);
 }
 
 /** Commits the work of a task, puts it on top of main, checks it and pushes it. One at a time. */
@@ -146,14 +159,34 @@ function drop(name) {
   fs.rmSync(folder(name), { recursive: true });
 }
 
+/** Credits for a million tokens: new, remembered and written. From the price list of December 2026. */
+const PRICES = { 'gpt-6.3-astra': [200, 10, 1000], 'gpt-6.2-sol': [50, 2.5, 250], 'gpt-6.1-terra': [25, 1.25, 125], 'gpt-6-luna': [2.5, 0.125, 12.5] };
+
+const sessionFiles = () => {
+  const sessions = path.join(CODEX, 'sessions');
+  return fs.existsSync(sessions) ? fs.readdirSync(sessions, { recursive: true }).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(sessions, f)) : [];
+};
+
+/** What a task has used so far, as Codex wrote it down itself: also of a turn that was cut off. */
+function spent({ thread }) {
+  let total;
+  for (const file of thread ? sessionFiles().filter((f) => f.includes(thread)) : []) for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (line.includes('"total_token_usage"')) total = JSON.parse(line).payload?.info?.total_token_usage ?? total;
+  }
+  return total;
+}
+
 /** Tokens and minutes of each task, and how much of the plan is used, as Codex last heard it. */
 function usage() {
   for (const name of jobs()) {
-    const { tokens, minutes, model, effort } = read(name);
-    console.log(`${name}: ${model} ${effort}, ${minutes.toFixed(1)} min, ${JSON.stringify(tokens)}`);
+    const job = read(name);
+    const total = spent(job) ?? {};
+    const [fresh, old, out] = PRICES[job.model] ?? [0, 0, 0];
+    const { input_tokens: read_ = 0, cached_input_tokens: known = 0, output_tokens: written = 0 } = total;
+    const credits = ((read_ - known) * fresh + known * old + written * out) / 1e6;
+    console.log(`${name}: ${job.model} ${job.effort}, ${job.minutes.toFixed(1)} min, about ${credits.toFixed(1)} credits (${(read_ / 1e6).toFixed(2)}M read, ${(written / 1e3).toFixed(1)}k written)${job.cut ? ', CUT OFF' : ''}`);
   }
-  const sessions = path.join(CODEX, 'sessions');
-  const files = fs.existsSync(sessions) ? fs.readdirSync(sessions, { recursive: true }).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(sessions, f)) : [];
+  const files = sessionFiles();
   let latest;
   for (const file of files) for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     if (!line.includes('"rate_limits"')) continue;
@@ -168,6 +201,7 @@ function usage() {
 const [command, ...rest] = process.argv.slice(2);
 if (command === 'setup') setup();
 else if (command === 'run' && rest.length) await run(rest);
+else if (command === 'go') await go(rest);
 else if (command === 'again' && rest[1]) {
   // The remarks themselves, or a file with them.
   const text = fs.existsSync(rest[1]) ? fs.readFileSync(rest[1], 'utf8') : rest[1];
@@ -175,4 +209,4 @@ else if (command === 'again' && rest[1]) {
 } else if (command === 'land') land(rest[0], rest[1], rest.slice(2));
 else if (command === 'drop' && rest[0]) drop(rest[0]);
 else if (command === 'usage') usage();
-else stop('gpt.mjs setup | run <brief.md> ... | again <name> "<what to change>" | land <name> "<message>" [area ...] | drop <name> | usage');
+else stop('gpt.mjs setup | run <brief.md> ... | go [name ...] | again <name> "<what to change>" | land <name> "<message>" [area ...] | drop <name> | usage');
