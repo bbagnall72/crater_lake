@@ -100,7 +100,7 @@ area.chop({ name: 'split', target: () => stump.prop, onChop: (log) => { ... } })
 
 A tool lies along its z axis with the working end at -z. For your own movements use `TurnTracker` and `Feel` in `engine/parts/motion.ts`.
 
-**Vehicles.** `const boat = area.group(at); area.mover(boat);` then add solids with `parent: boat`, move `boat.position` in `area.onUpdate`, and `area.game.player.ride(boat)` until `ride(null)`.
+**Vehicles.** `const boat = area.group(at); area.mover(boat);` then add solids with `parent: boat`, move `boat.position` in `area.onUpdate`, and `area.game.player.ride(boat)` until `ride(null)`. `area.onLeave(...)` is the last chance to hand something over to the next area, as `areas/roadside/view.ts` does with everything in sight. `player.see(metres)` draws further than the usual 260 m.
 
 **People and story**
 ```ts

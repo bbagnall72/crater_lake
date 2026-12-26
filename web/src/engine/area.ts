@@ -93,6 +93,7 @@ export class Area {
 
   private named = new Map<string, unknown>();
   private updaters: ((dt: number) => void)[] = [];
+  private farewells: (() => void)[] = [];
   private waiting: { ready: () => boolean; done: () => void }[] = [];
   private shapes = new ShapeStore();
   private daylight: { light: Light; full: number }[] = [];
@@ -471,6 +472,9 @@ export class Area {
 
   onUpdate(update: (dt: number) => void) { this.updaters.push(update); }
 
+  /** Calls back when the player goes to another area: the last chance to take something out of the scene. */
+  onLeave(farewell: () => void) { this.farewells.push(farewell); }
+
   /** Seconds of game time. Never resolves once the player has left. */
   wait(seconds: number): Promise<void> {
     const end = this.time + seconds;
@@ -515,6 +519,7 @@ export class Area {
   }
 
   dispose() {
+    for (const farewell of this.farewells) farewell();
     for (const loop of this.loops) loop.stop();
     this.physics.dispose();
     this.scene.traverse((object) => {

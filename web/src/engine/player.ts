@@ -13,6 +13,8 @@ const SNAP_TURN = Math.PI / 6;
 const DEAD_ZONE = 0.15;
 /** From the middle of the hand to the object's surface. */
 const GRAB_REACH = 0.15;
+/** Metres that can be seen, unless an area asks for more. */
+const SIGHT = 260;
 /** How far a click reaches on a normal screen. */
 const CLICK_REACH = 2.6;
 const STANDING = 1.65;
@@ -121,7 +123,7 @@ function thingIn(hold: Object3D, { mesh, made }: Prop, side: 'left' | 'right'): 
 /** The player's body and hands: walking, climbing, holding, pointing. In the headset, or with mouse and keyboard. */
 export class Player {
   rig = new Group();
-  camera = new PerspectiveCamera(70, 1, 0.05, 260);
+  camera = new PerspectiveCamera(70, 1, 0.05, SIGHT);
   hands = [new Hand(), new Hand()];
   /** True while playing on a normal screen. */
   flat = false;
@@ -228,6 +230,12 @@ export class Player {
   }
 
   async fadeTo(at: Vector3) { await this.game.fade(() => this.placeFeet(at)); }
+
+  /** How far away things are still drawn, in metres. Every area starts with the usual distance. */
+  see(far = SIGHT) {
+    this.camera.far = far;
+    this.camera.updateProjectionMatrix();
+  }
 
   /** Moves the body as far as the walls allow. Used by ladders. */
   shift(by: Vector3) {

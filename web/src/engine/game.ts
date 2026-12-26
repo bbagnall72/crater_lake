@@ -92,6 +92,7 @@ export class Game {
     this.progress.enter(id);
     this.dialogue.prepare(area);
     area.scene.add(this.player.rig);
+    this.player.see();
     build(area);
     area.physics.update(1 / 72); // so that the floor is there before the player stands on it
     area.scene.updateMatrixWorld(true);

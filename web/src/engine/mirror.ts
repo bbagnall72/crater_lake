@@ -16,6 +16,7 @@ const slope = (degrees: number) => Math.tan((degrees * Math.PI) / 360);
  * part of that picture that lies in the direction it reflects. So the view shifts as the player's head moves, but nothing in
  * it moves by itself. `turned` aims the glass to one side, in radians. Sideways the view shifts less than in a real mirror, and
  * `aside` pushes it over, so that the road and not the inside of the truck is seen from nearly everywhere.
+ * `userData.take` takes a new picture, for a truck that has driven on.
  */
 export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside = 0): Mesh {
   const target = new WebGLRenderTarget(SIZE[0], SIZE[1], { colorSpace: SRGBColorSpace });
@@ -50,7 +51,7 @@ export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside =
   const { renderer, rig } = area.game.player;
   const before = waiting.get(area) ?? 0;
   waiting.set(area, before + 1);
-  void area.wait(WHEN + before * LATER).then(() => {
+  const take = () => {
     const camera = new PerspectiveCamera(HIGH, slope(WIDE) / slope(HIGH), 0.06, 700);
     glass.getWorldPosition(camera.position);
     // A camera looks along its -z, and the glass faces along z.
@@ -69,7 +70,9 @@ export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside =
     rig.visible = shown;
     glass.visible = true;
     ready.value = 1;
-  });
+  };
+  glass.userData.take = take;
+  void area.wait(WHEN + before * LATER).then(take);
   const full = area.scene.userData.daylight || 1;
   area.onUpdate(() => { material.uniforms.dim.value = (area.scene.userData.daylight ?? 1) / full; });
   material.addEventListener('dispose', () => target.dispose());
