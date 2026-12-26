@@ -1,10 +1,11 @@
-import { Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type Object3D } from 'three';
+import { MathUtils, Mesh, MeshBasicMaterial, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { METAL, type Prop } from '../../engine/physics';
 import type { Hinge, Screw, Socket } from '../../engine/parts';
-import { draw, OBJECTS, objectPaint, spot } from '../../objects/sheet';
+import { draw, OBJECTS, objectPaint } from '../../objects/sheet';
+import { drawPhoneMount, MOUNTED_PHONE_AT, MOUNTED_PHONE_YAW, PHONE_MOUNT_AT } from '../../objects/phoneMount';
 import { drawPlug } from '../../objects/tools';
-import { drawHoodLever, drawHoodPlate, drawPhone, HOOD_HINGE, PHONE, WASHER_CAP } from '../../objects/truckParts';
+import { drawHoodLever, drawHoodPlate, drawPhone, drawPhoneScreen, HOOD_HINGE, WASHER_CAP } from '../../objects/truckParts';
 import { pickupBed, truckBody, type Outdoors } from '../../truck';
 import { BED, HOOD, HOOD_GRIP } from '../../truckLook';
 import { DIPSTICK, drawEngine, RADIATOR, WASHER } from './engine';
@@ -181,23 +182,23 @@ function addWasherCap(area: Area, truck: Object3D) {
 export const RING = 3.5;
 const PAUSE = 1.4;
 
-/** The phone on its stand on the dashboard. `at` is where the truck is, as seen from `parent`. */
+/** The mounted phone. `at` is where the truck is, as seen from `parent`. */
 export function phoneOnDash(area: Area, [x, y, z]: V3 = [0, 0, 0], parent?: Object3D) {
-  const phone = area.group([x + 0.5, y + 1.212, z - 1.16], 0, parent);
-  phone.rotation.set(-0.3, 0.6, 0, 'YXZ');
-  phone.add(new Mesh(drawPhone().build(), objectPaint()));
-  area.decor({ parent: phone, box: [0.05, 0.03, 0.035], at: [0, -0.078, -0.012], color: 0x17181a }); // its stand
+  const [dx, dy, dz] = PHONE_MOUNT_AT;
+  const phone = area.group([x + dx, y + dy, z + dz], 0, parent);
+  phone.name = 'mounted_phone';
+  const look = drawPhoneMount().join(drawPhone(), MOUNTED_PHONE_AT, [0, MOUNTED_PHONE_YAW, 0]);
+  phone.add(new Mesh(look.build(), objectPaint()));
   return phone;
 }
 
 /** Rings on the dashboard until Wally answers. It is silent while somebody speaks. */
 function addPhone(area: Area, at: V3) {
   const phone = phoneOnDash(area, at);
-  const glass = new PlaneGeometry(PHONE[0] - 0.003, PHONE[1] - 0.003);
-  const { uv } = glass.attributes;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, ...spot('phone_lit', uv.getX(i), 1 - uv.getY(i)));
-  const screen = new Mesh(glass, new MeshBasicMaterial({ map: OBJECTS }));
-  screen.position.z = PHONE[2] / 2 + 0.001;
+  const screen = new Mesh(drawPhoneScreen().build(), new MeshBasicMaterial({ map: OBJECTS }));
+  screen.visible = false;
+  screen.position.set(...MOUNTED_PHONE_AT);
+  screen.rotation.y = MathUtils.degToRad(MOUNTED_PHONE_YAW);
   phone.add(screen);
   const state = { ringing: false };
   area.register('phone_state', state);

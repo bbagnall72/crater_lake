@@ -1,5 +1,5 @@
 import type { V3 } from '../engine/shapes';
-import { Path, Shape, Vector2, Vector3 } from 'three';
+import { Path, Shape, ShapeGeometry, Vector2, Vector3 } from 'three';
 import type { Builder } from '../engine/build';
 import { along, draw, extrude, PLAIN, slide, spot, threeWays } from './sheet';
 
@@ -109,13 +109,27 @@ export function drawKey(): Builder {
 
 /** Wally's phone, 16 cm high. The screen looks along z. */
 export const PHONE: [number, number, number] = [0.0755, 0.16, 0.0085];
-export function drawPhone(): Builder {
-  const [wide, high, thick] = PHONE;
+function phoneOutline(inset = 0): Shape {
+  const [wide, high] = PHONE;
   const r = 0.0125;
   const [x, y] = [wide / 2 - r, high / 2 - r];
-  const outline = new Shape();
-  outline.absarc(x, y, r, 0, Math.PI / 2).absarc(-x, y, r, Math.PI / 2, Math.PI).absarc(-x, -y, r, Math.PI, Math.PI * 1.5).absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2);
-  const b = draw().add(extrude(outline, thick, 0.0015), { gloss: 0.3 });
+  const edge = r - inset;
+  return new Shape().absarc(x, y, edge, 0, Math.PI / 2).absarc(-x, y, edge, Math.PI / 2, Math.PI)
+    .absarc(-x, -y, edge, Math.PI, Math.PI * 1.5).absarc(x, -y, edge, Math.PI * 1.5, Math.PI * 2);
+}
+
+/** The incoming call fits on the flat glass inside the bevel. */
+export function drawPhoneScreen(): Builder {
+  const [wide, high, thick] = PHONE;
+  return draw().add(new ShapeGeometry(phoneOutline(0.0016), 5), {
+    at: [0, 0, thick / 2 + 0.00015],
+    uv: slide('phone_lit', (p) => 0.5 + p.x / wide, (p) => 0.5 - p.y / high),
+  });
+}
+
+export function drawPhone(): Builder {
+  const [wide, high, thick] = PHONE;
+  const b = draw().add(extrude(phoneOutline(), thick, 0.0015), { gloss: 0.3 });
   const [front, back] = [slide('phone_dim', (p) => 0.5 + p.x / wide, (p) => 0.5 - p.y / high), slide('phone_back', (p) => 0.5 - p.x / wide, (p) => 0.5 - p.y / high)];
   b.project((p, n) => (n.z > 0.5 ? front : n.z < -0.5 ? back : () => spot('phone_back', 0.6, 0.7))(p, n));
   // The lenses stand out.
