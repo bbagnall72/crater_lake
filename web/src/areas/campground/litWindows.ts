@@ -4,7 +4,7 @@ import { THINGS } from './layout';
 import { panesOf } from './models/buildings';
 import { haloes } from './night';
 
-/** Who is still up. The keys of cottages 2 and 5 are missing from the board in the office: they are the white and the blue one. */
+/** Who is still up. Cottages 2 and 5 are the white and the blue one. */
 const AWAKE: [name: string, number: number, /** Which of its windows, and how they are: 0 dark, 1 open curtains, 2 drawn curtains, 3 somebody inside. */ looks: number[]][] = [
   ['cottage_white', 0, [1, 3, 2, 1, 2, 2, 1, 0]], ['cottage_blue', 0, [2, 1, 1, 0, 1, 3, 2, 2]],
   ['trailer_a', 0, [2, 0, 2, 0, 2, 0]], ['trailer_b', 1, [1, 3, 3, 1, 2]], ['trailer_c', 0, [3, 1, 0, 1, 2, 2]],

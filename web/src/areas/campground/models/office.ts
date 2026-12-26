@@ -375,7 +375,8 @@ function room(b: Builder) {
   b.quad([[from - 0.07, top - 0.05, back], [to, top - 0.05, back], [to, top - 0.05, front + 0.05], [from - 0.07, top - 0.05, front + 0.05]], { color: 0x6b4a30 });
 
   for (const { wall, from, to, boards, deep } of SHELVES) shelves(b, wall, [from, to], boards, deep);
-  plate(b, IN_BACK, 'keys', [1.95, 2.45], [1.5, 1.88], 0, { deep: 0.025, back: DARK_WOOD, rim: 0.02 });
+  beam(b, [0.51, 0.39, 0.032], [-1.4, 1.8, -3.58], { color: WOOD });
+  beam(b, [0.644, 0.854, 0.023], [-3.03, 1.91, -3.582], { color: 0x372920 });
   const { from: d0, to: d1, high: head } = turned(BACK_DOOR);
   plate(b, IN_BACK, 'door', [d0, d1], [FLOOR + 0.01, head - 0.04], 0, { deep: 0.03, back: WOOD, rim: 0.07, color: 0xdcd6c8 });
   plate(b, IN_LEFT, 'map', [2.12, 3.2], [1.42, 2.08], 0, { deep: 0.03, back: DARK_WOOD, rim: 0.03 });
@@ -390,7 +391,7 @@ function room(b: Builder) {
   for (const y of [collar - 0.012, 1.75]) pole(b, [px, y, pz], [px, y + 0.03, pz], 0.0745, steel);
   b.lathe([[0.066, CEILING - 0.045], [0.08, CEILING - 0.04], [0.16, CEILING - 0.012], [0.165, CEILING]], [px, 0, pz], { color: 0x4a4b4c, sides: 14, gloss: 0.3 });
 
-  for (const { box, at, turn } of rackBlocks()) beam(b, box, [at[0] + RACK.x, at[1] + top, at[2] + RACK.z], { color: 0xb98a58, turn });
+  for (const { box, at, turn } of rackBlocks()) beam(b, box, [at[0] + RACK.x, at[1] + top, at[2] + RACK.z], { color: 0x191a1e, turn });
 
   chair(b, [-3.0, FLOOR, 2.55], 65);
   // A rug, and the lamp on a chain.
@@ -405,24 +406,22 @@ function room(b: Builder) {
 }
 
 /** The rack for maps on the counter: where it stands, its pockets one behind the other, and how far each board leans back. */
-export const RACK = { x: -0.78, z: -0.86, pockets: 3, step: 0.052, lift: 0.05, lean: 16, wide: 0.236, foot: 0.05 };
-/** Its boards, measured from the middle of its foot: the same for the eyes and for the physics. */
-export function rackBlocks(): { box: V3; at: V3; turn?: V3 }[] {
-  const { pockets, step, lift, lean, wide, foot } = RACK;
-  const a = (lean * Math.PI) / 180;
+export const RACK = { x: -0.78, z: -0.86, lean: 9, wide: 0.24, back: -0.068 };
+export function rackBlocks() {
+  const { wide, lean, back } = RACK;
+  const a = lean * Math.PI / 180;
   const out: { box: V3; at: V3; turn?: V3 }[] = [];
-  for (let i = 0; i < pockets; i++) {
-    const [y, z] = [i * lift, foot - i * step];
-    const high = 0.13;
-    out.push({ box: [wide - 0.016, high, 0.006], at: [0, y + 0.012 + (high / 2) * Math.cos(a) - 0.003 * Math.sin(a), z - (high / 2) * Math.sin(a) - 0.003 * Math.cos(a)], turn: [-lean, 0, 0] });
-    out.push({ box: [wide - 0.016, y + 0.012, 0.036], at: [0, (y + 0.012) / 2, z + 0.014] }, { box: [wide - 0.016, 0.05, 0.006], at: [0, y + 0.025, z + 0.034] });
+  for (const x of [-0.114, -0.03, 0.03, 0.114]) {
+    out.push({ box: [0.012, 0.009, 0.148], at: [x, 0.0045, 0] });
+    out.push({ box: [0.012, 0.174, 0.01], at: [x, 0.087 * Math.cos(a), back - 0.087 * Math.sin(a)], turn: [-lean, 0, 0] });
   }
-  for (const s of [-1, 1]) out.push({ box: [0.008, 0.11, 0.1], at: [s * (wide / 2 - 0.004), 0.055, foot - 0.01] }, { box: [0.008, 0.19, 0.075], at: [s * (wide / 2 - 0.004), 0.095, foot - 0.095] });
+  for (const h of [0.008, 0.178]) out.push({ box: [wide, 0.014, 0.011], at: [0, h * Math.cos(a), back - h * Math.sin(a)], turn: [-lean, 0, 0] });
+  out.push({ box: [wide, 0.039, 0.009], at: [0, 0.0195, 0.074] });
   return out;
 }
 
 /** What lies on the counter. Each stands on 0, and the player can take it. */
-export type DeskThing = 'guest_book' | 'pen_jar' | 'pen_blue' | 'pen_red' | 'pen_yellow' | 'postcards';
+export type DeskThing = 'guest_book' | 'pen_jar' | 'postcards';
 export function deskThing(name: DeskThing): Builder {
   const b = newSheet();
   const paper = (w: number, d: number, y: number, tint: number, back: number) => {
@@ -442,10 +441,6 @@ export function deskThing(name: DeskThing): Builder {
     }
   } else if (name === 'pen_jar') {
     b.lathe([[0, 0], [0.042, 0], [0.045, 0.11], [0.038, 0.11], [0.036, 0.02], [0, 0.02]], [0, 0, 0], { color: 0x4d6d8a, sides: 10 });
-  } else if (name.startsWith('pen')) {
-    const color = { pen_blue: 0x2a3d8a, pen_red: 0xb23a2c, pen_yellow: 0xd8b23c }[name as 'pen_red'];
-    b.rod(0.0055, 0.125, [0, 0.0055, 0], { color, sides: 6, turn: [90, 0, 0] }).rod(0.0045, 0.022, [0, 0.0055, 0.071], { color: 0x2a2a2c, sides: 6, turn: [90, 0, 0], top: 0.001 });
-    b.box([0.003, 0.003, 0.04], [0, 0.012, -0.04], { color: 0xc9ccce });
   } else if (name === 'postcards') paper(0.15, 0.1, 0.03, 0xffe0c0, 0xe8e2d2);
   return b;
 }
@@ -583,6 +578,5 @@ function flagpole(): Model {
 const onDesk = (name: DeskThing) => (): Model => ({ looks: { buildings: deskThing(name) }, blocks: [] });
 export const MODELS = {
   office, office_door: officeDoor, office_sign: officeSign, flagpole, guest_book: onDesk('guest_book'), pen_jar: onDesk('pen_jar'),
-  pen_blue: onDesk('pen_blue'), pen_red: onDesk('pen_red'), pen_yellow: onDesk('pen_yellow'),
   postcards: onDesk('postcards'),
 } satisfies Models;

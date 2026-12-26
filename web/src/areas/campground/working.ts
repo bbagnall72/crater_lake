@@ -26,7 +26,7 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
     for (const { thing, at } of small) thing.visible = at.distanceTo(eyes) < SEEN;
   });
   addOffice(area, places['office 0'], loose);
-  addDesk(area, places['office 0'], loose, night);
+  addDesk(area, places['office 0'], loose, night, daylight);
   addGoods(area, places['office 0']);
   addTaps(area, places, loose, daylight, nearby);
   addSwings(area, places['swing_frame 0'], loose, wind);

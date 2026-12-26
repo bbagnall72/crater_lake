@@ -1,0 +1,42 @@
+// Exercise the office props through the same hand and physics loop used in the headset.
+import { launch } from './lib.mjs';
+
+const { open, finish, check } = await launch(5386);
+const page = await open('?area=campground', 960, 600);
+const results = await page.evaluate(async () => {
+  const { renderer, area, player } = game;
+  renderer.setAnimationLoop(null);
+  const { Tester } = await import('/tests/tester.ts');
+  const t = new Tester(game);
+  const first = area.find('cabin_key_1');
+  const second = area.find('cabin_key_2');
+  const map = area.find('map_4');
+  const hook = first.mesh.position.clone();
+  const other = second.mesh.position.clone();
+  const rack = map.mesh.position.clone();
+  const out = player.camera.up.clone().set(0.883, 0, 0.469);
+  const forward = (at, d) => at.clone().addScaledVector(out, d);
+  player.placeAt(forward(hook, 0.85).setY(0.35), 62);
+  await t.carry(first.name, forward(hook, 0.42));
+  await t.run(2);
+  const fell = !first.stuck && first.mesh.position.y < 0.45;
+  await t.carry(second.name, forward(other, 0.24), forward(hook, 0.23), hook);
+  await t.carry(first.name, forward(other, 0.42), forward(other, 0.16), other);
+  const swapped = first.mesh.position.distanceTo(other) < 0.003 && second.mesh.position.distanceTo(hook) < 0.003;
+  player.placeAt(forward(rack, 0.8).setY(0.35), 62);
+  const above = rack.clone().setY(rack.y + 0.28);
+  t.take(map.name);
+  await t.reach(above);
+  const removed = !map.stuck && map.mesh.position.y > rack.y + 0.19;
+  await t.reach(rack.clone().setY(rack.y + 0.09));
+  t.drop(map);
+  await t.run(2);
+  const returned = map.mesh.position.distanceTo(rack) < 0.003;
+  const props = area.physics.props.filter(p => ['map', 'cabin_key', 'pen'].includes(p.tag));
+  const before = props.map(p => ({ at: p.mesh.position.clone(), turn: p.mesh.quaternion.clone().normalize() }));
+  await t.run(60);
+  const still = props.every((p, i) => p.mesh.position.distanceTo(before[i].at) < 0.002 && p.mesh.quaternion.clone().normalize().angleTo(before[i].turn) < 0.01);
+  return { fell, swapped, removed, returned, still };
+});
+for (const [name, passed] of Object.entries(results)) check(name, passed);
+await finish();
