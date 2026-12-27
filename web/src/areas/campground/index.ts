@@ -60,7 +60,7 @@ export default function build(area: Area) {
   const night = dark ? new Night(area) : undefined;
   addSky(area, daylight, dark);
   addGround(area, daylight);
-  addLake(area, daylight, time, ring);
+  addLake(area, daylight, time, ring, dark);
   addForest(area, daylight, groundReader(), time, gust);
   const placed = placeThings(area, daylight);
   const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER }, !dark && !back);

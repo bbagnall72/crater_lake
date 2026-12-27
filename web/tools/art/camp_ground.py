@@ -231,21 +231,54 @@ def fine(rng, n=1024):
     return np.stack(out, -1)
 
 
-def sky(rng, w=2048, h=512):
+def sky(rng, w=2048, h=1024):
     """A summer sky, all round and from the horizon (below) to straight up: fair-weather clouds, smaller and paler far away."""
     up = (1 - (np.arange(h) + 0.5) / h)[:, None] * np.pi / 2
     around = (np.arange(w) + 0.5)[None, :] / w * 2 * np.pi
-    c = mix((196, 214, 226), (122, 166, 212), step(0.0, 0.5, np.sin(up) * np.ones((1, w))))
-    c = mix(c, (76, 124, 186), step(0.35, 1.0, np.sin(up) * np.ones((1, w))) * 0.85)
-    # Clouds lie on a flat layer above, so they get closer together toward the horizon.
-    far = 1 / np.maximum(np.tan(up), 0.07)
-    a, b = far * np.cos(around), far * np.sin(around)
-    fields = [Field(rng, 9, 3, 30), Field(rng, 9.7, 12, 130), Field(rng, 4.1, 20, 200)]
-    puff = fields[0].at(a, b) + 0.42 * fields[1].at(a, b) + 0.2 * fields[2].at(a, b)
-    lit = puff - (fields[0].at(a + 0.12, b + 0.16) + 0.42 * fields[1].at(a + 0.05, b + 0.07))
-    cover = step(0.55, 1.35, puff - 0.5 * step(0.32, 0.08, up))
-    cloud = mix((196, 206, 220), (255, 253, 248), step(-0.7, 0.6, lit + 0.4 - 0.25 * puff))
-    c = mix(c, cloud, cover * 0.93 * step(0.02, 0.16, up * np.ones((1, w))))
+    c = mix((196, 214, 226), (28, 117, 190), step(0.0, 0.5, np.sin(up) * np.ones((1, w))))
+    c = mix(c, (12, 69, 148), step(0.35, 1.0, np.sin(up) * np.ones((1, w))) * 0.85)
+    # Azimuth, base elevation, half-span and height in degrees. The southward
+    # beach view has larger banks to the east and low clouds on the horizon.
+    banks = [(113, 24, 16, 7.2), (100, 20, 9, 4.8), (126, 14, 8, 3.5),
+             (95, 12, 7, 3.2), (85, 8.6, 4.6, 2.1), (62, 24, 8.5, 5.1),
+             (61, 16, 6.5, 3.3), (73, 10, 5, 2.3), (79, 4.7, 3.3, 1.3),
+             (104, 5.3, 3.8, 1.5), (28, 19, 10, 4.5), (351, 27, 13, 7),
+             (304, 12, 7.5, 4), (253, 24, 12, 6), (201, 14, 7, 3.4),
+             (160, 27, 9, 6)]
+    azimuth, elevation = np.rad2deg(around), np.rad2deg(up)
+    for angle, base, span, tall in banks:
+        delta = (azimuth - angle + 180) % 360 - 180
+        columns = np.abs(delta[0]) < 1.25 * span
+        rows = np.abs(elevation[:, 0] - base - tall * 0.45) < tall
+        x, y = delta[:, columns] / span, (elevation[rows] - base) / tall
+        body = 1 - (x / 0.99) ** 2 - ((y - 0.28 - 0.06 * x) / 0.34) ** 2
+        for centre in np.linspace(-0.76, 0.74, 7):
+            cx = centre + rng.uniform(-0.15, 0.14)
+            radius = rng.uniform(0.15, 0.37)
+            top = rng.uniform(0.50, 1.16) * (1 - 0.45 * abs(cx) ** 2)
+            cy = top * 0.57
+            lobe = 1 - ((x - cx) / radius) ** 2 - ((y - cy) / (top - cy)) ** 2
+            body = np.logaddexp(body * 9, lobe * 9) / 9
+        # Warp the density at six scales, then sample toward the sun for self-shadow.
+        seed = angle / 13
+        field = Field(np.random.default_rng(angle), 8, 3, 8, n=256)
+        slope_y, slope_x = np.gradient(body, float(y[0, 0] - y[1, 0]), float(x[0, 1] - x[0, 0]))
+
+        def density(dx, dy):
+            detail = sum(0.36 * 0.57 ** octave * field.at(
+                seed + (x + dx) * 2 ** octave, seed + (y + dy) * 0.52 * 2 ** octave)
+                for octave in range(6))
+            # Outside the main bank the same field can leave detached wisps.
+            soft_body = np.maximum(body + dx * slope_x - dy * slope_y, -0.80 - 0.7 * np.abs(x) ** 4)
+            return (soft_body + detail) * step(-0.27, 0.13, y + dy + 0.05 * x)
+
+        local = density(0, 0)
+        cover = step(0.025, 0.72, local)
+        toward_sun = density(-0.085, 0.125)
+        light = step(-0.30, 0.68, local - toward_sun + 0.38 * y)
+        cloud = mix((177, 193, 212), (251, 252, 248), light)
+        patch = np.ix_(rows, columns)
+        c[patch] = mix(c[patch], cloud, cover * (0.74 + 0.26 * step(3.5, 15, elevation[rows])))
     return mix(c, (206, 219, 226), step(0.2, 0.0, up * np.ones((1, w))) * 0.8)
 
 
@@ -330,7 +363,7 @@ def make(area, only_lamps=False):
 def pictures(area, l, things, trees):
     save(area / 'art/ground.webp', ground(l, things, trees), 86)
     save(area / 'art/fine.webp', fine(np.random.default_rng(8)), 84)
-    save(area / 'art/sky.webp', sky(np.random.default_rng(3)), 84)
+    save(area / 'art/sky.webp', sky(np.random.default_rng(3)), 95)
     save(area / 'art/night.webp', night(np.random.default_rng(4)), 92)
 
 
