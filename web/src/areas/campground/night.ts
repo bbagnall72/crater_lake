@@ -7,6 +7,7 @@ import { Panel } from '../../engine/text';
 import { dice, LAYOUT, THINGS } from './layout';
 import { LAMP, OFFICE_ROOM } from './models/office';
 import { haloes } from '../../engine/haloes';
+import { CEILING, FLOOR } from './models/washroom';
 import { addMoon } from './moon';
 import { PICTURES } from './pictures';
 
@@ -30,7 +31,7 @@ const OFFICE_LIGHT = `
 /** All the light that falls on a place: moon, lamps, the lights that change, and the flashlight. */
 const NIGHT_LIGHT = `
   uniform sampler2D lampLight; uniform sampler2D lampSide; uniform vec4 lampPlace; uniform vec3 moon;
-  uniform vec4 glowAt[4]; uniform vec3 glowShine[4]; uniform vec3 beamAt; uniform vec3 beamWay; uniform float beamPower;
+  uniform vec4 glowAt[4]; uniform vec3 glowShine[4]; uniform vec4 glowRoom[4]; uniform vec3 beamAt; uniform vec3 beamWay; uniform float beamPower;
   vec3 nightLight(vec3 place, vec3 way) {
     vec3 facing = normalize(way);
     #ifdef DOUBLE_SIDED
@@ -49,7 +50,12 @@ const NIGHT_LIGHT = `
       vec3 to = glowAt[i].xyz - place;
       float far = dot(to, to);
       float fade = 1.0 - far * glowAt[i].w * glowAt[i].w;
-      if (fade > 0.0) light += glowShine[i] * fade * fade / (0.35 + far) * max(0.0, dot(facing, to) * inversesqrt(far) * 0.8 + 0.2);
+      if (fade > 0.0) {
+        vec4 room = glowRoom[i];
+        bool inside = room.x >= room.z || (place.x >= room.x && place.z >= room.y && place.x <= room.z && place.z <= room.w &&
+          place.y >= ${FLOOR - 0.004} && place.y <= ${CEILING + 0.003});
+        if (inside) light += glowShine[i] * fade * fade / (0.35 + far) * max(0.0, dot(facing, to) * inversesqrt(max(far, 0.001)) * 0.8 + 0.2);
+      }
     }
     if (beamPower > 0.0) {
       vec3 out_ = place - beamAt;
@@ -61,12 +67,13 @@ const NIGHT_LIGHT = `
   }`;
 
 /** A light that moves or flickers. `reach` is the distance at which it has faded out. */
-export interface Glow { at: Vector3; color: Color; power: number; reach: number }
+export interface Glow { at: Vector3; color: Color; power: number; reach: number; room?: [number, number, number, number] }
 
 /** Everything that shines at night. Up to four lights change; those that do not are in a picture that camp_ground.py makes. */
 export class Night {
   private at = Array.from({ length: 4 }, () => new Vector4(0, -99, 0, 1));
   private shine = Array.from({ length: 4 }, () => new Color(0, 0, 0));
+  private rooms = Array.from({ length: 4 }, () => new Vector4());
   private glows: Glow[] = [];
   private uniforms: Record<string, IUniform>;
   private done = new Set<Material>();
@@ -81,7 +88,7 @@ export class Night {
     const [x, z, wide, deep] = LAYOUT.near;
     this.uniforms = {
       lampLight: { value: PICTURES.lamps }, lampSide: { value: PICTURES.lampsides }, lampPlace: { value: new Vector4(x, z, 1 / wide, 1 / deep) },
-      moon: { value: MOON }, glowAt: { value: this.at }, glowShine: { value: this.shine }, beamAt: this.beam.at, beamWay: this.beam.way, beamPower: this.beam.power,
+      moon: { value: MOON }, glowAt: { value: this.at }, glowShine: { value: this.shine }, glowRoom: { value: this.rooms }, beamAt: this.beam.at, beamWay: this.beam.way, beamPower: this.beam.power,
     };
     const [[ox, oz, turn]] = THINGS.office;
     this.officeSpace.value.makeRotationY(turn * Math.PI / 180).setPosition(ox, 0, oz).invert();
@@ -91,8 +98,8 @@ export class Night {
     area.onUpdate(() => this.update());
   }
 
-  glow(at: V3, color: number | Color, power: number, reach: number): Glow {
-    const glow = { at: new Vector3(...at), color: new Color(color), power, reach };
+  glow(at: V3, color: number | Color, power: number, reach: number, room?: Glow['room']): Glow {
+    const glow = { at: new Vector3(...at), color: new Color(color), power, reach, room };
     this.glows.push(glow);
     return glow;
   }
@@ -174,7 +181,12 @@ export class Night {
     const shown = this.glows.filter((g) => g.power > 0.001).sort((a, b) => a.at.distanceTo(eyes) - a.reach - b.at.distanceTo(eyes) + b.reach).slice(0, 4);
     for (let i = 0; i < 4; i++) {
       const g = shown[i];
-      if (g) { this.at[i].set(g.at.x, g.at.y, g.at.z, 1 / g.reach); this.shine[i].copy(g.color).multiplyScalar(g.power); } else this.shine[i].setScalar(0);
+      if (g) {
+        this.at[i].set(g.at.x, g.at.y, g.at.z, 1 / g.reach);
+        this.shine[i].copy(g.color).multiplyScalar(g.power);
+        if (g.room) this.rooms[i].set(...g.room);
+        else this.rooms[i].setScalar(0);
+      } else this.shine[i].setScalar(0);
     }
     const { beam } = this.area;
     this.beam.power.value = beam.intensity > 0 ? 1.9 : 0;

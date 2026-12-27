@@ -15,6 +15,7 @@ import { TAPS, TAP_TURNS, WOOD_SIGN } from './models/lakeside';
 import { FLOOR, OFFICE_BACK_DOOR, OFFICE_DOOR, OFFICE_ROOM } from './models/office';
 import type { Night } from './night';
 import type { Placed } from './place';
+import { addWashroom } from './washroom';
 
 /** Small things are only drawn within so many metres. */
 const SEEN = 26;
@@ -29,6 +30,7 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
   });
   addOffice(area, places['office 0'], loose, night);
   addPrints(area, { places, loose }, daylight);
+  addWashroom(area, places['washroom 0'], daylight, night);
   addDesk(area, places['office 0'], loose, daylight, night);
   addGoods(area, places['office 0'], night);
   addTaps(area, places, loose, daylight, nearby);

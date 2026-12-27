@@ -17,7 +17,7 @@ const r = await page.evaluate(() => {
   const crate = area.find('horseshoe_1').mesh.position;
   const place = new V(crate.x, 0.46, crate.z);
   const sweep = (grips, speed) => {
-    physics.moveTo(can, new V(place.x, 0.6, place.z));
+    physics.moveTo(can, new V(place.x, 0.6, place.z), can.homeTurn.clone());
     pad.buttons[1].value = grips ? 1 : 0;
     const from = new V(place.x - 0.5, 0.52, place.z);
     const put = (x) => { player.rig.updateMatrixWorld(true); hand.hold.position.copy(player.rig.worldToLocal(new V(x, from.y, from.z))); hand.hold.updateMatrixWorld(true); };

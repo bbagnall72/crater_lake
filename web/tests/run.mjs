@@ -11,5 +11,5 @@ const run = (name) => new Promise((done) => {
     done(code);
   });
 });
-const codes = await Promise.all(['vr', 'physics', 'hands', 'area', 'story', 'continuity'].map(run));
+const codes = await Promise.all(['vr', 'physics', 'hands', 'washroom', 'area', 'story', 'continuity'].map(run));
 process.exit(codes.some(Boolean) ? 1 : 0);

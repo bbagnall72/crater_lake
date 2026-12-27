@@ -506,58 +506,6 @@ const TRAILERS = {
 export const LOG_TINT = 0xfdf2e6;
 export const GREEN = 0x4a7f6a;
 
-/** The washrooms: logs and a green roof like the office, a door for each. */
-function washroom(): Model {
-  const b = newSheet();
-  const [hx, hz, foot, eave, ridge, pitch] = [2.25, 1.75, 0.12, 2.64, 3.75, 0.55];
-  const walls = [0, 1, 2, 3].map((i) => wallOf(i, [hx, hz]));
-  walls.forEach((w, i) => {
-    cover(b, 'logs', w.long, foot, eave, (a, y) => w.at(a, y, 0), { color: LOG_TINT, shift: i * 2.1, cell: 0.75 });
-    if (i % 2) cover(b, 'logs', w.long, eave, ridge - 0.05, (a, y) => w.at(a, y, 0), { color: LOG_TINT, narrow: (y) => { const half = Math.max(0.02, Math.min(hz, (ridge - 0.04 - y) / pitch)); return [hz - half, hz + half]; } });
-    footing(b, w, foot + 0.02, 0.03);
-  });
-  for (const x of [-hx, hx]) for (const z of [-hz, hz]) pole(b, [x * 0.99, 0.02, z * 0.99], [x * 0.99, eave, z * 0.99], 0.11, { color: 0xb98754, sides: 7 });
-  const [out, end] = [hx + 0.35, hz + 0.45];
-  const low = ridge - end * pitch;
-  const wood = 0xb07e4c;
-  for (const s of [-1, 1]) {
-    slope(b, 'tin', [[-s * out, low, s * end], [s * out, low, s * end], [-s * out, ridge, 0]], { color: GREEN, gloss: 0.12 });
-    slope(b, 'plank', [[s * out, low - 0.06, s * end], [-s * out, low - 0.06, s * end], [s * out, ridge - 0.06, 0]], { color: wood, cell: 1.8 });
-    beam(b, [out * 2, 0.13, 0.03], [0, low - 0.063, s * (end - 0.012)], { color: wood });
-    for (const x of [-out, out]) beam(b, [0.035, 0.15, Math.hypot(end, ridge - low)], [x, (ridge + low) / 2 - 0.08, (s * end) / 2], { color: wood, turn: [(s * Math.atan(pitch) * 180) / Math.PI, 0, 0] });
-  }
-  ridgeCap(b, 'x', out, [ridge, 0], pitch, 0x38634f);
-  // Doors, each with its sign beside it; small windows high up; a bench board between.
-  const front = walls[0];
-  for (const [a, sign] of [[1.05, 'woman'], [3.45, 'man']] as const) {
-    plate(b, front, 'door', [a - 0.45, a + 0.45], [0.14, 2.14], 0, { back: 0x8a5a34, rim: 0.09, color: 0x6f9a80 });
-    // The window of these doors is boarded over.
-    beam(b, front.size(0.7, 0.86, 0.02), front.at(a, 1.59, 0.062), { color: 0x7ea78e });
-    const s = a < hx ? a + 0.8 : a - 0.8;
-    plate(b, front, sign, [s - 0.17, s + 0.17], [1.4, 1.88], 0, { back: 0x4a2f1e });
-  }
-  for (const i of [1, 3]) for (const a of [1, 2.5]) plate(b, walls[i], 'window', [a - 0.3, a + 0.3], [1.85, 2.3], 0, { back: 0x8a5a34, rim: 0.07, gloss: 0.3 });
-  pole(b, [-1.2, ridge - 0.6, -0.7], [-1.2, ridge + 0.25, -0.7], 0.05, { color: 0xb6b8b8, strip: null, sides: 7, gloss: 0.3 });
-  pole(b, [1.2, ridge - 0.6, -0.7], [1.2, ridge + 0.25, -0.7], 0.05, { color: 0xb6b8b8, strip: null, sides: 7, gloss: 0.3 });
-  // Lamp over the signs, a slab to stand on, a bin.
-  b.box([0.3, 0.1, 0.12], front.at(hx, 2.32, 0.06), { color: 0xe9e2cc });
-  for (let i = 0; i < 4; i++) {
-    const [w, z] = [hx / 2 + 0.05, hz + 0.6];
-    b.box([w, 0.1, 1.15], [(i - 1.5) * w, 0.05, z], { color: 0xb9b6ae, uv: (p, n) => part('concrete')(0.5 + (p.x / w) * (i % 2 ? 0.96 : -0.96), n.y > 0.5 ? 0.5 + p.z * 0.8 : 0.5 + p.y) });
-  }
-  pole(b, [hx - 0.1, 0.1, hz + 0.32], [hx - 0.1, 0.85, hz + 0.32], 0.2, { color: 0x4d6e58, strip: null, sides: 10, gloss: 0.15 });
-  disc(b, null, 0.2, [hx - 0.1, 0.85, hz + 0.32], 'up', { color: 0x222826, sides: 10 });
-  bounced(b, (_, n, light) => light.add(n.z > 0.5 ? new Color(0.14, 0.125, 0.1) : new Color(0.05, 0.045, 0.04)));
-  return {
-    looks: { buildings: b },
-    blocks: [
-      { box: [hx * 2 - 0.02, eave, hz * 2 - 0.02], at: [0, eave / 2, 0] },
-      roofBlock('x', out * 2 - 0.02, 0, [end, low], [0, ridge]), roofBlock('x', out * 2 - 0.02, 0, [-end, low], [0, ridge]),
-      { box: [hx * 2 + 0.18, 0.09, 1.13], at: [0, 0.045, hz + 0.6] }, { box: [0.28, 0.8, 0.28], at: [hx - 0.1, 0.42, hz + 0.32] },
-    ],
-  };
-}
-
 /** The garage of the owner: board walls, a green roof, a door that rolls up. Its gable looks to the front. */
 function garage(): Model {
   const b = newSheet();
@@ -600,5 +548,5 @@ export const MODELS = {
   cottage_purple: () => cottage(0x75569a),
   cottage_orange: () => cottage(0xd27a35, { roof: 0x74675c }),
   cottage_green: () => cottage(0x7fa050),
-  trailer_a: () => trailer(TRAILERS.trailer_a), trailer_b: () => trailer(TRAILERS.trailer_b), trailer_c: () => trailer(TRAILERS.trailer_c), washroom, garage,
+  trailer_a: () => trailer(TRAILERS.trailer_a), trailer_b: () => trailer(TRAILERS.trailer_b), trailer_c: () => trailer(TRAILERS.trailer_c), garage,
 } satisfies Models;

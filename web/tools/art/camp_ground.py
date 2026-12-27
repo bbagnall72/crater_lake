@@ -88,7 +88,8 @@ def plant(l, things):
     # Felled later on. They are taken out last, so that all others stay where they are.
     trees = [t for t in trees if [t[1], t[2]] not in l['felled']]
     other = {(x, z): kind for x, z, kind in l['instead']}
-    trees = [[other.get((x, z), kind), x, z, tall] for kind, x, z, tall in trees]
+    moved = {(x, z): (to_x, to_z) for x, z, to_x, to_z in l['moved']}
+    trees = [[other.get((x, z), kind), *moved.get((x, z), (x, z)), tall] for kind, x, z, tall in trees]
     return trees
 
 

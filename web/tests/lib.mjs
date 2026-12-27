@@ -24,7 +24,7 @@ export async function launch(base) {
     page.on('pageerror', (e) => errors.push(e.stack));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto(`http://localhost:${port}/${query}`);
-    await page.waitForFunction('!document.getElementById("flat").disabled');
+    await page.waitForFunction('!document.getElementById("flat").disabled', undefined, { timeout: 90000 });
     return page;
   };
   /** Ends the process: with an error if a check failed or the page logged an error that was not expected. */

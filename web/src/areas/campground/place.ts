@@ -16,7 +16,9 @@ import { SHEETS } from './pictures';
 import { OBJECTS } from '../../objects/sheet';
 import { STORE } from '../../objects/store';
 
-const ALL: Models = { ...BAGS, ...BUILDINGS, ...CAMPER, ...CAMPING, ...LAKESIDE, ...OFFICE };
+import { MODELS as WASHROOM } from './models/washroom';
+
+const ALL: Models = { ...BAGS, ...BUILDINGS, ...CAMPER, ...CAMPING, ...LAKESIDE, ...OFFICE, ...WASHROOM };
 const PIECE = 26; // metres: what stands in one square is drawn in one go
 /** Small things with many corners. Beyond `SEEN` metres they are a few dots, so they are left out. */
 const SMALL = /fire_|chair|lantern|backpack|firewood|bicycle|hookup|horseshoe|locker|picnic|kayak|canoe|life_ring|pad_log|post_|swing|bins|line_pole/;
