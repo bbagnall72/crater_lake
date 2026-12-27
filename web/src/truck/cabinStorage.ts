@@ -1,8 +1,8 @@
 import { DynamicDrawUsage, Mesh, MeshBasicMaterial, Quaternion, Vector3, type BufferAttribute, type Object3D } from 'three';
-import type { Area } from './engine/area';
-import { Builder } from './engine/build';
-import { litPaint } from './engine/paint';
-import { CABIN_CONTENTS, CABIN_LOOKS } from './objects/cabinContents';
+import type { Area } from '../engine/area';
+import { Builder } from '../engine/build';
+import { litPaint } from '../engine/paint';
+import { CABIN_CONTENTS, CABIN_LOOKS } from '../objects/cabinContents';
 
 export function drawCabinContents() {
   const b = new Builder();

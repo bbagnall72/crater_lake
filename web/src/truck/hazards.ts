@@ -1,9 +1,9 @@
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { AdditiveBlending, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D } from 'three';
-import type { Area } from './engine/area';
-import { Builder } from './engine/build';
-import type { V3 } from './engine/shapes';
-import { HAZARD, PANEL_TILT } from './truckLook';
+import type { Area } from '../engine/area';
+import { Builder } from '../engine/build';
+import type { V3 } from '../engine/shapes';
+import { HAZARD, PANEL_TILT } from './cab';
 
 /** Seconds from one flash to the next, and how long a flash lasts. */
 const [BLINK, FLASH] = [0.71, 0.36];

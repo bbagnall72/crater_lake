@@ -4,8 +4,7 @@ import type { Daylight } from '../../engine/paint';
 import type { V3 } from '../../engine/shapes';
 import { draw, OBJECTS, PLAIN as SMOOTH, ROUGH, slide, spot } from '../../objects/sheet';
 import { drawBattery, drawWasher } from '../../objects/truckParts';
-import { SHEET } from '../../truck';
-import { onSheet, PLAIN, STEEL } from '../../truckLook';
+import { onSheet, PLAIN, SHEET, STEEL } from '../../objects/truckSheet';
 
 const RUBBER = 0x202122;
 const ALLOY = 0x9a9d9f;

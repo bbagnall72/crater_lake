@@ -1,6 +1,6 @@
 import { MathUtils, Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
-import { drawPhoneMount, MOUNTED_PHONE_AT, MOUNTED_PHONE_YAW, PHONE_MOUNT_AT } from '../../objects/phoneMount';
+import { drawPhoneMount, MOUNTED_PHONE_AT, MOUNTED_PHONE_YAW, PHONE_MOUNT_AT } from '../../truck/phoneMount';
 import { OBJECTS, objectPaint } from '../../objects/sheet';
 import { drawPhone, drawPhoneScreen } from '../../objects/truckParts';
 

@@ -2,8 +2,7 @@ import { ExtrudeGeometry, Group, Mesh, Shape } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
-import { SHEET } from '../../truck';
-import { onSheet, PLAIN } from '../../truckLook';
+import { onSheet, PLAIN, SHEET } from '../../objects/truckSheet';
 import { LAYOUT } from './layout';
 import type { Wind } from '../../nature/wind';
 

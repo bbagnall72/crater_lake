@@ -3,7 +3,7 @@ import type { Tester } from '../../../tests/tester';
 import type { Prop } from '../../engine/physics';
 import { AT_LAKE, AT_TREE, lipAt, RIVER, TREE_APPROACH } from './layout';
 import type { Pickup } from './truck';
-import type { TruckScreen } from '../../objects/truckScreen';
+import type { TruckScreen } from '../../truck/screen';
 import type { Radio } from './radio';
 
 const ON_THE_ROAD = 240;

@@ -5,7 +5,7 @@ import type { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import type { V3 } from '../../engine/shapes';
 import { edgeAt, dice, LAYOUT, WHEAT_LEFT, WHEAT_RIGHT } from './layout';
-import { onSheet, PLAIN, STEEL } from '../../truckLook';
+import { onSheet, PLAIN, STEEL } from '../../objects/truckSheet';
 import type { Wind } from '../../nature/wind';
 import { board } from './wood';
 

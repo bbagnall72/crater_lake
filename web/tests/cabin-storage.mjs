@@ -4,8 +4,8 @@ const { open, check, finish } = await launch(5272);
 const page = await open('?area=roadside', 840, 560);
 const result = await page.evaluate(async () => {
   const { Tester } = await import('/tests/tester.ts');
-  const { CONSOLE_HANDLE } = await import('/src/objects/truckConsole.ts');
-  const { GLOVE_HANDLE } = await import('/src/objects/dashboard.ts');
+  const { CONSOLE_HANDLE } = await import('/src/truck/console.ts');
+  const { GLOVE_HANDLE } = await import('/src/truck/dashboard.ts');
   const { area, renderer, player } = game;
   renderer.setAnimationLoop(null);
   const t = new Tester(game);

@@ -1,6 +1,6 @@
 import { PositionalAudio } from 'three';
 import type { Area } from '../../engine/area';
-import type { TruckScreen } from '../../objects/truckScreen';
+import type { TruckScreen } from '../../truck/screen';
 
 const FM = 'Now: Loud Guitars';
 const AM = 'Hold Me at the Rim';

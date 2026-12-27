@@ -1,31 +1,31 @@
+import { SHEET } from '../objects/truckSheet';
 import { addCabinContents, drawCabinContents } from './cabinStorage';
-import { CONSOLE_HANDLE, CONSOLE_HINGE, CONSOLE_MOUTH, DECK, consoleLid } from './objects/truckConsole';
+import { CONSOLE_HANDLE, CONSOLE_HINGE, CONSOLE_MOUTH, DECK, consoleLid } from './console';
 import { Color, Mesh, MeshBasicMaterial, MultiplyBlending, type BufferGeometry, type Object3D, type Vector3 } from 'three';
-import sheet from './art/sheet.webp?url';
-import { loadPictures } from './engine/art';
-import type { Area, V3 } from './engine/area';
-import { Baker, type Weather } from './engine/bake';
-import { Builder } from './engine/build';
-import { DASH_UP, GLOVE_HANDLE, GLOVE_HINGE, GLOVE_MOUTH, volumeFace } from './objects/dashboard';
-import { handlePlace } from './objects/doorPanel';
+import type { Area, V3 } from '../engine/area';
+import { Baker, type Weather } from '../engine/bake';
+import { Builder } from '../engine/build';
+import { DASH_UP, GLOVE_HANDLE, GLOVE_HINGE, GLOVE_MOUTH, volumeFace } from './dashboard';
+import { handlePlace } from './doorPanel';
 import { addTailgate } from './tailgate';
-import { rearMirror } from './objects/rearMirror';
-import { INSIDE, plain } from './objects/truckInside';
-import { Speedometer } from './objects/speedometer';
-import { TruckScreen } from './objects/truckScreen';
+import { rearMirror } from './rearMirror';
+import { INSIDE, plain } from '../objects/truckInside';
+import { Speedometer } from './speedometer';
+import { TruckScreen } from './screen';
 import { addHazards, signalPaint } from './hazards';
-import { LOGO } from './objects/showLogo';
-import { mirror } from './engine/mirror';
-import { litPaint, type Daylight } from './engine/paint';
-import type { Mechanism } from './engine/parts/mechanism';
-import { objectPaint } from './objects/sheet';
-import { drawToolbox, drawToolboxLid, TOOLBOX } from './objects/toolbox';
-import { BED, BED_WELL, REAR_WHEEL, doorPlace, drawGloveDoor, drawLogos, drawMirror, drawTruck, GATE, GATE_HANDLE, HOOD, MIRROR, PANEL_TILT, panelSize, truckBlocks, type DoorName } from './truckLook';
+import { drawLogos, LOGO } from './showLogo';
+import { mirror } from '../engine/mirror';
+import { litPaint, type Daylight } from '../engine/paint';
+import type { Mechanism } from '../engine/parts/mechanism';
+import { objectPaint } from '../objects/sheet';
+import { drawToolbox, drawToolboxLid, TOOLBOX } from '../objects/toolbox';
+import { BED, HOOD, REAR_WHEEL, truckBlocks } from './shape';
+import { BED_WELL, GATE, GATE_HANDLE } from './bed';
+import { type DoorName, doorPlace, drawMirror, MIRROR, panelSize } from './doors';
+import { drawGloveDoor, PANEL_TILT } from './cab';
+import { drawTruck } from './look';
 
 export const RED = 0x9f1a1f;
-
-/** Lamps, plates and plain metal: see truckLook.ts. */
-export const { sheet: SHEET } = await loadPictures({ sheet });
 
 /** Light that was worked out for one place. Without it the lights of the area do the work. */
 export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather }

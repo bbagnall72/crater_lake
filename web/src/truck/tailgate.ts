@@ -1,6 +1,6 @@
 import { BoxGeometry, Mesh, MeshBasicMaterial, Vector3, type Object3D } from 'three';
-import type { Area, V3 } from './engine/area';
-import { GATE, GATE_HANDLE } from './truckLook';
+import type { Area, V3 } from '../engine/area';
+import { GATE, GATE_HANDLE } from './bed';
 
 /** The straps that it hangs from when it is open: where they hold on to the truck, and to the shut tailgate as seen from its hinge. */
 const [HOOK, EYE]: [V3, V3] = [[0.742, 1.17, 2.5], [0.738, 0.42, -0.043]];

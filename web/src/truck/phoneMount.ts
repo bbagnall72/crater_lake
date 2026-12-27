@@ -2,8 +2,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { Builder } from '../engine/build';
 import type { V3 } from '../engine/shapes';
 import { DASH_UP } from './dashboard';
-import { PLAIN } from './sheet';
-import { PHONE } from './truckParts';
+import { PLAIN } from '../objects/sheet';
+import { PHONE } from '../objects/truckParts';
 
 /** On the sloped passenger pad, beside the centre stack. */
 export const PHONE_MOUNT_AT: V3 = [0.365, 1.16255 + DASH_UP, -1.095];

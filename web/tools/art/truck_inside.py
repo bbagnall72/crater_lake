@@ -1,6 +1,6 @@
 """
 Brian's pictures of the seats, the console and the door panel of the truck, packed on one sheet. The models in
-src/objects (truckSeats.ts, truckConsole.ts, doorPanel.ts) are shaped after them and carry them.
+src/truck (seats.ts, console.ts, doorPanel.ts) are shaped after them and carry them.
 Writes src/art/truck_inside.webp and src/art/truck_inside.json, which says where each picture is.
 """
 import json

@@ -106,7 +106,7 @@ area.bite({ name: 'block', at: [2, 0.25, 0], cylinder: [0.24, 0.5] });
 // A blow with an axe. `target` is what has to be hit, or null while there is nothing. The boards on the roadside door, the log on the block.
 area.chop({ name: 'split', target: () => stump.prop, onChop: (log) => { ... } });
 ```
-**Doors of cars, latches, light strings.** Hinges and sliders take `handle` (the only place to take hold of while it is shut), `sounds: { start, open, close }` (its own instead of the usual ones), `ghost: 'open'` (the player walks through it while it stands open) and, for a short lever, `pull` (which way and how far the hand has to go). `outward` keeps hands on the other side of the door from reaching `handle`. `area.latch({ ..., door })` is the handle on the inside: pull it, and the same hand pushes the door open (see `src/truck.ts`).
+**Doors of cars, latches, light strings.** Hinges and sliders take `handle` (the only place to take hold of while it is shut), `sounds: { start, open, close }` (its own instead of the usual ones), `ghost: 'open'` (the player walks through it while it stands open) and, for a short lever, `pull` (which way and how far the hand has to go). `outward` keeps hands on the other side of the door from reaching `handle`. `area.latch({ ..., door })` is the handle on the inside: pull it, and the same hand pushes the door open (see `src/truck/index.ts`).
 
 **Open cups.** `area.prop({ cylinder: [0.045, 0.11], hollow: 0.007, ... })` has a floor and walls instead of a solid middle, so that small things can stand in it and be carried along.
 
@@ -157,7 +157,7 @@ Hands and sound, which work by themselves in every area:
 
 ## Things that go wrong
 - `area.item(id, at)` puts the only one there in the area that `gives` it. In any other area it is a spare, which appears only when the player does not have theirs in the backpack or lying here. Give every item that a puzzle needs a spare.
-- An area that can be reached by road parks the truck beside `area.start`: `parkTruck(area, at, turn)` from `src/truck.ts`. The player should see it on arrival. The toolbox is at the end of the bed, behind the tailgate: leave 1.5 m to stand there, and 1 m to walk round the rest.
+- An area that can be reached by road parks the truck beside `area.start`: `parkTruck(area, at, turn)` from `src/truck/index.ts`. The player should see it on arrival. The toolbox is at the end of the bed, behind the tailgate: leave 1.5 m to stand there, and 1 m to walk round the rest.
 - What would be impossible bare-handed needs a tool: nailed boards take the crowbar (`area.physics.fix(prop, Infinity)`, `prop.onRefuse` for a comment, and `area.pry`).
 - Flags, notes, the backpack and carried items wherever they were put down survive leaving and reloading. So does everything in the bed of the truck. Loose objects of an area do not: they start again with it. For a lasting change, such as a door that was pried open, use `area.mark('door_free')` and `area.marked('door_free')`. When the player can come back, let `build` look at `area.has(...)` and set the area up accordingly.
 - Words before the player's eyes go through `area.say`, `game.toast` or a menu, which keep them nearer than whatever is behind. Never hang a text of your own on the camera, or draw one over nearer things: it makes people cross-eyed.

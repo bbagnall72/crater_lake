@@ -1,5 +1,5 @@
 // Draws the logo of Wally's show, "True-ish Tales", as it is on the doors, the hood and the tailgate of the truck.
-// Run from web/: node tools/art/show_logo.mjs   Needs Playwright and ffmpeg. The places on the sheet are also in src/objects/showLogo.ts.
+// Run from web/: node tools/art/show_logo.mjs   Needs Playwright and ffmpeg. The places on the sheet are also in src/truck/showLogo.ts.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

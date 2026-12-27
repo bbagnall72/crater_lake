@@ -2,7 +2,7 @@ import { AdditiveBlending, Mesh, MeshBasicMaterial, PlaneGeometry, type Material
 import type { Area, V3 } from '../../engine/area';
 import { Baker } from '../../engine/bake';
 import { Builder } from '../../engine/build';
-import { onSheet, PLAIN, STEEL } from '../../truckLook';
+import { onSheet, PLAIN, STEEL } from '../../objects/truckSheet';
 import { BENCH as BENCH_LOOK, drawBed, drawBench, drawDresser, drawStove, STOVE as STOVE_LOOK } from '../../objects/furniture';
 import { objectPaint } from '../../objects/sheet';
 import { LAYOUT } from './layout';

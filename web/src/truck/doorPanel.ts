@@ -1,6 +1,6 @@
 import type { Builder } from '../engine/build';
 import type { V3 } from '../engine/shapes';
-import { curve, on, plain, steps } from './truckInside';
+import { curve, on, plain, steps } from '../objects/truckInside';
 
 const TONE = 1.2;
 /** Points of the picture where the panel changes, from the front of the door to its back, and from the bottom up. */

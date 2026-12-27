@@ -3,7 +3,7 @@ import type { Area, V3 } from '../engine/area';
 import { Builder } from '../engine/build';
 import { mirror } from '../engine/mirror';
 import type { Daylight } from '../engine/paint';
-import { plain } from './truckInside';
+import { plain } from '../objects/truckInside';
 
 /** The middle of the glass, and how far it turns toward the driver, so that the back window is seen in it. */
 const AT: V3 = [0, 1.555, -0.79];

@@ -1,7 +1,7 @@
 import { Mesh, Vector3, type BufferGeometry, type MeshBasicMaterial, AdditiveBlending, Color, type Object3D } from 'three';
 import type { Area } from '../../engine/area';
 import type { Effect } from '../../engine/sound';
-import { signalPaint } from '../../hazards';
+import { signalPaint } from '../../truck/hazards';
 import { haloes } from '../../engine/haloes';
 import { type Night } from './night';
 

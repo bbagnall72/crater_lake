@@ -1,5 +1,5 @@
 import type { Builder } from '../engine/build';
-import { curve, on, pillow, plain, steps } from './truckInside';
+import { curve, on, pillow, plain, steps } from '../objects/truckInside';
 
 /** How the leather shines against the rest of the cab. */
 const TONE = 1.25;

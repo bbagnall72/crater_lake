@@ -2,7 +2,7 @@ import { Color, Vector3 } from 'three';
 import type { Baker } from '../../engine/bake';
 import { Builder } from '../../engine/build';
 import type { V3 } from '../../engine/shapes';
-import { GO_AWAY, onSheet, PLY, spread, STEEL } from '../../truckLook';
+import { GO_AWAY, onSheet, PLY, spread, STEEL } from '../../objects/truckSheet';
 import { drawMeter, drawMeterGlass } from '../../objects/furniture';
 import { dice, LAYOUT } from './layout';
 import { board, siding } from './wood';

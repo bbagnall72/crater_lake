@@ -1,7 +1,7 @@
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { V3 } from '../engine/area';
 import type { Builder } from '../engine/build';
-import { curve, on, plain, steps } from './truckInside';
+import { curve, on, plain, steps } from '../objects/truckInside';
 
 const TONE = 1.25;
 /** The level part in front of the armrest, where the levers stand. */

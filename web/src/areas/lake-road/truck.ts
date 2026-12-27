@@ -1,16 +1,18 @@
-import type { TruckScreen } from '../../objects/truckScreen';
-import { DECK } from '../../objects/truckConsole';
+import type { TruckScreen } from '../../truck/screen';
+import { DECK } from '../../truck/console';
 import { MathUtils, Matrix4, Mesh, MeshBasicMaterial, MultiplyBlending, Quaternion, Vector3, type Group } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Crank, Hinge } from '../../engine/parts';
 import { objectPaint } from '../../objects/sheet';
 import { drawKey, drawLock } from '../../objects/truckParts';
-import { pickupBed, SHEET, truckBody, type Outdoors } from '../../truck';
+import { type Outdoors, pickupBed, truckBody } from '../../truck';
+import { onSheet, PLAIN, SHEET } from '../../objects/truckSheet';
 import type { Prop } from '../../engine/physics';
 import { phoneOnDash } from '../roadside/phone';
 import { dropAt, TREE } from './layout';
-import { HOOD, LOCK, onSheet, PLAIN, STEERING } from '../../truckLook';
+import { HOOD } from '../../truck/shape';
+import { LOCK, STEERING } from '../../truck/cab';
 
 /** During the ride everything but the bed is this much larger, so that there is room for the arms. Outside it is its real size again. */
 const ROOMY = 1.15;
