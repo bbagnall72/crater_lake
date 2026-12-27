@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Area } from './area';
-import type { Hand } from './player';
+import type { Hand } from './hand';
 import type { Palm } from './physics';
 
 /** Seconds after letting go before a hand pushes again, so that it does not knock over what it just put down. */

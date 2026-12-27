@@ -2,6 +2,18 @@
 
 For anyone, human or Claude, who builds one of the areas in `docs/PROTOTYPE_PLAN.md`. The worked example is `src/areas/roadside`. Read it before you start. One of every part is in `src/areas/test-room`.
 
+## Where the code is
+| Folder | What |
+|---|---|
+| `src/engine` | What every area uses: the player and hands, physics, sound, dialogue, and in `parts` the hinge, screw, crank, pry and other hands-on parts. Knows nothing of any area |
+| `src/objects` | Things that lie about in several areas, drawn from code: tools, furniture, cans |
+| `src/truck` | Wally's truck, inside and out |
+| `src/nature` | What several outdoor areas share: wind, bark, leaves |
+| `src/areas/<id>` | One area: its puzzles, its place, its own models and pictures |
+
+An area uses the other folders, but not another area. Only `lake-road` takes from `roadside`, because the drive begins there. If two areas need the same thing, move it to `nature`, `objects` or `engine`. A file is about one thing and has at most some 300 lines.
+Moving code about without changing the game: `node tests/fingerprint.mjs save <areas>` before, `compare <areas>` after. It proves that every shape is the same to the last corner.
+
 ## The rules that keep parallel work apart
 - One area is one folder: `src/areas/<id>/`. The id is in `src/story.ts`. The game finds the folder by itself.
 - Work only in your folder. Other areas are being built at the same time.
@@ -136,6 +148,12 @@ For a large open place, area 3 (`src/areas/campground`) shows how: a plan in JSO
 People are drawn by `src/engine/parts/personLook.ts`, by the name of the character. `area.character({ pose: 'hold' })` holds out an arm. An area can draw somebody itself with `drawn: (head, body) => figure`: `areas/lake-road/wavingMan.ts` does so with a man made from a picture that shows him from four sides.
 
 Recordings that only one area needs go in `src/sounds/<area>/` and in the list `LOCAL` in `src/engine/sound.ts`. Call `area.recordings('<area>')` first.
+
+Hands and sound, which work by themselves in every area:
+- Open hands are solid (`engine/palms.ts`): they push and slap loose things. A hand that grips goes through them. A thing that must not move: `heavy`, or `physics.fix`.
+- `area.shelter({ parent, at, box, closed })` is a place where outdoor sounds are muffled. `closed` is 0 to 1: let it depend on the doors.
+- `haloes` (`engine/haloes.ts`) draws soft glows round lamps, all in one draw.
+- A lever (`area.pry`) can lie over a `fulcrum`, such as a rock, and stay where it `rest`s.
 
 ## Things that go wrong
 - `area.item(id, at)` puts the only one there in the area that `gives` it. In any other area it is a spare, which appears only when the player does not have theirs in the backpack or lying here. Give every item that a puzzle needs a spare.
