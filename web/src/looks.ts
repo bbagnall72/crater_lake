@@ -1,4 +1,6 @@
 import type { BufferGeometry, Material, Mesh } from 'three';
+import { litPaint } from './engine/paint';
+import { CABIN_LOOKS } from './objects/cabinContents';
 import { Builder } from './engine/build';
 import { axePaint, drawAxe } from './objects/axe';
 import { drawGasCan, drawOilCan } from './objects/cans';
@@ -19,6 +21,7 @@ const lowered = (builder: Builder, by: number) => new Builder().join(builder, [0
 
 /** What loose things look like. For the physics they are a plain box or tube, so they can be made again by name anywhere. */
 const LOOKS = {
+  ...CABIN_LOOKS,
   wrench: drawWrench,
   crowbar: drawCrowbar,
   flashlight: drawFlashlight,
@@ -66,7 +69,7 @@ export function dress(mesh: Mesh, name: LookName) {
     drawn.set(name, geometry);
   }
   mesh.geometry = geometry;
-  mesh.material = PAINTS[name]?.() ?? objectPaint(GLOSS[name]);
+  mesh.material = name in CABIN_LOOKS ? litPaint() : PAINTS[name]?.() ?? objectPaint(GLOSS[name]);
   // What mirrors the sky does so less when the light is turned down.
   if ('envMapIntensity' in mesh.material) {
     const paint = mesh.material as Material & { envMapIntensity: number };
