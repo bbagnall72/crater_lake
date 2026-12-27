@@ -1,7 +1,7 @@
 import { Group, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Effect } from '../../engine/sound';
-import type { Wind } from '../roadside/wind';
+import type { Wind } from '../../nature/wind';
 import { inland, SHORE, THINGS, TREES } from './layout';
 
 /** Where it calls from: high in a tree, at the foot of one, across the sky, out on the lake, or beyond the forest. */

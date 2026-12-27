@@ -1,4 +1,4 @@
-import { CanvasTexture, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3, Vector4, type Object3D } from 'three';
+import { CanvasTexture, Color, CylinderGeometry, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3, Vector4, type Object3D } from 'three';
 import { haloes } from '../../engine/haloes';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
@@ -63,7 +63,7 @@ export class CampLamp {
   private last = new Vector3();
   private swing = 0;
 
-  constructor(private area: Area, name: string, site: number, at: V3, turn: number, private night?: Night) {
+  constructor(private area: Area, name: string, site: number, at: V3, turn: number, night?: Night) {
     const prop = this.prop = area.prop({ name, tag: 'lantern', cylinder: [0.08, HIGH], at, turn: [0, turn, 0], color: 0xaa362b, material: TIN, knocks: 'tin' });
     const { lamp, handle } = lantern(!!night);
     lamp.add(...decal(site, !!night));

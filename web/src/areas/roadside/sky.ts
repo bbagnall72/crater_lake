@@ -5,7 +5,7 @@ import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import { dice, HAZE, SUN } from './layout';
-import type { Wind } from './wind';
+import type { Wind } from '../../nature/wind';
 
 const FAR = 246;
 

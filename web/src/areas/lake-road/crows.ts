@@ -2,7 +2,7 @@ import { InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from 'thr
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
-import { barkAt } from './forest';
+import { barkAt } from '../../nature/bark';
 import { dice, groundAt } from './layout';
 import type { Paints } from './paints';
 import { PICTURES, THINGS } from './pictures';

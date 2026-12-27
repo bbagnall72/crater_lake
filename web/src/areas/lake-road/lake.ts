@@ -5,7 +5,8 @@ import type { Daylight } from '../../engine/paint';
 import { drawBoulder, ROADBLOCK } from '../../objects/roadblock';
 import type { Grove } from './forest';
 import { AT_LAKE, dice, dropAt } from './layout';
-import { change, type Paints } from './paints';
+import { change } from '../../engine/shaders';
+import { type Paints } from './paints';
 import { PICTURES } from './pictures';
 
 /**

@@ -4,7 +4,6 @@ import { Baker } from '../../engine/bake';
 import { Builder } from '../../engine/build';
 import { Daylight } from '../../engine/paint';
 import type { Hinge } from '../../engine/parts';
-import { METAL, type Prop } from '../../engine/physics';
 import { SHEET } from '../../truck';
 import { LOCK, onSheet, PLAIN } from '../../truckLook';
 import { drawKey, drawLock } from '../../objects/truckParts';
@@ -14,6 +13,7 @@ import { buildHouse } from './house';
 import { HAZE, LAYOUT, SUN, WEATHER } from './layout';
 import { PICTURES } from './pictures';
 import { addPlants } from './plants';
+import { plug } from './plug';
 import { drawShack, meter, shackBlocks } from './shack';
 import { addSky } from './sky';
 import { RING } from './phone';
@@ -23,7 +23,7 @@ import { addVane } from './vane';
 import { addVerge } from './verge';
 import { keepView } from './view';
 import { addWildlife } from './wildlife';
-import { Wind } from './wind';
+import { Wind } from '../../nature/wind';
 
 const [tx, tz] = LAYOUT.truck;
 /** As far as Wally walks along the road: just past the green sign, and a little way back. */
@@ -151,10 +151,6 @@ async function boarding(area: Area, lacks: () => string | null) {
   await area.wait(DOOR);
   area.set('truck.fixed');
   area.go('lake-road');
-}
-
-export function plug(area: Area, name: string, tag: string, look: 'plug' | 'long_plug' | 'burnt_plug', at = new Vector3()): Prop {
-  return area.prop({ name, tag, dress: look, cylinder: [0.016, look === 'long_plug' ? 0.2 : 0.11], at: at.toArray(), color: 0xe8e4d4, material: METAL, pinch: 'top' });
 }
 
 /** The road, the fields and the outside of the shack, on a hazy afternoon. Light and shadow are already in their colours. */

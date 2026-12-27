@@ -11,6 +11,7 @@ import lake_view
 import waving_man
 from noise import mix, save, step, tile_noise
 
+NATURE = Path(__file__).parent.parent.parent / 'src/nature/art'
 HERE = Path(__file__).parent
 REFERENCE = HERE.parents[2] / 'docs/art_reference'
 CELL = 512
@@ -332,7 +333,7 @@ def canyon(out):
     edge = Image.open(REFERENCE / '02.Canyon edge.jpeg').convert('RGB')
     forest = Image.open(REFERENCE / '02.Canyon top view.jpeg').convert('RGB')
     tile = seamless(seamless(forest.crop((1030, 0, 1334, 304)), 48, 0), 48, 1)
-    save(out / 'canopy.webp', tile, 92)
+    save(NATURE / 'canopy.webp', tile, 92)
     atlas = Image.new('RGBA', (1024, 512))
     x = np.arange(500, 1190)
     cap = np.interp(x, [500, 560, 690, 750, 851, 945, 1040, 1189], [235, 214, 222, 242, 228, 237, 252, 257])
@@ -417,10 +418,10 @@ def detour(w=512, h=384):
 def make(out, shared):
     out.mkdir(exist_ok=True)
     c = cuts()
-    save(out / 'foliage.webp', foliage(np.random.default_rng(2), c), 86)
+    save(NATURE / 'foliage.webp', foliage(np.random.default_rng(2), c), 86)
     strips = bark(np.random.default_rng(4))
-    save(out / 'bark.webp', strips, 86)
-    save(out / 'forest.webp', forest(np.random.default_rng(6), c), 82)
+    save(NATURE / 'bark.webp', strips, 86)
+    save(NATURE / 'forest.webp', forest(np.random.default_rng(6), c), 82)
     save(out / 'road.webp', road(np.random.default_rng(7)), 86)
     save(out / 'grit.webp', grit(np.random.default_rng(8)), 84)
     save(out / 'rock.webp', rock(np.random.default_rng(9)), 84)

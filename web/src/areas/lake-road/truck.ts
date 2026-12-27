@@ -26,7 +26,6 @@ const [TOO_HIGH, TOO_FAR] = [0.24, 0.65];
 const [WHEEL_TURNS, MOST] = [0.56, 0.15];
 /** Metres from the middle of the road where the edge begins to push back, and where the truck gets no further. */
 const [VERGE, LIMIT] = [0.95, 1.5];
-const UP = new Vector3(0, 1, 0);
 
 /** Wally's pickup from area 1, with a lever for the gas. The player sits in it and rides along until the door opens. */
 export class Pickup {

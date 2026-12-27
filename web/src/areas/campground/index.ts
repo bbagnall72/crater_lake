@@ -2,7 +2,7 @@ import { Color, DirectionalLight, Fog, Mesh, Vector3, Vector4, type IUniform } f
 import type { Area } from '../../engine/area';
 import { Daylight } from '../../engine/paint';
 import { parkTruck } from '../../truck';
-import { Wind } from '../roadside/wind';
+import { Wind } from '../../nature/wind';
 import { addArrival } from './arrival';
 import { addBikes } from './bikes';
 import { addCamp } from './camp';

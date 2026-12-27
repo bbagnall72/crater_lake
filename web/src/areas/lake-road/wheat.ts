@@ -8,7 +8,7 @@ import { edgeAt, HAZE as SUNNY_HAZE, LAYOUT, SUN as SUNNY_SUN, WEATHER as SUNNY_
 import { PICTURES as FIELDS } from '../roadside/pictures';
 import { drawClump, plantPaint } from '../roadside/plants';
 import { drawPole, hangWire, wires } from '../roadside/verge';
-import { roadsideView } from '../roadside/view';
+import { roadsideView } from '../roadside/roadsideView';
 import { Grove, type TreeKind } from './forest';
 import { dice, FOREST, groundAt, HAZE, PIECE, SHACK, START } from './layout';
 import { RoadLoop } from './loop';

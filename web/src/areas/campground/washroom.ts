@@ -3,10 +3,10 @@ import type { Area, V3 } from '../../engine/area';
 import type { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import type { Effect } from '../../engine/sound';
-import { bounced, newSheet, pole } from './models/buildings';
+import { bounced, newSheet } from './models/buildings';
 import { lightModel } from './models/light';
 import {
-  basin, CEILING, ceilingLamp, CERAMIC, CHROME, entrance, FLOOR, FRONT, lining, partition, toiletBody, toiletries, urinalBody,
+  basin, ceilingLamp, CERAMIC, CHROME, entrance, FLOOR, FRONT, lining, partition, toiletBody, toiletries, urinalBody,
 } from './models/washroom';
 import type { Night } from './night';
 import { SHEETS } from './pictures';

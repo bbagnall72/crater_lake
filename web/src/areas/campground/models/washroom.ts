@@ -1,4 +1,4 @@
-import { Color, type Vector3 } from 'three';
+import { Color } from 'three';
 import { beam, bounced, cover, disc, footing, gaps, GREEN, LOG_TINT, newSheet, part, plate, pole, ridgeCap, roofBlock, slope, stick, wallOf } from './buildings';
 import type { Builder } from '../../../engine/build';
 import type { V3 } from '../../../engine/shapes';

@@ -1,9 +1,7 @@
 import { Group, Light, type IUniform, type Object3D, Vector3 } from 'three';
-import { Area } from '../../engine/area';
-import type { Game } from '../../engine/game';
+import type { Area } from '../../engine/area';
 import type { Selectable } from '../../engine/hands';
 import type { Daylight } from '../../engine/paint';
-import build from './index';
 import type { Horizon } from './sky';
 
 /**
@@ -26,7 +24,7 @@ let kept: View | null = null;
 const [WIDE, LONG] = [1.15, 2.9];
 
 /** Takes everything that can be seen out of the area. */
-function takeView(area: Area): View {
+export function takeView(area: Area): View {
   const truck = area.truck!.parent!;
   const inTruck = (at: Vector3) => { truck.worldToLocal(at); return Math.abs(at.x) < WIDE && Math.abs(at.z) < LONG && at.y > 0.3 && at.y < 2.5; };
   const horizon = area.find<Horizon>('horizon');
@@ -50,19 +48,9 @@ function takeView(area: Area): View {
 /** Keeps the view for the drive. Called while the area is cleared away. */
 export function keepView(area: Area) { kept = takeView(area); }
 
-/** The view that was kept. After a reload of the page there is none, and the place is built again just for this. */
-export function roadsideView(game: Game): View {
-  const view = kept ?? buildView(game);
+/** Hands over the view that was kept, once. */
+export function keptView() {
+  const view = kept;
   kept = null;
-  return view;
-}
-
-function buildView(game: Game): View {
-  const area = new Area(game, 'roadside');
-  build(area);
-  for (const thing of game.progress.leftIn('roadside')) area.putBack(thing);
-  area.scene.updateMatrixWorld(true);
-  const view = takeView(area);
-  area.dispose();
   return view;
 }

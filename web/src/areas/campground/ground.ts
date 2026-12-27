@@ -3,7 +3,7 @@ import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import type { V3 } from '../../engine/shapes';
-import { change } from '../lake-road/paints';
+import { change } from '../../engine/shaders';
 import { dice, inland, LAYOUT, SHORE, WATER } from './layout';
 import { PICTURES } from './pictures';
 

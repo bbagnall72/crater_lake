@@ -1,4 +1,4 @@
-import { Shape, Vector2, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import colors from '../art/wrench.webp?url';
 import bumps from '../art/wrench_bumps.webp?url';
 import surface from '../art/wrench_surface.webp?url';
@@ -6,7 +6,7 @@ import { loadPictures } from '../engine/art';
 import type { Builder, Uv } from '../engine/build';
 import type { V3 } from '../engine/shapes';
 import { metalPaint } from './metal';
-import { along, draw, extrude, grain, plate, PLAIN, ROUGH, slide, threeWays } from './sheet';
+import { along, draw, plate, PLAIN, slide, threeWays } from './sheet';
 
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);

@@ -165,7 +165,7 @@ const HEAD_AT = 0.92 * TALL;
 /** A little larger than life, which looks friendlier. */
 const headSize = ({ kind }: Look) => (kind === 'reptile' ? 1 : 1.1);
 const [HIP, KNEE] = [0.9, 0.48];
-const [SHOULDER, ELBOW, WRIST] = [1.395, 1.125, 0.875];
+const [SHOULDER, ELBOW] = [1.395, 1.125];
 const [EYE_X, EYE_Y] = [0.034, 0.02];
 const EYE_R = 0.0175;
 /** How deep the middle of an eye is under the skin. */

@@ -2,6 +2,7 @@ import { Color, Mesh, Vector3, type Fog } from 'three';
 import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { V3 } from '../../engine/shapes';
+import { BARK, barkAt } from '../../nature/bark';
 import { AT_LAKE, dice, GORGE, GORGE_ZONE, groundAt, LAKE_ZONE, lipAt, LOOP, PIECE, TREE } from './layout';
 import { BEHIND, MADE, type RoadLoop } from './loop';
 import type { Paints } from './paints';
@@ -9,20 +10,12 @@ import type { Paints } from './paints';
 /** Pictures of leaves, four across and two down. Every stem comes in at the middle of the lower edge. */
 const LEAVES = { maple: [0, 0], oak: [1, 0], pine: [2, 0], spruce: [3, 0], fern: [0, 1], shrub: [1, 1], grass: [2, 1], dead: [3, 1] } as const;
 type Leaf = keyof typeof LEAVES;
-/** Strips of bark next to each other: where each one starts. */
-export const BARK = { pine: 0, oak: 0.25, birch: 0.5, bare: 0.75 };
 export type TreeKind = 'maple' | 'oak' | 'pine' | 'spruce' | 'birch';
 /** The pictures of the leaves are darker than leaves under a bright sky. */
 const BRIGHT = 1.7;
 
 const [A, B, C] = [new Vector3(), new Vector3(), new Vector3()];
 const c = new Color();
-
-/** Bark round a trunk: once round is one strip, and the picture repeats upward every 2 metres. Needs an even number of sides. */
-export const barkAt = (kind: keyof typeof BARK, round: number, up: number): [number, number] => {
-  const fold = 1 - Math.abs((((round * 2) % 2) + 2) % 2 - 1); // there and back, so that no seam shows
-  return [BARK[kind] + 0.008 + fold * 0.234, -up / 2];
-};
 
 /** Collects trees and bushes and puts them in the scene in pieces along the road. */
 export class Grove {

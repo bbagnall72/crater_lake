@@ -7,7 +7,7 @@ import { litPaint, type Daylight } from '../../engine/paint';
 import { Group, Mesh, MeshLambertMaterial, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Knocks } from '../../engine/knock';
-import { WOOD, type Material, type Prop } from '../../engine/physics';
+import { WOOD, type Material } from '../../engine/physics';
 import { turnOf } from '../../engine/shapes';
 import { BELL, drawBellCap, drawBellFoot, drawBellKnob, MAP, storePaint, TILL } from '../../objects/store';
 import { wear } from './camp';

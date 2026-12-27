@@ -1,5 +1,5 @@
 import { onPrint, SHAPE } from './prints';
-import { Color, Vector3, type ColorRepresentation } from 'three';
+import { Color, Vector3 } from 'three';
 import { Builder } from '../../../engine/build';
 import type { V3 } from '../../../engine/shapes';
 import {
@@ -50,7 +50,7 @@ export const OFFICE_BACK_DOOR: V3 = [HALF - BACK_DOOR.from - 0.035, FLOOR + 0.01
 const BACK_LEAF = { wide: 0.765, high: BACK_DOOR.high - FLOOR - 0.05, deep: 0.042 };
 
 const WALLS = [0, 1, 2, 3].map((i) => wallOf(i, [HALF, HALF]));
-const [FRONT, RIGHT, BACK, LEFT] = WALLS;
+const [FRONT, RIGHT, BACK] = WALLS;
 /** The same walls seen from inside: metres from the left end there, and metres into the room. */
 const inner = (w: Wall): Wall => ({ ...w, long: 2 * INSIDE, at: (a, y, o) => w.at(2 * HALF - THICK - a, y, -THICK - o) });
 const [IN_FRONT, IN_RIGHT, IN_BACK, IN_LEFT] = WALLS.map(inner);

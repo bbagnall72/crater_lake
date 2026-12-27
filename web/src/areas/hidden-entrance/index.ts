@@ -1,6 +1,6 @@
 import { Object3D, Quaternion, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
-import { STONE, WOOD, type Prop } from '../../engine/physics';
+import { WOOD, type Prop } from '../../engine/physics';
 
 const ROCK = 0x6f6a62;
 const DIRT = 0x7b7060;

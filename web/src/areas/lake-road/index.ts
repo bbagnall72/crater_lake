@@ -3,6 +3,7 @@ import type { Area } from '../../engine/area';
 import { roadMirrors } from '../../engine/mirror';
 import { Daylight } from '../../engine/paint';
 import { BREEZE } from '../roadside';
+import { PICTURES as TREES } from '../../nature/pictures';
 import { PICTURES as FIELDS } from '../roadside/pictures';
 import { skyPulse } from '../roadside/pulse';
 import { buildBlockage } from './blockage';
@@ -91,7 +92,7 @@ export default function build(area: Area) {
   const eye = new Vector3(START_X + HEAD[0], HEAD[1], START + HEAD[2]);
   const level = { value: 0 };
   roadMirrors(area, {
-    road: PICTURES.road, trees: PICTURES.forest, wheat: FIELDS.plants, forestAt: FOREST, eye, level, haze: fog.color, light: paints.day,
+    road: PICTURES.road, trees: TREES.forest, wheat: FIELDS.plants, forestAt: FOREST, eye, level, haze: fog.color, light: paints.day,
   });
   const truck = new Pickup(area, [START_X, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void start(), (volume) => radio.setVolume(volume));
   truck.gas.locked = true;

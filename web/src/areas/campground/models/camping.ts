@@ -279,7 +279,6 @@ function dome(look: DomeLook): Model {
 }
 
 const ORANGE = 0xd09a5c;
-const GREEN = 0x5f7d5b;
 /** The photographs of the small tent, by where a point of it is. */
 const smallTent: DomeLook = {
   sheet(part, side, point) {

@@ -1,7 +1,3 @@
-import bark from './art/bark.webp?url';
-import canopy from './art/canopy.webp?url';
-import foliage from './art/foliage.webp?url';
-import forest from './art/forest.webp?url';
 import grit from './art/grit.webp?url';
 import lake from './art/lake.webp?url';
 import road from './art/road.webp?url';
@@ -11,8 +7,8 @@ import things from './art/things.webp?url';
 import man from './art/waving_man.webp?url';
 import { loadPictures } from '../../engine/art';
 
-/** Everything that is drawn on the surfaces of this area. tools/art/lake_road.py makes them, and says how big each one is. */
-export const PICTURES = await loadPictures({ bark, canopy, foliage, forest, grit, lake, road, rock, signs, things, man }, ['grit']);
+/** Everything that is drawn on the surfaces of this area, besides the trees in src/nature. tools/art/lake_road.py makes them, and says how big each one is. */
+export const PICTURES = await loadPictures({ grit, lake, road, rock, signs, things, man }, ['grit']);
 
 /** Parts of `things`: left, top, width and height, from 0 to 1. */
 export const THINGS = {

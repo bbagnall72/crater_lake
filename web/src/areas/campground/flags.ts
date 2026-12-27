@@ -2,8 +2,8 @@ import { DoubleSide, Mesh, Vector3, type Object3D } from 'three';
 import type { Area } from '../../engine/area';
 import { Cloth, CLOTH_STEP } from '../../engine/cloth';
 import type { Daylight } from '../../engine/paint';
-import { change } from '../lake-road/paints';
-import type { Wind } from '../roadside/wind';
+import { change } from '../../engine/shaders';
+import type { Wind } from '../../nature/wind';
 import { SUN } from './models/light';
 import { PICTURES } from './pictures';
 

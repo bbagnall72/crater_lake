@@ -1,7 +1,7 @@
 import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Mesh, NormalBlending, PlaneGeometry, ShaderMaterial, Vector3, type Group, type IUniform, type Material, type MeshBasicMaterial } from 'three';
 import type { Area } from '../../engine/area';
 import type { Prop } from '../../engine/physics';
-import type { Wind } from '../roadside/wind';
+import type { Wind } from '../../nature/wind';
 import type { Night } from './night';
 import { PICTURES } from './pictures';
 

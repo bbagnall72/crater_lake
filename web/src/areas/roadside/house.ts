@@ -1,6 +1,5 @@
 import { addChair } from '../../objects/chair';
 import { AdditiveBlending, CanvasTexture, LatheGeometry, Mesh, MeshBasicMaterial, Quaternion, Sprite, SpriteMaterial, Vector2, Vector3, type Material, type Object3D } from 'three';
-import { plug } from './index';
 import { comesBack, PLUG_THREAD } from './truck';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
@@ -11,16 +10,17 @@ import { BED as BED_LOOK, BENCH as BENCH_LOOK, BENCH_DRAWER, drawBenchDrawer, dr
 import { objectPaint } from '../../objects/sheet';
 import { LOG } from '../../objects/timber';
 import { SHEET } from '../../truck';
-import { onSheet, PLAIN, STEEL } from '../../truckLook';
+import { onSheet, PLAIN,  } from '../../truckLook';
 import { addChime } from './chime';
 import { drawGenerator, FILLER } from './generator';
 import { addInterior, BED, BENCH, DRESSER, HEIGHT, inHouse as at, LIGHT, SHELF, STOVE, TABLE, WALL_X, WAY } from './interior';
 import { LAYOUT } from './layout';
 import { breaks } from './breakBoards';
+import { plug } from './plug';
 import { addPorchBoards } from './porchBoards';
 import { PICTURES } from './pictures';
 import { BULB, drawString, KNOB } from './workshop';
-import { DOOR, FLOOR, NORTH, PORCH, shackSolids, SOUTH, THICK, WEST } from './shack';
+import { DOOR, FLOOR, NORTH, PORCH, shackSolids, SOUTH, WEST } from './shack';
 import { board } from './wood';
 
 const { house } = LAYOUT;

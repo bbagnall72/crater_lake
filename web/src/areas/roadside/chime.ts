@@ -3,7 +3,7 @@ import type { Area, V3 } from '../../engine/area';
 import { draw, grain, objectPaint, PLAIN } from '../../objects/sheet';
 import type { Prop } from '../../engine/physics';
 import type { Effect } from '../../engine/sound';
-import { blow, Swing, type Strength, type Wind } from './wind';
+import { blow, Swing, type Strength, type Wind } from '../../nature/wind';
 
 const TUBES = 6;
 const RING = 0.054;

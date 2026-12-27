@@ -1,7 +1,8 @@
 import { BackSide, BufferAttribute, Color, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import type { Area } from '../../engine/area';
 import { HAZE } from './layout';
-import { change, type Paints } from './paints';
+import { change } from '../../engine/shaders';
+import { type Paints } from './paints';
 
 const FAR = 246;
 /** Dusk, from the horizon up: where the sun has gone down, which is on the left, and on the other side. */

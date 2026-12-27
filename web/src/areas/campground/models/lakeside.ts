@@ -3,7 +3,7 @@ import { onPrint } from './prints';
 import { drawCart, newStore, onStore } from '../../../objects/store';
 import { TorusGeometry } from 'three';
 import type { V3 } from '../../../engine/shapes';
-import { all, cloth, Gear, gear, mix, soft, spot, tub, wrinkles } from './camping';
+import { all, cloth, Gear, gear, mix, soft, spot, wrinkles } from './camping';
 import type { Block, Model, Models } from './model';
 
 /** The hookup of the RV pads, the dock, the boats and what stands at the beach, after Brian's pictures (docs/art_reference/03.*). */

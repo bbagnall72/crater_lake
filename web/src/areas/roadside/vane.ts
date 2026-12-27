@@ -5,7 +5,7 @@ import type { Daylight } from '../../engine/paint';
 import { SHEET } from '../../truck';
 import { onSheet, PLAIN } from '../../truckLook';
 import { LAYOUT } from './layout';
-import type { Wind } from './wind';
+import type { Wind } from '../../nature/wind';
 
 const { house } = LAYOUT;
 /** On the ridge, at the end toward the road. */

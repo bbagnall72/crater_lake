@@ -1,4 +1,4 @@
-import { Object3D, Vector3 } from 'three';
+import { Object3D } from 'three';
 import type { Ladder } from '../../engine/parts';
 import type { Tester } from '../../../tests/tester';
 

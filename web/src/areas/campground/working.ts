@@ -3,7 +3,7 @@ import { CylinderGeometry, Mesh, Vector3, type Object3D } from 'three';
 import type { Area } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
 import { turnOf } from '../../engine/shapes';
-import type { Wind } from '../roadside/wind';
+import type { Wind } from '../../nature/wind';
 import { addDesk } from './desk';
 import { addFlags } from './flags';
 import { addGoods } from './goods';

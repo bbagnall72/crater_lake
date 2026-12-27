@@ -1,4 +1,4 @@
-import type { Area } from '../../engine/area';
+import type { Area } from '../engine/area';
 
 export type Strength = 'low' | 'medium' | 'high';
 /** How hard each kind of gust blows at its strongest, how many seconds it lasts, how loud it is, and how often it comes. */

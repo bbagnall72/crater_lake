@@ -3,11 +3,10 @@ import type { Area, V3 } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
 import { CLOTH } from '../../engine/physics';
 import { turnOf } from '../../engine/shapes';
-import type { Wind } from '../roadside/wind';
+import type { Wind } from '../../nature/wind';
 import { wear } from './camp';
 import { THINGS } from './layout';
 import { FLAP, SOCK, tentDoor } from './models/camper';
-import { type Night } from './night';
 import type { Placed } from './place';
 import { SHEETS } from './pictures';
 

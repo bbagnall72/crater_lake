@@ -1,7 +1,9 @@
 import { Color, DoubleSide, Vector2, Vector4, type Fog, type IUniform, type MeshBasicMaterial, type MeshBasicMaterialParameters } from 'three';
 import type { Area } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
+import { change, type Change } from '../../engine/shaders';
 import { DUSK_HAZE, HAZE } from './layout';
+import { PICTURES as TREES } from '../../nature/pictures';
 import { PICTURES } from './pictures';
 
 /** The materials of this area. All of them have their light in their colours already. */
@@ -32,7 +34,7 @@ export function makePaints(area: Area, daylight: Daylight) {
   const road = (look: MeshBasicMaterialParameters) => lit(daylight.paint(look), 'plain', {});
 
   /** Leaves, needles and grass. `gloss` is how far each corner moves in the wind. */
-  const foliage = daylight.paint({ map: PICTURES.foliage, alphaTest: 0.4, side: DoubleSide });
+  const foliage = daylight.paint({ map: TREES.foliage, alphaTest: 0.4, side: DoubleSide });
   lit(foliage, 'foliage', { time }, {
     head: 'attribute float gloss; uniform float time;',
     place: `
@@ -56,7 +58,7 @@ export function makePaints(area: Area, daylight: Daylight) {
 
   /** Far away: `gloss` is how much of the haze lies in front of it, whatever the fog on the road does. */
   const far = (name: 'rock' | 'canopy' | 'forest') => {
-    const material = daylight.paint({ map: PICTURES[name], fog: false, ...(name === 'forest' && { alphaTest: 0.4, side: DoubleSide }) });
+    const material = daylight.paint({ map: name === 'rock' ? PICTURES.rock : TREES[name], fog: false, ...(name === 'forest' && { alphaTest: 0.4, side: DoubleSide }) });
     change(material, 'far', { haze }, {
       head: 'attribute float gloss;', varying: 'varying float vHaze;', after: 'vHaze = gloss;',
       paintHead: 'uniform vec3 haze;', last: 'outgoingLight = mix(outgoingLight, haze, vHaze);',
@@ -94,7 +96,7 @@ export function makePaints(area: Area, daylight: Daylight) {
   const blue = new Color(0.86, 0.88, 1.12);
   return {
     foliage, ground, rock: far('rock'), canopy: far('canopy'), farForest: far('forest'), river, puddle, time, dusk, day, road,
-    bark: road({ map: PICTURES.bark }), things: road({ map: PICTURES.things }), signs: road({ map: PICTURES.signs }), wall: road({ map: PICTURES.forest, alphaTest: 0.4, side: DoubleSide }),
+    bark: road({ map: TREES.bark }), things: road({ map: PICTURES.things }), signs: road({ map: PICTURES.signs }), wall: road({ map: TREES.forest, alphaTest: 0.4, side: DoubleSide }),
     man: road({ map: PICTURES.man, vertexColors: false, color: 0xffffff }),
     /** 0 is the grey afternoon, 1 is dusk. The headlights come on in between. `x`, `z` and `turn` say where they are. */
     evening(part: number, x: number, z: number, turn: number) {
@@ -112,19 +114,3 @@ export function makePaints(area: Area, daylight: Daylight) {
   };
 }
 export type Paints = ReturnType<typeof makePaints>;
-
-interface Change { head?: string; varying?: string; place?: string; after?: string; paintHead?: string; paint?: string; last?: string }
-
-/** Puts a few lines into a material of three.js: where corners are placed, where the colour is chosen, and at the very end. */
-export function change(material: MeshBasicMaterial, key: string, uniforms: Record<string, IUniform>, { head = '', varying = '', place = '', after = '', paintHead = '', paint = '', last = '' }: Change) {
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = `${head}\n${varying}\n${shader.vertexShader}`
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${place}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\n${after}`);
-    shader.fragmentShader = `${paintHead}\n${varying}\n${shader.fragmentShader}`
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${paint}`)
-      .replace('#include <opaque_fragment>', `${last}\n#include <opaque_fragment>`);
-  };
-  material.customProgramCacheKey = () => `lake-road ${key}`;
-}
