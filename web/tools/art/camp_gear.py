@@ -213,7 +213,7 @@ def papers(size):
         for px in (x + 4 * s, x + wide - 4 * s):
             d.ellipse((px - 5, y + 3 * s, px + 5, y + 3 * s + 10), fill=(178, 52, 44))
 
-    sheet(8, 8, 132, 150, (238, 234, 218), 'WEST LAKE COVE', 0, 11)
+    sheet(8, 8, 132, 150, (238, 234, 218), 'METEOR CAMPGROUND', 0, 11)
     m = lambda points: [(x * s, y * s) for x, y in points]
     d.polygon(m([(14, 34), (134, 34), (134, 150), (14, 150)]), fill=(172, 194, 138))
     d.polygon(m([(14, 34), (58, 34), (50, 60), (62, 88), (42, 116), (48, 150), (14, 150)]), fill=(120, 170, 200))

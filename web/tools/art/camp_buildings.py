@@ -190,7 +190,7 @@ def welcome(w, h):
     im = boards(w, h, (214, 158, 98), 4)
     f, g = font(PLAIN, 72), font(PLAIN, 46)
     x = w
-    return edge(letter(im, [('WEST LAKE COVE', x, 74, f), ('CAMPGROUND', x, 158, f), ('WELCOME', x, 258, g), ('OFFICE & CHECK-IN', x, 334, g)]), 9)
+    return edge(letter(im, [('METEOR', x, 74, f), ('CAMPGROUND', x, 158, f), ('WELCOME', x, 258, g), ('OFFICE & CHECK-IN', x, 334, g)]), 9)
 
 
 def arrows(w, h):

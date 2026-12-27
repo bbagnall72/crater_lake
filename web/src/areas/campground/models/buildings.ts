@@ -311,7 +311,13 @@ export function cottage(color: ColorRepresentation, { roof = 0x7d7a78, door = 0x
   const glaze = (i: number, a: number, y: number, w: number) => plate(b, walls[i], 'window', [a - w, a + w], [y, y + 1.08], 0, { back: TRIM, painted: true, rim: 0.08, gloss: 0.3 });
   plate(b, walls[0], 'door', [hx - 0.44, hx + 0.44], [floor + 0.02, floor + 2], 0, { back: TRIM, painted: true, rim: 0.07, color: door, gloss: 0.15 });
   for (const [i, a, w, low] of COTTAGE.windows) glaze(i, a, low, w);
-  b.box([0.09, 0.16, 0.1], walls[0].at(hx + 0.68, 2.05, 0.05), { color: 0x2a2a28, gloss: 0.2 });
+  // The lamp beside the door: a plate on the wall, and a lantern with a cap. Its bulb is in LAYOUT.lamps.
+  const lampAt = (y: number, out: number) => walls[0].at(hx + 0.68, y, out);
+  const iron = { color: 0x2a2a28, gloss: 0.25 };
+  b.box([0.09, 0.2, 0.02], lampAt(2.06, 0.01), iron).box([0.025, 0.025, 0.09], lampAt(2.15, 0.06), iron);
+  b.box([0.1, 0.13, 0.1], lampAt(2.05, 0.11), { color: 0xfff0cf, gloss: 0.3 });
+  b.box([0.14, 0.022, 0.14], lampAt(2.126, 0.11), iron).box([0.07, 0.03, 0.07], lampAt(2.15, 0.11), iron).box([0.12, 0.018, 0.12], lampAt(1.977, 0.11), iron);
+  for (const x of [-0.052, 0.052]) for (const z of [-0.052, 0.052]) { const [px, py, pz] = lampAt(2.05, 0.11 + z); b.box([0.012, 0.14, 0.012], [px + x, py, pz], iron); }
   pole(b, [1.3, at(z - 0.8) - 0.1, z - 0.8], [1.3, ridge + 0.35, z - 0.8], 0.07, { color: 0x9a9c9c, strip: null, gloss: 0.35, sides: 7 });
   disc(b, null, 0.11, [1.3, ridge + 0.36, z - 0.8], 'up', { color: 0x7c7e7e });
 

@@ -67,17 +67,22 @@ export function addEyes(area: Area, middle: number) {
     mesh.position.set(out, high, z);
     mesh.renderOrder = 11;
     area.scene.add(mesh);
-    return { mesh, phase: roll() * 7, open: 1 };
+    return { mesh, blink: roll() * 3, shut: 0, open: 1 };
   });
   area.onUpdate((dt) => {
     const head = area.game.player.head();
     for (const pair of pairs) {
-      const { mesh, phase } = pair;
+      const { mesh } = pair;
       const away = mesh.position.z - head.z; // negative in front
       const watching = away < -9 && away > -75;
       if (!watching && pair.open < 0.05) { mesh.visible = false; continue; }
-      const blink = (area.time + phase) % (3.1 + phase * 0.4) < 0.16;
-      pair.open += ((watching && !blink ? 1 : 0) - pair.open) * Math.min(1, dt * 18);
+      if (area.time > pair.blink) {
+        pair.shut = area.time + 0.17 + Math.random() * 0.12;
+        // Every few seconds, and now and then twice in a row.
+        pair.blink = pair.shut + (Math.random() < 0.25 ? 0.22 : 1.4 + Math.random() * 3.2);
+      }
+      const blink = area.time < pair.shut;
+      pair.open += ((watching && !blink ? 1 : 0) - pair.open) * Math.min(1, dt * 26);
       mesh.visible = pair.open > 0.05;
       mesh.lookAt(head);
       // Shining eyes seem larger from far away than they are.

@@ -7,8 +7,8 @@ import { PHONE } from '../objects/truckParts';
 
 /** On the sloped passenger pad, beside the centre stack. */
 export const PHONE_MOUNT_AT: V3 = [0.365, 1.16255 + DASH_UP, -1.095];
-/** The handset and cradle share this pose, measured from the suction cup. A long arm brings them within reach of both front seats. */
-export const MOUNTED_PHONE_AT: V3 = [-0.19, 0.12, 0.2];
+/** The handset and cradle share this pose, measured from the suction cup. */
+export const MOUNTED_PHONE_AT: V3 = [0, 0.105, 0.037];
 export const MOUNTED_PHONE_YAW = -12;
 
 export function drawPhoneMount(): Builder {
@@ -20,10 +20,8 @@ export function drawPhoneMount(): Builder {
   cup.lathe([[0.034, 0.006], [0.034, 0.009], [0.029, 0.014], [0.015, 0.018], [0, 0.018]], [0, 0, 0], { ...plastic, sides: 20 });
   cup.add(new RoundedBoxGeometry(0.022, 0.007, 0.015, 1, 0.002), { ...plastic, at: [0.023, 0.016, -0.006], turn: [0, 20, -8] });
   const mount = new Builder(PLAIN).join(cup, [0, 0, 0], [-14, 0, -3.6]);
-  const [x, y, z] = MOUNTED_PHONE_AT;
-  const end: V3 = [x + 0.006, y - 0.025, z - 0.028];
-  mount.pipe([[0, 0.013, 0], [-0.004, 0.045, 0.002], [-0.035, 0.075, 0.03], [x * 0.55, 0.086, z * 0.5], [x * 0.86, y - 0.027, z * 0.7], end], 0.009, { ...plastic, sides: 10 });
-  mount.ball(0.011, end, { ...plastic, sides: 10 });
+  mount.pipe([[0, 0.013, 0], [0, 0.04, -0.002], [0.003, 0.067, 0.001], [0.007, 0.08, 0.009]], 0.01, { ...plastic, sides: 10 });
+  mount.ball(0.011, [0.007, 0.08, 0.011], { ...plastic, sides: 10 });
 
   const [wide, high, thick] = PHONE;
   const cradle = new Builder(PLAIN);
