@@ -2,7 +2,8 @@ import { Mesh, Vector3, type BufferGeometry, type MeshBasicMaterial, AdditiveBle
 import type { Area } from '../../engine/area';
 import type { Effect } from '../../engine/sound';
 import { signalPaint } from '../../hazards';
-import { haloes, type Night } from './night';
+import { haloes } from '../../engine/haloes';
+import { type Night } from './night';
 
 /** Seconds that the lights of a truck stay on after it has been locked. */
 const LEFT_ON = 20;

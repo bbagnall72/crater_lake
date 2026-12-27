@@ -1,3 +1,5 @@
+import { Builder } from '../../../engine/build';
+import { onPrint } from './prints';
 import { drawCart, newStore, onStore } from '../../../objects/store';
 import { TorusGeometry } from 'three';
 import type { V3 } from '../../../engine/shapes';
@@ -411,6 +413,9 @@ function noticeBoard(): Model {
   ]);
 }
 
+/** Brian's map on the board by the washrooms. */
+export const mapBoardPrint = () => new Builder().quad([[-0.94, 0.9, 0.0305], [0.94, 0.9, 0.0305], [0.94, 2.34, 0.0305], [-0.94, 2.34, 0.0305]], { uvAt: onPrint('map'), color: 0xe4e4e0 });
+
 /** The map of the whole campground on a big board between two thick posts. Its front looks along z. */
 function mapBoard(): Model {
   const b = new Gear();
@@ -426,7 +431,7 @@ function mapBoard(): Model {
   for (const s of SIDES) for (const i of [0, 1, 2]) b.board([2.7, 0.026, 0.2], [0, 2.71 - i * 0.075, s * (0.08 + i * 0.165)], { color: 0xa9998a, turn: [s * 21, 0, 0] });
   const map = newStore();
   const [w, h, z] = [wide / 2 - 0.06, high / 2 - 0.055, 0.0275];
-  map.quad([[-w, middle - h, z], [w, middle - h, z], [w, middle + h, z], [-w, middle + h, z]], { gloss: 0.1, uvAt: (u, v) => onStore('camp_map', u, 1 - v) });
+  map.quad([[-w, middle - h, z], [w, middle - h, z], [w, middle + h, z], [-w, middle + h, z]], { gloss: 0.1, color: 0x6b4a30, uvAt: () => onStore('white', 0.5, 0.5) });
   const model = gear(b, [
     ...SIDES.map((s): Block => ({ box: [0.17, 2.6, 0.17], at: [s * 1.13, 1.3, 0] })), { box: [wide + 0.14, high + 0.16, 0.05], at: [0, middle, 0] }, { box: [2.6, 0.02, 0.85], at: [0, 2.6, 0], shade: true },
   ]);

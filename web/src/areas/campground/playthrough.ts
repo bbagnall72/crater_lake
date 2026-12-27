@@ -55,7 +55,7 @@ async function findTheOwner(t: Tester) {
   if (!t.game.dialogue.busy) throw new Error('Wally says nothing when nobody comes');
   await t.quiet();
   // Everything on the desk can be picked up.
-  for (const name of ['pen_red', 'map_1', 'map_2', 'map_3', 'postcards', 'pen_jar', 'till']) {
+  for (const name of ['pen_red', 'map_1', 'map_2', 'map_3', 'postcards', 'pen_jar']) {
     const at = t.area.find<Prop>(name).mesh.position.clone();
     await t.carry(name, at.clone().setY(at.y + 0.2), at.setY(at.y + 0.02));
   }
@@ -205,8 +205,12 @@ async function ringUp(t: Tester) {
   await press(22);
   await t.until('the drawer of the cash register', () => works.open > 0.17, 3);
   await t.run(0.5);
+  // Slowly by half, and the rest with a push.
   const front = new Vector3(0, -0.17, 0.5);
-  await touch(front, front.clone().setZ(0.2));
+  await touch(front, front.clone().setZ(0.31));
+  if (works.open < 0.03 || works.open > 0.17) throw new Error(`Half pushed in, the drawer is ${works.open.toFixed(2)} m open`);
+  await touch(front.clone().setZ(0.31), front.clone().setZ(0.2));
+  await t.run(0.3);
   delete (hand as Partial<typeof hand>).fingertip; // the real one again
   if (works.open) throw new Error(`The drawer is still ${works.open.toFixed(2)} m open`);
 }

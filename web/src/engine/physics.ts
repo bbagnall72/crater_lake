@@ -24,7 +24,7 @@ const SOFT_TOUCH = 0.6;
 
 /** Who collides with whom. The first half of the number is what something is, the second half what it touches. */
 const groups = (is: number, touches: number) => (is << 16) | touches;
-const [SOLID, LOOSE, MOVING, PLAYER] = [1, 2, 4, 8];
+const [SOLID, LOOSE, MOVING, PLAYER, PALM] = [1, 2, 4, 8, 16];
 const SOLID_GROUP = groups(SOLID, 0xffff);
 const LOOSE_GROUP = groups(LOOSE, 0xffff);
 const MOVING_GROUP = groups(MOVING, 0xffff);
@@ -32,6 +32,8 @@ const MOVING_GROUP = groups(MOVING, 0xffff);
 const PLAYER_GROUP = groups(PLAYER, SOLID | MOVING);
 /** A door that stands open, and things as thin as a cord: only loose things bump into them. */
 const GHOST_GROUP = groups(MOVING, 0xffff & ~PLAYER);
+/** Open hands push loose things and nothing else. */
+const PALM_GROUP = groups(PALM, LOOSE);
 const PLAYER_RADIUS = 0.2;
 /** Steps and kerbs up to this height are walked over without jumping. */
 const STEP_HEIGHT = 0.35;
@@ -115,6 +117,9 @@ export interface Mover {
   colliders: Collider[];
 }
 
+/** An open hand of the player. */
+export interface Palm { body: RigidBody; speed: Vector3 }
+
 /** `other` is null when the thing that touched is not a loose object. `push` is its weight times its speed. */
 export type Touched = (touch: { other: Prop | null; speed: number; push: number; surface: Surface }) => void;
 
@@ -154,6 +159,7 @@ export class Physics {
   private edges = new Set<number>();
   private surfaces = new Map<number, Surface>();
   private propByCollider = new Map<number, Prop>();
+  private palmByCollider = new Map<number, Palm>();
   private walker = this.world.createCharacterController(0.02);
   private playerShape = this.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, PLAYER_RADIUS).setCollisionGroups(0));
 
@@ -258,6 +264,39 @@ export class Physics {
       shape.setTranslation(Math.sin(a) * out, 0, Math.cos(a) * out).setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), a));
       this.addPart(prop, shape, material);
     }
+  }
+
+  /** A hand that pushes loose things: a palm, and fingers that reach forward (-z). `touched` gets how hard it hit something. */
+  addPalm(touched: (push: number) => void): Palm {
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setCanSleep(false).setEnabled(false));
+    const palm: Palm = { body, speed: new Vector3() };
+    const along = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
+    for (const shape of [ball(0.036), RAPIER.ColliderDesc.capsule(0.035, 0.022).setTranslation(0, 0, -0.065).setRotation(along)]) {
+      const collider = this.world.createCollider(shape.setFriction(0.7).setRestitution(0).setCollisionGroups(PALM_GROUP), body);
+      this.palmByCollider.set(collider.handle, palm);
+      this.onTouch(collider, ({ other, push }) => { if (other) touched(push); });
+    }
+    return palm;
+  }
+
+  setPalm({ body, speed }: Palm, on: boolean, at: Vector3, turn: Quaternion) {
+    speed.setScalar(0);
+    body.setEnabled(on);
+    body.setTranslation(at, on);
+    body.setRotation(turn, on);
+  }
+
+  movePalm({ body, speed }: Palm, at: Vector3, turn: Quaternion, dt: number) {
+    speed.copy(at).sub(body.translation() as Vector3).divideScalar(Math.max(dt, 0.004));
+    body.setNextKinematicTranslation(at);
+    body.setNextKinematicRotation(turn);
+    // What sleeps in its way has to wake up a moment before it is hit.
+    if (speed.length() > 0.1) for (const prop of this.props) if (!prop.stuck && prop.body.isSleeping() && prop.mesh.position.distanceToSquared(at) < 0.16) prop.body.wakeUp();
+  }
+
+  /** Whether a point is inside something loose. */
+  holds(at: Vector3): boolean {
+    return this.props.some((prop) => prop.mesh.position.distanceToSquared(at) < 1 && [prop.collider, ...(prop.walls ?? [])].some((c) => c.containsPoint(at)));
   }
 
   propOf(collider: Collider): Prop | undefined {
@@ -528,7 +567,8 @@ export class Physics {
         const listeners = this.listeners.get(own);
         if (!listeners) continue;
         const [me, prop] = [this.propByCollider.get(own), this.propByCollider.get(other) ?? null];
-        const speed = new Vector3().subVectors(speeds.get(prop!) ?? new Vector3(), speeds.get(me!) ?? new Vector3()).length();
+        const speedOf = (handle: number, loose?: Prop | null) => this.palmByCollider.get(handle)?.speed ?? speeds.get(loose!) ?? new Vector3();
+        const speed = new Vector3().subVectors(speedOf(other, prop), speedOf(own, me)).length();
         if (speed < SOFT_TOUCH) continue;
         const touch = { other: prop, speed, push: speed * (prop ?? me)!.body.mass(), surface: this.surfaces.get(other) ?? 'earth' };
         for (const listener of listeners) touches.push(() => listener(touch));

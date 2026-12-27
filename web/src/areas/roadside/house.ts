@@ -40,6 +40,8 @@ export function buildHouse(area: Area) {
   shackSolids((box, place, turn) => area.block({ box, at: place, turn }));
   addInterior(area, wood, sheet);
   const [north, south] = [-house.depth / 2, house.depth / 2];
+  // The boards have gaps, so a good part of the wind and the birds is still heard inside.
+  area.shelter({ at: at(0, HEIGHT / 2, 0), box: [7, HEIGHT, 5.2], closed: () => 0.6 });
   area.block({ box: [0.12, HEIGHT, WAY[0] - north], at: at(WALL_X, HEIGHT / 2, (north + WAY[0]) / 2) });
   area.block({ box: [0.12, HEIGHT, south - WAY[1]], at: at(WALL_X, HEIGHT / 2, (south + WAY[1]) / 2) });
   area.block({ box: [0.12, HEIGHT - 2.05, 1], at: at(WALL_X, (HEIGHT + 2.05) / 2, (WAY[0] + WAY[1]) / 2) });

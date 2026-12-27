@@ -4,8 +4,6 @@ from PIL import Image, ImageDraw, ImageFont
 from math import cos, sin, pi
 
 out = Path('src/areas/campground/art')
-poster = Image.open('../docs/art_reference/03.Crater Lake Poster.jpeg')
-poster.crop((0, 0, 864, 1124)).resize((768, 1024), Image.Resampling.LANCZOS).save(out/'depth.webp', quality=94)
 sheet = Image.new('RGB', (1024, 1024), 'white')
 colors = ['a8443a', 'f0eee6', 'e3b94e', '8b9296', '40699a', '75569a', 'd27a35', '7fa050']
 

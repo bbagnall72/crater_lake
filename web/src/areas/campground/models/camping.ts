@@ -634,14 +634,7 @@ function horseshoePit(): Model {
   for (const s of [-1, 1]) b.board([0.09, 0.14, 1.5], [s * 0.6, 0.05, 0]).board([1.11, 0.13, 0.09], [0, 0.05, s * 0.705]);
   b.surface(4, 5, (u, v) => [(u - 0.5) * 1.11, 0.065 + 0.018 * Math.sin(u * 9) * Math.cos(v * 11), (0.5 - v) * 1.32], { color: 0xe2c794, uvAt: (u, v) => spot('rough', u, v) });
   b.rod(0.014, 0.4, [0, 0.24, 0], { sides: 6, uv: all('rust', 0.5), color: 0xffffff });
-  const shoe = (at: V3, turn: V3) => {
-    const g = new Builder(all('rust', 0.3));
-    g.pipe(Array.from({ length: 8 }, (_, i) => { const a = -0.7 + (i / 7) * (Math.PI + 1.4); return [Math.cos(a) * 0.075, 0, -Math.sin(a) * 0.09]; }), 0.012, { sides: 4, color: 0xb9b4b0 });
-    b.join(g, at, turn);
-  };
-  shoe([0.02, 0.095, 0.03], [8, 40, 0]);
-  shoe([-0.28, 0.092, 0.3], [0, -70, 6]);
-  return gear(b, [{ box: [1.29, 0.12, 1.59], at: [0, 0.06, 0], unseen: true }, { box: [0.04, 0.4, 0.04], at: [0, 0.24, 0] }]);
+  return gear(b, [{ box: [1.29, 0.12, 1.59], at: [0, 0.06, 0], unseen: true }]);
 }
 
 /** The top bar of the swing, from the ground to its middle. */

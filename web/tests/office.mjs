@@ -9,7 +9,7 @@ const results = await page.evaluate(async () => {
   const { Tester } = await import('/tests/tester.ts');
   const t = new Tester(game);
   const first = area.find('cabin_key_1');
-  const second = area.find('cabin_key_2');
+  const second = area.find('cabin_key_3');
   const map = area.find('map_4');
   const hook = first.mesh.position.clone();
   const other = second.mesh.position.clone();

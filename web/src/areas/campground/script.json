@@ -54,6 +54,9 @@
   "bev_book": [
     { "who": "owner", "text": "There's my book. Lay it on the crate there, and sign." }
   ],
+  "ringer": [
+    { "who": "wally", "text": "Ringer! And not one witness. Story of my career." }
+  ],
   "bev_signed": [
     { "who": "owner", "text": "Wally Finch. The radio fella? My sister says you make it all up." },
     { "who": "wally", "text": "Only the good parts." },

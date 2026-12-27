@@ -78,8 +78,8 @@ def cut(whole, box, name):
     a[~known] = average
     if name == 'bin_top':  # paper that shows between the handle and the lid
         a[:round(h * 0.15)][a[:round(h * 0.15)].min(2) > 170] = 30
-    # No names of makers.
-    for x0, y0, x1, y1 in {'till_front': [(0.44, 0.375, 0.6, 0.425)], 'till_top': [(0.42, 0.585, 0.58, 0.63)], 'till_rear': [(0.41, 0.385, 0.59, 0.44)]}.get(name, []):
+    # No names of makers, and no flat keys where the real ones are (campground/till.ts).
+    for x0, y0, x1, y1 in {'till_front': [(0.44, 0.375, 0.6, 0.425), (0.07, 0.437, 0.945, 0.695)], 'till_top': [(0.42, 0.585, 0.58, 0.63)], 'till_rear': [(0.41, 0.385, 0.59, 0.44)]}.get(name, []):
         x0, y0, x1, y1 = [round(n * m) for n, m in zip((x0, y0, x1, y1), (w, h, w, h))]
         t = np.linspace(0, 1, y1 - y0)[:, None, None]
         a[y0:y1, x0:x1] = a[y0 - 2, x0:x1] * (1 - t) + a[y1 + 1, x0:x1] * t

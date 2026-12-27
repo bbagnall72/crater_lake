@@ -1,18 +1,18 @@
 import { addChair } from '../../objects/chair';
-import { CylinderGeometry, Mesh, TorusGeometry, Vector3, type Object3D } from 'three';
+import { CylinderGeometry, Mesh, Vector3, type Object3D } from 'three';
 import type { Area } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
-import { METAL } from '../../engine/physics';
 import { turnOf } from '../../engine/shapes';
 import type { Wind } from '../roadside/wind';
-import { wear } from './camp';
 import { addDesk } from './desk';
 import { addFlags } from './flags';
 import { addGoods } from './goods';
+import { addPrints } from './prints';
+import { addHorseshoes } from './horseshoes';
 import { THINGS } from './layout';
 import { SWING_BAR } from './models/camping';
 import { TAPS, TAP_TURNS, WOOD_SIGN } from './models/lakeside';
-import { FLOOR, OFFICE_BACK_DOOR, OFFICE_DOOR } from './models/office';
+import { FLOOR, OFFICE_BACK_DOOR, OFFICE_DOOR, OFFICE_ROOM } from './models/office';
 import type { Night } from './night';
 import type { Placed } from './place';
 
@@ -28,11 +28,12 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
     for (const { thing, at } of small) thing.visible = at.distanceTo(eyes) < SEEN;
   });
   addOffice(area, places['office 0'], loose, night);
+  addPrints(area, { places, loose }, daylight);
   addDesk(area, places['office 0'], loose, daylight, night);
   addGoods(area, places['office 0'], night);
   addTaps(area, places, loose, daylight, nearby);
   addSwings(area, places['swing_frame 0'], loose, wind);
-  addHorseshoes(area, daylight);
+  addHorseshoes(area, loose, daylight);
   addFlags(area, places['flagpole 0'], daylight, wind);
   const board = (i: number, text: string) => {
     const { wide, high, y, front } = WOOD_SIGN;
@@ -62,6 +63,8 @@ function addOffice(area: Area, office: Object3D, loose: Placed['loose'], night?:
   const back = area.hinge({ name: 'office_back_door', parent: rear, at: [0, 0, 0], axis: 'y', degrees: 96, handle: [0.7, 0.96, 0], ghost: 'open', heavy: 0.15, sounds: { start: 'latch' } });
   back.part.add(loose('office_back_door', turn + 180));
   area.block({ parent: back.part, box: [0.76, 2, 0.045], at: [0.385, 1.01, 0] });
+  const { inside, floor, ceiling } = OFFICE_ROOM;
+  area.shelter({ parent: office, at: [0, (floor + ceiling) / 2, 0], box: [2 * inside, ceiling - floor, 2 * inside], closed: () => 1 - 0.45 * Math.max(door.value, back.value) });
   // Whoever stands in the doorway keeps it from falling shut, on them or on what they carry.
   const middle = new Vector3(OFFICE_DOOR[0] + 0.46, OFFICE_DOOR[1], OFFICE_DOOR[2]).applyMatrix4(office.matrixWorld);
   let kept = false;
@@ -140,24 +143,4 @@ function addSwings(area: Area, frame: Object3D, loose: Placed['loose'], wind: Wi
     });
     area.register(`swing_${x < 0 ? 1 : 2}`, { push: (by: number) => { speed += by; }, get out() { return out; } });
   }
-}
-
-/** Two pairs of horseshoes to throw at the stakes. */
-function addHorseshoes(area: Area, daylight: Daylight) {
-  const [[px, pz]] = THINGS.horseshoe_pit.slice(1);
-  const shape = new TorusGeometry(0.062, 0.011, 5, 12, Math.PI * 1.45).rotateZ(Math.PI * -0.225).rotateX(-Math.PI / 2).scale(1, 0.7, 1.12);
-  [0x5c6a78, 0x5c6a78, 0x9a4a38, 0x9a4a38].forEach((color, i) => {
-    const prop = area.prop({ name: `horseshoe_${i + 1}`, tag: 'horseshoe', box: [0.15, 0.022, 0.15], at: [px + 1.2 + 0.19 * (i % 2), 0.012, pz + 0.3 + 0.2 * Math.floor(i / 2)], color, material: METAL });
-    wear(prop, new Mesh(shape, daylight.paint({ color, vertexColors: false })));
-  });
-  // The ring of iron on iron.
-  THINGS.horseshoe_pit.forEach(([x, z], i) => {
-    const stake = area.group([x, 0, z]);
-    const post = area.block({ parent: stake, box: [0.03, 0.42, 0.03], at: [0, 0.21, 0] });
-    const collider = area.makeSolid(post, { box: [0.034, 0.42, 0.034] });
-    area.physics.onTouch(collider, ({ other, push }) => {
-      if (other?.tag === 'horseshoe') area.sound.play(Math.random() < 0.5 ? 'horseshoe_1' : 'horseshoe_2', stake, 0.95 + 0.1 * Math.random(), Math.min(1, 0.3 + push * 0.2));
-    });
-    area.register(`stake_${i + 1}`, stake);
-  });
 }

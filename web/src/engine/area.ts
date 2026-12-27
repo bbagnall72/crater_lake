@@ -3,6 +3,7 @@ import {
   PointLight, Quaternion, Scene, SpotLight, Sprite, Vector3, type ColorRepresentation,
 } from 'three';
 import type { Collider } from '@dimforge/rapier3d-compat';
+import { Palms } from './palms';
 import { dress, type LookName } from '../looks';
 import { storyArea, type AreaId, type ItemId, type StoryFlag } from '../story';
 import type { Script } from './dialogue';
@@ -110,9 +111,12 @@ export class Area {
   private moving = new Map<Object3D, Mover>();
   private madeOf = new Map<Object3D, Made>();
   private loops: Loop[] = [];
+  private palms: Palms;
+  private shelters: { place: Object3D; half: Vector3; closed: () => number }[] = [];
 
   constructor(readonly game: Game, readonly id: AreaId) {
     this.scene.add(this.beam, this.beam.target);
+    this.palms = new Palms(this);
   }
 
   get progress() { return this.game.progress; }
@@ -153,6 +157,19 @@ export class Area {
     const loop = this.sound.loop(effect, from, reach);
     this.loops.push(loop);
     return loop;
+  }
+
+  /** The inside of a building. What sounds outdoors is muffled there: by all of it, or by the part from 0 to 1 that `closed` gives. */
+  shelter({ parent, at, box: size, closed = () => 1 }: { parent?: Object3D; at: V3; box: V3; closed?: () => number }) {
+    if (!this.shelters.length) {
+      const eyes = new Vector3();
+      this.onUpdate(() => this.sound.shelter(Math.max(0, ...this.shelters.map(({ place, half, closed }) => {
+        place.worldToLocal(eyes.copy(this.game.player.head()));
+        return Math.abs(eyes.x) < half.x && Math.abs(eyes.y) < half.y && Math.abs(eyes.z) < half.z ? closed() : 0;
+      }))));
+      this.onLeave(() => this.sound.shelter(0));
+    }
+    this.shelters.push({ place: this.unlist(this.place(at, undefined, parent)), half: new Vector3(...size).multiplyScalar(0.5), closed });
   }
 
   /** Downloads the recordings in src/sounds/<folder>, which are only for this area. */
@@ -554,6 +571,7 @@ export class Area {
   update(dt: number) {
     this.time += dt;
     for (const update of [...this.updaters]) update(dt);
+    this.palms.update(dt);
     this.physics.update(dt);
     const ready = this.waiting.filter((w) => w.ready());
     this.waiting = this.waiting.filter((w) => !ready.includes(w));

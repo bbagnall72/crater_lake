@@ -1,3 +1,4 @@
+import { onPrint, SHAPE } from './prints';
 import { Color, Vector3, type ColorRepresentation } from 'three';
 import { Builder } from '../../../engine/build';
 import type { V3 } from '../../../engine/shapes';
@@ -52,7 +53,11 @@ const WALLS = [0, 1, 2, 3].map((i) => wallOf(i, [HALF, HALF]));
 const [FRONT, RIGHT, BACK, LEFT] = WALLS;
 /** The same walls seen from inside: metres from the left end there, and metres into the room. */
 const inner = (w: Wall): Wall => ({ ...w, long: 2 * INSIDE, at: (a, y, o) => w.at(2 * HALF - THICK - a, y, -THICK - o) });
-const [, IN_RIGHT, IN_BACK, IN_LEFT] = WALLS.map(inner);
+const [IN_FRONT, IN_RIGHT, IN_BACK, IN_LEFT] = WALLS.map(inner);
+/** What hangs there: metres along the wall and up to its middle, and its size. */
+const WALL_MAP = { at: [2.56, 1.76] as const, wide: 1.2, high: 1.2 / SHAPE.map };
+const POSTER = { at: [2.05, 1.82] as const, wide: 0.84, high: 0.84 / SHAPE.poster };
+const RUG = { x: 0.1, z: 1.75, wide: 2.3 };
 const turned = (h: Hole): Hole => ({ ...h, from: 2 * HALF - THICK - h.to, to: 2 * HALF - THICK - h.from });
 
 /** Left of the door and right of it: what is missing, metres from the middle, height, and how askew it hangs. */
@@ -387,8 +392,9 @@ function room(b: Builder) {
 
   for (const { wall, from, to, boards, deep } of SHELVES) shelves(b, wall, [from, to], boards, deep);
   beam(b, [0.51, 0.39, 0.032], [-1.4, 1.8, -3.58], { color: WOOD });
-  beam(b, [0.644, 0.854, 0.023], [-3.03, 1.91, -3.582], { color: 0x372920 });
-  plate(b, IN_LEFT, 'map', [2.12, 3.2], [1.42, 2.08], 0, { deep: 0.03, back: DARK_WOOD, rim: 0.03 });
+  beam(b, IN_LEFT.size(WALL_MAP.wide + 0.07, WALL_MAP.high + 0.07, 0.03), IN_LEFT.at(...WALL_MAP.at, 0.015), { color: DARK_WOOD });
+  // The poster hangs beside the front door, where everybody can walk up to it.
+  beam(b, IN_FRONT.size(POSTER.wide + 0.05, POSTER.high + 0.05, 0.022), IN_FRONT.at(...POSTER.at, 0.011), { color: 0x372920 });
 
   // The slab under the stove, and its pipe: a collar on the stove, a bend-free run, and a plate where it goes through the ceiling.
   const [sx, sz] = STOVE.at;
@@ -402,15 +408,25 @@ function room(b: Builder) {
 
   for (const { box, at, turn } of rackBlocks()) beam(b, box, [at[0] + RACK.x, at[1] + top, at[2] + RACK.z], { color: 0xb98a58, turn });
 
-  // A rug, and the lamp on a chain.
-  const rug = (w: number, d: number, y: number, color: number) => b.quad([[-w, FLOOR + y, 2 + d], [w, FLOOR + y, 2 + d], [w, FLOOR + y, 2 - d], [-w, FLOOR + y, 2 - d]], { color, cells: [3, 2] });
-  rug(1.0, 0.7, 0.007, 0x7c3a2c);
-  rug(0.88, 0.58, 0.013, 0xb99c6c);
-  rug(0.8, 0.5, 0.019, 0x3f5a48);
+  // The lamp on a chain.
   pole(b, [LAMP[0], 2.62, LAMP[2]], [LAMP[0], CEILING, LAMP[2]], 0.012, { color: IRON, sides: 4, strip: null });
   b.lathe([[0.17, 0], [0.13, 0.1], [0.04, 0.15]], LAMP, { color: 0x4a7f6a, sides: 14 });
   b.lathe([[0.038, 0.146], [0.126, 0.098], [0.167, 0]], LAMP, { color: new Color(1.5, 1.35, 1.0), sides: 14 });
   b.add(new Builder().ball(0.075, [0, 0, 0], { sides: 7 }).build(), { at: LAMP, color: new Color(2.4, 2.1, 1.5) });
+}
+
+/** The pictures of the room and of the board outside, which are on a sheet of their own (models/prints.ts). */
+export function officePrints(): Builder {
+  const b = new Builder();
+  const hang = (name: 'map' | 'poster', w: Wall, [a, y]: readonly [number, number], wide: number, high: number, out: number) =>
+    b.quad([w.at(a - wide / 2, y - high / 2, out), w.at(a + wide / 2, y - high / 2, out), w.at(a + wide / 2, y + high / 2, out), w.at(a - wide / 2, y + high / 2, out)], { uvAt: onPrint(name), color: 0xe0dccf });
+  hang('map', IN_LEFT, WALL_MAP.at, WALL_MAP.wide, WALL_MAP.high, 0.0315);
+  hang('poster', IN_FRONT, POSTER.at, POSTER.wide, POSTER.high, 0.0235);
+  // Over the map of the notice board, which is small on the sheet of the buildings.
+  hang('map', FRONT, [HALF + 1.42 + 1.47 * 0.398, 1.4 + 0.9 * 0.5], 1.47 * 0.722, 0.9 * 0.88, 0.078);
+  const [w, d] = [RUG.wide / 2, RUG.wide / SHAPE.rug / 2];
+  for (const y of [0.006, 0.012]) b.quad([[RUG.x - w, FLOOR + y, RUG.z + d], [RUG.x + w, FLOOR + y, RUG.z + d], [RUG.x + w, FLOOR + y, RUG.z - d], [RUG.x - w, FLOOR + y, RUG.z - d]], { uvAt: onPrint('rug'), color: y < 0.01 ? 0x4a4038 : 0xd8d0c4 });
+  return b;
 }
 
 /** The rack for maps on the counter: where it stands, its pockets one behind the other, and how far each board leans back. */

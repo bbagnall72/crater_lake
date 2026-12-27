@@ -157,6 +157,10 @@ const SEAM = 1;
 const REACH = 4;
 /** A sound that goes on is not played while it is quieter than this where the player is. */
 const FAINT = 0.035;
+/** What sounds in the open. Under a roof it is muffled. */
+const OUTDOORS = /^(wind|gust|waves|dock|boat|night_lake|frogs|river|chime|flag$|fire$|camper_song|cricket|owl|loon|coyote|gull|splash_|crow|raven|geese|blackbird|robin|chipmunk|squirrel|chickadee|cardinal|wood|blue_jay|white_throat|song_sparrow|pine_warbler|warbler|vireo|hermit|nuthatch|dove|pileated|lake_hum)/;
+/** Behind closed walls: the highest tones that still come through, and how loud. */
+const INDOORS = { tone: 520, loud: 0.3 };
 
 export class Sound {
   readonly listener = new AudioListener();
@@ -165,6 +169,7 @@ export class Sound {
   private bed: { kind: Ambience; gain: GainNode; stop: () => void } | null = null;
   private clips = new Map<string, AudioBuffer>();
   private loops = new Map<Effect, AudioBuffer>();
+  private outside = this.makeOutside();
   /** How many effects have been played, for tests. */
   played: Effect[] = [];
 
@@ -192,7 +197,7 @@ export class Sound {
     this.played.push(effect);
     if (this.context.state !== 'running') return () => {};
     const recording = this.clips.get(RECORDED[effect] ?? '');
-    if (recording) return this.speak(recording, from, pitch, loud, reach);
+    if (recording) return this.speak(recording, from, pitch, loud, reach, OUTDOORS.test(effect));
     if (!(effect in EFFECTS)) return () => {};
     const { noise, tone, end, seconds } = EFFECTS[effect as keyof typeof EFFECTS];
     const now = this.context.currentTime;
@@ -213,12 +218,38 @@ export class Sound {
     filter.frequency.value = Math.max(300, tone * 4);
     note.connect(noteGain).connect(gain);
     hiss.connect(filter).connect(hissGain).connect(gain);
-    this.output(gain, from, seconds);
+    this.output(gain, from, seconds, undefined, OUTDOORS.test(effect));
     for (const source of [note, hiss]) {
       source.start(now);
       source.stop(now + seconds);
     }
     return () => {};
+  }
+
+  /** 0 in the open, 1 inside a house with everything shut. Use `Area.shelter`. */
+  shelter(part: number) {
+    const now = this.context.currentTime;
+    this.outside.filter.frequency.setTargetAtTime(20000 * (INDOORS.tone / 20000) ** part, now, 0.12);
+    this.outside.gain.gain.setTargetAtTime(1 - (1 - INDOORS.loud) * part, now, 0.12);
+  }
+
+  private makeOutside() {
+    const [filter, gain] = [this.context.createBiquadFilter(), this.context.createGain()];
+    filter.frequency.value = 20000;
+    filter.connect(gain).connect(this.listener.getInput());
+    return { filter, gain };
+  }
+
+  /** A sound with a place in the world. */
+  private placed(from: Object3D, reach: number, outdoors: boolean) {
+    const place = new PositionalAudio(this.listener);
+    place.setRefDistance(reach);
+    if (outdoors) {
+      place.gain.disconnect();
+      place.gain.connect(this.outside.filter);
+    }
+    from.add(place);
+    return place;
   }
 
   ambience(kind: Ambience, loudness = 0.25) {
@@ -248,7 +279,7 @@ export class Sound {
   }
 
   /** Plays a voice clip, from a character when one is given. Returns a function that stops it. */
-  speak(clip: AudioBuffer, from?: Object3D, pitch = 1, loud = 1, reach = REACH): () => void {
+  speak(clip: AudioBuffer, from?: Object3D, pitch = 1, loud = 1, reach = REACH, outdoors = false): () => void {
     if (this.context.state !== 'running') return () => {};
     const source = this.context.createBufferSource();
     source.buffer = clip;
@@ -256,7 +287,7 @@ export class Sound {
     const gain = this.context.createGain();
     gain.gain.value = loud;
     source.connect(gain);
-    this.output(gain, from, clip.duration / pitch, reach);
+    this.output(gain, from, clip.duration / pitch, reach, outdoors);
     source.start();
     return () => { try { source.stop(); } catch { /* already over */ } };
   }
@@ -301,11 +332,9 @@ export class Sound {
       source.connect(gain);
       let place: PositionalAudio | undefined;
       if (from) {
-        place = new PositionalAudio(this.listener);
-        place.setRefDistance(reach);
-        from.add(place);
+        place = this.placed(from, reach, OUTDOORS.test(effect));
         place.setNodeSource(gain as unknown as AudioBufferSourceNode);
-      } else gain.connect(this.listener.getInput());
+      } else gain.connect(OUTDOORS.test(effect) ? this.outside.filter : this.listener.getInput());
       source.start();
       return { gain, source, place };
     };
@@ -362,14 +391,12 @@ export class Sound {
   }
 
   /** Sends a sound to the ears directly or, with `from`, from a place in the world. */
-  private output(gain: GainNode, from: Object3D | undefined, seconds: number, reach = 2) {
+  private output(gain: GainNode, from: Object3D | undefined, seconds: number, reach = 2, outdoors = false) {
     if (!from) {
-      gain.connect(this.listener.getInput());
+      gain.connect(outdoors ? this.outside.filter : this.listener.getInput());
       return;
     }
-    const place = new PositionalAudio(this.listener);
-    place.setRefDistance(reach);
-    from.add(place);
+    const place = this.placed(from, reach, outdoors);
     place.setNodeSource(gain as unknown as AudioBufferSourceNode);
     setTimeout(() => {
       place.disconnect();
@@ -394,7 +421,7 @@ export class Sound {
     const swayGain = this.context.createGain();
     swayGain.gain.value = filter * 0.5;
     sway.connect(swayGain).connect(pass.frequency);
-    hiss.connect(pass).connect(gain).connect(this.listener.getInput());
+    hiss.connect(pass).connect(gain).connect(kind === 'wind' ? this.outside.filter : this.listener.getInput());
     const sources: AudioScheduledSourceNode[] = [hiss, sway];
     if (tone) {
       const note = this.context.createOscillator();

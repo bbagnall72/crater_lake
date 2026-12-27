@@ -152,6 +152,9 @@ export interface TillWorks { press(text: string): void; readonly shown: string; 
 /** The cash register on the counter. Its keys work, the amount stands in both windows, and the drawer springs open with a bell. */
 export function addTill(area: Area, at: V3, turn: number, night?: Night) {
   const prop = area.prop({ name: 'till', tag: 'till', dress: 'till', box: TILL, at, turn: [0, turn, 0], color: 0x8e1f1c, material: { density: 90, bounce: 0.05, friction: 0.8 }, knocks: 'tool' });
+  // It is bolted to the counter.
+  prop.heavy = true;
+  area.physics.fix(prop, Infinity);
   const [keys, windows] = [drawKeys(), drawWindows()];
   const { x, low, high, z } = FRONT;
   const drawer = new Mesh(drawDrawer().build(), storePaint());
@@ -171,7 +174,7 @@ export function addTill(area: Area, at: V3, turn: number, night?: Night) {
 
   const amount = { dollars: 0, tens: 0, cents: 0 };
   const lift = [1, 1, 1];
-  let [flag, fresh, open, speed, springs, closing, clicks] = ['$', true, 0, 0, -1, false, 0];
+  let [flag, fresh, open, speed, springs, closing, clicks, shown] = ['$', true, 0, 0, -1, false, 0, 0];
   const down = KEYS.map(() => ({ wish: 0, part: 0, since: 9 }));
   const show = () => windows.show([amount.dollars, amount.tens, amount.cents], lift, flag);
   const press = (i: number) => {
@@ -213,6 +216,8 @@ export function addTill(area: Area, at: V3, turn: number, night?: Night) {
   area.register('till_works', works);
 
   const under = area.game.player.hands.map(() => -1);
+  /** The finger and the palm of each hand in the last frame, as the till sees them. */
+  const before = area.game.player.hands.map(() => [new Vector3(0, 0, 9), new Vector3(0, 0, 9)]);
   const tip = new Vector3();
   area.onUpdate((dt) => {
     const near = prop.mesh.visible && prop.mesh.position.distanceTo(area.game.player.head()) < 1.8;
@@ -224,6 +229,19 @@ export function addTill(area: Area, at: V3, turn: number, night?: Night) {
     if (near && !prop.held) area.game.player.hands.forEach((hand, h) => {
       const end = hand.fingertip();
       if (!end) return;
+      // The drawer goes in before a hand that pushes it, just as fast, and rolls on a little when the hand stops.
+      [end, hand.hold.getWorldPosition(new Vector3())].forEach((place, k) => {
+        const [now, was, thick] = [prop.mesh.worldToLocal(place.clone()), before[h][k], k ? 0.035 : 0.012];
+        const pushes = open > 0 && springs < 0 && was.z - thick > z + open - 0.03 && now.z - thick < z + open && now.z > z - 0.12 && Math.abs(now.x) < x + 0.03 && now.y > low - 0.05 && now.y < high + 0.045;
+        if (pushes) {
+          const to = Math.max(0, now.z - thick - z);
+          speed = Math.max(-2.5, Math.min(0, (to - open) / Math.max(dt, 0.004)));
+          open = to;
+          closing = false;
+          if (Math.random() < 0.3) hand.pulse(0.15, 10);
+        }
+        was.copy(now);
+      });
       tip.copy(end);
       prop.mesh.worldToLocal(tip);
       // A key goes down under the finger, and only once for each touch.
@@ -232,23 +250,22 @@ export function addTill(area: Area, at: V3, turn: number, night?: Night) {
       if (best >= 0) down[best].wish = 1;
       if (best >= 0 && under[h] < 0) { press(best); hand.pulse(0.45, 25); }
       under[h] = best;
-      // The drawer goes back in before a hand that pushes it.
-      const face = z + open;
-      if (open > 0 && springs < 0 && Math.abs(tip.x) < x && tip.y > low - 0.02 && tip.y < high + 0.015 && tip.z < face + 0.012 && tip.z > face - 0.05) { open = Math.max(0, tip.z - 0.012 - z); speed = 0; }
     });
     down.forEach((key, i) => {
       const next = key.part + Math.max(-dt * 12, Math.min(dt * 22, key.wish - key.part));
       if (next !== key.part) keys.push(i, key.part = next);
     });
-    const was = open;
+    const was = shown;
     if (springs >= 0 && (springs -= dt) < 0) speed = 0.75;
     if (closing) { open = Math.max(0, open - dt * 0.6); if (!open) closing = false; }
     else if (speed) {
-      open += speed * dt;
+      open = Math.max(0, open + speed * dt);
       if (open > OUT) { open = OUT; speed = speed > 0.2 ? -0.12 * speed : 0; }
-      if (speed < 0) speed = Math.min(0, speed + dt * 0.5);
+      if (speed < 0) speed = Math.min(0, speed + dt * (speed < -0.15 ? 1.6 : 0.5));
     }
-    if (open < 0.012 && was >= 0.012 && speed <= 0) { open = 0; area.sound.play('till_shut', prop.mesh, 1, 0.8, 2.2); }
+    // The latch takes the last bit. Slammed shut it is louder.
+    if (open < 0.012 && was >= 0.012 && speed <= 0) { area.sound.play('till_shut', prop.mesh, 1, Math.min(1, 0.45 - speed * 0.45), 2.2); open = speed = 0; }
+    shown = open;
     if (open === was) return;
     drawer.position.z = z + open;
     hole.visible = open > 0.002;

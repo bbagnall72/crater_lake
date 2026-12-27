@@ -4,23 +4,11 @@ import type { Daylight } from '../../engine/paint';
 import { Builder } from '../../engine/build';
 import { keyModel } from './models/keys';
 import { COUNTER_TOP, RACK } from './models/office';
+import { THINGS } from './layout';
+import { OCCUPIED } from './litWindows';
 import { PICTURES } from './pictures';
 
 export function addKeys(area: Area, office: Object3D, daylight: Daylight) {
-  const poster = new Builder();
-  poster.quad(
-    [
-      [-0.31, -0.415, 0],
-      [0.31, -0.415, 0],
-      [0.31, 0.415, 0],
-      [-0.31, 0.415, 0],
-    ],
-    { uvAt: (u, v) => [u, 1 - v] },
-  );
-  const print = new Mesh(poster.build(), daylight.paint({ map: PICTURES.depth }));
-  print.position.set(-3.03, 1.91, -3.568);
-  office.add(print);
-
   const fittings = new Builder(() => [0.98, 0.98]);
   const gold = { color: 0xd8ae64, gloss: 0.6 };
   const hooks = Array.from({ length: 8 }, (_, i) => {
@@ -96,7 +84,15 @@ export function addKeys(area: Area, office: Object3D, daylight: Daylight) {
       area.physics.moveTo(prop, at, upright);
       area.physics.fix(prop, 0.018);
     };
-    hang(home);
+    // Where somebody lives the key is with them, in the cottage.
+    const cottage = OCCUPIED[i + 1];
+    if (cottage) {
+      const [[x, z]] = THINGS[cottage];
+      occupied.delete(home);
+      area.physics.moveTo(prop, new Vector3(x, 1.2, z), upright);
+      area.physics.fix(prop, Infinity);
+      prop.home.copy(prop.mesh.position);
+    } else hang(home);
     prop.onFree = () => {
       occupied.delete(hook);
     };

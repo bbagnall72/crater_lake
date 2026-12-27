@@ -7,13 +7,13 @@ import { addArrival } from './arrival';
 import { addBikes } from './bikes';
 import { addCamp } from './camp';
 import { addBags } from './bags';
-import { addLantern, addSocks, addTentDoors, hangLantern } from './camper';
+import { addSocks, addTentDoors } from './camper';
+import { addCampLamps, addPostLights } from './lamps';
 import { addBed, addCheckIn, TENT } from './checkin';
 import { Fires } from './fire';
 import { addForest } from './forest';
 import { addGround, addLake, groundReader } from './ground';
 import { HAZE, LAYOUT, SHORE, THINGS, TRUCK, type Point } from './layout';
-import { POLE_END } from './models/camping';
 import { SUN, sunFor, WEATHER } from './models/light';
 import { Night, NIGHT_HAZE } from './night';
 import { addLitWindows } from './litWindows';
@@ -72,10 +72,10 @@ export default function build(area: Area) {
   addBikes(area, dark);
   addBags(area, placed);
   addSocks(area, placed, daylight, wind);
-  addLantern(area, placed, night);
+  addPostLights(area, dark);
+  addCampLamps(area, placed, night);
   addBed(area, placed.loose, dark);
   addTentDoors(area, placed, daylight);
-  hangLantern(area, placed, POLE_END, wind, dark);
   if (night) {
     addLitWindows(area);
     addArrival(area, truck, night);

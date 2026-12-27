@@ -87,6 +87,8 @@ def plant(l, things):
     add(5200, (-84, -60, 62, 46), 2.7, ['pine', 'pine', 'spruce', 'spruce', 'birch', 'maple'], ring)
     # Felled later on. They are taken out last, so that all others stay where they are.
     trees = [t for t in trees if [t[1], t[2]] not in l['felled']]
+    other = {(x, z): kind for x, z, kind in l['instead']}
+    trees = [[other.get((x, z), kind), x, z, tall] for kind, x, z, tall in trees]
     return trees
 
 
