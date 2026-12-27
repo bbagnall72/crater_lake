@@ -44,13 +44,13 @@ export function listen(area: Area, prop: Prop, kind: Knocks) {
   let last: Vector3 | null = null;
   let quiet = 0;
   const speeds = [0, 0, 0, 0];
-  area.onUpdate((dt) => {
+  area.whenGone(prop, area.onUpdate((dt) => {
     if (!prop.held && !last) return;
     const at = prop.held && !prop.fitted ? prop.mesh.localToWorld(prop.tip?.clone() ?? new Vector3()) : null;
     speeds.shift();
     speeds.push(at && last && dt ? Math.min(12, at.distanceTo(last) / dt) : 0);
     last = at;
-  });
+  }));
   for (const collider of [prop.collider, prop.head]) {
     if (!collider) continue;
     area.physics.onTouch(collider, ({ other, surface, speed: loose }) => {
@@ -58,7 +58,7 @@ export function listen(area: Area, prop: Prop, kind: Knocks) {
       const speed = prop.held ? Math.max(...speeds) : loose;
       const hand = area.physics.handOf(prop);
       if (tool && !other && prop.held && area.bites.some((bite) => bite.struck(prop, speed))) { quiet = area.time + PAUSE; return; }
-      if (tool && other) for (const chop of area.chops) if (chop.struck(prop, other, speed)) quiet = area.time + PAUSE;
+      if (tool && other) for (const chop of [...area.chops]) if (chop.struck(prop, other, speed)) quiet = area.time + PAUSE;
       // What something in the hand hits is heard through the thing in the hand.
       const least = prop.held ? SOFT_IN_HAND : SOFT;
       if (speed < least || area.time < quiet || (!prop.held && other?.held)) return;

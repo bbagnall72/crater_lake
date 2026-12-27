@@ -98,6 +98,7 @@ export class Area {
 
   private named = new Map<string, unknown>();
   private updaters: ((dt: number) => void)[] = [];
+  private endings = new Map<Prop, (() => void)[]>();
   private farewells: (() => void)[] = [];
   private waiting: { ready: () => boolean; done: () => void }[] = [];
   private shapes = new ShapeStore();
@@ -397,6 +398,10 @@ export class Area {
     this.game.player.letGo(prop);
     this.physics.removeProp(prop);
     prop.mesh.removeFromParent();
+    for (const forget of this.endings.get(prop) ?? []) forget();
+    this.endings.delete(prop);
+    this.madeOf.delete(prop.mesh);
+    if (this.named.get(prop.name) === prop) this.named.delete(prop.name);
   }
 
   // --- Moving parts and puzzle parts --------------------------------------------------------------------------------
@@ -495,7 +500,14 @@ export class Area {
 
   // --- Time ---------------------------------------------------------------------------------------------------------
 
-  onUpdate(update: (dt: number) => void) { this.updaters.push(update); }
+  /** Calls back every frame. Returns what stops it. */
+  onUpdate(update: (dt: number) => void): () => void {
+    this.updaters.push(update);
+    return () => { this.updaters = this.updaters.filter((u) => u !== update); };
+  }
+
+  /** Calls back when this loose object is taken out of the world for good: time to forget whatever was set up for it. */
+  whenGone(prop: Prop, forget: () => void) { this.endings.set(prop, [...(this.endings.get(prop) ?? []), forget]); }
 
   /** Calls back when the player goes to another area: the last chance to take something out of the scene. */
   onLeave(farewell: () => void) { this.farewells.push(farewell); }
@@ -528,6 +540,8 @@ export class Area {
     this.named.set(name, thing);
     if (thing && typeof thing === 'object' && 'body' in thing && 'name' in thing) thing.name = name;
   }
+
+  unregister(name: string) { this.named.delete(name); }
 
   find<T>(name: string): T {
     if (!this.named.has(name)) throw new Error(`Nothing in ${this.id} is called "${name}". Known: ${[...this.named.keys()].join(', ')}`);

@@ -29,6 +29,13 @@ export class Chop implements WorkSpot {
   position() { return this.options.target()?.mesh.position.clone() ?? new Vector3(0, -1000, 0); }
   takes(prop: Prop) { return prop.tag === (this.options.tool ?? 'axe') && !!this.options.target(); }
 
+  /** For something that is gone, so that hundreds of them do not pile up. */
+  remove() {
+    this.area.chops = this.area.chops.filter((chop) => chop !== this);
+    this.area.workSpots = this.area.workSpots.filter((spot) => spot !== this);
+    this.area.unregister(this.options.name);
+  }
+
   /** Called for everything the tool bumps into. Returns whether it was a blow that counted. */
   struck(tool: Prop, thing: Prop, speed: number) {
     if (!this.takes(tool) || this.options.target() !== thing || speed < (this.options.speed ?? SWING)) return false;

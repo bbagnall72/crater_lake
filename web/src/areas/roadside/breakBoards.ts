@@ -1,7 +1,8 @@
-import { Mesh, Quaternion, Vector3, type Material } from 'three';
+import { Mesh, Vector3, type Material } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import { WOOD, type Prop } from '../../engine/physics';
+import { Splinters } from '../../engine/splinters';
 import { dice } from './layout';
 import { board } from './wood';
 
@@ -16,38 +17,46 @@ export interface Timber {
 }
 
 /** Shorter than twice this, a piece does not break again, in metres. */
-const SHORT = 0.3;
+const SHORT = 0.35;
+/** Metres a second at the head of the axe. A slower blow only knocks. */
+const SWING = 3.2;
+/** Seconds before a fresh piece can break, so that one swing does not go through all of them. */
+const FRESH_SECONDS = 0.7;
 /** A break goes along the grain: this far, at the most, to either side of where the axe hit. */
 const RAGGED = 0.13;
-const SLIVERS = 7;
+const SLIVERS = 5;
 /** Bare wood, where it has torn. */
 const FRESH = 0xffe9c4;
-/** Only so many bits lie about; the oldest go. */
-const BITS = 8;
-const bitsOf = new WeakMap<Area, Prop[]>();
+/** Only so many broken pieces lie about; the oldest go. */
+const PIECES = 10;
+const litter = new WeakMap<Area, { pieces: Prop[]; splinters: Splinters }>();
+/** Made when the area is, so that nothing has to be prepared at the first blow. */
+const litterOf = (area: Area) => {
+  let mess = litter.get(area);
+  if (!mess) litter.set(area, mess = { pieces: [], splinters: new Splinters(area) });
+  return mess;
+};
 let count = 0;
 
 /** One blow with the axe breaks this board where it hits: two pieces with long splinters at their ends, and bits that fly off. */
 export function breaks(area: Area, prop: Prop, timber: Timber) {
   const long = timber.size.indexOf(Math.max(...timber.size));
   if (timber.size[long] < SHORT * 2) return;
-  let whole = true;
   const number = ++count;
-  area.chop({
-    name: `break_${prop.name}`, speed: 1.4,
-    target: () => (whole && (timber.free?.() ?? true) && area.physics.props.includes(prop) ? prop : null),
-    onChop: (_, axe) => {
-      whole = false;
-      snap(area, prop, axe, timber, long, number);
-    },
+  const from = area.time + (/^board_piece/.test(prop.name) ? FRESH_SECONDS : 0);
+  litterOf(area);
+  const chop = area.chop({
+    name: `break_${prop.name}`, speed: SWING,
+    target: () => (area.time >= from && (timber.free?.() ?? true) && area.physics.props.includes(prop) ? prop : null),
+    onChop: (_, axe) => snap(area, prop, axe, timber, long, number),
   });
+  area.whenGone(prop, () => chop.remove());
 }
 
 function snap(area: Area, prop: Prop, axe: Prop, timber: Timber, long: number, number: number) {
   const { physics, sound } = area;
   const { size, row, tint, paint } = timber;
-  const bits = bitsOf.get(area) ?? [];
-  bitsOf.set(area, bits);
+  const { pieces, splinters } = litterOf(area);
   const roll = dice(number * 31 + 5);
   const [wide, thick] = [0, 1, 2].filter((i) => i !== long).sort((a, b) => size[b] - size[a]);
   const at = prop.mesh.position.clone();
@@ -60,6 +69,7 @@ function snap(area: Area, prop: Prop, axe: Prop, timber: Timber, long: number, n
   physics.takeAway(prop);
   if (prop.stuck) physics.free(prop);
   area.remove(prop);
+  if (pieces.includes(prop)) pieces.splice(pieces.indexOf(prop), 1);
   // How far each sliver goes past the cut. What one piece keeps, the other lacks.
   const tears = Array.from({ length: SLIVERS }, (_, i) => (roll() * 2 - 1) * RAGGED * (i % 2 ? 1 : 0.55));
   for (const side of [-1, 1]) {
@@ -98,22 +108,21 @@ function snap(area: Area, prop: Prop, axe: Prop, timber: Timber, long: number, n
     const mesh = piece.mesh as Mesh;
     mesh.geometry = look.shade(() => 0.8).build();
     mesh.material = paint;
+    area.whenGone(piece, () => mesh.geometry.dispose());
+    pieces.push(piece);
+    piece.body.enableCcd(false);
     physics.moveTo(piece, middle.applyQuaternion(turn).add(at), turn);
     piece.body.setLinvel(blow.clone().multiplyScalar(1.1 + roll() * 0.5).setY(0.6), true);
     const lengthwise = new Vector3().setComponent(long, side).applyQuaternion(turn);
     piece.body.setAngvel(lengthwise.cross(blow).multiplyScalar(-3.5).add(new Vector3(roll() - 0.5, roll() - 0.5, roll() - 0.5)), true);
     breaks(area, piece, { size: box, row, tint, paint });
   }
-  for (let i = 0; i < 6; i++) {
-    const chip = area.prop({ tag: 'chip', box: [0.008 + roll() * 0.012, 0.006, 0.05 + roll() * 0.07], at: edge.toArray(), color: i % 2 ? 0xc9a97c : 0xa98c66, material: WOOD });
-    physics.moveTo(chip, edge.clone().add(new Vector3(roll() - 0.5, roll() * 0.5, roll() - 0.5).multiplyScalar(0.08)), new Quaternion().setFromAxisAngle(new Vector3(roll(), roll(), roll()).normalize(), roll() * 6));
-    bits.push(chip);
-    chip.body.setLinvel(new Vector3(roll() - 0.5, 0.5 + roll(), roll() - 0.5).multiplyScalar(2.4).addScaledVector(blow, -0.8), true);
-    chip.body.setAngvel(new Vector3(roll() - 0.5, roll() - 0.5, roll() - 0.5).multiplyScalar(25), true);
-  }
-  while (bits.length > BITS) {
-    const [old] = bits.splice(bits.findIndex((bit) => !bit.held), 1);
-    if (physics.props.includes(old)) area.remove(old);
+  splinters.fly(edge, 6, blow.clone().multiplyScalar(-0.8), Math.max(0, area.game.player.rig.position.y));
+  while (pieces.length > PIECES) {
+    const old = pieces.findIndex((piece) => !piece.held);
+    if (old < 0) break;
+    const [piece] = pieces.splice(old, 1);
+    if (physics.props.includes(piece)) area.remove(piece);
   }
   sound.play(number % 2 ? 'plank_break_1' : 'plank_break_2', axe.mesh, 0.94 + 0.12 * roll(), 1);
 }
