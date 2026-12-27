@@ -1,4 +1,4 @@
-// Runs all checks at the same time and prints each one's result.
+// Runs all checks, a few at a time, and prints each one's result. With more of them at once areas load slower than their game time runs.
 import { spawn } from 'child_process';
 
 const run = (name) => new Promise((done) => {
@@ -11,5 +11,7 @@ const run = (name) => new Promise((done) => {
     done(code);
   });
 });
-const codes = await Promise.all(['vr', 'physics', 'hands', 'washroom', 'area', 'story', 'continuity', 'shy'].map(run));
+const waiting = ['story', 'area', 'vr', 'continuity', 'physics', 'hands', 'washroom', 'shy', 'examine'];
+const codes = [];
+await Promise.all(Array.from({ length: 4 }, async () => { while (waiting.length) codes.push(await run(waiting.shift())); }));
 process.exit(codes.some(Boolean) ? 1 : 0);

@@ -1,3 +1,4 @@
+import { addExamined } from './examine';
 import { Color, DirectionalLight, Fog, Mesh, Vector3, Vector4, type IUniform } from 'three';
 import type { Area } from '../../engine/area';
 import { Daylight } from '../../engine/paint';
@@ -92,6 +93,7 @@ export default function build(area: Area) {
   addEdges(area);
   addSounds(area, wind, dark);
   addWayOut(area, truck, dark);
+  addExamined(area, placed.places['office 0'], dark);
   night?.fall(area.game.player.rig);
 
   if (dark) {

@@ -127,6 +127,7 @@ const amos = area.character({ who: 'codger', at, turn, onTalk: async () => {
 } });
 amos.walkTo(3, -2);  amos.patrol([[0, 0], [4, 0]]);  amos.shutDown();
 area.selectable({ name: 'phone', object: mesh, label: 'Answer the phone', action });  // anything to point at; `through: true` also through a windshield
+area.examine({ name: 'stove', at: [..], box: [..] });  // Wally comments when somebody points at it (node `look_stove`); taking and using come first
 area.remark('too_heavy');                                    // dropped when someone is speaking
 area.note('find_key', 'Find the key.');  area.check('find_key');  area.check('roadside.pulse');
 await area.cutscene(async () => { ... });                    // black bars, no walking, the head stays free

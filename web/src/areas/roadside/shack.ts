@@ -249,7 +249,7 @@ function fittings(b: Builder, sheet: Builder) {
 }
 
 /** The electric meter on the west wall: its middle, on a board. */
-const METER: V3 = [WEST - 0.027, 1.42, NORTH + 0.62];
+export const METER: V3 = [WEST - 0.027, 1.42, NORTH + 0.62];
 /** The meter and the glass over it. */
 export function meter(baker: Baker): [Builder, Builder] {
   const thrown = new Color(0.1, 0.09, 0.075);

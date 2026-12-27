@@ -161,5 +161,80 @@
   ],
   "tank": [
     { "who": "wally", "text": "Bone dry. I can see the bottom. No gas in there since 1958. So, what is this thing running on?" }
+  ],
+  "look_bed_1": [
+    { "who": "wally", "text": "One bed, one pillow, one dent. That dent has been here longer than I've been alive." }
+  ],
+  "look_bed_2": [
+    { "who": "wally", "text": "I'm tired enough to try it. I'm just not brave enough." }
+  ],
+  "look_stove_1": [
+    { "who": "wally", "text": "Stone cold. No ash, no wood. So whoever keeps this place going never gets chilly." }
+  ],
+  "look_stove_2": [
+    { "who": "wally", "text": "This stove hasn't cooked since Eisenhower. We'd get along. I don't cook either." }
+  ],
+  "look_dresser_1": [
+    { "who": "wally", "text": "Three drawers. I once moved across the country with less." }
+  ],
+  "look_dresser_2": [
+    { "who": "wally", "text": "It's rude to go through a stranger's drawers. Luckily, I have a show." }
+  ],
+  "look_vise": [
+    { "who": "wally", "text": "A vise. The only thing in this house with a firm grip on anything." }
+  ],
+  "look_rug": [
+    { "who": "wally", "text": "The rug is the only thing in here somebody's been walking on lately. I'm not going to think about that." }
+  ],
+  "look_meter_1": [
+    { "who": "wally", "text": "The meter isn't turning. Whatever keeps this place running, nobody's paying for it." }
+  ],
+  "look_meter_2": [
+    { "who": "wally", "text": "I'd call the power company, but I'd still be on hold from the last house." }
+  ],
+  "look_go_away_1": [
+    { "who": "wally", "text": "You have to respect it. Two words, no notes." }
+  ],
+  "look_go_away_2": [
+    { "who": "wally", "text": "I've had worse reviews." }
+  ],
+  "look_vane": [
+    { "who": "wally", "text": "A rooster that tells you where the wind's going. He looks about as lost as I am." }
+  ],
+  "look_road_sign": [
+    { "who": "wally", "text": "Crater Lake, nine miles. I've been almost there since breakfast." }
+  ],
+  "look_wheat_1": [
+    { "who": "wally", "text": "Miles of wheat, and not one person. So who's it for?" }
+  ],
+  "look_wheat_2": [
+    { "who": "wally", "text": "Anything could stand in there and watch me. I'd feel better with a scarecrow. Actually, no. I wouldn't." }
+  ],
+  "look_pole": [
+    { "who": "wally", "text": "A phone line, all the way out here. Somebody had somebody to call." }
+  ],
+  "look_logo_1": [
+    { "who": "wally", "text": "True-ish Tales. My cousin painted that. The ghost is also my cousin." }
+  ],
+  "look_logo_2": [
+    { "who": "wally", "text": "The lawyers wanted the ish to be bigger." }
+  ],
+  "look_corn_1": [
+    { "who": "wally", "text": "Corn. Best before Elvis joined the army." }
+  ],
+  "look_corn_2": [
+    { "who": "wally", "text": "There's a dent in the can. At least, I hope the dent came from the outside." }
+  ],
+  "look_ham_1": [
+    { "who": "wally", "text": "A ham in a can. Sixty-eight years old. Sir, you've earned your pension." }
+  ],
+  "look_ham_2": [
+    { "who": "wally", "text": "I'm hungry. I'm not nineteen fifty-eight ham hungry. Ask me again in an hour." }
+  ],
+  "look_beans": [
+    { "who": "wally", "text": "Beans. The official food of men who live alone and write notes about noises." }
+  ],
+  "look_tuna": [
+    { "who": "wally", "text": "Tuna. Somewhere, a very old cat is still waiting." }
   ]
 }

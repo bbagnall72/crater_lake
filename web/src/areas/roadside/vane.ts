@@ -8,7 +8,7 @@ import type { Wind } from '../../nature/wind';
 
 const { house } = LAYOUT;
 /** On the ridge, at the end toward the road. */
-const AT: V3 = [house.x - house.width / 2 + 0.95, house.ridge + 0.09, house.z];
+export const AT: V3 = [house.x - house.width / 2 + 0.95, house.ridge + 0.09, house.z];
 const BLACK = 0x17181a;
 /** Radians that the arrow points to when it is calm: into the wind, which comes from the west and a little from the north. */
 const INTO_WIND = Math.PI - 0.35;

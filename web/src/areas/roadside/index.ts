@@ -1,3 +1,4 @@
+import { addExamined } from './examine';
 import { DirectionalLight, DoubleSide, FrontSide, Mesh, Vector3, type Fog } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Baker } from '../../engine/bake';
@@ -76,6 +77,7 @@ export default function build(area: Area) {
     void boarding(area, lacks);
   }
   addLimits(area);
+  addExamined(area);
   void explainBackpack(area);
 }
 

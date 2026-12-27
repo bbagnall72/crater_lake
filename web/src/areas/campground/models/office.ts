@@ -416,6 +416,7 @@ function room(b: Builder) {
 }
 
 /** The pictures of the room and of the board outside, which are on a sheet of their own (models/prints.ts). */
+export const HANGS = { map: () => IN_LEFT.at(WALL_MAP.at[0], WALL_MAP.at[1], 0.08), poster: () => IN_FRONT.at(POSTER.at[0], POSTER.at[1], 0.08) };
 export function officePrints(): Builder {
   const b = new Builder();
   const hang = (name: 'map' | 'poster', w: Wall, [a, y]: readonly [number, number], wide: number, high: number, out: number) =>

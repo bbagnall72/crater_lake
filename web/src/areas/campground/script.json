@@ -185,5 +185,71 @@
   ],
   "tent_door": [
     { "who": "wally", "text": "A lantern, a rug and a door that ties shut. Fancy." }
+  ],
+  "look_wall_map": [
+    { "who": "wally", "text": "The whole campground on one wall. You are here. I could've told you that." }
+  ],
+  "look_poster_1": [
+    { "who": "wally", "text": "Nineteen hundred and forty-three feet deep. And they put the swimming beach right on top of it." }
+  ],
+  "look_poster_2": [
+    { "who": "wally", "text": "The poster shows how deep it is. It doesn't show what's down there. I noticed that." }
+  ],
+  "look_stove": [
+    { "who": "wally", "text": "Same stove as the hermit's. Somebody around here got a very good deal on stoves." }
+  ],
+  "look_rug": [
+    { "who": "wally", "text": "A braided rug. Every grandmother in America has that rug. It's how they talk to each other." }
+  ],
+  "look_till": [
+    { "who": "wally", "text": "An honest-to-goodness cash register. No tablet asking me to tip it twenty percent." }
+  ],
+  "look_flagpole": [
+    { "who": "wally", "text": "Two flags. In case whatever's in the lake is Canadian." }
+  ],
+  "look_motorboat": [
+    { "who": "wally", "text": "Nice little boat. Tied up very, very tight. Somebody doesn't want it going out there by itself." }
+  ],
+  "look_canoe": [
+    { "who": "wally", "text": "I tried canoeing once. The canoe did fine." }
+  ],
+  "look_swings": [
+    { "who": "wally", "text": "Swings. I'm a grown man with a job to do. So, one minute. Two, tops." }
+  ],
+  "look_horseshoes": [
+    { "who": "wally", "text": "Horseshoes. The only sport where close still counts. I should've been a pro." }
+  ],
+  "look_life_ring": [
+    { "who": "wally", "text": "A life ring. In a lake that hums. I'd say that's the least they could do." }
+  ],
+  "look_socks": [
+    { "who": "wally", "text": "That's a lot of socks for one man with two feet." }
+  ],
+  "look_trash": [
+    { "who": "wally", "text": "Bear-proof trash cans. They're not Wally-proof. I've looked. No sandwiches." }
+  ],
+  "look_lake_day_1": [
+    { "who": "wally", "text": "It's almost perfectly round. Nature doesn't do round. Nature does blob." }
+  ],
+  "look_lake_day_2": [
+    { "who": "wally", "text": "You could almost forget it hums." }
+  ],
+  "look_lake_night_1": [
+    { "who": "wally", "text": "Black as coffee, and I bet it keeps you up just as well." }
+  ],
+  "look_lake_night_2": [
+    { "who": "wally", "text": "It's too quiet out there. Even the waves are whispering." }
+  ],
+  "look_lady_1": [
+    { "who": "wally", "text": "She's dancing with somebody who isn't there. You can tell he was a good dancer." }
+  ],
+  "look_lady_2": [
+    { "who": "wally", "text": "Those are his pictures on the wall. I'll just leave her the song." }
+  ],
+  "look_moon_1": [
+    { "who": "wally", "text": "Full moon. Of course it is. Couldn't be a nice boring half." }
+  ],
+  "look_moon_2": [
+    { "who": "wally", "text": "At least that's one light in the sky I can explain." }
   ]
 }

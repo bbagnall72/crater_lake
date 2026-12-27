@@ -8,6 +8,7 @@ import { PICTURES as FIELDS } from '../roadside/pictures';
 import { skyPulse } from '../roadside/pulse';
 import { buildBlockage } from './blockage';
 import { addCrows } from './crows';
+import { addExamined } from './examine';
 import { addForest, addForestWall, addGorgeForest, Grove } from './forest';
 import { addGorge } from './gorge';
 import { addGround } from './ground';
@@ -268,6 +269,7 @@ export default function build(area: Area) {
     state.stopped = false;
     void area.say('late');
   });
+  addExamined(area, truck.group, () => !truck.riding, () => state.stopAt === AT_TREE);
   gorgeGrove.finish(area, paints);
   lakeGrove.finish(area, paints);
 

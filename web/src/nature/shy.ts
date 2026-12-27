@@ -39,7 +39,10 @@ export function shyCalls(area: Area, callers: Caller[], limit: number) {
         voice.next = voice.resume = now + range(4, 20);
       }
       if (now >= voice.until) voice.stop = undefined;
-      if (distance > voice.earshot || now < voice.next || voices.filter((v) => v.until > now).length >= limit) continue;
+      if (distance > voice.earshot || now < voice.next) continue;
+      // One that was startled comes back in its time, also when enough others are calling.
+      if (!voice.resume && voices.filter((v) => v.until > now).length >= limit) continue;
+      voice.resume = 0;
       const fresh = voice.calls.filter((call) => call !== voice.last);
       const choices = fresh.length ? fresh : voice.calls;
       const call = voice.last = choices[Math.floor(range(0, choices.length))];

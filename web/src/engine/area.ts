@@ -1,5 +1,5 @@
 import {
-  Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Light, Line, Matrix4, Mesh, Object3D,
+  BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Light, Line, Matrix4, Mesh, MeshBasicMaterial, Object3D,
   PointLight, Quaternion, Scene, SpotLight, Sprite, Vector3, type BufferGeometry, type ColorRepresentation,
 } from 'three';
 import type { Collider } from '@dimforge/rapier3d-compat';
@@ -71,6 +71,20 @@ const cupFloor = ({ cylinder: [radius, high] = [0, 0], hollow = 0 }: PropLook) =
 
 /** What src/areas/<id>/index.ts has to export. It fills the area once, each time the player arrives. */
 export type BuildArea = (area: Area) => void;
+
+const UNSEEN = new MeshBasicMaterial({ visible: false });
+
+export interface Examined extends Partial<Pick<Selectable, 'enabled' | 'range' | 'aimed' | 'through'>> {
+  /** The name also makes the label, "Look at the ...", and the node, "look_...". */
+  name: string;
+  label?: string;
+  object?: Object3D;
+  at?: V3;
+  box?: V3;
+  turn?: V3;
+  parent?: Object3D;
+  lines?: string[];
+}
 
 /**
  * One area of the game: its own scene, physics and script. This is the whole toolkit for building one.
@@ -479,6 +493,26 @@ export class Area {
     this.selectables.push(selectable);
     this.register(rest.name, selectable);
     return selectable;
+  }
+
+  /**
+   * Something that Wally has a comment about when the player points at it and pulls the trigger: a thing, or a box at a place.
+   * Every node of script.json in `lines` is one comment; they come in turn. It never speaks by itself, and what can be taken or
+   * used comes first.
+   */
+  examine({ name, label = `Look at the ${name.replace(/_/g, ' ')}`, object, at, box, turn, parent, lines = [`look_${name}`], range = 5, ...rest }: Examined) {
+    if (!object) {
+      object = new Mesh(new BoxGeometry(...box!), UNSEEN);
+      object.position.set(...at!);
+      object.quaternion.copy(turnOf(turn));
+      (parent ?? this.scene).add(object);
+    }
+    let next = 0;
+    // Several may have the same name, so they are not registered.
+    this.selectables.push({ enabled: () => true, ...rest, name: `look.${name}`, object, label, range, look: true, action: () => {
+      if (this.game.dialogue.busy) return;
+      void this.say(lines[next++ % lines.length]);
+    } });
   }
 
   /** True when the flashlight shines on this place. */

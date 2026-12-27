@@ -129,5 +129,29 @@
   ],
   "round": [
     { "who": "wally", "text": "Oh, wow. Look at that. It's perfectly round. Who makes a lake perfectly round?" }
+  ],
+  "look_tree_1": [
+    { "who": "wally", "text": "That's a clean cut. This tree didn't fall. It was put here." }
+  ],
+  "look_tree_2": [
+    { "who": "wally", "text": "One road in, and there's a tree on it. As hints go, that's a big one." }
+  ],
+  "look_detour": [
+    { "who": "wally", "text": "Detour, over the cliff. Whoever put that up has never liked anybody." }
+  ],
+  "look_road": [
+    { "who": "wally", "text": "And here the road just gives up. I know the feeling." }
+  ],
+  "look_river_1": [
+    { "who": "wally", "text": "That's a long way down. On the way, I could finish a whole episode." }
+  ],
+  "look_river_2": [
+    { "who": "wally", "text": "Pretty river. I'd like to keep it down there, and me up here." }
+  ],
+  "look_truck_1": [
+    { "who": "wally", "text": "New plug, good tires, no road. Two out of three." }
+  ],
+  "look_truck_2": [
+    { "who": "wally", "text": "She's still got the radio on. She likes the slow ones." }
   ]
 }

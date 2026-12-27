@@ -39,6 +39,8 @@ export interface Selectable {
   through?: boolean;
   /** Chosen by more than pointing straight at it: how far away it is for this line of sight, or null. */
   aimed?(from: Vector3, way: Vector3): number | null;
+  /** Only to look at: anything that can be taken, used or chosen comes first. */
+  look?: boolean;
   enabled(): boolean;
   action(): void;
 }

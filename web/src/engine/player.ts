@@ -474,7 +474,9 @@ export class Player {
   private point(hand: Hand) {
     const from = hand.hold.getWorldPosition(new Vector3());
     const ahead = new Vector3(0, 0, -1).applyQuaternion(hand.hold.getWorldQuaternion(new Quaternion()));
-    const hit = hand.carrying?.prop.use || hand.grip ? null : this.selectableAt(new Raycaster(from, ahead));
+    let hit = hand.carrying?.prop.use || hand.grip ? null : this.selectableAt(new Raycaster(from, ahead));
+    // What is close enough to take hold of is not only for looking at.
+    if (hit?.selectable.look && (hand.carrying || this.inReach(hand))) hit = null;
     if (hit && hit.selectable !== hand.target) hand.pulse(0.15, 15);
     hand.target = hit?.selectable ?? null;
     hand.pointer.visible = !!hit;
@@ -497,7 +499,9 @@ export class Player {
     let best: { selectable: Selectable; distance: number } | null = null;
     for (const selectable of choices) {
       const distance = this.hit(ray, [selectable.object])?.distance ?? selectable.aimed?.(ray.ray.origin, ray.ray.direction);
-      if (distance && distance < Math.min(selectable.range, best?.distance ?? Infinity)) best = { selectable, distance };
+      if (!distance || distance >= selectable.range) continue;
+      const [looks, looked] = [!!selectable.look, !!best?.selectable.look];
+      if (!best || (looks === looked ? distance < best.distance : looked)) best = { selectable, distance };
     }
     if (!best || menu || best.selectable.through) return best;
     const clear = this.physics.clearDistance(ray.ray.origin, ray.ray.direction, best.distance);
@@ -569,12 +573,13 @@ export class Player {
     const part = this.hit(ray, area.handles.flatMap((h) => h.meshes));
     const under = (meshes: Object3D[], object: Object3D) => meshes.some((m) => { let o: Object3D | null = object; while (o && o !== m) o = o.parent; return !!o; });
     const offers: { distance: number; label: string; act: () => void }[] = [];
-    if (chosen) offers.push({ distance: chosen.distance, label: this.labelOf(chosen.selectable), act: () => this.game.select(chosen.selectable) });
+    if (chosen && !(held && chosen.selectable.look)) offers.push({ distance: chosen.distance, label: this.labelOf(chosen.selectable), act: () => this.game.select(chosen.selectable) });
     const prop = thing && loose.find((p) => under([p.mesh], thing.object));
     if (prop) offers.push({ distance: thing.distance, label: prop.worked ? 'Work it' : 'Take', act: () => (prop.worked ? prop.worked.click(this) : this.give(prop)) });
     const handle: Handle | undefined = part && area.handles.find((h) => under(h.meshes, part.object));
     if (handle) offers.push({ distance: part!.distance, label: 'Use', act: () => handle.click(this) });
-    const best = offers.filter((o) => o.distance < CLICK_REACH || o.distance === chosen?.distance).sort((a, b) => a.distance - b.distance)[0];
+    const offered = offers.filter((o) => o.distance < CLICK_REACH || o.distance === chosen?.distance).sort((a, b) => a.distance - b.distance);
+    const best = (chosen?.selectable.look && offered.find((o) => o.distance !== chosen.distance)) || offered[0];
     if (!best || best.distance === chosen?.distance) return best ?? null;
     return this.physics.clearDistance(ray.ray.origin, ray.ray.direction, best.distance) < best.distance - 0.2 ? null : best;
   }
