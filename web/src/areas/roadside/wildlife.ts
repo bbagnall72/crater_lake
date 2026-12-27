@@ -1,3 +1,4 @@
+import { shyCalls } from '../../nature/shy';
 import { Group, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Effect } from '../../engine/sound';
@@ -12,7 +13,7 @@ const CRICKETS: V3[] = [
 const CHIRPS: Effect[] = ['cricket_1', 'cricket_2', 'cricket_3', 'cricket_4'];
 /** Seconds that the longest recording lasts, and the shortest and longest rest after it. */
 const CHIRPING = 7;
-const REST = [1, 12];
+const REST: [number, number] = [1, 12];
 /** From further away it could hardly be heard, so it does not chirp. */
 const EARSHOT = 22;
 
@@ -32,10 +33,9 @@ const between = ([low, high]: readonly number[]) => low + (high - low) * Math.ra
 
 /** Crickets in the fields, each in its own place and louder close by, and now and then a bird. Nothing of it is seen. */
 export function addWildlife(area: Area) {
-  const chirping = CRICKETS.map((at, i) => {
-    const place = area.group(at);
-    return { place, call: CHIRPS[i % CHIRPS.length], pitch: 0.94 + Math.random() * 0.1, next: 1 + Math.random() * 9 };
-  });
+  shyCalls(area, CRICKETS.map((at, i) => ({
+    at, calls: [CHIRPS[i % CHIRPS.length]], seconds: CHIRPING, rest: REST, loud: 0.5, reach: 1.7, earshot: EARSHOT,
+  })), 3);
   const bird = new Group();
   area.scene.add(bird);
   const way = new Vector3();
@@ -44,12 +44,6 @@ export function addWildlife(area: Area) {
   area.register('wildlife', { crickets: CRICKETS, call: () => { next = 0; } });
   area.onUpdate((dt) => {
     bird.position.addScaledVector(way, dt);
-    for (const cricket of chirping) {
-      if (area.time < cricket.next) continue;
-      if (cricket.place.position.distanceTo(area.game.player.head()) > EARSHOT) { cricket.next = area.time + 2; continue; }
-      cricket.next = area.time + CHIRPING + between(REST);
-      area.sound.play(cricket.call, cricket.place, cricket.pitch, 0.5, 1.7);
-    }
     if (area.time < next) return;
     // More often soon than late.
     next = area.time + SOON + (LATE - SOON) * Math.random() ** 2;

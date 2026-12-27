@@ -87,14 +87,13 @@
 - `campground/gull_3.mp3`: cut from ["Seabirds - Ring-billed Gull; Single Call, Take 2"](https://freesound.org/people/TheKingOfGeeks360/sounds/861350/) by TheKingOfGeeks360 on Freesound. Public domain (CC0 1.0).
 - `campground/gull_4.mp3`: cut from ["Herring Gull 2.wav"](https://freesound.org/people/Canardo55/sounds/538015/) by Canardo55 on Freesound. Public domain (CC0 1.0).
 - `campground/hermit_thrush.mp3`: cut from ["hermit_thrush (2).wav"](https://freesound.org/people/badbear904/sounds/702167/) by badbear904 on Freesound. Public domain (CC0 1.0).
-- `campground/waves_1.mp3`: cut from ["Lapping lake waves med detail cottage 24 96 180722.wav"](https://freesound.org/people/TRP/sounds/573171/) by TRP on Freesound. Public domain (CC0 1.0).
-- `campground/waves_2.mp3`: cut from ["200906 Water waves lapping, lake, gentle, close, PEC 9am.flac"](https://freesound.org/people/TRP/sounds/568819/) by TRP on Freesound. Public domain (CC0 1.0).
-- `campground/waves_3.mp3`: cut from ["Tiny waves lapping #2.m4a"](https://freesound.org/people/guyburns/sounds/464799/) by guyburns on Freesound. Public domain (CC0 1.0).
-- `campground/boat_knocks.mp3`: cut from ["boat knocks fiberglass water laps on hull.flac"](https://freesound.org/people/kyles/sounds/637206/) by kyles on Freesound. Public domain (CC0 1.0).
-- `campground/waves_dock.mp3`: cut from ["Ocean_Gentle_Lapping_Waves_Under_Dock.wav"](https://freesound.org/people/hdmcgehee/sounds/457215/) by hdmcgehee on Freesound. Public domain (CC0 1.0).
+- `campground/water_lap_9.mp3`: cut from ["Lapping lake waves med detail cottage 24 96 180722.wav"](https://freesound.org/people/TRP/sounds/573171/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/water_lap_10.mp3`: cut from ["200906 Water waves lapping, lake, gentle, close, PEC 9am.flac"](https://freesound.org/people/TRP/sounds/568819/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/water_lap_11.mp3`: cut from ["Tiny waves lapping #2.m4a"](https://freesound.org/people/guyburns/sounds/464799/) by guyburns on Freesound. Public domain (CC0 1.0).
+- `campground/water_lap_7.mp3`, `campground/water_lap_8.mp3`: cut from ["boat knocks fiberglass water laps on hull.flac"](https://freesound.org/people/kyles/sounds/637206/) by kyles on Freesound. Public domain (CC0 1.0).
+- `campground/water_lap_3.mp3`, `campground/water_lap_4.mp3`: cut from ["Ocean_Gentle_Lapping_Waves_Under_Dock.wav"](https://freesound.org/people/hdmcgehee/sounds/457215/) by hdmcgehee on Freesound. Public domain (CC0 1.0).
 - `campground/wind_leaves_1.mp3`: cut from ["Forest, close up of trees rustling in the wind.wav"](https://freesound.org/people/Anya_Media/sounds/523389/) by Anya_Media on Freesound. Public domain (CC0 1.0).
 - `campground/wind_leaves_2.mp3`: cut from ["Wind rustling leaves through tree Cardiff"](https://freesound.org/people/gsparrysound/sounds/848978/) by gsparrysound on Freesound. Public domain (CC0 1.0).
-- `campground/fire.mp3`: cut from ["Crackling Flames (loop)"](https://freesound.org/people/NickTayloe/sounds/813328/) by NickTayloe on Freesound. Public domain (CC0 1.0).
 - `campground/flag.mp3`: cut from ["A flag flapping in the wind in the Mojave Desert (California)"](https://freesound.org/people/felix.blume/sounds/187364/) by felix.blume on Freesound. Public domain (CC0 1.0).
 - `campground/tap_water.mp3`: cut from ["A running faucet 3.wav"](https://freesound.org/people/brainwaves8/sounds/215995/) by brainwaves8 on Freesound. Public domain (CC0 1.0).
 - `campground/desk_bell.mp3`: cut from ["Reception Bell"](https://freesound.org/people/FlashTrauma/sounds/398281/) by FlashTrauma on Freesound. Public domain (CC0 1.0).
@@ -158,9 +157,19 @@
 - `campground/till_open.mp3`, `campground/till_shut.mp3`: cut from ["old cash register open and close with a bing"](https://freesound.org/s/584168/) by clubmydia on Freesound. Public domain (CC0 1.0).
 - `campground/till_key_1.mp3` to `campground/till_key_3.mp3`: cut from ["old adding machine mechanism like toy cash register drawer.flac"](https://freesound.org/s/637735/) by kyles on Freesound. Public domain (CC0 1.0).
 - `campground/dock_creak_1.mp3` to `campground/dock_creak_5.mp3`: cut from ["Dock,Wood,Creak,Water,Laping.wav"](https://freesound.org/s/91912/) by Filipe Chagas on Freesound. Public domain (CC0 1.0).
-- `campground/dock_lap.mp3`: cut from ["Water lapping gurgling under dock 05.mp3"](https://freesound.org/s/574869/) by TRP on Freesound. Public domain (CC0 1.0).
-- `campground/boat_slosh.mp3`: cut from ["Ammersee Sailboat Cabin ~ Gentle Lake Waves from Inside"](https://freesound.org/s/851577/) by myLoop on Freesound. Public domain (CC0 1.0).
+- `campground/water_lap_1.mp3`, `campground/water_lap_2.mp3`: cut from ["Water lapping gurgling under dock 05.mp3"](https://freesound.org/s/574869/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/water_lap_5.mp3`, `campground/water_lap_6.mp3`: cut from ["Ammersee Sailboat Cabin ~ Gentle Lake Waves from Inside"](https://freesound.org/s/851577/) by myLoop on Freesound. Public domain (CC0 1.0).
 - `campground/bag_rustle.mp3`: cut from ["plastic bag.wav"](https://freesound.org/people/Hankof/sounds/655630/) by Hankof on Freesound. Public domain (CC0 1.0).
 - `campground/bag_thud.mp3`: ["bassy-thud.wav"](https://freesound.org/people/birdOfTheNorth/sounds/613290/) by birdOfTheNorth on Freesound. Public domain (CC0 1.0).
 - `campground/flush_toilet.mp3`: cut from ["toilet_flush_record20151219013345.mp3"](https://freesound.org/s/333034/) by growlerr on Freesound. Public domain (CC0 1.0).
 - `campground/flush_urinal.mp3`: cut from ["Urinal Flush.MP3"](https://freesound.org/s/254979/) by deleted_user_958643 on Freesound. Public domain (CC0 1.0).
+- `campground/frog_green_1.mp3` to `campground/frog_green_7.mp3`: cut from ["Green frog, croaking.wav"](https://freesound.org/s/188195/) by SpliceSound on Freesound. Public domain (CC0 1.0).
+- `campground/frog_leopard_1.mp3`, `campground/frog_leopard_2.mp3`, `campground/frog_leopard_3.mp3`: cut from ["Leopard Frogs_cleaned up.wav"](https://freesound.org/s/700368/) by DBMARSH on Freesound. Public domain (CC0 1.0).
+- `campground/frog_gray_1.mp3`: cut from ["Frogs - Cope's Gray Tree Frog, Single"](https://freesound.org/s/866772/) by TheKingOfGeeks360 on Freesound. Public domain (CC0 1.0).
+- `campground/frog_peeper_1.mp3` to `campground/frog_peeper_5.mp3`: cut from ["fran_freesound_spring_peeper.wav"](https://freesound.org/s/624733/) by Fran Freesound on Freesound. Public domain (CC0 1.0).
+- `campground/frog_toad_1.mp3` to `campground/frog_toad_3.mp3`: cut from ["Toads in Wisconsin"](https://freesound.org/s/850650/) by coleyoung_sounds on Freesound. Public domain (CC0 1.0).
+- `campground/fire.mp3`: mixed from ["Crackling.wav"](https://freesound.org/s/638299/) by CaptainYulef, ["Campfire 02"](https://freesound.org/s/729396/) by HECKFRICKER and ["Campfire Close Crackling Sticks.mp3"](https://freesound.org/s/588401/) by FunWithSound on Freesound. Public domain (CC0 1.0).
+- `campground/fire_pop_1.mp3`, `campground/fire_pop_2.mp3`, `campground/fire_pop_3.mp3`: cut from ["Campfire Close Crackling Sticks.mp3"](https://freesound.org/s/588401/) by FunWithSound on Freesound. Public domain (CC0 1.0).
+- `campground/fire_pop_4.mp3`, `campground/fire_pop_5.mp3`, `campground/fire_pop_6.mp3`: cut from ["Campfire 02"](https://freesound.org/s/729396/) by HECKFRICKER on Freesound. Public domain (CC0 1.0).
+- `campground/fire_pop_7.mp3`, `campground/fire_pop_8.mp3`: cut from ["Fireplace_Outside_Fire_3"](https://freesound.org/s/868895/) by SMKoski02 on Freesound. Public domain (CC0 1.0).
+- `campground/fire_pop_9.mp3`, `campground/fire_pop_10.mp3`: cut from ["Wood_Firestove.wav"](https://freesound.org/s/620007/) by uniuniversal on Freesound. Public domain (CC0 1.0).

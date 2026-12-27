@@ -1,8 +1,9 @@
+import { range, shyCalls } from '../../nature/shy';
 import { Group, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Effect } from '../../engine/sound';
 import type { Wind } from '../../nature/wind';
-import { inland, SHORE, THINGS, TREES } from './layout';
+import { inland, onDock, SHORE, THINGS, TREES } from './layout';
 
 /** Where it calls from: high in a tree, at the foot of one, across the sky, out on the lake, or beyond the forest. */
 type Home = 'tree' | 'foot' | 'sky' | 'lake' | 'hills';
@@ -36,9 +37,6 @@ const WATER: Animal[] = [
   { calls: some('loon', 1, 2, 3), home: 'lake', loud: 0.5, far: [45, 90], high: [0, 0.3], reach: 24, often: 0.5 },
   { calls: some('splash', 1, 2), home: 'lake', loud: 0.4, far: [5, 22], high: [0, 0.1], reach: 5, often: 0.6 },
 ];
-const CRICKETS: Animal[] = [
-  { calls: some('cricket', 1, 2, 3, 4), home: 'foot', loud: 0.3, far: [5, 13], high: [0.05, 0.2], reach: 3, often: 1 },
-];
 const NIGHT_BIRDS: Animal[] = [
   { calls: some('owl', 1, 2, 5, 6), home: 'tree', loud: 0.55, far: [18, 45], high: [8, 14], reach: 14, often: 1 },
   { calls: some('owl', 3, 4), home: 'tree', loud: 0.5, far: [18, 40], high: [7, 12], reach: 14, often: 0.7 },
@@ -51,7 +49,7 @@ const FISH: Animal[] = [{ calls: some('splash', 1, 2), home: 'lake', loud: 0.4, 
 /** Seconds between two calls of each group. */
 type Calls = { animals: Animal[]; rest: [number, number] };
 const NIGHT: Calls[] = [
-  { animals: CRICKETS, rest: [0.8, 3.5] }, { animals: CRICKETS, rest: [1.2, 5] }, { animals: NIGHT_BIRDS, rest: [16, 42] }, { animals: FAR_AWAY, rest: [30, 75] }, { animals: FISH, rest: [15, 40] },
+  { animals: NIGHT_BIRDS, rest: [16, 42] }, { animals: FAR_AWAY, rest: [30, 75] }, { animals: FISH, rest: [15, 40] },
 ];
 const DAY: Calls[] = [
   { animals: GROUND, rest: [8, 24] }, { animals: SONG, rest: [4, 13] }, { animals: LOUD, rest: [13, 36] }, { animals: WATER, rest: [14, 40] },
@@ -69,19 +67,13 @@ function pick(animals: Animal[]) {
   return animals.find((a) => (roll -= a.often) < 0) ?? animals[0];
 }
 
-/** Where on the shore small waves are heard: a metre or two out, each with its own recording and pace. */
-const LAPPING: [x: number, effect: Effect, pitch: number, loud: number][] = [
-  [33, 'waves_1', 1, 0.6], [26, 'waves_2', 1.04, 0.6], [13, 'waves_3', 0.94, 1.2], [4, 'waves_2', 0.88, 0.6], [-9, 'waves_1', 0.9, 0.5],
-  [-20, 'waves_3', 1.06, 1.2], [-34, 'waves_2', 0.97, 0.6], [-48, 'waves_1', 1.08, 0.5], [-60.2, 'waves_3', 0.88, 1.2], [-54.4, 'waves_2', 1.1, 0.55],
-];
-
 /** What `area.find('nature')` gives, for tests: every call that was heard and from where. */
 export interface Nature { heard: { call: Effect; at: V3 }[] }
 
 /** The lake and the forest. Everything comes from its own place, so it grows louder as one walks up to it. All of it is recorded outdoors. */
 export function addSounds(area: Area, wind: Wind, dark = false) {
   const { player } = area.game;
-  addWater(area);
+  addWater(area, wind, dark);
   addWind(area, wind);
   if (dark) addNight(area);
 
@@ -92,7 +84,7 @@ export function addSounds(area: Area, wind: Wind, dark = false) {
   const groups = (dark ? NIGHT : DAY).map(({ animals, rest }, i) => {
     const place = new Group();
     area.scene.add(place);
-    return { animals, rest, place, way: new Vector3(), next: 2 + i * 3.5 };
+    return { animals, rest, place, way: new Vector3(), next: 2 + (i + (dark ? 2 : 0)) * 3.5 };
   });
   const placeFor = ({ home, far, high }: Animal, at: Vector3): boolean => {
     const eyes = player.head();
@@ -121,7 +113,7 @@ export function addSounds(area: Area, wind: Wind, dark = false) {
       if (area.time < group.next) continue;
       group.next = area.time + between(group.rest);
       const animal = pick(group.animals);
-      // Crickets have only a few songs, so for them it is enough that no song comes twice in a row.
+      // Small call sets only need to avoid the two most recent recordings.
       const recent = animal.calls.length < 5 ? last.slice(-2) : last;
       const fresh = animal.calls.filter((c) => !recent.includes(c));
       if (!fresh.length || !placeFor(animal, group.place.position)) { group.next = area.time + 1.5; continue; }
@@ -136,15 +128,27 @@ export function addSounds(area: Area, wind: Wind, dark = false) {
   });
 }
 
-/** The chirping that is everywhere at night, and frogs in the reeds on both sides of the beach. */
+/** Frogs on quiet banks and crickets in fixed patches of grass. */
 function addNight(area: Area) {
-  const bed = area.loop('night_lake');
-  const frogs = ([['frogs_1', -6], ['frogs_2', 40], ['frogs_2', -40]] as const).map(([effect, x], i) => ({ loop: area.loop(effect, area.group(offShore(x, i)), 6), i }));
-  area.onUpdate(() => {
-    bed.set(0.09);
-    // They fall silent one after the other, and start again.
-    for (const { loop, i } of frogs) loop.set(0.34 * Math.min(1, Math.max(0, 0.75 + 1.1 * Math.sin(area.time * (0.05 + 0.013 * i) + i * 2))), 1 - 0.05 * i);
-  });
+  const kinds = [some('frog_green', 1, 2, 3, 4, 5, 6, 7), some('frog_leopard', 1, 2, 3),
+    some('frog_gray', 1), some('frog_peeper', 1, 2, 3, 4, 5), some('frog_toad', 1, 2, 3)];
+  const frogs = [-12, -17, -23, -28, -34, -39, -44, -49, -53, -57].map((x, i) => {
+    const [, , z] = offShore(x, 0);
+    const at: V3 = [x, 0.1, z - 2];
+    const calls = kinds[Math.floor(i / 2)];
+    // A toad has one long trill, the others call a few times in a row.
+    const toad = calls[0].startsWith('frog_toad');
+    return { at, calls, seconds: toad ? 4.4 : 1, rest: [6, 40] as [number, number], loud: toad ? 0.3 : 0.42, reach: 6, earshot: 25, bouts: !toad };
+  }).filter(({ at: [x, , z] }) => !onDock(x, z, 14));
+  area.register('frogs', frogs.map(({ at }) => at));
+  shyCalls(area, frogs, 3);
+
+  const grass: V3[] = [[-18, 0.15, 19], [-10, 0.15, 21], [-3, 0.15, 24], [4, 0.15, 27],
+    [26, 0.15, 16], [35, 0.15, 18], [-27, 0.15, 13], [-40, 0.15, 12],
+    [18, 0.15, -8], [12, 0.15, -24], [27, 0.15, -24], [3, 0.15, 6], [-12, 0.15, -10], [-34, 0.15, -30], [-50, 0.15, -28], [-42, 0.15, -10]];
+  shyCalls(area, grass.map((at) => ({
+    at, calls: some('cricket', 1, 2, 3, 4), seconds: 7, rest: [0.8, 5], loud: 0.3, reach: 3, earshot: 18,
+  })), 2);
 }
 
 /** The nearest point of the shore line to an x, a little way out. */
@@ -154,32 +158,51 @@ function offShore(x: number, i: number): V3 {
   return i >= 8 ? [sx - 1, -0.2, sz] : [sx, -0.2, sz + 1];
 }
 
-function addWater(area: Area) {
-  LAPPING.forEach(([x, effect, pitch, loud], i) => {
-    const loop = area.loop(effect, area.group(offShore(x, i)), 3);
-    // Waves come in sets: a while of stronger ones, a while of hardly any.
-    area.onUpdate(() => loop.set(loud * (0.72 + 0.28 * Math.sin(area.time * 0.17 + i * 2.1)), pitch));
+function addWater(area: Area, wind: Wind, dark: boolean) {
+  const [[x, z, turn]] = THINGS.dock;
+  const angle = turn * Math.PI / 180;
+  const out = (far: number, y = -0.2): V3 => [x + Math.sin(angle) * far, y, z + Math.cos(angle) * far];
+  const shore = [33, 26, 13, 4, -9, -20, -34, -48, -60.2, -54.4].map(offShore);
+  const hulls = [...THINGS.motorboat, ...THINGS.pontoon];
+  const water = area.group();
+  let next = 0;
+  let last = -1;
+  let gain: AudioParam | undefined;
+  let loud = 0;
+  let duck = 1;
+  area.onUpdate(() => {
+    const level = area.game.dialogue.busy ? 0.5 : 1;
+    if (gain && duck !== level) gain.value = loud * level;
+    duck = level;
+    if (area.time < next) return;
+    const feet = area.game.player.feet();
+    const dock = Math.hypot(feet.x - x, feet.z - z) < 19;
+    const spacing = dock ? 1 : dark ? 1.9 : 1.35;
+    const gap = dark ? range(5, 16) : range(2, 7);
+    next = area.time + Math.max(dock ? 1.7 : 2.4, gap * spacing / (1 + 1.35 * Math.max(0, wind.force - 0.16)));
+    const near = shore.filter(([sx, , sz]) => Math.hypot(sx - feet.x, sz - feet.z) < 12);
+    if (!dock && !near.length) return;
+    const count = dock ? 8 : 3;
+    last = (Math.max(0, last) + Math.floor(range(1, count))) % count;
+    if (!dock) water.position.set(...near[Math.floor(range(0, near.length))]);
+    else if (last < 4 || !hulls.length) water.position.set(...out(range(1, 11)));
+    else {
+      const [hx, hz] = hulls[Math.floor(range(0, hulls.length))];
+      water.position.set(hx + range(-0.5, 0.5), -0.15, hz + range(-0.7, 0.7));
+    }
+    loud = (dock ? 1 : dark ? 0.35 : 0.75) * (dark ? 0.31 : 0.74) * range(0.9, 1.08);
+    gain = undefined;
+    area.sound.play(`water_lap_${last + (dock ? 1 : 9)}` as Effect, water, range(0.98, 1.06), loud * duck, dock ? 2.2 : 3,
+      (parameter) => { gain = parameter; });
   });
-  addDock(area);
-  // Water that slaps against the hulls as they rock, and now and then a hull against the dock.
-  for (const [thing, pitch] of [['motorboat', 1.06], ['pontoon', 0.9]] as const) THINGS[thing].forEach(([x, z], i) => {
-    const slosh = area.loop('boat_slosh', area.group([x, 0, z]), 2.2);
-    area.onUpdate(() => slosh.set(0.75 + 0.35 * Math.sin(area.time * 0.55 + x + i), pitch));
-  });
+  addDock(area, dark, out);
 }
 
-/** Under the dock the water laps and gurgles between the posts. Its boards creak, more so under somebody's feet. */
-function addDock(area: Area) {
+/** Boards creak more often under somebody's feet. */
+function addDock(area: Area, dark: boolean, out: (far: number, y?: number) => V3) {
   const [[x, z, turn]] = THINGS.dock;
-  const a = (turn * Math.PI) / 180;
+  const a = turn * Math.PI / 180;
   const LONG = 12;
-  const out = (far: number, y = -0.2): V3 => [x + Math.sin(a) * far, y, z + Math.cos(a) * far];
-  const under = ([['dock_lap', 3.5, 1], ['waves_dock', 7, 0.45], ['dock_lap', 10.5, 0.93]] as const).map(([effect, far, loud]) => ({ loop: area.loop(effect, area.group(out(far)), 2), loud }));
-  const hulls = area.loop('boat_knocks', area.group(out(9)), 2.2);
-  area.onUpdate(() => {
-    under.forEach(({ loop, loud }, i) => loop.set(loud * (0.8 + 0.2 * Math.sin(area.time * 0.4 + i * 2)), 1 - 0.04 * i));
-    hulls.set(0.6 + 0.25 * Math.sin(area.time * 0.4));
-  });
   const creaks: Effect[] = some('dock_creak', 1, 2, 3, 4, 5);
   const board = area.group();
   const before = new Vector3();
@@ -196,9 +219,9 @@ function addDock(area: Area) {
     const on = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < 0.95 && far > 0 && far < LONG;
     if (on) walked += Math.min(0.2, before.distanceTo(feet));
     before.copy(feet);
-    if (on && walked > 1.5) { walked = -0.9 * Math.random(); creak(far, 0.28 + 0.2 * Math.random()); next = Math.max(next, area.time + 2.5); }
+    if (on && walked > (dark ? 3 : 1.5)) { walked = -0.9 * Math.random(); creak(far, 0.28 + 0.2 * Math.random()); next = Math.max(next, area.time + 2.5); }
     if (area.time < next) return;
-    next = area.time + 3.5 + Math.random() * 6;
+    next = area.time + range(3.5, 9.5) * (dark ? 2 : 1);
     if (Math.hypot(dx, dz) < 24) creak(1 + Math.random() * (LONG - 2), 0.3 + 0.25 * Math.random());
   });
 }

@@ -114,18 +114,21 @@ const EFFECTS = {
  * (`area.recordings`), and until then they are silent.
  */
 const LOCAL = [
+  'water_lap_1', 'water_lap_2', 'water_lap_3', 'water_lap_4', 'water_lap_5', 'water_lap_6', 'water_lap_7', 'water_lap_8', 'water_lap_9', 'water_lap_10', 'water_lap_11',
+  'fire_pop_1', 'fire_pop_2', 'fire_pop_3', 'fire_pop_4', 'fire_pop_5', 'fire_pop_6', 'fire_pop_7', 'fire_pop_8', 'fire_pop_9', 'fire_pop_10',
+  'frog_green_1', 'frog_green_2', 'frog_green_3', 'frog_green_4', 'frog_green_5', 'frog_green_6', 'frog_green_7', 'frog_leopard_1', 'frog_leopard_2', 'frog_leopard_3', 'frog_gray_1', 'frog_peeper_1', 'frog_peeper_2', 'frog_peeper_3', 'frog_peeper_4', 'frog_peeper_5', 'frog_toad_1', 'frog_toad_2', 'frog_toad_3',
   'bag_rustle', 'bag_thud',
-  'flush_toilet', 'flush_urinal', 'boat_knocks', 'boat_slosh', 'dock_creak_1', 'dock_creak_2', 'dock_creak_3', 'dock_creak_4', 'dock_creak_5', 'dock_lap',
+  'flush_toilet', 'flush_urinal', 'dock_creak_1', 'dock_creak_2', 'dock_creak_3', 'dock_creak_4', 'dock_creak_5',
   'till_key_1', 'till_key_2', 'till_key_3', 'till_open', 'till_shut', 'camper_song', 'valleys_promise', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
   'cooling_1', 'cooling_2', 'cooling_3', 'cooling_4', 'cooling_5', 'cooling_6', 'cooling_7', 'cooling_8', 'coyote_1',
   'coyote_2', 'crow_4', 'crow_5', 'crow_6', 'crow_7', 'crow_8', 'crow_9', 'desk_bell', 'dove_1', 'dove_2', 'dove_3',
-  'fire', 'flag', 'frogs_1', 'frogs_2', 'gull_1', 'gull_2', 'gull_3', 'gull_4', 'hermit_thrush', 'horseshoe_1',
-  'horseshoe_2', 'lake_hum', 'lamp_buzz', 'loon_1', 'loon_2', 'loon_3', 'night_lake', 'nuthatch', 'owl_1', 'owl_2',
+  'fire', 'flag', 'gull_1', 'gull_2', 'gull_3', 'gull_4', 'hermit_thrush', 'horseshoe_1',
+  'horseshoe_2', 'lake_hum', 'lamp_buzz', 'loon_1', 'loon_2', 'loon_3', 'nuthatch', 'owl_1', 'owl_2',
   'owl_3', 'owl_4', 'owl_5', 'owl_6', 'pileated', 'pine_warbler', 'plank_break_1', 'plank_break_2', 'radio_off', 'radio_on', 'screen_door_open',
   'screen_door_shut_1', 'screen_door_shut_2', 'song_sparrow_1', 'song_sparrow_2', 'splash_1', 'splash_2', 'squirrel_4',
   'squirrel_5', 'squirrel_6', 'squirrel_7', 'squirrel_8', 'swing_1', 'swing_2', 'swing_3', 'tap_water', 'vireo_1',
   'pickup_idle', 'pickup_low', 'pickup_mid', 'pickup_start',
-  'vireo_2', 'vireo_3', 'warbler_1', 'warbler_2', 'waves_1', 'waves_2', 'waves_3', 'waves_dock', 'white_throat_1',
+  'vireo_2', 'vireo_3', 'warbler_1', 'warbler_2', 'white_throat_1',
   'white_throat_2', 'white_throat_3', 'white_throat_4', 'wind_leaves_1', 'wind_leaves_2',
 ] as const;
 export type Effect = keyof typeof EFFECTS | (typeof LOCAL)[number];
@@ -158,7 +161,7 @@ const REACH = 4;
 /** A sound that goes on is not played while it is quieter than this where the player is. */
 const FAINT = 0.035;
 /** What sounds in the open. Under a roof it is muffled. */
-const OUTDOORS = /^(wind|gust|waves|dock|boat|night_lake|frogs|river|chime|flag$|fire$|camper_song|cricket|owl|loon|coyote|gull|splash_|crow|raven|geese|blackbird|robin|chipmunk|squirrel|chickadee|cardinal|wood|blue_jay|white_throat|song_sparrow|pine_warbler|warbler|vireo|hermit|nuthatch|dove|pileated|lake_hum)/;
+const OUTDOORS = /^(wind|gust|waves|water_lap|dock|boat|frog_|river|chime|flag$|fire(?:$|_)|camper_song|cricket|owl|loon|coyote|gull|splash_|crow|raven|geese|blackbird|robin|chipmunk|squirrel|chickadee|cardinal|wood|blue_jay|white_throat|song_sparrow|pine_warbler|warbler|vireo|hermit|nuthatch|dove|pileated|lake_hum)/;
 /** Behind closed walls: the highest tones that still come through, and how loud. */
 const INDOORS = { tone: 520, loud: 0.3 };
 
@@ -193,11 +196,11 @@ export class Sound {
    * `pitch` 2 is an octave up and `loud` 1 is as loud as it gets. `reach` is how many metres away it is still as loud as that;
    * twice as far away it is half as loud. Returns a function that stops it, which only recordings need.
    */
-  play(effect: Effect, from?: Object3D, pitch = 1, loud = 1, reach = REACH): () => void {
+  play(effect: Effect, from?: Object3D, pitch = 1, loud = 1, reach = REACH, control?: (gain: AudioParam) => void): () => void {
     this.played.push(effect);
     if (this.context.state !== 'running') return () => {};
     const recording = this.clips.get(RECORDED[effect] ?? '');
-    if (recording) return this.speak(recording, from, pitch, loud, reach, OUTDOORS.test(effect));
+    if (recording) return this.speak(recording, from, pitch, loud, reach, OUTDOORS.test(effect), control);
     if (!(effect in EFFECTS)) return () => {};
     const { noise, tone, end, seconds } = EFFECTS[effect as keyof typeof EFFECTS];
     const now = this.context.currentTime;
@@ -279,13 +282,14 @@ export class Sound {
   }
 
   /** Plays a voice clip, from a character when one is given. Returns a function that stops it. */
-  speak(clip: AudioBuffer, from?: Object3D, pitch = 1, loud = 1, reach = REACH, outdoors = false): () => void {
+  speak(clip: AudioBuffer, from?: Object3D, pitch = 1, loud = 1, reach = REACH, outdoors = false, control?: (gain: AudioParam) => void): () => void {
     if (this.context.state !== 'running') return () => {};
     const source = this.context.createBufferSource();
     source.buffer = clip;
     source.playbackRate.value = pitch;
     const gain = this.context.createGain();
     gain.gain.value = loud;
+    control?.(gain.gain);
     source.connect(gain);
     this.output(gain, from, clip.duration / pitch, reach, outdoors);
     source.start();

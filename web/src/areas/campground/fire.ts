@@ -1,3 +1,5 @@
+import { range } from '../../nature/shy';
+import type { Effect } from '../../engine/sound';
 import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Mesh, NormalBlending, PlaneGeometry, ShaderMaterial, Vector3, type Group, type IUniform, type Material, type MeshBasicMaterial } from 'three';
 import type { Area } from '../../engine/area';
 import type { Prop } from '../../engine/physics';
@@ -51,13 +53,25 @@ export class Fires {
     const lamp = light ? area.lamp([x, night ? 0.4 : 0.8, z], { color: night ? 0xff8a3a : 0xffa050, strength: 3, reach: night ? 9 : 6 }) : null;
     const glow = night?.glow([x, 0.55, z], 0xff8c3c, 0, 12);
     const crackle = area.loop('fire', place, 1.8);
+    const pitch = range(0.93, 1.07);
+    let nextPop = area.time + range(1, 6);
+    let lastPop = 0;
     let more = 0;
     area.onUpdate((dt) => {
       more += (Math.min(2, fire.burning) - more) * Math.min(1, dt * 1.5);
       const t = own.time.value;
       own.show(dt, size * (1 + 0.22 * more), 1);
       haze.show(dt, size, 0.2 + 0.12 * more, this.wind.force);
-      crackle.set((0.55 + 0.22 * more) * size, 1.05 - 0.04 * more);
+      const loud = (0.55 + 0.22 * more) * size;
+      crackle.set(loud, pitch - 0.04 * more);
+      if (area.time >= nextPop) {
+        nextPop = area.time + range(0.9, 5.5) / (1 + 0.45 * more);
+        const feet = area.game.player.feet();
+        if (Math.hypot(feet.x - x, feet.z - z) < 11) {
+          lastPop = (lastPop + Math.floor(range(1, 10))) % 10;
+          area.sound.play(`fire_pop_${lastPop + 1}` as Effect, place, pitch * range(0.93, 1.09), loud * range(0.28, 0.62), 1.8);
+        }
+      }
       if (!night) return;
       const flicker = (1 + 0.1 * Math.sin(t * 9.1) + 0.09 * Math.sin(t * 14.7 + 1) + 0.12 * Math.sin(t * 3.3) * Math.sin(t * 5.9)) * (1 + 0.3 * more);
       glow!.power = 3.4 * size * flicker;
