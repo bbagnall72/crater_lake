@@ -18,7 +18,7 @@ import { litPaint, type Daylight } from './engine/paint';
 import type { Mechanism } from './engine/parts/mechanism';
 import { objectPaint } from './objects/sheet';
 import { drawToolbox, drawToolboxLid, TOOLBOX } from './objects/toolbox';
-import { BED, doorPlace, drawMirror, drawTruck, GATE, GATE_HANDLE, HOOD, MIRROR, PANEL_TILT, panelSize, truckBlocks, type DoorName } from './truckLook';
+import { BED, BED_WELL, REAR_WHEEL, doorPlace, drawMirror, drawTruck, GATE, GATE_HANDLE, HOOD, MIRROR, PANEL_TILT, panelSize, truckBlocks, type DoorName } from './truckLook';
 
 export const RED = 0x9f1a1f;
 
@@ -181,6 +181,10 @@ export function pickupBed(area: Area, truck: Object3D): Mechanism {
   block([1.76, 0.12, 1.72], [0, -0.06, 0]);
   for (const side of [-0.84, 0.84]) block([0.13, 0.5, 1.7], [side, 0.25, 0]);
   block([1.76, 0.5, 0.06], [0, 0.25, -0.84]);
+  const { inner, outer, height, length } = BED_WELL;
+  for (const s of [-1, 1]) {
+    block([outer - inner, height, length], [s * (inner + outer) / 2, height / 2, REAR_WHEEL - BED[2]]);
+  }
   area.surface = 'earth';
   return toolbox(area, bed);
 }
