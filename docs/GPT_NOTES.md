@@ -60,3 +60,4 @@ Most of the cost is reading: every step reads the whole conversation again, so a
 - Show the state now beside the goal. For gaps, hide everything else and paint the background pink.
 - Let a dear model make the draft and a cheap one finish it: save the draft as a patch and start the cheap one fresh. Going on in the dear one's long conversation costs more.
 - Give the limits in numbers (triangles, draws, pictures). Every task that had them stayed inside.
+| 2026-12-27 | Journey (C64) | Move the most used of 104 variables into zero page without changing play | Luna, high | **Very good and very cheap.** 77 variables, 920 bytes, all 29 recorded scenes identical; added layout guards and left one variable where moving it shifted timing. 13.6 minutes, 0.8 credits. |
