@@ -154,7 +154,7 @@ async function boarding(area: Area, lacks: () => string | null) {
 }
 
 export function plug(area: Area, name: string, tag: string, look: 'plug' | 'long_plug' | 'burnt_plug', at = new Vector3()): Prop {
-  return area.prop({ name, tag, dress: look, cylinder: [0.016, look === 'long_plug' ? 0.2 : 0.11], at: at.toArray(), color: 0xe8e4d4, material: METAL });
+  return area.prop({ name, tag, dress: look, cylinder: [0.016, look === 'long_plug' ? 0.2 : 0.11], at: at.toArray(), color: 0xe8e4d4, material: METAL, pinch: 'top' });
 }
 
 /** The road, the fields and the outside of the shack, on a hazy afternoon. Light and shadow are already in their colours. */

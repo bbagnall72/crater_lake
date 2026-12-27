@@ -6,6 +6,7 @@ import type { Collider } from '@dimforge/rapier3d-compat';
 import { dress, type LookName } from '../looks';
 import { storyArea, type AreaId, type ItemId, type StoryFlag } from '../story';
 import type { Script } from './dialogue';
+import type { Pinch } from './pinch';
 import type { Game } from './game';
 import type { Handle, Selectable, WorkSpot } from './hands';
 import { makeItem } from './items';
@@ -46,6 +47,8 @@ export interface PropLook extends Look {
   head?: { box: V3; at: V3 };
   /** Where the business end is. */
   tip?: V3;
+  /** Held between the tips of thumb and finger, however it was picked up. */
+  pinch?: Pinch;
   /** An open cup: the cylinder is hollow, with walls so thick. Things can stand in it. */
   hollow?: number;
 }

@@ -17,7 +17,7 @@ const LEVER: V3 = [0.24, 1.05, -2.638];
 /** Which of the four plug holes is the bad one. */
 const BAD = 1;
 /** Two pulls with the wrench, about two twists by hand, and it runs out by itself. Brian found the real 7.5 turns far too many. */
-export const PLUG_THREAD = { turns: 2, stiff: 0.4, tighten: 0.25, tool: 'wrench', rise: 0.02 };
+export const PLUG_THREAD = { turns: 2, stiff: 0.4, tighten: 0.25, tool: 'wrench', rise: 0.007 };
 
 export interface Truck {
   group: Object3D;

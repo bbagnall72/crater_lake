@@ -18,6 +18,9 @@ const LOOSE = [12, 16, 10];
 /** The hand as it holds a controller: the handle runs through the fist, and the knuckles look forward and a little down. */
 const LIFT = 0.42;
 const DEGREE = Math.PI / 180;
+/** How far the fingers are bent when the tips of the thumb and the index finger meet, and where that is in the left hand's fist. */
+export const PINCH: Pose = { thumb: 0.8, index: 0.65, fingers: 0.5 };
+const TIPS = new Vector3(0.045, 0.019, -0.016).applyQuaternion(new Quaternion().setFromEuler(new Euler(Math.PI / 4 + LIFT, 0, 0)).invert());
 /** A handle lies slantwise in the palm by at most this much, and the wrist bends by at most that much. */
 const SLANT = 28 * DEGREE;
 const WRIST = 42 * DEGREE;
@@ -101,6 +104,12 @@ export class HandLook extends Group {
   fingertip(): Vector3 | null {
     const end = this.fingers[0]?.at(-1);
     return end ? end.bone.getWorldPosition(new Vector3()) : null;
+  }
+
+  /** Where the tips of the thumb and the index finger meet, measured in the hold. `rest` is how the controller lies in it. */
+  static pinchPoint(side: 'left' | 'right', rest: Quaternion) {
+    const at = TIPS.clone().applyQuaternion(rest.clone().multiply(new Quaternion().setFromEuler(new Euler(LIFT, 0, 0))));
+    return side === 'left' ? at : at.setX(-at.x);
   }
 
   /** The thing it closes around, as a line through its middle: `at` and `along` are measured in the hold. */

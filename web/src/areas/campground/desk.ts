@@ -114,7 +114,7 @@ function addMaps(area: Area, office: Object3D, at: (x: number, y: number, z: num
   const full = new Set(slots);
   const rotation = turnOf([90 - lean, turn, 0]);
   slots.forEach((home, i) => {
-    const prop = area.prop({ name: `map_${i + 1}`, tag: 'map', dress: 'camp_map', box: MAP, at: home.toArray(), turn: [90 - lean, turn, 0], color: 0xe8e2d2, material: PAPER, knocks: 'paper' });
+    const prop = area.prop({ name: `map_${i + 1}`, tag: 'map', dress: 'camp_map', box: MAP, at: home.toArray(), turn: [90 - lean, turn, 0], color: 0xe8e2d2, material: PAPER, knocks: 'paper', pinch: 'page' });
     const { material } = prop.mesh as Mesh;
     if (material instanceof MeshLambertMaterial) night?.lightOffice(material);
     let slot = home;

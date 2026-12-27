@@ -3,8 +3,9 @@ import {
   Box3, type Intersection, type Object3D, type WebGLRenderer,
 } from 'three';
 import type { Game } from './game';
-import { HandLook } from './handLook';
+import { HandLook, PINCH } from './handLook';
 import type { Grip, Handle, Selectable } from './hands';
+import { pinchOf } from './pinch';
 import type { Carry, Prop } from './physics';
 import { Panel } from './text';
 
@@ -68,6 +69,10 @@ export class Hand {
     const pad = this.source?.gamepad;
     const value = (i: number) => pad?.buttons[i]?.value ?? 0;
     const touched = (i: number) => !!(pad?.buttons[i] as GamepadButton | undefined)?.touched;
+    if (carrying?.prop.made?.look.pinch) {
+      look.wrap(null, this.rest);
+      return look.update(dt, PINCH);
+    }
     const thing = carrying ? thingIn(this.hold, carrying.prop, look.side) : null;
     look.wrap(thing, this.rest);
     if (carrying) {
@@ -77,6 +82,15 @@ export class Hand {
     }
     const onButtons = [3, 4, 5].some((i) => touched(i) || value(i));
     look.update(dt, { index: touched(0) || value(0) ? 0.22 + 0.7 * value(0) : 0.04, fingers: 0.12 + 0.88 * value(1), thumb: onButtons ? 0.6 : 0.15 + 0.75 * value(1) });
+  }
+
+  /** How a thing is held that is taken between thumb and finger. */
+  pinched(prop: Prop): Prop['hold'] {
+    const look = prop.made?.look;
+    if (!look?.pinch || !this.look) return undefined;
+    const { side } = this.look;
+    const { at, turn } = pinchOf(look.pinch, look, side);
+    return { offset: HandLook.pinchPoint(side, this.rest).sub(at.clone().applyQuaternion(turn)), turn };
   }
 
   /** Where the end of the index finger is, for pressing buttons. Null while no hand is seen. */
@@ -279,6 +293,12 @@ export class Player {
     this.settle();
   }
 
+  /** The seat in a truck: from here words are written outside, beyond the windshield. */
+  get seat(): Object3D | null { return this.vehicle?.object.userData.windshield ? this.vehicle.object : null; }
+
+  /** How far it is free in this direction, in metres. */
+  clear(from: Vector3, way: Vector3, most: number) { return this.physics.clearDistance(from, way, most, true); }
+
   /** Takes the player along with something that moves, until `ride(null)`. Recenter can put them back in their seat. */
   ride(vehicle: Object3D | null, recenter?: () => void) {
     this.vehicle = vehicle && { object: vehicle, at: vehicle.getWorldPosition(new Vector3()), yaw: this.yawOf(vehicle), recenter };
@@ -294,7 +314,7 @@ export class Player {
     if (!hand?.gripping || hand === this.flatHand) return; // a click does the whole job on a normal screen
     hand.grip = null;
     if ('grab' in to) hand.grip = to.grab(hold, this);
-    else hand.carrying = this.physics.carry(to, hold);
+    else hand.carrying = this.physics.carry(to, hold, false, hand.pinched(to));
   }
 
   /** A short buzz in the hand that has this `hold`. */
@@ -307,7 +327,7 @@ export class Player {
     const hand = this.renderer.xr.isPresenting ? this.hands.find((h) => !h.carrying && !h.grip) : this.flatHand;
     if (!hand) return;
     this.open(hand);
-    hand.carrying = this.physics.carry(prop, hand.hold, true);
+    hand.carrying = this.physics.carry(prop, hand.hold, true, hand.pinched(prop));
     hand.gripping = true;
   }
 
@@ -511,7 +531,8 @@ export class Player {
     const packed = sack.at(hand.hold);
     if (packed) {
       hand.pulse();
-      hand.carrying = this.physics.carry(sack.take(packed), hand.hold, true);
+      const prop = sack.take(packed);
+      hand.carrying = this.physics.carry(prop, hand.hold, true, hand.pinched(prop));
       return;
     }
     const near = this.inReach(hand);
@@ -523,7 +544,7 @@ export class Player {
     hand.pulse();
     if ('grab' in near) hand.grip = near.grab(hand.hold, this);
     else if (near.worked) hand.grip = near.worked.grab(hand.hold, this);
-    else hand.carrying = this.physics.carry(near, hand.hold);
+    else hand.carrying = this.physics.carry(near, hand.hold, false, hand.pinched(near));
   }
 
   private inReach(hand: Hand): Prop | Handle | null {
@@ -576,8 +597,8 @@ export class Player {
     const { menu } = this.game;
     let best: { selectable: Selectable; distance: number } | null = null;
     for (const selectable of choices) {
-      const hit = this.hit(ray, [selectable.object]);
-      if (hit && hit.distance < Math.min(selectable.range, best?.distance ?? Infinity)) best = { selectable, distance: hit.distance };
+      const distance = this.hit(ray, [selectable.object])?.distance ?? selectable.aimed?.(ray.ray.origin, ray.ray.direction);
+      if (distance && distance < Math.min(selectable.range, best?.distance ?? Infinity)) best = { selectable, distance };
     }
     if (!best || menu || best.selectable.through) return best;
     const clear = this.physics.clearDistance(ray.ray.origin, ray.ray.direction, best.distance);

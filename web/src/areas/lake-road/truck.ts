@@ -51,6 +51,7 @@ export class Pickup {
     this.group = area.group(at);
     this.group.rotation.order = 'YXZ';
     this.seat = area.group(HEAD, 0, this.group);
+    this.seat.userData.windshield = true;
     area.mover(this.group);
     const cab = this.cab = area.group([0, 0, 0], 0, this.group);
     const hood = truckBody(area, cab, place);

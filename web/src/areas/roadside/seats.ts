@@ -12,6 +12,8 @@ const SILL = { from: 0.7, to: 1.42, front: -0.95, back: 0.35 };
 const OPEN = 0.5;
 /** Seconds of walking against the seat to get in, and against the door to get out. */
 const [IN, OUT] = [0.22, 0.45];
+/** Metres to the side from which a hand is out of the truck, and how much it then has to point away: 1 is straight. */
+const [PAST, AWAY] = [0.7, 0.35];
 /** Further off than this, somebody has stood up or put the headset on somebody else. */
 const [HIGH, WIDE] = [0.26, 0.6];
 
@@ -28,6 +30,7 @@ export function addSeats(area: Area, truck: Object3D, free: (side: -1 | 1) => bo
 
   const doorOf = (side: -1 | 1) => area.find<Hinge>(side < 0 ? 'truck_door_front_left' : 'truck_door_front_right');
   const seats = ([-1, 1] as const).map((side) => ({ side, place: area.group([side * HEAD.x, HEAD.y, HEAD.z], 0, truck) }));
+  for (const { place } of seats) place.userData.windshield = true;
   const seatOf = (side: number) => seats.find((s) => s.side === side)!.place;
 
   const settle = () => {
@@ -81,7 +84,12 @@ export function addSeats(area: Area, truck: Object3D, free: (side: -1 | 1) => bo
     door.position.set(side * 0.86, 1.0, -0.35);
     truck.add(seat, door);
     area.selectable({ name: `sit_${side < 0 ? 'driver' : 'passenger'}`, object: seat, label: 'Get in', range: 2.4, enabled: () => !on && !busy && doorOf(side).value > OPEN && free(side), action: () => void getIn(side) });
-    area.selectable({ name: `get_out_${side < 0 ? 'driver' : 'passenger'}`, object: door, label: 'Get out', range: 1.4, enabled: () => on === side && !busy, action: () => void getOut() });
+    /** A hand that already reaches out through the window or the open door only has to point away from the truck. */
+    const aimed = (from: Vector3, way: Vector3) => {
+      const [at, to] = [truck.worldToLocal(from.clone()), way.clone().transformDirection(truck.matrixWorld.clone().invert())];
+      return at.x * side > PAST && to.x * side > AWAY ? 0.4 : null;
+    };
+    area.selectable({ aimed, name: `get_out_${side < 0 ? 'driver' : 'passenger'}`, object: door, label: 'Get out', range: 1.4, enabled: () => on === side && !busy, action: () => void getOut() });
   }
   return state;
 }

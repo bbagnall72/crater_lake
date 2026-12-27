@@ -11,6 +11,8 @@ import { Progress } from './progress';
 import { Sack } from './sack';
 import { Sound } from './sound';
 import { Things } from './things';
+import { OutsideWords } from './outsideWords';
+import { settings } from './settings';
 import { Panel } from './text';
 
 const builders = import.meta.glob<BuildArea>('../areas/*/index.ts', { import: 'default' });
@@ -58,6 +60,7 @@ export class Game {
   });
   private subtitles = new Panel({ width: 1.1, height: 0.2, paper: '#0b1114', centred: true, onTop: true, line: 0.05 });
   private toasts = new Panel({ width: 0.75, height: 0.12, paper: '#5a4312', centred: true, onTop: true, line: 0.04 });
+  private outside = new OutsideWords();
   private clearance = new Clearance(this);
   /** Everything that hangs before the eyes. */
   readonly messages = new Messages(this.clearance);
@@ -91,7 +94,7 @@ export class Game {
     area.script = script ?? {};
     this.progress.enter(id);
     this.dialogue.prepare(area);
-    area.scene.add(this.player.rig);
+    area.scene.add(this.player.rig, this.outside);
     this.player.see();
     build(area);
     area.physics.update(1 / 72); // so that the floor is there before the player stands on it
@@ -145,6 +148,7 @@ export class Game {
 
   private showToast(text: string, seconds: number) {
     this.toasts.write(text);
+    this.outside.note.write(text);
     this.toastLeft = seconds;
   }
 
@@ -186,6 +190,7 @@ export class Game {
       jump('test-room', 'Physics test room'),
       { name: 'restart', text: 'Start this area again', action: () => void this.restart() },
       { name: 'new_story', text: 'Start the story again', action: () => void this.startAfresh('roadside', () => this.progress.startOver()) },
+      { name: 'captions', text: `Captions when people speak: ${settings.captions ? 'on' : 'off'}`, action: () => { settings.set({ captions: !settings.captions }); this.toggleMenu(); this.toggleMenu(); } },
       { name: 'close', text: 'Close this menu', action: () => this.closeMenu() },
       { name: 'quit', text: 'Quit the game', paper: '#8a3428', action: () => { this.closeMenu(); this.quit(); } },
     ], `${titleOf(this.area.id)}  ${this.rate}`);
@@ -210,14 +215,21 @@ export class Game {
     const bar = this.player.locked ? 1.05 : 1.6;
     this.bars.forEach((b, i) => { b.position.y += ((i ? -bar : bar) - b.position.y) * Math.min(1, dt * 5); b.visible = Math.abs(b.position.y) < 1.55; });
 
-    this.subtitles.visible = !!this.dialogue.subtitle;
-    if (this.dialogue.subtitle) this.subtitles.write(this.dialogue.subtitle);
+    const caption = settings.captions ? this.dialogue.subtitle : '';
+    const inTruck = !!this.player.seat;
+    const captions = inTruck ? this.outside.caption : this.subtitles;
+    this.subtitles.visible = this.outside.caption.visible = false;
+    captions.visible = !!caption;
+    if (caption) captions.write(caption);
     this.toastLeft -= dt;
     if (this.toastLeft <= 0 && this.nextToasts.length) {
       const { text, seconds } = this.nextToasts.shift()!;
       this.showToast(text, seconds);
     }
-    this.toasts.visible = this.toastLeft > 0;
+    this.toasts.visible = !inTruck && this.toastLeft > 0;
+    this.outside.note.visible = inTruck && this.toastLeft > 0;
+    this.outside.visible = this.outside.note.visible || this.outside.caption.visible;
+    this.outside.follow(this.player, dt);
     this.messages.update(dt);
     if (this.notepad.visible) {
       const { notes } = this.progress;
@@ -259,6 +271,7 @@ export class Game {
     this.player.letGoOfAll();
     this.dialogue.stop();
     this.player.rig.removeFromParent();
+    this.outside.removeFromParent();
     this.notepad.removeFromParent();
     this.notepad.visible = false;
     this.area.dispose();

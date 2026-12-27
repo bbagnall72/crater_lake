@@ -407,8 +407,8 @@ export class Physics {
   }
 
   /** Holds a prop as it lies in the hand now, or brings it to the middle of the hand from wherever it is. */
-  carry(prop: Prop, hand: Object3D, centred = false): Carry {
-    const hold = prop.hold ?? (centred && prop.grip ? { offset: prop.grip.clone().negate(), turn: new Quaternion() } : undefined);
+  carry(prop: Prop, hand: Object3D, centred = false, pinched?: Prop['hold']): Carry {
+    const hold = pinched ?? prop.hold ?? (centred && prop.grip ? { offset: prop.grip.clone().negate(), turn: new Quaternion() } : undefined);
     const at = hand.getWorldPosition(new Vector3());
     const undo = hand.getWorldQuaternion(new Quaternion()).invert();
     const carry: Carry = {

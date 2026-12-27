@@ -37,6 +37,8 @@ export interface Selectable {
   range: number;
   /** It can be chosen through whatever stands in the way: something that is loud, or lights up. */
   through?: boolean;
+  /** Chosen by more than pointing straight at it: how far away it is for this line of sight, or null. */
+  aimed?(from: Vector3, way: Vector3): number | null;
   enabled(): boolean;
   action(): void;
 }
