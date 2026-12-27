@@ -7,6 +7,7 @@ import { loadPictures } from '../../engine/art';
 import { Builder, type Uv } from '../../engine/build';
 import type { Grip, Handle } from '../../engine/hands';
 import { litPaint } from '../../engine/paint';
+import type { Night } from './night';
 
 /** After Brian's pictures (docs/art_reference/03.guest.book*). tools/art/guest_book.py makes the sheet. */
 const PICTURES = await loadPictures({ sheet });
@@ -68,10 +69,11 @@ export interface GuestBook extends Handle {
 }
 
 /** The guest book. Take it anywhere, or lift its cover by the free edge: it falls open to the left. */
-export function addGuestBook(area: Area, at: V3, turn: number) {
+export function addGuestBook(area: Area, at: V3, turn: number, night?: Night) {
   const prop = area.prop({ name: 'guest_book', tag: 'guest_book', box: [WIDE, THICK / 2, HIGH], at: [at[0], at[1] - THICK / 4, at[2]], turn: [0, turn, 0], color: 0x6b3d22, material: { density: 500, bounce: 0.05, friction: 0.7 }, knocks: 'board' });
   prop.slip = 1.2; // doors swing shut on it
   const paint = litPaint(PICTURES.sheet, 0.16);
+  night?.lightOffice(paint);
   (prop.mesh as Mesh).material = Object.assign(litPaint(), { visible: false });
   const [right, left] = [half(1), half(-1)];
   const [under, over] = [new Mesh(right.half.build(), paint), new Mesh(left.half.build(), paint)];

@@ -13,13 +13,14 @@ import { THINGS } from './layout';
 import { SWING_BAR } from './models/camping';
 import { TAPS, TAP_TURNS, WOOD_SIGN } from './models/lakeside';
 import { FLOOR, OFFICE_BACK_DOOR, OFFICE_DOOR } from './models/office';
+import type { Night } from './night';
 import type { Placed } from './place';
 
 /** Small things are only drawn within so many metres. */
 const SEEN = 26;
 
 /** What a campground needs besides its looks: a door and a front desk, running water, swings, horseshoes, a flag and signs. */
-export function addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, night: boolean) {
+export function addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, night?: Night) {
   const small: { thing: Object3D; at: Vector3 }[] = [];
   const nearby = (thing: Object3D) => { small.push({ thing, at: thing.getWorldPosition(new Vector3()) }); };
   area.onUpdate(() => {
@@ -27,8 +28,8 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
     for (const { thing, at } of small) thing.visible = at.distanceTo(eyes) < SEEN;
   });
   addOffice(area, places['office 0'], loose, night);
-  addDesk(area, places['office 0'], loose, night, daylight);
-  addGoods(area, places['office 0']);
+  addDesk(area, places['office 0'], loose, daylight, night);
+  addGoods(area, places['office 0'], night);
   addTaps(area, places, loose, daylight, nearby);
   addSwings(area, places['swing_frame 0'], loose, wind);
   addHorseshoes(area, daylight);
@@ -44,10 +45,11 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
   board(3, 'BEACH\nand dock');
 }
 
-function addOffice(area: Area, office: Object3D, loose: Placed['loose'], night: boolean) {
+function addOffice(area: Area, office: Object3D, loose: Placed['loose'], night?: Night) {
   const [[, , turn]] = THINGS.office;
   office.updateWorldMatrix(true, false);
-  addChair(area, office.localToWorld(new Vector3(-3, FLOOR, 2.55)).toArray(), turn + 65, night);
+  const chair = addChair(area, office.localToWorld(new Vector3(-3, FLOOR, 2.55)).toArray(), turn + 65);
+  night?.lightOffice(chair.material);
   let slam = false;
   const door = area.hinge({
     name: 'office_door', parent: office, at: OFFICE_DOOR, axis: 'y', degrees: -98, handle: [0.89, 1, 0.03], ghost: 'open', returns: true,

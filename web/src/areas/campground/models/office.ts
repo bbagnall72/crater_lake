@@ -29,6 +29,7 @@ const COUNTER = { from: -2.2, to: 3.55, front: -0.6, back: -1.2, top: FLOOR + 1 
 const BACK_STEPS = [[0.33, -HALF - 0.23, 0.46], [0.165, -HALF - 0.61, 0.3]];
 /** The lamp on its chain. */
 export const LAMP: V3 = [0, 2.49, 0.7];
+export const OFFICE_ROOM = { inside: INSIDE, outside: HALF, floor: FLOOR, ceiling: CEILING };
 /** The stove of the shack, looking into the room, and where its pipe goes up. */
 const STOVE = { at: [2.98, 0.62], pipe: [2.98 - STOVE_LOOK.pipe[1], 0.62] };
 /** A free place on the counter, for the bell. */

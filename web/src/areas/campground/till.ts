@@ -1,11 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { BufferAttribute, CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, CanvasTexture, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import { litPaint } from '../../engine/paint';
 import type { Effect } from '../../engine/sound';
 import { newStore, onStore, onTill, storePaint, TILL } from '../../objects/store';
+import type { Night } from './night';
 
 const [CREAM, BLACK, ORANGE, SILVER] = ['#eadcae', '#2f2b27', '#d8662a', '#cfccc4'];
 type Work = { dollars: number } | { tens: number } | { cents: number } | { drawer: 'sale' | 'none' };
@@ -149,11 +150,16 @@ function drawWindows() {
 export interface TillWorks { press(text: string): void; readonly shown: string; readonly open: number; shut(): void }
 
 /** The cash register on the counter. Its keys work, the amount stands in both windows, and the drawer springs open with a bell. */
-export function addTill(area: Area, at: V3, turn: number) {
+export function addTill(area: Area, at: V3, turn: number, night?: Night) {
   const prop = area.prop({ name: 'till', tag: 'till', dress: 'till', box: TILL, at, turn: [0, turn, 0], color: 0x8e1f1c, material: { density: 90, bounce: 0.05, friction: 0.8 }, knocks: 'tool' });
   const [keys, windows] = [drawKeys(), drawWindows()];
   const { x, low, high, z } = FRONT;
   const drawer = new Mesh(drawDrawer().build(), storePaint());
+  if (night) {
+    const { material } = prop.mesh as Mesh;
+    if (material instanceof MeshLambertMaterial) night.lightOffice(material);
+    for (const part of [keys.mesh, windows.mesh, drawer]) night.lightOffice(part.material);
+  }
   drawer.position.z = z;
   const hole = new Mesh(new PlaneGeometry(2 * x, high - low), new MeshBasicMaterial({ color: 0x080706 }));
   hole.position.set(0, (low + high) / 2, z + 0.001);

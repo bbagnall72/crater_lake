@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, Vector3, type Material, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Vector3, type Material, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { TIN, type Material as Stuff, type Prop } from '../../engine/physics';
 import type { Knocks } from '../../engine/knock';
@@ -6,6 +6,7 @@ import type { LookName } from '../../looks';
 import { CEREAL, OATS, WHISKEY, WINE } from '../../objects/store';
 import { THINGS } from './layout';
 import { onShelf } from './models/office';
+import type { Night } from './night';
 
 const BOX: Stuff = { density: 110, bounce: 0.1, friction: 0.7 };
 const GLASS: Stuff = { density: 900, bounce: 0.1, friction: 0.5 };
@@ -50,10 +51,10 @@ const UNSEEN = new MeshBasicMaterial({ visible: false });
  * The goods on the shelves of the office. Each one is a loose thing, but as long as it stands where it was put, all of
  * them are drawn together, in one go for each paint.
  */
-export function addGoods(area: Area, office: Object3D) {
+export function addGoods(area: Area, office: Object3D, night?: Night) {
   office.updateWorldMatrix(true, false);
   const [[, , turn]] = THINGS.office;
-  const stock = new Stock(area);
+  const stock = new Stock(area, night);
   const numbers = new Map<Kind, number>();
   ROWS.forEach(({ kind, shelf, board, from, step, count, out, high = 1 }, r) => {
     const { box, cylinder, material, knocks, high: tall } = KINDS[kind];
@@ -78,11 +79,12 @@ class Stock {
   private sheets = new Map<string, { paint: Material; geometry: BufferGeometry[]; count: number; mesh?: Mesh }>();
   private group = new Group();
 
-  constructor(private area: Area) { area.scene.add(this.group); }
+  constructor(private area: Area, private night?: Night) { area.scene.add(this.group); }
 
   add(prop: Prop) {
     const mesh = prop.mesh as Mesh;
     const paint = mesh.material as Material & { map?: { uuid: string } };
+    if (paint instanceof MeshLambertMaterial) this.night?.lightOffice(paint);
     const key = paint.map?.uuid ?? '';
     let sheet = this.sheets.get(key);
     if (!sheet) this.sheets.set(key, sheet = { paint, geometry: [], count: 0 });

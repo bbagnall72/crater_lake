@@ -1,17 +1,30 @@
 import {
-  AdditiveBlending, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Material, Mesh, MeshBasicMaterial, PointLight, Points, PointsMaterial, ShaderMaterial, Vector3, Vector4, type IUniform, type Object3D,
+  AdditiveBlending, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Material, Matrix4, Mesh, MeshBasicMaterial, PointLight, Points, PointsMaterial, ShaderChunk, ShaderMaterial, Vector3, Vector4, type IUniform, type MeshLambertMaterial, type Object3D,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Panel } from '../../engine/text';
 import { dice, LAYOUT, THINGS } from './layout';
-import { LAMP } from './models/office';
+import { LAMP, OFFICE_ROOM } from './models/office';
 import { addMoon } from './moon';
 import { PICTURES } from './pictures';
 
 /** What is left of the light of the day, when it comes from the moon. The shadows in the pictures are its shadows. */
 const MOON = new Color(0.062, 0.084, 0.135);
 export const NIGHT_HAZE = 0x070b16;
+
+const OFFICE_LIGHT = `
+  uniform mat4 officeSpace; uniform vec3 officeBulb;
+  float officeLight(vec3 point, vec3 normal) {
+    vec3 p = (officeSpace * vec4(point, 1.0)).xyz;
+    float edge = max(abs(p.x), abs(p.z));
+    if (edge >= ${OFFICE_ROOM.outside} || p.y < ${OFFICE_ROOM.floor - 0.02} || p.y > ${OFFICE_ROOM.ceiling}) return 0.0;
+    vec3 to = officeBulb - point;
+    float far = dot(to, to);
+    float facing = max(0.0, dot(normalize(normal), to) * inversesqrt(max(far, 0.001)));
+    float inside = 1.0 - smoothstep(${OFFICE_ROOM.inside}, ${OFFICE_ROOM.outside}, edge);
+    return inside * (0.26 + 0.44 * facing / (1.0 + 0.11 * far));
+  }`;
 
 /** All the light that falls on a place: moon, lamps, the lights that change, and the flashlight. */
 const NIGHT_LIGHT = `
@@ -57,6 +70,11 @@ export class Night {
   private uniforms: Record<string, IUniform>;
   private done = new Set<Material>();
   private beam = { at: { value: new Vector3() }, way: { value: new Vector3() }, power: { value: 0 } };
+  private office = officeLamp();
+  private officeSpace = { value: new Matrix4() };
+  private officeBulb = { value: new Vector3(this.office.x, this.office.y, this.office.z) };
+  private officeFollow = { value: new Vector4() };
+  private officePaints = new Set<MeshLambertMaterial>();
 
   constructor(private area: Area) {
     const [x, z, wide, deep] = LAYOUT.near;
@@ -64,6 +82,8 @@ export class Night {
       lampLight: { value: PICTURES.lamps }, lampSide: { value: PICTURES.lampsides }, lampPlace: { value: new Vector4(x, z, 1 / wide, 1 / deep) },
       moon: { value: MOON }, glowAt: { value: this.at }, glowShine: { value: this.shine }, beamAt: this.beam.at, beamWay: this.beam.way, beamPower: this.beam.power,
     };
+    const [[ox, oz, turn]] = THINGS.office;
+    this.officeSpace.value.makeRotationY(turn * Math.PI / 180).setPosition(ox, 0, oz).invert();
     this.addSky();
     this.addLamps();
     this.followPlayer();
@@ -78,6 +98,35 @@ export class Night {
 
   /** A lamp that is carried about: x, y, z and how strong it is, to be kept up to date. */
   follow(lamp: Vector4) { this.spots.push(lamp); return lamp; }
+
+  /** The office lamp reaches loose things at their world position, even when held or batched on a shelf. */
+  lightOffice(material: MeshLambertMaterial) {
+    if (this.officePaints.has(material)) return;
+    this.officePaints.add(material);
+    const [before, key] = [material.onBeforeCompile, material.customProgramCacheKey()];
+    material.onBeforeCompile = (shader, renderer) => {
+      before.call(material, shader, renderer);
+      Object.assign(shader.uniforms, { officeSpace: this.officeSpace, officeBulb: this.officeBulb, officeFollow: this.officeFollow });
+      shader.vertexShader = `varying float vOfficeLight;\n${OFFICE_LIGHT}\n${shader.vertexShader}`.replace(
+        '#include <project_vertex>', `#include <project_vertex>
+          vOfficeLight = officeLight((modelMatrix * vec4(transformed, 1.0)).xyz, mat3(modelMatrix) * normal);`,
+      );
+      shader.fragmentShader = `varying float vOfficeLight; uniform vec4 officeFollow;\n${shader.fragmentShader}`
+        .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace(
+          'getPointLightInfo( pointLight, geometryPosition, directLight );', `
+            getPointLightInfo( pointLight, geometryPosition, directLight );
+            // The room and porch fixtures share the moving point light. Use the bounded lamp for these props.
+            if (officeFollow.w > 0.0 && distance(pointLight.position, (viewMatrix * vec4(officeFollow.xyz, 1.0)).xyz) < 0.001) {
+              directLight.color = vec3(0.0);
+              directLight.visible = false;
+            }`,
+        ))
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.73, 0.44) * vOfficeLight;`);
+    };
+    material.customProgramCacheKey = () => `${key} office lamp`;
+    material.needsUpdate = true;
+  }
 
   /** Lets the night fall on everything that has its light in its colours. Call it when all of the area has been made. */
   fall(besides: Object3D) {
@@ -134,9 +183,11 @@ export class Night {
   }
 
   /** Hands, people and loose things are lit by the lamp nearest to the player. There is one real light, and it goes along. */
-  private spots = lampSpots();
+  private spots = lampSpots(this.office);
   private followPlayer() {
     const { spots } = this;
+    const [porchX, porchZ] = LAYOUT.lamps[0];
+    const porch = spots.find(({ x, z }) => x === porchX && z === porchZ);
     const light = new PointLight(0xffb870, 0, 11, 1.3);
     this.area.scene.add(light);
     let power = 0;
@@ -149,6 +200,7 @@ export class Night {
       if (power <= 0) { here = near; power = 0; }
       if (here) light.position.set(here.x, here.y, here.z);
       light.intensity = 7 * power * (here?.w ?? 0);
+      this.officeFollow.value.set(light.position.x, light.position.y, light.position.z, here === this.office || here === porch ? 1 : 0);
     });
   }
 
@@ -186,8 +238,8 @@ function officeLamp() {
 }
 
 /** Where a lamp hangs, and how strong it is. */
-function lampSpots(): Vector4[] {
-  return [...THINGS.lamp_post.map(([x, z]) => new Vector4(x, LAYOUT.lampHeight, z, 1)), ...LAYOUT.lamps.map(([x, z, up, power]) => new Vector4(x, up, z, power)), officeLamp()];
+function lampSpots(office = officeLamp()): Vector4[] {
+  return [...THINGS.lamp_post.map(([x, z]) => new Vector4(x, LAYOUT.lampHeight, z, 1)), ...LAYOUT.lamps.map(([x, z, up, power]) => new Vector4(x, up, z, power)), office];
 }
 
 /** Round lights in the air, all drawn in one go: x, y, z and half the width of each in metres. With `soft` there is no bright middle: for the glow round something that is drawn itself. */

@@ -73,7 +73,7 @@ export function chair() {
 }
 
 /** The seat is the origin. Four separate feet leave the space under the chair open. */
-export function addChair(area: Area, [x, y, z]: V3, turn: number, night = false) {
+export function addChair(area: Area, [x, y, z]: V3, turn: number) {
   const prop = area.prop({
     name: 'chair',
     tag: 'chair',
@@ -85,7 +85,6 @@ export function addChair(area: Area, [x, y, z]: V3, turn: number, night = false)
   });
   const seat = prop.mesh as Mesh,
     model = chair();
-  if (night) model.material.color.multiplyScalar(2.6);
   model.position.y = -0.425;
   seat.material = Object.assign(furniturePaint(), { visible: false });
   seat.add(model);
@@ -104,4 +103,5 @@ export function addChair(area: Area, [x, y, z]: V3, turn: number, night = false)
   }
   part([0.055, 0.35, 0.022], [0, 0.185, -0.19], [-13, 0, 0], 0.3);
   part([0.44, 0.079, 0.044], [0, 0.389, -0.227], [-12, 0, 0], 0.6);
+  return model;
 }
