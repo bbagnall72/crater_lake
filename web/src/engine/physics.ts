@@ -8,6 +8,7 @@ const STEPS_PER_SECOND = 72;
 /** A held object chases the hand no faster than this, so a tracking glitch cannot fire it across the room. */
 const MAX_CARRY_SPEED = 12;
 const MAX_CARRY_SPIN = 30;
+const [place, facing] = [new Vector3(), new Quaternion()];
 /** Something held slips out when it is stuck this far behind the hand. */
 const SLIP_DISTANCE = 0.6;
 const SNAG_DISTANCE = 0.2;
@@ -144,6 +145,9 @@ export class Physics {
   keepHeld = false;
   private carries: Carry[] = [];
   private movers: Mover[] = [];
+  private lastPlaces = new Map<RigidBody, { at: Vector3; turn: Quaternion; settled: boolean }>();
+  /** Props that were asleep at the end of the last frame. */
+  private asleep = new Set<Prop>();
   private events = new RAPIER.EventQueue(true);
   private listeners = new Map<number, Touched[]>();
   /** Unseen walls where the playable part ends. */
@@ -486,8 +490,15 @@ export class Physics {
     for (let left = steps; left > 0; left--) {
       for (const carry of [...this.carries]) this.pull(carry, left * this.world.timestep);
       for (const { object, body } of this.movers) {
-        body.setNextKinematicTranslation(object.getWorldPosition(new Vector3()));
-        body.setNextKinematicRotation(object.getWorldQuaternion(new Quaternion()));
+        // Only what moves, because each of these calls costs time. After it stops, once more, so that it has no speed left.
+        const [at, turn] = [object.getWorldPosition(place), object.getWorldQuaternion(facing)];
+        const last = this.lastPlaces.get(body);
+        if (last && last.at.equals(at) && last.turn.equals(turn)) {
+          if (last.settled) continue;
+          last.settled = true;
+        } else this.lastPlaces.set(body, { at: at.clone(), turn: turn.clone(), settled: false });
+        body.setNextKinematicTranslation(at);
+        body.setNextKinematicRotation(turn);
       }
       const speeds = new Map(this.listeners.size ? this.props.filter((p) => !p.body.isSleeping()).map((p) => [p, new Vector3().copy(p.body.linvel() as Vector3)]) : []);
       this.world.step(this.events);
@@ -498,6 +509,11 @@ export class Physics {
       spin.lerp(prop.body.angvel() as Vector3, THROW_SMOOTHING);
     }
     for (const prop of this.props) {
+      // What lies still stays where it is drawn. One look more after it fell asleep.
+      const asleep = prop.body.isSleeping();
+      if (asleep && this.asleep.has(prop)) continue;
+      if (asleep) this.asleep.add(prop);
+      else this.asleep.delete(prop);
       if (prop.body.translation().y < this.outOfWorld) this.sendHome(prop);
       prop.mesh.position.copy(prop.body.translation());
       prop.mesh.quaternion.copy(prop.body.rotation());

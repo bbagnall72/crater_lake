@@ -48,7 +48,7 @@ function bringBack(area: Area) {
   const wet = area.group();
   area.onUpdate(() => {
     for (const prop of area.physics.props) {
-      if (prop.held) continue;
+      if (prop.held || prop.body.isSleeping()) continue;
       const { x, y, z } = prop.mesh.position;
       const inLake = y < 0.6 && inland(x, z) < -0.1 && !onDock(x, z, 0.15);
       if (inLake) {

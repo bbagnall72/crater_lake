@@ -201,6 +201,21 @@ export class Area {
   block({ parent, ...shape }: Shape & { at: V3; turn?: V3; parent?: Object3D }): Object3D {
     const place = this.place(shape.at, shape.turn, parent);
     this.makeSolid(place, shape);
+    return this.unlist(place);
+  }
+
+  /**
+   * Takes a mere place off the list of what has to be drawn, because an area has hundreds and every one is gone through for
+   * every frame. It still knows what it belongs to, and is back on the list as soon as something is put in it.
+   */
+  private unlist(place: Object3D): Object3D {
+    const { children } = place.parent!;
+    children.splice(children.lastIndexOf(place), 1);
+    place.add = (...things) => {
+      delete (place as Partial<Object3D>).add;
+      if (place.parent) children.push(place);
+      return place.add(...things);
+    };
     return place;
   }
 
@@ -214,7 +229,9 @@ export class Area {
 
   /** An unseen wall in the open, where the playable part ends. Words that hang in the air do not come nearer because of it. */
   edge(shape: Shape & { at: V3; turn?: V3 }) {
-    this.physics.markEdge(this.makeSolid(this.place(shape.at, shape.turn), shape));
+    const place = this.place(shape.at, shape.turn);
+    this.physics.markEdge(this.makeSolid(place, shape));
+    this.unlist(place);
   }
 
   makeSolid(object: Object3D, shape: Shape): Collider {

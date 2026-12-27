@@ -30,9 +30,14 @@ Most of the cost is reading: every step reads the whole conversation again, so a
 | 2026-12-26 | Crater Lake | Wheel in reach, recentring, and side mirrors that show the moving road by a shader | Sol, high | **Very good.** The mirrors are drawn by a formula and cost almost nothing. Measured the driver's reach in a test by itself. About 31 credits. |
 | 2026-12-26 | Crater Lake | Recorded V8 engine, a radio with DJ, static, a 1958 announcer and songs | Sol, medium | **Good code, weak taste.** Read out generic song titles, looped 33 seconds of saloon piano as the 1950s song, and missed one written wish (map back after 10 seconds). Claude rewrote those. About 47 credits. |
 | 2026-12-26 | Crater Lake | Critic: where things are in the truck's cab, no code | Astra, medium | **Useful.** 3 minutes, three points with measured distances and mock-up pictures. Right about the phone hidden by the dice and the light through the pillars. Its second point (move the driver back) is sensible for a real truck but against an earlier wish of Brian's that it was not told: give a critic the old decisions too. |
+| 2026-12-26 | Crater Lake | Two flags as real cloth that wind and hands move | Astra, medium | **Very good.** Cheap and stable cloth with a test. 48 credits. |
+| 2026-12-26 | Crater Lake | Meteor keys, map holder, pens, wall poster from pictures | Astra, low | **Very good** looks at the first try. 73 credits for four small things: too dear, a cheaper model has to be tried first. |
+| 2026-12-26 | Crater Lake | Mountain bike in four colours with kickstand, 7,000 triangles | Astra, low | **Very good** at the first try. 46 credits. |
+| 2026-12-26 | Crater Lake | Lantern, folding cot, chair from pictures | Astra, low | **Good** after one correction. 89 credits. |
+| 2026-12-26 | Crater Lake | Socks and garbage bags; lake view; truck bed; office lamp, with six more at once | Astra low and medium, Sol medium | **Cut off:** ten tasks together used up the 5 hours. One at a time, and only what surely fits. |
 
 ## How to brief it
 - Goal, files, what must stay, budget, which views to look at, which tests. One thing per task.
 - Give the reference picture and say what it shows that matters. Quote the person's own words about what is wrong.
 - In remarks, say what you see and what it should look like, numbered, most visible first. Not how to code it.
-- Give each task its own copy of the project, so that several run at once. Split by file.
+- Give each task its own copy of the project, split by file, and run one at a time so that the 5 hours last.

@@ -165,3 +165,11 @@ export default async function play(t: Tester) {
 }
 ```
 `npm test` runs everything: the headset, the parts, all areas, things staying where they were put (`node tests/continuity.mjs`) and the whole story (`npm run test:story`), which plays every playthrough in order with the backpack, notepad and flags carried along. For a tall answer, give what was claimed: `area.progress.tell(how, 'FOUGHT FORTY ROBOTS')`; ending A puts it on its board.
+
+## Processor time
+Measured in the simulated headset, 2026-12-26. Every bit of it costs battery.
+- What stands still is not worked out again (`engine/stillness.ts`). So never set a position or a turn anew each frame when it has not changed, and never write to `object.matrix` yourself.
+- `area.block` makes no object that is gone through each frame. Prefer it to an unseen `area.solid`.
+- Skip props that sleep (`prop.body.isSleeping()`) in anything that goes through all of them.
+- Do not use three.js `Raycaster` on drawings each frame: it tries every triangle. `engine/chunks.ts` is about nine times as fast.
+- Loops of sound far away stop by themselves. The sky is drawn last (`renderOrder` 10) and the ground after what stands on it, so that hardly a pixel is painted twice.

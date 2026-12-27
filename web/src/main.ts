@@ -1,6 +1,7 @@
 import { WebGLRenderer } from 'three';
 import { Game, isBuilt } from './engine/game';
 import { loadPhysics } from './engine/physics';
+import { restWhatIsStill, skipDarkLamps } from './engine/stillness';
 import { VrStart } from './engine/vrStart';
 import { STORY, type AreaId } from './story';
 
@@ -45,6 +46,8 @@ function fillAreaList(game: Game) {
 }
 
 async function boot() {
+  restWhatIsStill();
+  skipDarkLamps();
   element('build').textContent = `Build: ${__BUILD__}`;
   const query = new URLSearchParams(location.search);
   if (import.meta.env.DEV && query.has('emulate')) await installFakeHeadset();

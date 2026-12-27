@@ -1,4 +1,5 @@
-import { InstancedMesh, Mesh, NormalBlending, Raycaster, SkinnedMesh, Vector3, type Material, type Object3D } from 'three';
+import { InstancedMesh, Mesh, NormalBlending, Ray, SkinnedMesh, Sphere, Vector3, type Material, type Object3D } from 'three';
+import { distanceTo } from './chunks';
 import type { Game } from './game';
 
 /** Larger drawings than this are not looked at one triangle at a time; they have simple solid shapes of their own. */
@@ -10,10 +11,11 @@ const FRESH = 60;
  * the air ask this, because words behind the thing they are drawn over make people cross-eyed.
  */
 export class Clearance {
-  private things: Object3D[] = [];
+  private things: Mesh[] = [];
   private age = 0;
   private seenIn: unknown = null;
-  private ray = new Raycaster();
+  private ray = new Ray();
+  private ball = new Sphere();
 
   constructor(private game: Game) {}
 
@@ -22,10 +24,16 @@ export class Clearance {
     if (this.seenIn !== area || ++this.age > FRESH) this.look();
     const solid = area.physics.clearDistance(from, way, most, true);
     this.ray.set(from, way);
-    this.ray.far = solid;
     const held = player.held.map((p) => p.mesh);
     const inHand = (o: Object3D | null): boolean => !!o && (held.includes(o) || inHand(o.parent));
-    return this.ray.intersectObjects(this.things, false).find((hit) => !inHand(hit.object))?.distance ?? solid;
+    let free = solid;
+    for (const thing of this.things) {
+      const { geometry } = thing;
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      if (!this.ray.intersectsSphere(this.ball.copy(geometry.boundingSphere!).applyMatrix4(thing.matrixWorld)) || inHand(thing)) continue;
+      free = distanceTo(thing, this.ray, free) ?? free;
+    }
+    return free;
   }
 
   /** Makes a list of the small things that can be seen now. */
