@@ -1,4 +1,4 @@
-import { Group, Vector3, type Object3D } from 'three';
+import { Group, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Effect } from '../../engine/sound';
 import type { Wind } from '../roadside/wind';
@@ -71,8 +71,8 @@ function pick(animals: Animal[]) {
 
 /** Where on the shore small waves are heard: a metre or two out, each with its own recording and pace. */
 const LAPPING: [x: number, effect: Effect, pitch: number, loud: number][] = [
-  [33, 'waves_1', 1, 0.6], [26, 'waves_2', 1.04, 0.6], [13, 'waves_3', 0.94, 0.7], [4, 'waves_2', 0.88, 0.6], [-9, 'waves_1', 0.9, 0.5],
-  [-20, 'waves_3', 1.06, 0.7], [-34, 'waves_2', 0.97, 0.6], [-48, 'waves_1', 1.08, 0.5], [-60.2, 'waves_3', 0.88, 0.7], [-54.4, 'waves_2', 1.1, 0.55],
+  [33, 'waves_1', 1, 0.6], [26, 'waves_2', 1.04, 0.6], [13, 'waves_3', 0.94, 1.2], [4, 'waves_2', 0.88, 0.6], [-9, 'waves_1', 0.9, 0.5],
+  [-20, 'waves_3', 1.06, 1.2], [-34, 'waves_2', 0.97, 0.6], [-48, 'waves_1', 1.08, 0.5], [-60.2, 'waves_3', 0.88, 1.2], [-54.4, 'waves_2', 1.1, 0.55],
 ];
 
 /** What `area.find('nature')` gives, for tests: every call that was heard and from where. */
@@ -141,7 +141,7 @@ function addNight(area: Area) {
   const bed = area.loop('night_lake');
   const frogs = ([['frogs_1', -6], ['frogs_2', 40], ['frogs_2', -40]] as const).map(([effect, x], i) => ({ loop: area.loop(effect, area.group(offShore(x, i)), 6), i }));
   area.onUpdate(() => {
-    bed.set(0.13);
+    bed.set(0.09);
     // They fall silent one after the other, and start again.
     for (const { loop, i } of frogs) loop.set(0.34 * Math.min(1, Math.max(0, 0.75 + 1.1 * Math.sin(area.time * (0.05 + 0.013 * i) + i * 2))), 1 - 0.05 * i);
   });
@@ -156,49 +156,87 @@ function offShore(x: number, i: number): V3 {
 
 function addWater(area: Area) {
   LAPPING.forEach(([x, effect, pitch, loud], i) => {
-    const loop = area.loop(effect, area.group(offShore(x, i)), 3.2);
+    const loop = area.loop(effect, area.group(offShore(x, i)), 3);
     // Waves come in sets: a while of stronger ones, a while of hardly any.
     area.onUpdate(() => loop.set(loud * (0.72 + 0.28 * Math.sin(area.time * 0.17 + i * 2.1)), pitch));
   });
-  const [[x, z, turn]] = THINGS.dock;
-  const out = (far: number): V3 => [x + Math.sin((turn * Math.PI) / 180) * far, -0.1, z + Math.cos((turn * Math.PI) / 180) * far];
-  const under = area.loop('waves_dock', area.group(out(6)), 2.2);
-  const hulls = area.loop('boat_knocks', area.group(out(9)), 2.4);
-  area.onUpdate(() => { under.set(0.5); hulls.set(0.5 + 0.2 * Math.sin(area.time * 0.4)); });
+  addDock(area);
+  // Water that slaps against the hulls as they rock, and now and then a hull against the dock.
+  for (const [thing, pitch] of [['motorboat', 1.06], ['pontoon', 0.9]] as const) THINGS[thing].forEach(([x, z], i) => {
+    const slosh = area.loop('boat_slosh', area.group([x, 0, z]), 2.2);
+    area.onUpdate(() => slosh.set(0.75 + 0.35 * Math.sin(area.time * 0.55 + x + i), pitch));
+  });
 }
 
-/** Wind in the tree tops, from the trees nearest to the player on two sides, and one low bed of it everywhere. */
+/** Under the dock the water laps and gurgles between the posts. Its boards creak, more so under somebody's feet. */
+function addDock(area: Area) {
+  const [[x, z, turn]] = THINGS.dock;
+  const a = (turn * Math.PI) / 180;
+  const LONG = 12;
+  const out = (far: number, y = -0.2): V3 => [x + Math.sin(a) * far, y, z + Math.cos(a) * far];
+  const under = ([['dock_lap', 3.5, 1], ['waves_dock', 7, 0.45], ['dock_lap', 10.5, 0.93]] as const).map(([effect, far, loud]) => ({ loop: area.loop(effect, area.group(out(far)), 2), loud }));
+  const hulls = area.loop('boat_knocks', area.group(out(9)), 2.2);
+  area.onUpdate(() => {
+    under.forEach(({ loop, loud }, i) => loop.set(loud * (0.8 + 0.2 * Math.sin(area.time * 0.4 + i * 2)), 1 - 0.04 * i));
+    hulls.set(0.6 + 0.25 * Math.sin(area.time * 0.4));
+  });
+  const creaks: Effect[] = some('dock_creak', 1, 2, 3, 4, 5);
+  const board = area.group();
+  const before = new Vector3();
+  let [next, walked, last] = [3, 0, -1];
+  const creak = (far: number, loud: number) => {
+    last = (last + 1 + Math.floor(Math.random() * (creaks.length - 1))) % creaks.length;
+    board.position.set(...out(far, 0));
+    area.sound.play(creaks[last], board, 0.9 + 0.2 * Math.random(), loud, 2.2);
+  };
+  area.onUpdate((dt) => {
+    const feet = area.game.player.feet();
+    const [dx, dz] = [feet.x - x, feet.z - z];
+    const far = dx * Math.sin(a) + dz * Math.cos(a);
+    const on = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < 0.95 && far > 0 && far < LONG;
+    if (on) walked += Math.min(0.2, before.distanceTo(feet));
+    before.copy(feet);
+    if (on && walked > 1.5) { walked = -0.9 * Math.random(); creak(far, 0.28 + 0.2 * Math.random()); next = Math.max(next, area.time + 2.5); }
+    if (area.time < next) return;
+    next = area.time + 3.5 + Math.random() * 6;
+    if (Math.hypot(dx, dz) < 24) creak(1 + Math.random() * (LONG - 2), 0.3 + 0.25 * Math.random());
+  });
+}
+
+/** Trees that stand together: the middle of each group, up among its branches, and how many they are. */
+const CLUSTERS = (() => {
+  const SIZE = 15;
+  const cells = new Map<string, { at: Vector3; many: number }>();
+  for (const [, x, z, tall] of TREES) {
+    const key = `${Math.round(x / SIZE)} ${Math.round(z / SIZE)}`;
+    const cell = cells.get(key) ?? { at: new Vector3(), many: 0 };
+    cell.at.add(new Vector3(x, Math.max(6, tall * 0.8), z));
+    cell.many++;
+    cells.set(key, cell);
+  }
+  return [...cells.values()].filter(({ many }) => many > 2).map(({ at, many }) => ({ at: at.divideScalar(many), many }));
+})();
+
+/** Wind in the tree tops. It comes from above, out of the groups of trees that are nearest, each at its own place. */
 function addWind(area: Area, wind: Wind) {
-  const bed = area.loop('wind_trees');
-  const tops = (['wind_leaves_1', 'wind_leaves_2'] as Effect[]).map((effect, i) => {
-    const place: Object3D = new Group();
-    area.scene.add(place);
-    return { place, loop: area.loop(effect, place, 7), side: i ? 1 : -1, goal: new Vector3(20, 9, 0) };
+  const tops = ([['wind_leaves_1', 0.75], ['wind_leaves_2', 1], ['wind_leaves_1', 0.75], ['wind_leaves_2', 1]] as [Effect, number][]).map(([effect, level], i) => {
+    const place = area.group([0, 12, 0]);
+    return { place, loop: area.loop(effect, place, 5), level, pitch: 0.92 + 0.05 * i, at: null as (typeof CLUSTERS)[number] | null, loud: 0 };
   });
   let look = 0;
   area.onUpdate((dt) => {
-    bed.set(0.05 + 0.11 * wind.force, 0.95 + 0.1 * wind.force);
-    const eyes = area.game.player.head();
     if ((look -= dt) < 0) {
-      look = 1;
-      for (const top of tops) {
-        // The largest group of trees on its side, counted by how near they are.
-        const middle = new Vector3();
-        let sum = 0.001;
-        for (const [, x, z, tall] of TREES) {
-          const [dx, dz] = [x - eyes.x, z - eyes.z];
-          const away = dx * dx + dz * dz;
-          if (dx * top.side < 0 || away > 900) continue;
-          const weight = 1 / (20 + away);
-          middle.addScaledVector(new Vector3(x, tall * 0.65, z), weight);
-          sum += weight;
-        }
-        if (sum > 0.01) top.goal.copy(middle.divideScalar(sum));
-      }
+      look = 0.8;
+      const eyes = area.game.player.head();
+      const near = [...CLUSTERS].sort((a, b) => a.at.distanceTo(eyes) - b.at.distanceTo(eyes)).slice(0, tops.length);
+      // One that is no longer near falls silent, and then goes on from another group.
+      for (const top of tops) if (top.at && !near.includes(top.at)) top.at = null;
+      const free = near.filter((cluster) => !tops.some((top) => top.at === cluster));
+      for (const top of tops) if (!top.at && top.loud < 0.02 && free.length) { top.at = free.shift()!; top.place.position.copy(top.at.at); }
     }
-    for (const { place, loop, goal, side } of tops) {
-      place.position.lerp(goal, Math.min(1, dt * 0.7));
-      loop.set(0.1 + 0.75 * wind.force, 0.93 + 0.12 * wind.force + side * 0.03);
+    for (const top of tops) {
+      top.loud += ((top.at ? Math.min(1, 0.5 + top.at.many / 16) : 0) - top.loud) * Math.min(1, dt * 1.6);
+      top.loop.set(top.level * top.loud * (0.03 + 0.34 * wind.force), top.pitch + 0.1 * wind.force);
     }
   });
 }

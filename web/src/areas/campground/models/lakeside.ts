@@ -1,4 +1,4 @@
-import { drawCart, newStore } from '../../../objects/store';
+import { drawCart, newStore, onStore } from '../../../objects/store';
 import { TorusGeometry } from 'three';
 import type { V3 } from '../../../engine/shapes';
 import { all, cloth, Gear, gear, mix, soft, spot, tub, wrinkles } from './camping';
@@ -411,6 +411,28 @@ function noticeBoard(): Model {
   ]);
 }
 
+/** The map of the whole campground on a big board between two thick posts. Its front looks along z. */
+function mapBoard(): Model {
+  const b = new Gear();
+  const [wide, high, middle] = [2.0, 1.56, 1.62];
+  for (const s of SIDES) b.log([s * 1.13, -0.05, 0], [s * 1.13, 2.62, 0], 0.095, { cells: 4, dug: 0.06 });
+  // Boards one above the other, and a frame around the map.
+  const BOARDS = 6;
+  for (let i = 0; i < BOARDS; i++) b.board([wide + 0.14, (high + 0.16) / BOARDS - 0.008, 0.05], [0, middle + (high + 0.16) * ((i + 0.5) / BOARDS - 0.5), 0], { view: 'log', color: i % 2 ? 0xb58a5a : 0xc0966a });
+  for (const y of [-1, 1]) b.board([wide + 0.02, 0.075, 0.05], [0, middle + y * (high / 2 - 0.02), 0.03], { view: 'log', color: 0x8d6440 });
+  for (const s of SIDES) b.board([0.075, high - 0.115, 0.05], [s * (wide / 2 - 0.028), middle, 0.03], { view: 'log', color: 0x8d6440 });
+  // A small roof keeps the rain off.
+  b.log([-1.32, 2.64, 0], [1.32, 2.64, 0], 0.06, { sides: 6 });
+  for (const s of SIDES) for (const i of [0, 1, 2]) b.board([2.7, 0.026, 0.2], [0, 2.71 - i * 0.075, s * (0.08 + i * 0.165)], { color: 0xa9998a, turn: [s * 21, 0, 0] });
+  const map = newStore();
+  const [w, h, z] = [wide / 2 - 0.06, high / 2 - 0.055, 0.0275];
+  map.quad([[-w, middle - h, z], [w, middle - h, z], [w, middle + h, z], [-w, middle + h, z]], { gloss: 0.1, uvAt: (u, v) => onStore('camp_map', u, 1 - v) });
+  const model = gear(b, [
+    ...SIDES.map((s): Block => ({ box: [0.17, 2.6, 0.17], at: [s * 1.13, 1.3, 0] })), { box: [wide + 0.14, high + 0.16, 0.05], at: [0, middle, 0] }, { box: [2.6, 0.02, 0.85], at: [0, 2.6, 0], shade: true },
+  ]);
+  return { ...model, looks: { ...model.looks, store: map } };
+}
+
 /** One post with a blank board of 0.9 x 0.35 m. Its front is at z 0.08. */
 export const WOOD_SIGN = { wide: 0.9, high: 0.35, y: 1.5, front: 0.08 };
 function woodSign(): Model {
@@ -441,5 +463,6 @@ export const MODELS: Models = {
   boat_ramp: boatRamp,
   trash_bins: trashBins,
   notice_board: noticeBoard,
+  map_board: mapBoard,
   wood_sign: woodSign,
 };

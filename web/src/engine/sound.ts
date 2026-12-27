@@ -1,4 +1,4 @@
-import { AudioListener, PositionalAudio, type Object3D } from 'three';
+import { AudioListener, PositionalAudio, Vector3, type Object3D } from 'three';
 
 /** Stand-in sound effects made from tones and noise, so that the prototype needs no recordings. */
 const EFFECTS = {
@@ -114,7 +114,8 @@ const EFFECTS = {
  * (`area.recordings`), and until then they are silent.
  */
 const LOCAL = [
-  'boat_knocks', 'camper_song', 'valleys_promise', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
+  'boat_knocks', 'boat_slosh', 'dock_creak_1', 'dock_creak_2', 'dock_creak_3', 'dock_creak_4', 'dock_creak_5', 'dock_lap',
+  'till_key_1', 'till_key_2', 'till_key_3', 'till_open', 'till_shut', 'camper_song', 'valleys_promise', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
   'cooling_1', 'cooling_2', 'cooling_3', 'cooling_4', 'cooling_5', 'cooling_6', 'cooling_7', 'cooling_8', 'coyote_1',
   'coyote_2', 'crow_4', 'crow_5', 'crow_6', 'crow_7', 'crow_8', 'crow_9', 'desk_bell', 'dove_1', 'dove_2', 'dove_3',
   'fire', 'flag', 'frogs_1', 'frogs_2', 'gull_1', 'gull_2', 'gull_3', 'gull_4', 'hermit_thrush', 'horseshoe_1',
@@ -153,6 +154,8 @@ const SEAM = 1;
 
 /** Metres at which voices and most sounds are as loud as they get. */
 const REACH = 4;
+/** A sound that goes on is not played while it is quieter than this where the player is. */
+const FAINT = 0.035;
 
 export class Sound {
   readonly listener = new AudioListener();
@@ -305,19 +308,32 @@ export class Sound {
       source.start();
       return { gain, source, place };
     };
+    const [here, ears] = [new Vector3(), new Vector3()];
+    /** Whether it is so far away that nobody hears it. Then it is not played at all: each one that plays costs processor time. */
+    const lost = (loud: number) => {
+      if (!from) return loud <= 0;
+      from.getWorldPosition(here);
+      this.listener.getWorldPosition(ears);
+      return (loud * reach) / Math.max(reach, here.distanceTo(ears)) < (playing ? FAINT : FAINT * 1.3);
+    };
+    const end = () => {
+      if (!playing) return;
+      const { gain, source, place } = playing;
+      playing = null;
+      gain.gain.setTargetAtTime(0, this.context.currentTime, 0.15);
+      source.stop(this.context.currentTime + 1);
+      source.onended = () => { place?.disconnect(); place?.removeFromParent(); gain.disconnect(); };
+    };
     return {
       set: (loud, pitch = 1) => {
+        if (!stopped && lost(loud)) return end();
         if (stopped || !(playing ??= loud > 0 ? start() : null)) return;
         playing.gain.gain.setTargetAtTime(loud, this.context.currentTime, 0.1);
         playing.source.playbackRate.setTargetAtTime(pitch, this.context.currentTime, 0.1);
       },
       stop: () => {
         stopped = true;
-        if (!playing) return;
-        const { gain, source, place } = playing;
-        gain.gain.setTargetAtTime(0, this.context.currentTime, 0.15);
-        source.stop(this.context.currentTime + 1);
-        source.onended = () => { place?.disconnect(); place?.removeFromParent(); gain.disconnect(); };
+        end();
       },
     };
   }

@@ -1,4 +1,5 @@
 import { addKeys } from './keys';
+import { addTill } from './till';
 import { penModel } from './models/keys';
 import { PICTURES } from './pictures';
 import type { Daylight } from '../../engine/paint';
@@ -51,7 +52,7 @@ export function addDesk(area: Area, office: Object3D, loose: Placed['loose'], ni
   book.slip = 1.2; // doors swing shut on it
   let read = false;
   book.onGrab = () => { if (!read && night) area.remark('book'); read = true; };
-  area.prop({ name: 'till', tag: 'till', dress: 'till', box: TILL, at: at(-1.62, TILL[1] / 2 + 0.001, -0.9), turn: [0, turn, 0], color: 0x8e1f1c, material: { density: 90, bounce: 0.05, friction: 0.8 }, knocks: 'tool' });
+  addTill(area, at(-1.62, TILL[1] / 2 + 0.001, -0.9), turn + 180);
   addPenJar(area, at, loose);
   addMaps(area, office, at, turn);
   addBell(area, office, at, night);
@@ -91,17 +92,22 @@ function addPenJar(area: Area, at: (x: number, y: number, z: number) => V3, loos
   });
 }
 
-/** Maps to take along, held by friction until pulled. Leave enough space to slide out a middle copy. */
+/** Maps to take along, in a wooden rack of three pockets that stand one behind the other. One that is let go by its pocket slips back in. */
 function addMaps(area: Area, office: Object3D, at: (x: number, y: number, z: number) => V3, turn: number) {
-  const { x, z, lean, back } = RACK;
+  const { x, z, pockets, step, lean, lift } = RACK;
   area.surface = 'wood';
   const rack = area.group([x, COUNTER_TOP[1], z], 0, office);
   for (const block of rackBlocks()) area.block({ parent: rack, ...block });
   area.surface = 'earth';
-  const a = lean * Math.PI / 180;
-  const slots = Array.from({ length: 6 }, (_, i) => {
-    const depth = 0.011 + i * 0.009;
-    return new Vector3(...at(x + (i - 2.5) * 0.004, 0.011 + MAP[2] / 2 * Math.cos(a), z + back + depth - MAP[2] / 2 * Math.sin(a)));
+  const a = (lean * Math.PI) / 180;
+  const slots = Array.from({ length: pockets * 2 }, (_, i) => {
+    const [pocket, second] = [Math.floor(i / 2), i % 2];
+    // Upright, leaning on the board behind it: its middle is half its height up along that board.
+    const up = MAP[2] / 2 + 0.004;
+    const out = 0.004 + 0.0062 * second + MAP[1] / 2;
+    const y = pocket * lift + 0.012 + up * Math.cos(a) + out * Math.sin(a);
+    const back = -pocket * step + RACK.foot - up * Math.sin(a) + out * Math.cos(a);
+    return new Vector3(...at(x + (second ? 0.004 : -0.003), y, z + back));
   });
   const full = new Set(slots);
   const rotation = turnOf([90 - lean, turn, 0]);
@@ -112,11 +118,11 @@ function addMaps(area: Area, office: Object3D, at: (x: number, y: number, z: num
     prop.onFree = () => { full.delete(slot); };
     prop.onRelease = () => {
       if (prop.stuck) return;
-      const at = slots.find(p => !full.has(p) && prop.mesh.position.distanceTo(p) < 0.14);
-      if (!at) return;
-      slot = at;
+      const near = slots.filter((p) => !full.has(p) && prop.mesh.position.distanceTo(p) < 0.12).sort((p, q) => prop.mesh.position.distanceTo(p) - prop.mesh.position.distanceTo(q))[0];
+      if (!near) return;
+      slot = near;
       full.add(slot);
-      area.physics.moveTo(prop, at, rotation);
+      area.physics.moveTo(prop, slot, rotation);
       area.physics.fix(prop, 0.012);
     };
   });

@@ -122,19 +122,14 @@ export function drawTill() {
   const top = y(0.022);
   b.quad([[-half(0.1), top, z(0.28)], [half(0.1), top, z(0.28)], [half(0.1), top, z(0.045)], [-half(0.1), top, z(0.045)]], { gloss: 0.3, uvAt: (u, t) => onStore('till_top', 0.04 + 0.92 * u, 0.17 - 0.13 * t) });
   b.quad([[half(0.9), y(0.97), z(0.985)], [-half(0.9), y(0.97), z(0.985)], [-half(0.9), y(0.97), z(0.01)], [half(0.9), y(0.97), z(0.01)]].reverse() as never, { color: 0x2a1512 });
-  // Two rows of keys on their stems.
-  const key = (u: number, v: number, out: number, color: number) => {
-    const [x, h] = [(u - 0.5) * wide * 0.94, y(v)];
-    b.box([0.0035, 0.03, 0.003], [x, h - 0.012, z(0.745) + out * 0.6], { color: 0x8a8782, gloss: 0.3, turn: [-35, 0, 0] });
-    b.rod(0.0072, 0.007, [x, h, z(0.745) + out], { color, sides: 7, turn: [52, 0, 0], gloss: 0.35 });
-  };
-  const [CREAM, BLACK, ORANGE] = [0xe9dcae, 0x35312c, 0xd4682a];
-  for (let i = 0; i < 10; i++) key(0.3 + i * 0.066, 0.455, 0.026, i > 0 && i < 5 ? CREAM : BLACK);
-  for (let i = 0; i < 10; i++) key(0.275 + i * 0.066, 0.535, 0.048, [1, 2, 4, 5].includes(i) ? CREAM : BLACK);
-  key(0.075, 0.535, 0.048, 0xb9b6ae);
-  key(0.15, 0.535, 0.048, ORANGE);
   return b;
 }
+/** Places on the cash register: heights on its pictures from the top, metres forward from the back (0 to 1), and how far across. */
+export const onTill = {
+  y: (v: number) => ((0.97 - v) / 0.948 - 0.5) * TILL[1],
+  z: (f: number) => (f - 0.5) * TILL[2],
+  x: (u: number) => (u - 0.5) * TILL[0] * 0.94,
+};
 
 /** The map of the campground, folded out: a sheet with three folds. It lies on its back, north is at -z. */
 export const MAP: [number, number, number] = [0.21, 0.006, 0.164];

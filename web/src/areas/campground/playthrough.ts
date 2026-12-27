@@ -1,4 +1,6 @@
+import { THINGS } from './layout';
 import { Quaternion, Vector3 } from 'three';
+import type { TillWorks } from './till';
 import type { V3 } from '../../engine/area';
 import type { Selectable } from '../../engine/hands';
 import type { Mechanism } from '../../engine/parts/mechanism';
@@ -68,6 +70,19 @@ async function findTheOwner(t: Tester) {
   if (t.area.physics.props.filter((p) => p.name.startsWith('store_')).length < 40) throw new Error('The shelves are nearly empty');
   await t.hold('office_note');
   await t.quiet();
+  // Behind the counter: ring up a dollar, shut the drawer again, and look out of the back door.
+  const inOffice = (x: number, z: number) => { const [[ox, oz, turn]] = THINGS.office; const a = (turn * Math.PI) / 180; return t.walkTo(ox + x * Math.cos(a) + z * Math.sin(a), oz - x * Math.sin(a) + z * Math.cos(a)); };
+  await inOffice(-2.9, 0.2);
+  await inOffice(-2.9, -2);
+  await inOffice(-1.62, -1.75);
+  await ringUp(t);
+  await inOffice(-0.9, -2.2);
+  await t.move('office_back_door', 1);
+  await inOffice(-0.47, -2.4);
+  await inOffice(-0.47, -5.6);
+  await inOffice(-0.47, -2.4);
+  await inOffice(-2.9, -2);
+  await inOffice(-2.9, 0.2);
   await outOfOffice(t);
 
   // To the people at the fire.
@@ -90,11 +105,13 @@ async function findTheOwner(t: Tester) {
   await walk(-0.9, 1.6);
   await t.walkTo(-38, -9.9);
   await t.walkTo(-12, -9.7);
+  await t.walkTo(-8, -8.6); // round the map board
   await t.walkTo(-5.6, -10.6);
   await t.hold('radio');
   await t.quiet();
 
   // Back for the book and a pen, and out to the end of the dock.
+  await t.walkTo(-8, -8.6);
   await t.walkTo(-12, -9.7);
   await t.walkTo(-11.3, 10);
   await t.walkTo(12, 9.8);
@@ -138,6 +155,37 @@ async function slap(t: Tester) {
     await t.run(1 / 144);
   }
   hold.position.copy(home);
+}
+
+/** A finger presses keys of the cash register, and pushes the drawer shut. */
+async function ringUp(t: Tester) {
+  const till = t.area.find<Prop>('till').mesh;
+  const works = t.area.find<TillWorks>('till_works');
+  const hand = t.game.player.hands[0];
+  // Without a headset no hand is seen, so the finger is put where it should be.
+  let tip = new Vector3();
+  hand.fingertip = () => tip.clone();
+  const touch = async (from: Vector3, to: Vector3) => {
+    for (let i = 0; i <= 24; i++) {
+      tip = till.localToWorld(from.clone().lerp(to, i / 24));
+      await t.run(1 / 72);
+    }
+  };
+  const press = async (n: number) => {
+    const key = t.area.find<Selectable>(`till.key_${n}`).object.position;
+    await touch(key.clone().add(new Vector3(0, 0.06, 0.07)), key);
+    await touch(key, key.clone().add(new Vector3(0, 0.06, 0.07)));
+  };
+  await press(20);
+  await press(2);
+  if (works.shown !== '1.20') throw new Error(`The cash register shows ${works.shown} instead of 1.20`);
+  await press(22);
+  await t.until('the drawer of the cash register', () => works.open > 0.17, 3);
+  await t.run(0.5);
+  const front = new Vector3(0, -0.17, 0.5);
+  await touch(front, front.clone().setZ(0.2));
+  delete (hand as Partial<typeof hand>).fingertip; // the real one again
+  if (works.open) throw new Error(`The drawer is still ${works.open.toFixed(2)} m open`);
 }
 
 /** A log burns up and there is another one, and a hand in the flames hurts until it is out. */

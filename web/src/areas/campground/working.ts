@@ -12,7 +12,7 @@ import { addGoods } from './goods';
 import { THINGS } from './layout';
 import { SWING_BAR } from './models/camping';
 import { TAPS, TAP_TURNS, WOOD_SIGN } from './models/lakeside';
-import { FLOOR, OFFICE_DOOR } from './models/office';
+import { FLOOR, OFFICE_BACK_DOOR, OFFICE_DOOR } from './models/office';
 import type { Placed } from './place';
 
 /** Small things are only drawn within so many metres. */
@@ -55,6 +55,11 @@ function addOffice(area: Area, office: Object3D, loose: Placed['loose'], night: 
   });
   door.part.add(loose('office_door', turn));
   area.block({ parent: door.part, box: [0.91, 2.02, 0.04], at: [0.465, 1.01, 0] });
+  // The back door, behind the counter. It swings into the room, and stays where it is left.
+  const rear = area.group(OFFICE_BACK_DOOR, 180, office);
+  const back = area.hinge({ name: 'office_back_door', parent: rear, at: [0, 0, 0], axis: 'y', degrees: 96, handle: [0.7, 0.96, 0], ghost: 'open', heavy: 0.15, sounds: { start: 'latch' } });
+  back.part.add(loose('office_back_door', turn + 180));
+  area.block({ parent: back.part, box: [0.76, 2, 0.045], at: [0.385, 1.01, 0] });
   // Whoever stands in the doorway keeps it from falling shut, on them or on what they carry.
   const middle = new Vector3(OFFICE_DOOR[0] + 0.46, OFFICE_DOOR[1], OFFICE_DOOR[2]).applyMatrix4(office.matrixWorld);
   let kept = false;

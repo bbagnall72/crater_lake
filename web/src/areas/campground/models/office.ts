@@ -25,6 +25,8 @@ const WALL_TOP = row(LOGS);
 /** Where the hinge line of the screen door meets the floor. The door swings out over the porch. */
 export const OFFICE_DOOR: V3 = [-0.465, FLOOR + 0.012, HALF];
 const COUNTER = { from: -2.2, to: 3.55, front: -0.6, back: -1.2, top: FLOOR + 1 };
+/** The steps behind the house: how high, where, and how deep. */
+const BACK_STEPS = [[0.33, -HALF - 0.23, 0.46], [0.165, -HALF - 0.61, 0.3]];
 /** The lamp on its chain. */
 export const LAMP: V3 = [0, 2.49, 0.7];
 /** The stove of the shack, looking into the room, and where its pipe goes up. */
@@ -41,6 +43,9 @@ const WINDOWS: Hole[][] = [
   [{ from: 1.25, to: 1.9, low: row(5), high: row(10) }, { from: 3.6, to: 4.1, low: row(8), high: row(10) }, { from: 5.4, to: 6.4, low: row(5), high: row(10) }],
 ];
 const BACK_DOOR: Hole = { from: 3.85, to: 4.69, low: FLOOR, high: row(11) };
+/** The hinge line of the back door at the floor. The door swings into the room; it is measured from there toward its knob. */
+export const OFFICE_BACK_DOOR: V3 = [HALF - BACK_DOOR.from - 0.035, FLOOR + 0.012, -HALF + THICK / 2];
+const BACK_LEAF = { wide: 0.765, high: BACK_DOOR.high - FLOOR - 0.05, deep: 0.042 };
 
 const WALLS = [0, 1, 2, 3].map((i) => wallOf(i, [HALF, HALF]));
 const [FRONT, RIGHT, BACK, LEFT] = WALLS;
@@ -321,10 +326,15 @@ function outside(b: Builder) {
   }
   // Back door with its steps, the air conditioner and its pipe.
   const middle = (BACK_DOOR.from + BACK_DOOR.to) / 2;
-  for (const s of [-1, 1]) beam(b, BACK.size(0.1, 2.16, 0.07), BACK.at(middle + s * 0.44, FLOOR + 1.06, 0.03), { color: WOOD });
-  beam(b, BACK.size(0.78, 0.1, 0.07), BACK.at(middle, DOOR.high + 0.01, 0.03), { color: WOOD });
-  stick(b, BACK, 'door', [middle - 0.4, middle + 0.4], [FLOOR, DOOR.high - 0.03], -0.01, { color: 0xdcd6c8, gloss: 0.12 });
-  for (const [top, deep] of [[0.33, 0.45], [0.165, 0.75]]) b.box([1.1, top, 0.3], [HALF - middle, top / 2, -HALF - deep + 0.14], { color: 0xb8a98f, uv: (p, n) => onStrip('plank', p.x, n.y > 0.5 ? 0.02 + (p.z + 0.15) * 1.6 : 0.3 + p.y * 1.2) });
+  for (const [out, thick] of [[0.03, 0.07], [-THICK - 0.012, 0.03]]) {
+    for (const s of [-1, 1]) beam(b, BACK.size(0.1, 2.16, thick), BACK.at(middle + s * 0.455, FLOOR + 1.06, out), { color: WOOD });
+    beam(b, BACK.size(0.81, 0.1, thick), BACK.at(middle, DOOR.high + 0.03, out), { color: WOOD });
+  }
+  // The frame through the wall, and the sill.
+  for (const s of [-1, 1]) beam(b, [0.03, DOOR.high - FLOOR, THICK + 0.02], [HALF - middle + s * 0.405, (DOOR.high + FLOOR) / 2, -HALF + THICK / 2], { color: WOOD });
+  beam(b, [0.81, 0.03, THICK + 0.02], [HALF - middle, DOOR.high - 0.012, -HALF + THICK / 2], { color: WOOD });
+  beam(b, [0.84, 0.03, THICK + 0.04], [HALF - middle, FLOOR - 0.012, -HALF + THICK / 2], { color: DARK_WOOD });
+  for (const [top, z, long] of BACK_STEPS) b.box([1.1, top, long], [HALF - middle, top / 2, z], { color: 0xb8a98f, uv: (p, n) => onStrip('plank', p.x, n.y > 0.5 ? 0.02 + (p.z + 0.15) * 1.6 : 0.3 + p.y * 1.2) });
   const [ax, ay] = [2.75, 0.86];
   b.box([0.82, 0.58, 0.3], BACK.at(ax, ay, 0.24), { color: 0xd9d8d2 });
   stick(b, BACK, 'aircon', [ax - 0.41, ax + 0.41], [ay - 0.29, ay + 0.29], 0.396);
@@ -353,7 +363,7 @@ function outside(b: Builder) {
 
 /** The room: a counter across it, behind it shelves and keys, in front a stove, a chair and the map. */
 function room(b: Builder) {
-  const holes = WINDOWS.map((h, i) => [...h, ...(i === 0 ? [DOOR] : [])].map(turned));
+  const holes = WINDOWS.map((h, i) => [...h, ...(i === 0 ? [DOOR] : i === 2 ? [BACK_DOOR] : [])].map(turned));
   WALLS.map(inner).forEach((w, i) => cover(b, 'logs', w.long, FLOOR, CEILING, (a, y) => w.at(a, y, 0), { color: 0xeadfcf, holes: holes[i], shift: i * 3, cell: 1.2 }));
   cover(b, 'plank', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, FLOOR, INSIDE - up], { color: 0xa88a6c, cell: 1.2 });
   cover(b, 'clap', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, CEILING, up - INSIDE], { color: 0xf0e8d6, cell: 2.4 });
@@ -377,8 +387,6 @@ function room(b: Builder) {
   for (const { wall, from, to, boards, deep } of SHELVES) shelves(b, wall, [from, to], boards, deep);
   beam(b, [0.51, 0.39, 0.032], [-1.4, 1.8, -3.58], { color: WOOD });
   beam(b, [0.644, 0.854, 0.023], [-3.03, 1.91, -3.582], { color: 0x372920 });
-  const { from: d0, to: d1, high: head } = turned(BACK_DOOR);
-  plate(b, IN_BACK, 'door', [d0, d1], [FLOOR + 0.01, head - 0.04], 0, { deep: 0.03, back: WOOD, rim: 0.07, color: 0xdcd6c8 });
   plate(b, IN_LEFT, 'map', [2.12, 3.2], [1.42, 2.08], 0, { deep: 0.03, back: DARK_WOOD, rim: 0.03 });
 
   // The slab under the stove, and its pipe: a collar on the stove, a bend-free run, and a plate where it goes through the ceiling.
@@ -391,7 +399,7 @@ function room(b: Builder) {
   for (const y of [collar - 0.012, 1.75]) pole(b, [px, y, pz], [px, y + 0.03, pz], 0.0745, steel);
   b.lathe([[0.066, CEILING - 0.045], [0.08, CEILING - 0.04], [0.16, CEILING - 0.012], [0.165, CEILING]], [px, 0, pz], { color: 0x4a4b4c, sides: 14, gloss: 0.3 });
 
-  for (const { box, at, turn } of rackBlocks()) beam(b, box, [at[0] + RACK.x, at[1] + top, at[2] + RACK.z], { color: 0x191a1e, turn });
+  for (const { box, at, turn } of rackBlocks()) beam(b, box, [at[0] + RACK.x, at[1] + top, at[2] + RACK.z], { color: 0xb98a58, turn });
 
   // A rug, and the lamp on a chain.
   const rug = (w: number, d: number, y: number, color: number) => b.quad([[-w, FLOOR + y, 2 + d], [w, FLOOR + y, 2 + d], [w, FLOOR + y, 2 - d], [-w, FLOOR + y, 2 - d]], { color, cells: [3, 2] });
@@ -405,17 +413,19 @@ function room(b: Builder) {
 }
 
 /** The rack for maps on the counter: where it stands, its pockets one behind the other, and how far each board leans back. */
-export const RACK = { x: -0.78, z: -0.86, lean: 9, wide: 0.24, back: -0.068 };
-export function rackBlocks() {
-  const { wide, lean, back } = RACK;
-  const a = lean * Math.PI / 180;
+export const RACK = { x: -0.78, z: -0.86, pockets: 3, step: 0.052, lift: 0.05, lean: 16, wide: 0.236, foot: 0.05 };
+/** Its boards, measured from the middle of its foot: the same for the eyes and for the physics. */
+export function rackBlocks(): { box: V3; at: V3; turn?: V3 }[] {
+  const { pockets, step, lift, lean, wide, foot } = RACK;
+  const a = (lean * Math.PI) / 180;
   const out: { box: V3; at: V3; turn?: V3 }[] = [];
-  for (const x of [-0.114, -0.03, 0.03, 0.114]) {
-    out.push({ box: [0.012, 0.009, 0.148], at: [x, 0.0045, 0] });
-    out.push({ box: [0.012, 0.174, 0.01], at: [x, 0.087 * Math.cos(a), back - 0.087 * Math.sin(a)], turn: [-lean, 0, 0] });
+  for (let i = 0; i < pockets; i++) {
+    const [y, z] = [i * lift, foot - i * step];
+    const high = 0.13;
+    out.push({ box: [wide - 0.016, high, 0.006], at: [0, y + 0.012 + (high / 2) * Math.cos(a) - 0.003 * Math.sin(a), z - (high / 2) * Math.sin(a) - 0.003 * Math.cos(a)], turn: [-lean, 0, 0] });
+    out.push({ box: [wide - 0.016, y + 0.012, 0.036], at: [0, (y + 0.012) / 2, z + 0.014] }, { box: [wide - 0.016, 0.05, 0.006], at: [0, y + 0.025, z + 0.034] });
   }
-  for (const h of [0.008, 0.178]) out.push({ box: [wide, 0.014, 0.011], at: [0, h * Math.cos(a), back - h * Math.sin(a)], turn: [-lean, 0, 0] });
-  out.push({ box: [wide, 0.039, 0.009], at: [0, 0.0195, 0.074] });
+  for (const s of [-1, 1]) out.push({ box: [0.008, 0.11, 0.1], at: [s * (wide / 2 - 0.004), 0.055, foot - 0.01] }, { box: [0.008, 0.19, 0.075], at: [s * (wide / 2 - 0.004), 0.095, foot - 0.095] });
   return out;
 }
 
@@ -473,7 +483,7 @@ function blocks(): Block[] {
   };
   WALLS.forEach((w, i) => {
     // The small windows let in no light worth a block.
-    const holes = i === 2 ? [] : [...WINDOWS[i].filter((h) => h.to - h.from > 0.55), ...(i === 0 ? [DOOR] : [])];
+    const holes = i === 2 ? [BACK_DOOR] : [...WINDOWS[i].filter((h) => h.to - h.from > 0.55), ...(i === 0 ? [DOOR] : [])];
     let done = i % 2 ? THICK : 0.02;
     for (const h of holes) {
       piece(w, done, h.from, FLOOR, WALL_TOP);
@@ -497,7 +507,7 @@ function blocks(): Block[] {
     { box: [to - from + 0.06, 0.05, front - back + 0.12], at: [(from + to) / 2 - 0.03, top - 0.025, (front + back) / 2], unseen: true },
     { box: [1.4, 0.42, 0.42], at: [2.15, FLOOR + 0.21, HALF + 0.36], unseen: true }, ...[-3.32, -2.62].map((x): Block => ({ box: CART, at: [x, FLOOR + CART[1] / 2, HALF + 0.42], unseen: true })),
     { box: [0.42, 0.68, 0.68], at: [STOVE.at[0], FLOOR + 0.35, STOVE.at[1]], unseen: true }, { box: [0.13, 1.8, 0.13], at: [STOVE.pipe[0], FLOOR + 1.6, STOVE.pipe[1]], unseen: true }, ...shelfBlocks(),
-    { box: [0.8, 0.56, 0.28], at: [HALF - 2.75, 0.86, -HALF - 0.24] }, { box: [1.08, 0.3, 0.6], at: [HALF - 4.27, 0.15, -HALF - 0.44] },
+    { box: [0.8, 0.56, 0.28], at: [HALF - 2.75, 0.86, -HALF - 0.24] }, ...BACK_STEPS.map(([top, z, long]): Block => ({ box: [1.08, top - 0.01, long], at: [HALF - 4.27, top / 2, z] })),
   );
   return out;
 }
@@ -526,6 +536,22 @@ function officeDoor(): Model {
     looks: { buildings: b },
     blocks: [{ box: [wide - 0.02, high, 0.04], at: [wide / 2, high / 2, 0], unseen: true }],
   };
+}
+
+/** The back door: painted, with two panes, and a knob on both sides at its free end. */
+function backDoor(): Model {
+  const b = newSheet();
+  const { wide, high, deep } = BACK_LEAF;
+  b.box([wide, high, deep], [wide / 2, high / 2, 0], { color: 0xcfc8b8 });
+  const [picture, z, look] = [part('door'), deep / 2 + 0.002, { color: 0xdcd6c8, gloss: 0.14 }];
+  b.quad([[0, 0, z], [wide, 0, z], [wide, high, z], [0, high, z]], { ...look, uvAt: picture });
+  b.quad([[wide, 0, -z], [0, 0, -z], [0, high, -z], [wide, high, -z]], { ...look, uvAt: (u, v) => picture(1 - u, v) });
+  for (const s of [-1, 1]) {
+    pole(b, [wide - 0.065, 0.97, s * z], [wide - 0.065, 0.97, s * (z + 0.05)], 0.011, { color: 0xb8954e, sides: 6, strip: null, gloss: 0.4 });
+    b.ball(0.029, [wide - 0.065, 0.97, s * (z + 0.055)], { color: 0xc6a25a, sides: 10, gloss: 0.5 });
+  }
+  bounced(b, (_, n, light) => light.multiplyScalar(0.7).add(new Color(0.3, 0.27, 0.225).multiplyScalar(n.z < 0 ? 1 : 0.5)));
+  return { looks: { buildings: b }, blocks: [] };
 }
 
 /** The sign at the entrance, between two posts, with the way to everything on a small board. */
@@ -564,6 +590,6 @@ function flagpole(): Model {
 
 const onDesk = (name: DeskThing) => (): Model => ({ looks: { buildings: deskThing(name) }, blocks: [] });
 export const MODELS = {
-  office, office_door: officeDoor, office_sign: officeSign, flagpole, guest_book: onDesk('guest_book'), pen_jar: onDesk('pen_jar'),
+  office, office_door: officeDoor, office_back_door: backDoor, office_sign: officeSign, flagpole, guest_book: onDesk('guest_book'), pen_jar: onDesk('pen_jar'),
   postcards: onDesk('postcards'),
 } satisfies Models;

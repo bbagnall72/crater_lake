@@ -155,3 +155,8 @@
 - `tailgate_shut.mp3`: cut from ["Truck tailgate shutting"](https://freesound.org/people/DigPro120/sounds/811949/) by DigPro120 on Freesound. Public domain (CC0 1.0).
 - `tailgate_groan.mp3`: cut from ["Truck Tailgate Groaning, Dry, Needs Grease."](https://freesound.org/people/dbache/sounds/834362/) by dbache on Freesound. Public domain (CC0 1.0).
 - `roadside/plank_break_1.mp3`, `roadside/plank_break_2.mp3`: cut from ["WOODBrk_Layered Cracking Thin Plywood Board Splinters x 7"](https://freesound.org/people/harrisonlace/sounds/873248/) by harrisonlace on Freesound. Public domain (CC0 1.0).
+- `campground/till_open.mp3`, `campground/till_shut.mp3`: cut from ["old cash register open and close with a bing"](https://freesound.org/s/584168/) by clubmydia on Freesound. Public domain (CC0 1.0).
+- `campground/till_key_1.mp3` to `campground/till_key_3.mp3`: cut from ["old adding machine mechanism like toy cash register drawer.flac"](https://freesound.org/s/637735/) by kyles on Freesound. Public domain (CC0 1.0).
+- `campground/dock_creak_1.mp3` to `campground/dock_creak_5.mp3`: cut from ["Dock,Wood,Creak,Water,Laping.wav"](https://freesound.org/s/91912/) by Filipe Chagas on Freesound. Public domain (CC0 1.0).
+- `campground/dock_lap.mp3`: cut from ["Water lapping gurgling under dock 05.mp3"](https://freesound.org/s/574869/) by TRP on Freesound. Public domain (CC0 1.0).
+- `campground/boat_slosh.mp3`: cut from ["Ammersee Sailboat Cabin ~ Gentle Lake Waves from Inside"](https://freesound.org/s/851577/) by myLoop on Freesound. Public domain (CC0 1.0).
