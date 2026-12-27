@@ -430,7 +430,7 @@ export function rackBlocks(): { box: V3; at: V3; turn?: V3 }[] {
 }
 
 /** What lies on the counter. Each stands on 0, and the player can take it. */
-export type DeskThing = 'guest_book' | 'pen_jar' | 'postcards';
+export type DeskThing = 'pen_jar' | 'postcards';
 export function deskThing(name: DeskThing): Builder {
   const b = newSheet();
   const paper = (w: number, d: number, y: number, tint: number, back: number) => {
@@ -438,17 +438,7 @@ export function deskThing(name: DeskThing): Builder {
     const [x0, x1, z0, z1] = [-w / 2 + 0.003, w / 2 - 0.003, d / 2 - 0.003, -d / 2 + 0.003];
     b.quad([[x0, y + 0.001, z0], [x1, y + 0.001, z0], [x1, y + 0.001, z1], [x0, y + 0.001, z1]], { uvAt: (u, v) => part('map')(0.08 + u * 0.55, 0.1 + 0.8 * v), color: tint });
   };
-  if (name === 'guest_book') {
-    b.box([0.34, 0.01, 0.24], [0, 0.005, 0], { color: 0x6b2d26 });
-    for (const s of [-1, 1]) {
-      b.box([0.158, 0.02, 0.22], [s * 0.08, 0.018, 0], { color: 0xf0eadb, turn: [0, 0, s * -3] });
-      // Lines, with names on most of them.
-      for (let i = 0; i < 9; i++) {
-        const named = s < 0 || i < 5;
-        b.box([named ? 0.08 + ((i * 37) % 5) * 0.01 : 0.13, 0.001, named ? 0.005 : 0.0012], [s * 0.08 - (named ? 0.015 : 0), 0.0298 - s * 0.001, -0.09 + i * 0.021], { color: named ? 0x5a6484 : 0xb9b2a4, turn: [0, ((i * 13) % 5) - 2, s * -3] });
-      }
-    }
-  } else if (name === 'pen_jar') {
+  if (name === 'pen_jar') {
     b.lathe([[0, 0], [0.042, 0], [0.045, 0.11], [0.038, 0.11], [0.036, 0.02], [0, 0.02]], [0, 0, 0], { color: 0x4d6d8a, sides: 10 });
   } else if (name === 'postcards') paper(0.15, 0.1, 0.03, 0xffe0c0, 0xe8e2d2);
   return b;
@@ -590,6 +580,6 @@ function flagpole(): Model {
 
 const onDesk = (name: DeskThing) => (): Model => ({ looks: { buildings: deskThing(name) }, blocks: [] });
 export const MODELS = {
-  office, office_door: officeDoor, office_back_door: backDoor, office_sign: officeSign, flagpole, guest_book: onDesk('guest_book'), pen_jar: onDesk('pen_jar'),
+  office, office_door: officeDoor, office_back_door: backDoor, office_sign: officeSign, flagpole, pen_jar: onDesk('pen_jar'),
   postcards: onDesk('postcards'),
 } satisfies Models;

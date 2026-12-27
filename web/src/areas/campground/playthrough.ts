@@ -1,5 +1,6 @@
 import { THINGS } from './layout';
-import { Quaternion, Vector3 } from 'three';
+import { Object3D, Quaternion, Vector3 } from 'three';
+import type { GuestBook } from './guestBook';
 import type { TillWorks } from './till';
 import type { V3 } from '../../engine/area';
 import type { Selectable } from '../../engine/hands';
@@ -130,6 +131,7 @@ async function findTheOwner(t: Tester) {
   const page = t.area.find<Socket>('crate_top');
   await t.fill('guest_book', 'crate_top');
   await t.quiet();
+  await openBook(t);
   // The pen is still in the office. Another trip would take a minute, so it flies.
   const pen = t.area.find<Prop>('pen_blue');
   t.area.physics.moveTo(pen, page.position().add(new Vector3(0, 0.12, 0.3)), new Quaternion());
@@ -143,6 +145,27 @@ async function findTheOwner(t: Tester) {
   await t.walkTo(19.7, 30.2);
   await t.walkTo(14.6, 28.6);
   await t.walkTo(12.4, 10.6);
+}
+
+/** A hand takes the free edge of the cover and lays it over to the left. It has to be the cover that it takes, not the book. */
+async function openBook(t: Tester) {
+  const cover = t.area.find<GuestBook>('guest_book_pages');
+  const { mesh } = t.area.find<Prop>('guest_book');
+  const hand = new Object3D();
+  t.area.scene.add(hand);
+  const to = (part: number) => { const a = Math.PI * part; hand.position.copy(mesh.localToWorld(new Vector3(-0.113 + 0.22 * Math.cos(a), 0.015 + 0.22 * Math.sin(a), 0))); };
+  to(0);
+  if (cover.distance(hand.position) > -0.01) throw new Error('A hand at the edge of the guest book does not get its cover');
+  const grip = cover.grab(hand, t.game.player);
+  for (let i = 0; i <= 40; i++) {
+    to(i / 60);
+    grip.update(1 / 72);
+    await t.run(1 / 72);
+  }
+  grip.release();
+  await t.run(1);
+  if (cover.value !== 1) throw new Error(`The guest book is open only to ${cover.value.toFixed(2)}`);
+  hand.removeFromParent();
 }
 
 /** Brings a hand down on the bell from half a metre above it. */

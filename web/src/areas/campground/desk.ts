@@ -1,4 +1,5 @@
 import { addKeys } from './keys';
+import { addGuestBook, BOOK } from './guestBook';
 import { addTill } from './till';
 import { penModel } from './models/keys';
 import { PICTURES } from './pictures';
@@ -23,7 +24,6 @@ const [SLAP, NEAR] = [0.45, 0.095];
 
 interface OnDesk { name: DeskThing | 'pen_blue' | 'pen_red' | 'pen_yellow'; tag?: string; size: V3; x: number; z: number; turn: number; material?: Material; knocks?: Knocks; color: number }
 const DESK: OnDesk[] = [
-  { name: 'guest_book', size: [0.34, 0.034, 0.24], x: 0.62, z: -0.83, turn: 6, material: PAPER, knocks: 'board', color: 0x6b2d26 },
   { name: 'pen_blue', tag: 'pen', size: [0.013, 0.013, 0.15], x: 0.92, z: -0.72, turn: 65, knocks: 'small', color: 0x2a3d8a },
   { name: 'pen_red', tag: 'pen', size: [0.013, 0.013, 0.15], x: 1.12, z: -0.7, turn: 20, knocks: 'small', color: 0xb23a2c },
   { name: 'pen_yellow', tag: 'pen', size: [0.013, 0.013, 0.15], x: 1.2, z: -0.86, turn: -50, knocks: 'small', color: 0xd8b23c },
@@ -48,10 +48,9 @@ export function addDesk(area: Area, office: Object3D, loose: Placed['loose'], ni
     look.position.y = -size[1] / 2;
     wear(prop, look);
   }
-  const book = area.find<Prop>('guest_book');
-  book.slip = 1.2; // doors swing shut on it
+  const book = addGuestBook(area, at(0.66, BOOK[1] / 2 + 0.001, -0.83), turn + 6);
   let read = false;
-  book.onGrab = () => { if (!read && night) area.remark('book'); read = true; };
+  book.onOpen = () => { if (!read && night) area.remark('book'); read = true; };
   addTill(area, at(-1.62, TILL[1] / 2 + 0.001, -0.9), turn + 180);
   addPenJar(area, at, loose);
   addMaps(area, office, at, turn);

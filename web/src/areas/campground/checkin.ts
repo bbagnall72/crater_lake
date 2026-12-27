@@ -1,6 +1,7 @@
 import { BULB, lantern as drawLantern } from '../../objects/lantern';
 import { cot } from '../../objects/cot';
 import { Group, Vector3, type IUniform, type Vector4 } from 'three';
+import { BOOK, type GuestBook } from './guestBook';
 import type { Area, V3 } from '../../engine/area';
 import { CLOTH, METAL, type Prop } from '../../engine/physics';
 import { THINGS } from './layout';
@@ -87,7 +88,7 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   let signed = area.marked('checked_in');
   let met = false;
   const page = area.socket({
-    name: 'crate_top', parent: crate, at: [0.14, CRATE + 0.018, 0], accepts: 'guest_book', reach: 0.24,
+    name: 'crate_top', parent: crate, at: [0.14, CRATE + BOOK[1] / 2, 0], accepts: 'guest_book', reach: 0.24,
     onFill: () => { if (!signed) { met = true; area.remark('bev_book'); } },
   });
   const bev = area.character({
@@ -115,8 +116,11 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   let [ink, scratch] = [0, 0];
   const last = new Map<Prop, Vector3>();
   const tip = new Vector3();
+  const book = area.find<GuestBook>('guest_book_pages');
+  let told = false;
   const sign = async () => {
     signed = true;
+    book.sign();
     page.locked = true;
     area.mark('checked_in');
     for (const id of ['checkin', 'no_clerk', 'ask_fire', 'washroom', 'bring_book']) area.check(id);
@@ -133,6 +137,11 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
       const over = Math.abs(tip.x - 0.14) < 0.24 && Math.abs(tip.z) < 0.18 && tip.y > CRATE - 0.03 && tip.y < CRATE + 0.13;
       const from = last.get(pen);
       if (!over) { last.delete(pen); continue; }
+      if (!book.open) {
+        if (!told) area.toast('Open the book to sign it');
+        told = true;
+        continue;
+      }
       if (from) {
         const moved = Math.min(0.05, from.distanceTo(tip));
         [ink, scratch] = [ink + moved, scratch + moved];
@@ -142,7 +151,7 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
       if (ink > SIGNATURE) { void sign(); return; }
     }
   });
-  area.workSpots.push({ position: () => page.position(), takes: (prop) => prop.tag === 'pen' && !signed && !!page.prop, click: () => { area.sound.play('scribble', page.place); void sign(); } });
+  area.workSpots.push({ position: () => page.position(), takes: (prop) => prop.tag === 'pen' && !signed && !!page.prop, click: () => { book.moveTo(1); area.sound.play('scribble', page.place); void sign(); } });
 }
 
 /** Something round and very large lies under the water. For half a minute it gives light. */
