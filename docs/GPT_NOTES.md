@@ -8,13 +8,14 @@ How the handing over works in this project, with a tool that others can copy: [w
 - **Weak at:** judging its own looks. The first version misses what a person sees at once: colours, proportions, thin parts that look like strips. Two rounds of precise remarks usually put it right.
 - **Reports are honest** about what failed or was left out, but "matches the reference" has to be checked by eye.
 - **The limit is the real cost.** On ChatGPT Plus the 5-hour allowance is about 300 credits and the week about 2,000 (measured 2026-12-26, rough). One big scene with Astra takes a third of the 5 hours.
+- **Sol at low effort is the best buy.** Six pieces of 3D work on 2026-12-26 cost 6 to 26 credits each, a tenth to a third of Astra's price, and were good enough to keep. Use Astra only for a first draft of something large or for what Sol fails at twice.
 
 ## Models
 | Model | Use it for | Effort | Credits seen per task |
 |---|---|---|---|
-| `gpt-6.3-astra` | 3D objects and scenes after pictures, the hardest problems | `low` first, `high` for a second look | 40 to 110 |
-| `gpt-6.2-sol` | code, game logic, simple models, sound hunting | `low` or `medium` | 10 to 50 |
-| `gpt-6.1-terra` | looking at and comparing pictures, text | `low` | not tried yet |
+| `gpt-6.3-astra` | first draft of a large scene or a hard organic shape | `low` first, `high` for a second look | 40 to 110 |
+| `gpt-6.2-sol` | **start here**: 3D parts with a clear shape, repairs of 3D work, shaders, code, game logic, sound hunting | `low`, `medium` for logic | 6 to 15 low, 10 to 50 medium |
+| `gpt-6.1-terra` | corrections of a shape that exists, from numbered remarks; not for surfaces and materials | `low` | 2 to 3 |
 | `gpt-6-luna` | many small exact changes | `high` | 2 or less |
 
 Most of the cost is reading: every step reads the whole conversation again, so a task with 100 steps costs far more than its few thousand written lines suggest. Small tasks with few files are cheap. A long task is cheaper split in two.
@@ -35,9 +36,19 @@ Most of the cost is reading: every step reads the whole conversation again, so a
 | 2026-12-26 | Crater Lake | Mountain bike in four colours with kickstand, 7,000 triangles | Astra, low | **Very good** at the first try. 46 credits. |
 | 2026-12-26 | Crater Lake | Lantern, folding cot, chair from pictures | Astra, low | **Good** after one correction. 89 credits. |
 | 2026-12-26 | Crater Lake | Socks and garbage bags; lake view; truck bed; office lamp, with six more at once | Astra low and medium, Sol medium | **Cut off:** ten tasks together used up the 5 hours. One at a time, and only what surely fits. |
+| 2026-12-26 | Crater Lake | Light of a desk lamp as a shader on one shared material | Sol, medium | **Very good.** Clean, honest, nothing to correct. 26 credits. |
+| 2026-12-26 | Crater Lake | Garbage bags, first version | Astra, low | **Good shape,** blurry shine. 76 credits together with socks that were not used: too dear. |
+| 2026-12-26 | Crater Lake | Garbage bags, second and third version | Terra, low | **Shape good, surface bad.** Mended the shape from precise remarks for 2 credits a round. Creases by formula looked like cracks, and it laid a photo on wrongly. Claude finished the surface. |
+| 2026-12-26 | Crater Lake | Truck's center console lowered and rebuilt from a picture | Sol, low | **Very good** after one correction. 8 credits for the first round. |
+| 2026-12-26 | Crater Lake | Truck's bed liner with ribs and wheel wells, no gaps | Sol, low | **Very good at the first try.** 6 credits. |
+| 2026-12-26 | Crater Lake | Gaps round the truck's doors, windows and pillars | Sol, low | **Very good at the first try,** 3 minutes, 6 credits. The brief had six pictures of the truck before a pink background, so that every gap was plain to see. |
+| 2026-12-26 | Crater Lake | View across a lake from a photo: shores, islands, town, water, moonlight | Astra, low, cut off; finished by Sol, low | **Very good.** Astra's draft (44 credits) had the depth, water and night right, but a town like a lump, shredded clouds and islands like hedgehogs. Sol took over from its patch and put these right in two rounds, 11 credits. |
 
 ## How to brief it
 - Goal, files, what must stay, budget, which views to look at, which tests. One thing per task.
 - Give the reference picture and say what it shows that matters. Quote the person's own words about what is wrong.
 - In remarks, say what you see and what it should look like, numbered, most visible first. Not how to code it.
 - Give each task its own copy of the project, split by file, and run one at a time so that the 5 hours last.
+- Show the state now beside the goal. For gaps, hide everything else and paint the background pink.
+- Let a dear model make the draft and a cheap one finish it: save the draft as a patch and start the cheap one fresh. Going on in the dear one's long conversation costs more.
+- Give the limits in numbers (triangles, draws, pictures). Every task that had them stayed inside.

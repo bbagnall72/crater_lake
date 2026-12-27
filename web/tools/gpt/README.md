@@ -43,7 +43,7 @@ Brian (2026-12-26), after ten tasks at once, seven of them on Astra, used up the
 - Most of the cost is reading: every step of the task reads everything again. One object in a brief, the exact files named, one test, few pictures.
 - Log model, effort, credits and result of every task in `docs/GPT_NOTES.md`, so that the choice gets better.
 
-Credits measured (300 are 5 hours): Astra low: bikes 46, radio 57, keys with holder, pens and poster 73, lantern with cot and chair 89 including one correction. Astra medium: flag cloth 48, canyon 111, a review without code 24. Sol: raise the truck (low) 3, phone mount (medium) 11, driving (high) 31, audio (medium) 47.
+Credits measured (300 are 5 hours): Astra low: bikes 46, radio 57, keys with holder, pens and poster 73, lantern with cot and chair 89 including one correction. Astra medium: flag cloth 48, canyon 111, a review without code 24. Terra low: correct a shape 2 a round. Sol low: bed liner 6, door gaps 6, center console 8 and a correction, clouds with town and islands 11 in two rounds. Sol: lamp light (medium) 26, raise the truck (low) 3, phone mount (medium) 11, driving (high) 31, audio (medium) 47.
 
 ## How
 Run in `web/`:
