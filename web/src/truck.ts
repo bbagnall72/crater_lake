@@ -14,12 +14,13 @@ import { INSIDE, plain } from './objects/truckInside';
 import { Speedometer } from './objects/speedometer';
 import { TruckScreen } from './objects/truckScreen';
 import { addHazards, signalPaint } from './hazards';
+import { LOGO } from './objects/showLogo';
 import { mirror } from './engine/mirror';
 import { litPaint, type Daylight } from './engine/paint';
 import type { Mechanism } from './engine/parts/mechanism';
 import { objectPaint } from './objects/sheet';
 import { drawToolbox, drawToolboxLid, TOOLBOX } from './objects/toolbox';
-import { BED, BED_WELL, REAR_WHEEL, doorPlace, drawGloveDoor, drawMirror, drawTruck, GATE, GATE_HANDLE, HOOD, MIRROR, PANEL_TILT, panelSize, truckBlocks, type DoorName } from './truckLook';
+import { BED, BED_WELL, REAR_WHEEL, doorPlace, drawGloveDoor, drawLogos, drawMirror, drawTruck, GATE, GATE_HANDLE, HOOD, MIRROR, PANEL_TILT, panelSize, truckBlocks, type DoorName } from './truckLook';
 
 export const RED = 0x9f1a1f;
 
@@ -29,7 +30,8 @@ export const { sheet: SHEET } = await loadPictures({ sheet });
 /** Light that was worked out for one place. Without it the lights of the area do the work. */
 export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather }
 
-type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'tailgate' | 'tailgate_handle' | 'steering' | 'cabin' | 'gear' | 'cabin_contents' | 'console_lid' | 'glove_box' | DoorName | `${'panel' | 'handle'}_${DoorName}`, BufferGeometry>;
+type LogoPlace = keyof ReturnType<typeof drawLogos>;
+type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'tailgate' | 'tailgate_handle' | 'steering' | 'cabin' | 'gear' | 'cabin_contents' | 'console_lid' | 'glove_box' | DoorName | `logo_${LogoPlace}` | `${'panel' | 'handle'}_${DoorName}`, BufferGeometry>;
 const DOORS: DoorName[] = ['front_left', 'front_right', 'rear_left', 'rear_right'];
 const drawn = new Map<string, Parts>(); // drawing takes a moment, so it is done once
 
@@ -85,6 +87,10 @@ function parts(place?: Outdoors): Parts {
       move(look.handles[name], pivot, 1);
       made[`handle_${name}`] = move(look.handles[name].shade(light), pivot, -1).build();
     }
+    const logos = drawLogos();
+    for (const name of ['front_left', 'front_right'] as const) made[`logo_${name}`] = move(logos[name].shade(light), doorPlace(name).hinge, -1).build();
+    made.logo_tailgate = move(logos.tailgate.shade(light), GATE, -1).build();
+    made.logo_hood = move(move(logos.hood, HOOD, 1).shade(light), HOOD, -1).build();
     drawn.set(key, made);
   }
   return made;
@@ -103,6 +109,8 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   const leather = place ? place.daylight.paint({ map: INSIDE, gloss: true }) : litPaint(INSIDE, 0.4);
   // Coloured glass: the silver bowls and the bulbs of the lamps are seen through it.
   const tinted = new MeshBasicMaterial({ vertexColors: true, blending: MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, fog: false });
+  const print = place ? place.daylight.paint({ map: LOGO, gloss: true, alphaTest: 0.5 }) : litPaint(LOGO, 0.4);
+  Object.assign(print, { alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const lit = signalPaint();
   const signals = [new Mesh(made.corners, lit)];
   const steering = new Mesh(made.steering, paint);
@@ -155,10 +163,12 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
       glass.position.set(side * MIRROR[0] - hinge[0], MIRROR[1] - hinge[1], MIRROR[2] - hinge[2]);
       const lamp = new Mesh(side > 0 ? made.signal_right : made.signal_left, lit);
       signals.push(lamp);
-      door.part.add(glass, lamp);
+      door.part.add(glass, lamp, new Mesh(made[side > 0 ? 'logo_front_right' : 'logo_front_left'], print));
     }
   }
-  addTailgate(area, truck, new Mesh(made.tailgate, paint), new Mesh(made.tailgate_handle, paint));
+  const gate = new Mesh(made.tailgate, paint);
+  gate.add(new Mesh(made.logo_tailgate, print));
+  addTailgate(area, truck, gate, new Mesh(made.tailgate_handle, paint));
   const panel = area.group([0, 1 + DASH_UP, -0.939], 0, truck);
   panel.rotation.x = PANEL_TILT * Math.PI / 180;
   const screen = new TruckScreen(area.id === 'roadside' || area.id === 'lake-road' ? 'fields' : 'shore');
@@ -174,7 +184,9 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   rearMirror(area, truck, place?.daylight);
   addHazards(area, truck, signals, hazards);
   area.surface = 'earth';
-  return new Mesh(made.hood, paint);
+  const hood = new Mesh(made.hood, paint);
+  hood.add(new Mesh(made.logo_hood, print));
+  return hood;
 }
 
 function addCabinStorage(area: Area, truck: Object3D, made: Parts, leather: Mesh['material'], paint: Mesh['material']) {

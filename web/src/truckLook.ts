@@ -1,4 +1,5 @@
 import { DASH_UP, dashboard, gloveDoor, steering } from './objects/dashboard';
+import { onLogo, WORDS } from './objects/showLogo';
 import { doorHandle, doorPanel, handlePlace, type DoorSize } from './objects/doorPanel';
 import { mirrorHousing } from './objects/rearMirror';
 import { gearLever, truckConsole } from './objects/truckConsole';
@@ -571,17 +572,37 @@ function bumper(b: Builder) {
   b.join(fog, [fx, middle, fz], [0, facing(spot), 0]);
 }
 
+/** A place on the hood, from its left side to its right (0 to 1) and from its front edge to its hinge line. Measured from that line. */
+function hoodPoint(u: number, v: number, lower = 0): V3 {
+  const x = (u - 0.5) * 1.46;
+  const front = hoodFront(x);
+  const z = front + (HOOD[2] + 0.03 * (1 - (x / 0.73) ** 2) * -1 - front) * v;
+  const middle = 0.022 * (1 - ease(0.36, 0.45, Math.abs(x) + (1 - v) * 0.02)) * ease(0, 0.12, v);
+  const y = hoodLine(z, v) + 0.05 - 0.028 * (x / 0.73) ** 2 + middle;
+  return [x, y - lower - HOOD[1], z - HOOD[2]];
+}
+
+/** The logo of the show on the paint, a hair in front of it: on both front doors, the hood and the tailgate. The hood is measured from its hinge line. */
+export function drawLogos(): Record<'front_left' | 'front_right' | 'hood' | 'tailgate', Builder> {
+  const [across, FAR] = [0.45, 0.003];
+  const onDoor = (side: 1 | -1) => new Builder().surface(8, 10, (u, v) => {
+    const [y, z] = [0.845 + (v - 0.5) * across, -0.66 - side * (u - 0.5) * across];
+    return [side * (sideAt(y, z) + FAR), y, z];
+  }, { uvAt: onLogo('emblem'), gloss: 0.25 });
+  // Whoever stands before the truck reads the one on the hood.
+  const long = 0.66;
+  const deep = HOOD[2] - hoodFront(0);
+  const onHood = new Builder().surface(12, 10, (u, v) => { const [x, y, z] = hoodPoint(0.5 - ((u - 0.5) * long) / 1.46, 0.5 + ((v - 0.5) * long) / deep); return [x, y + FAR, z]; }, { uvAt: onLogo('emblem'), gloss: 0.25 });
+  const wide = 1.06;
+  const high = wide * WORDS;
+  const onGate = new Builder().surface(2, 2, (u, v) => [(u - 0.5) * wide, 0.93 + (v - 0.5) * high, 2.595 + FAR], { uvAt: onLogo('words'), gloss: 0.25 });
+  return { front_left: onDoor(-1), front_right: onDoor(1), hood: onHood, tailgate: onGate };
+}
+
 /** The hood with its raised middle, its front edge, and a dark underside with ribs. Measured from the hinge line. */
 function hood() {
   const b = new Builder(onSheet(PLAIN));
-  const point = (u: number, v: number, lower = 0): V3 => {
-    const x = (u - 0.5) * 1.46;
-    const front = hoodFront(x);
-    const z = front + (HOOD[2] + 0.03 * (1 - (x / 0.73) ** 2) * -1 - front) * v;
-    const middle = 0.022 * (1 - ease(0.36, 0.45, Math.abs(x) + (1 - v) * 0.02)) * ease(0, 0.12, v);
-    const y = hoodLine(z, v) + 0.05 - 0.028 * (x / 0.73) ** 2 + middle;
-    return [x, y - lower - HOOD[1], z - HOOD[2]];
-  };
+  const point = hoodPoint;
   const rows = along([0, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.92, 1]);
   const cols = along([0, 0.1, 0.18, 0.2, 0.22, 0.25, 0.4, 0.5, 0.6, 0.75, 0.78, 0.8, 0.82, 0.9, 1]);
   b.surface(14, 10, (u, v) => point(1 - cols(u), rows(v)), { color: PAINT, gloss: GLOSS });
@@ -936,8 +957,6 @@ function tailgate(b: Builder) {
   b.surface(2, 24, (u, v) => [(0.5 - u) * half * 2, low + v * (high - low), inner + (Math.sin(v * Math.PI * 7) > 0.2 ? 0.006 : 0)], { color: 0x1d1e20 });
   b.box([1.52, 0.035, 0.09], [0, 1.27, 2.575], { color: 0x1b1c1e });
   b.box([0.2, 0.085, 0.012], [0, 1.13, 2.608], { color: 0x141516 });
-  b.add(new CylinderGeometry(0.05, 0.05, 0.012, 20), { at: [0, 0.965, 2.6], turn: [90, 0, 0], scale: [1.6, 1, 0.85], color: CHROME, gloss: 0.7 });
-  b.box([0.2, 0.022, 0.008], [-0.5, 0.965, 2.6], { color: CHROME, gloss: 0.7 });
 }
 /** The flap in the middle of the tailgate that opens it. */
 function tailgateHandle(b: Builder) {

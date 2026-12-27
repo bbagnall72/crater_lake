@@ -115,7 +115,7 @@ const EFFECTS = {
  */
 const LOCAL = [
   'bag_rustle', 'bag_thud',
-  'boat_knocks', 'boat_slosh', 'dock_creak_1', 'dock_creak_2', 'dock_creak_3', 'dock_creak_4', 'dock_creak_5', 'dock_lap',
+  'flush_toilet', 'flush_urinal', 'boat_knocks', 'boat_slosh', 'dock_creak_1', 'dock_creak_2', 'dock_creak_3', 'dock_creak_4', 'dock_creak_5', 'dock_lap',
   'till_key_1', 'till_key_2', 'till_key_3', 'till_open', 'till_shut', 'camper_song', 'valleys_promise', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
   'cooling_1', 'cooling_2', 'cooling_3', 'cooling_4', 'cooling_5', 'cooling_6', 'cooling_7', 'cooling_8', 'coyote_1',
   'coyote_2', 'crow_4', 'crow_5', 'crow_6', 'crow_7', 'crow_8', 'crow_9', 'desk_bell', 'dove_1', 'dove_2', 'dove_3',

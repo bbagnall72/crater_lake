@@ -1,9 +1,11 @@
 import { AdditiveBlending, Color, DoubleSide, Fog, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three';
 import type { Area } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
+import { addOrbs } from './orbs';
 
 const HEIGHT = 60;
 const RINGS = 4;
+const ease = (from: number, to: number, x: number) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
 
 /**
  * The afternoon goes dark, as in an eclipse. Rings of pale light race across the sky from the south and close in behind the
@@ -34,15 +36,25 @@ export async function skyPulse(area: Area, daylight: Pick<Daylight, 'set'>, midd
   await area.animate(1.8, (part) => light(1 - part * part * (3 - 2 * part), 0));
   area.sound.play('pulse');
   void area.say('pulse');
+  /** Where one ring is, from its first moment (0) to its last (1), and how wide. */
+  const flight = (own: number) => ({ at: new Vector3(0, HEIGHT - own * 30, 70 - own * 210).add(middle), wide: 90 - own * 70 });
+  // The lights fly among them, a little behind the first ring.
+  const orbs = addOrbs(area, (part) => {
+    const own = Math.min(1, Math.max(-0.1, part * 1.28 - 0.16));
+    return { ...flight(own), bright: ease(0.02, 0.16, part) * (1 - ease(0.88, 1, part)) };
+  });
   await area.animate(7, (part) => {
+    orbs.show(part);
     rings.forEach(({ ring, material }, i) => {
       const own = Math.max(0, Math.min(1, part * 1.5 - i * 0.14));
-      ring.position.set(0, HEIGHT - own * 30, 70 - own * 210).add(middle);
-      ring.scale.setScalar(90 - own * 70);
+      const { at, wide } = flight(own);
+      ring.position.copy(at);
+      ring.scale.setScalar(wide);
       material.opacity = Math.sin(own * Math.PI) * 0.8;
     });
     light(Math.max(0, (part - 0.8) / 0.2) ** 2, Math.sin(part * Math.PI) ** 2 * 0.6);
   });
   light(1, 0);
+  orbs.remove();
   rings.forEach(({ ring }) => ring.removeFromParent());
 }
