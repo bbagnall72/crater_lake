@@ -16,7 +16,7 @@ const [FROM, TO] = [GORGE[0] + 92, GORGE[1] - 104];
 /** Half the width of the river. */
 const HALF = 8;
 /** The foot of the cliff, as metres out from its edge, and how high that is. */
-const FOOT = { out: 2.4, y: -13 };
+export const FOOT = { out: 2.4, y: -13 };
 
 const wave = (a: number, b: number) => Math.sin(a * 0.9 + Math.sin(b * 0.7) * 1.3) * Math.sin(b * 0.8 + a * 0.23);
 /** The haze between the truck and there. */

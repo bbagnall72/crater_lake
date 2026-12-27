@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Tester } from '../../../tests/tester';
-import { AT_TREE, TREE_APPROACH } from './layout';
+import type { Prop } from '../../engine/physics';
+import { AT_LAKE, AT_TREE, lipAt, RIVER, TREE_APPROACH } from './layout';
 import type { Pickup } from './truck';
 import type { TruckScreen } from '../../objects/truckScreen';
 import type { Radio } from './radio';
@@ -129,16 +130,21 @@ export default async function play(t: Tester) {
   await t.run(1);
   await t.walkTo(-2, -15.8);
 
-  // The boulder goes by the trunk, then the branch on top of it and under the trunk.
+  // One stick goes over the cliff: it lands in the river, and another lies behind the truck later.
+  const lost = t.area.find<Prop>('branch_2');
+  t.area.physics.moveTo(lost, new Vector3(lipAt(-12) + 0.6, 0.4, -12));
+  await t.until('the stick to splash into the river', () => lost.mesh.position.y < RIVER + 0.6, 20);
+
+  // The boulder goes by the sawn end, then the branch on top of it and under the trunk.
   await t.walkTo(1.7, -16.3);
   await t.hold('rock');
-  await t.walkTo(1.7, -18.2);
+  await t.walkTo(-2.6, -17.6);
   await t.fill('rock', 'pivot');
-  await t.walkTo(0.5, -17.4);
+  await t.walkTo(-3, -18.1);
   await t.pry('branch', 'lever_spot');
 
   // The second look, while the trunk goes over the cliff: the stump.
-  await t.walkTo(3, -17.6);
+  await t.walkTo(-2.6, -17.6);
   await t.select('stump');
   await t.quiet();
 
@@ -150,7 +156,11 @@ export default async function play(t: Tester) {
   await t.move('truck_door_front_left', 1);
   await t.until('back at the wheel with the AM song', () => !drive().stopped && radio.powered && radio.program === 'am', 30);
   await t.move('gas', 1);
-  await t.flag('town.reached', ON_THE_ROAD);
+  // Stopping in sight of the lake is arriving.
+  await t.until('the lake', () => z() < AT_LAKE + 40, ON_THE_ROAD);
+  await t.move('gas', 0);
+  await t.flag('town.reached', 12);
+  if (z() < AT_LAKE + 5) throw new Error('The truck should have stopped early');
   checkMap('Arrived');
   await t.quiet();
   await t.until('driving into town', () => t.leftFor === 'campground', 20);

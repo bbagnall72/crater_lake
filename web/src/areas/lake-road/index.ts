@@ -32,6 +32,8 @@ const SPEED = 10;
 const ACCELERATION = 2;
 /** Seconds for the door to swing open before the player goes through it. */
 const DOOR = 0.6;
+/** From here on, where the whole lake can be seen, stopping the truck is arriving. */
+const LAKE_VIEW = AT_LAKE + 45;
 /** The middle of the fence with the crows. */
 const CROWS = 500;
 /** Where the road may flood, and where rocks fall. */
@@ -188,7 +190,9 @@ export default function build(area: Area) {
     }
     while (events.length && position.z < events[0][0]) events.shift()![1]();
     const parkedByTree = state.stopAt === AT_TREE && position.z <= TREE_APPROACH && idle >= 1;
-    if (position.z - state.stopAt < 0.05 || parkedByTree) void arrive();
+    // In sight of the lake the player stops wherever they like.
+    const parkedByLake = state.stopAt === AT_LAKE && position.z <= LAKE_VIEW && idle >= 0.5;
+    if (position.z - state.stopAt < 0.05 || parkedByTree || parkedByLake) void arrive();
   });
 
   /** The key is turned. The first time the sky has something to say about it. */
@@ -264,7 +268,9 @@ export default function build(area: Area) {
   lakeGrove.finish(area, paints);
 
   // --- The cheerful man by the lake. He never stops waving, and faces the place where the truck stops. ----------------
-  area.character({ who: 'local', at: [2.45, dropAt(AT_LAKE - 4.9), AT_LAKE - 4.9], turn: -32, notices: false, drawn: (head, body) => wavingMan(head, body, paints.man) });
+  const man = area.character({ who: 'local', at: [2.45, dropAt(AT_LAKE - 4.9), AT_LAKE - 4.9], turn: -32, notices: false, drawn: (head, body) => wavingMan(head, body, paints.man) });
+
+  area.game.dialogue.hearFrom('local', man.head, 30);
 
   void area.wait(1).then(() => area.say('seated'));
 }

@@ -60,10 +60,10 @@
     { "who": "wally", "text": "Okay. Door's on my left. Let's get out and look." }
   ],
   "branch": [
-    { "who": "wally", "text": "A broken branch. Long and strong. It'd make a pry bar, if it had something to rest on." }
+    { "who": "wally", "text": "A broken branch. Long and strong. It'd make a pry bar. I could rest it on that stump, or on a rock by the thick end." }
   ],
   "branch_early": [
-    { "who": "wally", "text": "All push and no leverage. I need something under it, right by the trunk." }
+    { "who": "wally", "text": "All push and no leverage. It has to rest on something, by the thick end. The stump, or a rock." }
   ],
   "rock_set": [
     { "who": "wally", "text": "Rock's in place. Now rest the tip of the branch on it, under the trunk, and push down." }

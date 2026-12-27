@@ -390,6 +390,10 @@ export interface PryOptions {
   tool: string;
   /** How far it has to be pushed. */
   degrees?: number;
+  /** The way the bar points when it has been put in, from its tip to the hand. Without this it stays as it came. */
+  rest?: V3;
+  /** Metres that the tip goes in past `at`, where the bar rests on something. Then it is a lever: only pushing its end down counts, and that lifts its tip. */
+  fulcrum?: number;
   onDone(): void;
   /** 0 to 1, for showing how the thing gives way. */
   onPush?(part: number): void;
@@ -431,6 +435,14 @@ export class Pry extends Screw {
   /** The way the hand has gone counts, whichever way that is, or else how far the wrist has turned the bar. */
   protected follow(radians: number, hand: Object3D) {
     this.turned += radians;
+    if (this.pry.fulcrum) {
+      const axis = this.axis();
+      const [a, b] = [this.from!.clone().projectOnPlane(axis), this.arm(hand).projectOnPlane(axis)];
+      const down = Math.max(0, Math.min(this.goal(), Math.max(Math.atan2(a.clone().cross(b).dot(axis), a.dot(b)), this.turned)));
+      this.lean.setFromAxisAngle(axis, down);
+      this.push(down, hand);
+      return 0;
+    }
     this.lean.setFromUnitVectors(this.from!.clone().normalize(), this.arm(hand).normalize());
     const leaning = 2 * Math.acos(Math.min(1, Math.abs(this.lean.w)));
     if (leaning < Math.abs(this.turned)) this.lean.setFromAxisAngle(this.axis(), this.turned);
@@ -438,10 +450,16 @@ export class Pry extends Screw {
     return 0; // `lean` turns the bar, not the angle about the axis
   }
 
+  protected toolPose(tool: Prop, side: Vector3, lifted = 0) {
+    return super.toolPose(tool, this.pry.rest ? new Vector3(...this.pry.rest).normalize() : side, lifted);
+  }
+
   protected poseInHand(tool: Prop) {
     const { turn } = this.toolPose(tool, this.side);
     turn.premultiply(this.lean);
-    return { turn, at: this.position().sub((tool.tip ?? new Vector3()).clone().applyQuaternion(turn)) };
+    const tip = this.position();
+    if (this.pry.fulcrum && this.pry.rest) tip.sub(new Vector3(...this.pry.rest).setLength(this.pry.fulcrum).applyQuaternion(this.lean));
+    return { turn, at: tip.sub((tool.tip ?? new Vector3()).clone().applyQuaternion(turn)) };
   }
 
   protected takeOff() {
