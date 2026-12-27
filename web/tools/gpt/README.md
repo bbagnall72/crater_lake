@@ -27,20 +27,29 @@ Brian (2026-12-26): use a lower model or less effort where that is enough, so th
 
 | Task | model | effort | Cost per token |
 |---|---|---|---|
-| 3D models after a picture, whole scenes, puzzles with new physics, bugs that others did not solve | `gpt-6.3-astra` | `low` for the first version, `high` when it is sent back for looks | 80 |
-| Ordinary code: features in one area, simple models, story scripts, tests | `gpt-6.2-sol` | `low`; `medium` or `high` when it is intricate | 20 |
-| Looking at pictures and describing or comparing them, texts | `gpt-6.1-terra` | `low` | 10 |
+| Only what Sol failed at twice; whole scenes; intricate models such as a bike or a dashboard; new physics | `gpt-6.3-astra` | `low` | 80 |
+| Ordinary code, one everyday object after a picture | `gpt-6.2-sol` | `low`; `medium` when it is intricate | 20 |
+| Small simple objects (a sock, a bag, a sign), small features, looking at pictures, texts: being tried out | `gpt-6.1-terra` | `low` | 10 |
 | Many small, exact changes: renaming, moving, numbers, lists | `gpt-6-luna` | `high` | 1 |
 
 The cost is relative, from the [credit rates](https://www.aieatingtheworld.com/guides/codex-usage-limits-how-to-save-tokens) of December 2026. Start with the cheaper one when in doubt, and go up when its work fails the look-over twice. `codex debug models` lists what the plan offers now. Leave `xhigh`, `max`, `ultra`, `persistent` and fast mode alone unless Brian asks: they use much more.
 
 Measured on Plus: the truck dashboard with `gpt-6.3-astra`, three rounds (low, low, high), 12.6 minutes of work: 17 % of the 5-hour allowance, 3 % of the week. The 5 hours are about 300 credits, a big scene takes 110. `usage` shows the credits of each task: run it before handing out a batch, and put what matters most first.
 
+## Do not run the allowance dry
+Brian (2026-12-26), after ten tasks at once, seven of them on Astra, used up the 5 hours with four of them cut off: "Give it a few you know it can finish without bleeding dry my 5-hour allocation. Try experimenting with lower effort levels. Try using lesser models for simpler objects. Experiment, get feedback and we can hone in on model capabilities."
+- One task at a time. Before each, run `usage`: start it only if what is left is well above what such a task took before (below), and keep a fifth of the 5 hours for corrections.
+- The cheapest model that might do it, at `low`. Go up one step only after it failed the look-over twice.
+- Most of the cost is reading: every step of the task reads everything again. One object in a brief, the exact files named, one test, few pictures.
+- Log model, effort, credits and result of every task in `docs/GPT_NOTES.md`, so that the choice gets better.
+
+Credits measured (300 are 5 hours): Astra low: bikes 46, radio 57, keys with holder, pens and poster 73, lantern with cot and chair 89 including one correction. Astra medium: flag cloth 48, canyon 111, a review without code 24. Sol: raise the truck (low) 3, phone mount (medium) 11, driving (high) 31, audio (medium) 47.
+
 ## How
 Run in `web/`:
 1. `node tools/gpt/gpt.mjs setup`. When it says "Not signed in", run `codex login --device-auth` in the background and give Brian the link and the code. It stays signed in for the life of the thread, so give GPT work to a thread that is signed in already. A new cloud machine needs its own sign-in: OpenAI allows one copy of the login per machine. Never copy `~/.codex/auth.json` into the repository, a chat or a log.
 2. Write one brief per task, outside the repository: `/tmp/briefs/<name>.md`. What to build, which files, what must stay as it is, the budget, which areas to test. A line `picture: docs/art_reference/x.jpeg` shows GPT that picture. `RULES.md` is put in front by itself.
-3. `node tools/gpt/gpt.mjs run /tmp/briefs/a.md /tmp/briefs/b.md`, in the background. Three run at the same time, the rest wait. It prints a short report for each.
+3. `node tools/gpt/gpt.mjs run /tmp/briefs/a.md /tmp/briefs/b.md`, in the background. One runs at a time, the rest wait. It prints a short report for each.
 4. `node tools/gpt/gpt.mjs again <name> "<what to change>"` goes on with the same task.
    When the plan's limit cuts tasks off, `go` goes on with all of them once there is allowance again.
 5. `node tools/gpt/gpt.mjs land <name> "<commit message>" <area> ...` commits it, puts it on top of `main`, builds, tests the areas and pushes. Then `drop <name>`.

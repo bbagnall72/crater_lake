@@ -67,7 +67,7 @@ export default function build(area: Area) {
     },
   });
   key.part.add(new Mesh(drawKey().build(), objectPaint()));
-  area.block({ parent: key.part, box: [0.022, 0.048, 0.1], at: [0, 0, 0.055] });
+  area.block({ parent: key.part, box: [0.022, 0.048, 0.09], at: [0, 0, 0.042] });
   area.onLeave(() => { if (area.has('truck.fixed')) keepView(area); });
   // The truck has been repaired before: drive on.
   if (area.has('truck.fixed')) void area.wait(1).then(() => area.go('lake-road'));

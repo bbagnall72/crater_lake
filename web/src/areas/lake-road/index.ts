@@ -10,6 +10,7 @@ import { addCrows } from './crows';
 import { addForest, addForestWall, addGorgeForest, Grove } from './forest';
 import { addGorge } from './gorge';
 import { addGround } from './ground';
+import type { Speedometer } from '../../objects/speedometer';
 import type { TruckScreen } from '../../objects/truckScreen';
 import { addLake } from './lake';
 import { AT_LAKE, AT_TREE, dropAt, FOREST, GORGE_ZONE, HAZE, LAKE_ZONE, lipAt, LOOP, SHACK, START, START_X, SUN, TREE, TREE_APPROACH, WEATHER } from './layout';
@@ -25,9 +26,9 @@ import { HEAD, Pickup } from './truck';
 import { wavingMan } from './wavingMan';
 import { Fields } from './wheat';
 
-/** Metres a second with the lever right forward. Steady, so that nobody gets sick. */
-const SPEED = 7;
-const ACCELERATION = 1.8;
+/** Metres a second with the lever right forward: 22 miles an hour, as the speedometer says too. Steady, so that nobody gets sick. */
+const SPEED = 10;
+const ACCELERATION = 2;
 /** Seconds for the door to swing open before the player goes through it. */
 const DOOR = 0.6;
 /** The middle of the fence with the crows. */
@@ -76,7 +77,7 @@ export default function build(area: Area) {
   const gorgeGrove = new Grove(23);
   addForest(gorgeGrove, ...GORGE_ZONE);
   addGorgeForest(gorgeGrove);
-  shownBetween(area, 110, -190, () => addGorge(area, daylight, gorgeGrove, paints));
+  shownBetween(area, 250, -290, () => addGorge(area, daylight, gorgeGrove, paints));
   const lakeGrove = new Grove(31);
   addForest(lakeGrove, LAKE_ZONE[0], AT_LAKE + 8);
   const lake = shownBetween(area, LAKE_ZONE[0] + 90, -1e4, () => addLake(area, lakeGrove, daylight, paints));
@@ -117,6 +118,7 @@ export default function build(area: Area) {
 
   const { sound } = area;
   const screen = area.find<TruckScreen>('truck_screen');
+  const speedometer = area.find<Speedometer>('speedometer');
   const radio = new Radio(area, screen);
   const events: [z: number, run: () => void][] = [
     [FOREST + 10, () => sound.ambience('none')],
@@ -174,6 +176,7 @@ export default function build(area: Area) {
     if (state.evening) state.evening = Math.max(state.evening, Math.min(1, 0.3 + (0.7 * (AT_TREE - position.z)) / 400));
     paints.evening(state.evening, position.x, position.z - 2.6, truck.heading);
     sun.intensity = 1.1 * (1 - 0.8 * state.evening);
+    speedometer.show(state.speed);
     if (state.stopped) return;
     const left = position.z - state.stopAt;
     const wish = Math.min(truck.gas.value * SPEED, Math.sqrt(2 * ACCELERATION * Math.max(0, left)));

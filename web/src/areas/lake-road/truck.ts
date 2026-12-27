@@ -70,7 +70,7 @@ export class Pickup {
     cab.add(lock);
     this.key = area.crank({ name: 'ignition_key', parent: cab, at: [LOCK[0], LOCK[1], LOCK[2] + 0.01], axis: 'z', turns: -0.25, returns: true, onOpen: onKey });
     this.key.part.add(new Mesh(drawKey().build(), objectPaint()));
-    area.block({ parent: this.key.part, box: [0.022, 0.048, 0.1], at: [0, 0, 0.055] });
+    area.block({ parent: this.key.part, box: [0.022, 0.048, 0.09], at: [0, 0, 0.042] });
     phoneOnDash(area, [0, 0, 0], cab);
 
     const steel = place.daylight.paint({ map: SHEET, gloss: true });

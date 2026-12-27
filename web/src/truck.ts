@@ -9,6 +9,7 @@ import { handlePlace } from './objects/doorPanel';
 import { addTailgate } from './tailgate';
 import { rearMirror } from './objects/rearMirror';
 import { INSIDE } from './objects/truckInside';
+import { Speedometer } from './objects/speedometer';
 import { TruckScreen } from './objects/truckScreen';
 import { addHazards, signalPaint } from './hazards';
 import { mirror } from './engine/mirror';
@@ -155,6 +156,9 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   const screen = new TruckScreen(area.id === 'roadside' || area.id === 'lake-road' ? 'fields' : 'shore');
   panel.add(screen);
   area.register('truck_screen', screen);
+  const speedometer = new Speedometer();
+  panel.add(speedometer);
+  area.register('speedometer', speedometer);
   const index = new Mesh(volumeFace(), new MeshBasicMaterial({ vertexColors: true }));
   index.name = 'volume_face';
   index.position.set(-0.03, -0.103, 0.01);

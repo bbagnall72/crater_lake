@@ -92,16 +92,17 @@ export function drawLock(): Builder {
 
 /** The edge of the fob on its picture. */
 const FOB = [[0.87, 0], [0.95, 0.09], [0.99, 0.28], [0.99, 0.72], [0.95, 0.91], [0.87, 0.985], [0.4792, 0.9825], [0.2236, 0.9883], [0.1054, 0.9415], [0.0511, 0.8596], [0.0288, 0.6374], [0, 0.6199], [0, 0.3918], [0.0256, 0.3743], [0.0319, 0.269], [0.0575, 0.117], [0.0895, 0.0643], [0.1693, 0.0292], [0.3259, 0.0058]];
-/** The key, in its slot: the slot is at 0 and the key sticks out toward z. */
+/** The key, all the way in: its head begins at the lock, `FOB_AT` in front of the slot, and sticks out toward z. */
+const FOB_AT = 0.002;
 export function drawKey(): Builder {
   const [long, high] = [0.082, 0.0456];
   const at = (u: number, v: number): [number, number] => [u * long, (0.5 - v) * high];
   const shape = new Shape(FOB.map(([u, v]) => new Vector2(...at(u, v))));
   shape.holes.push(new Path().absarc(...at(0.93, 0.47), 0.0052, 0, Math.PI * 2, true));
   const b = draw();
-  b.box([0.0022, 0.008, 0.03], [0, 0, 0.012], { color: 0xb3a88f, gloss: 0.45, uv: PLAIN });
-  b.add(along(extrude(shape, 0.019, 0.003), new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(-1, 0, 0)), { at: [0, 0, 0.024], gloss: 0.2 });
-  const u = (p: Vector3) => (p.z - 0.024) / long;
+  b.box([0.0022, 0.008, 0.024], [0, 0, FOB_AT - 0.012], { color: 0xb3a88f, gloss: 0.45, uv: PLAIN });
+  b.add(along(extrude(shape, 0.019, 0.003), new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(-1, 0, 0)), { at: [0, 0, FOB_AT], gloss: 0.2 });
+  const u = (p: Vector3) => (p.z - FOB_AT) / long;
   const from = 24;
   b.project(threeWays(slide('key_side', u, (p) => 0.5 - p.y / high), slide('key_top', u, (p) => 0.42 + p.x / 0.026), () => spot('key_side', 0.12, 0.3)), from);
   return b;

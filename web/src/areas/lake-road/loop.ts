@@ -3,7 +3,7 @@ import type { Area } from '../../engine/area';
 import { FOREST, GORGE_ZONE, LAKE_ZONE, LOOP, PIECE } from './layout';
 
 /** How far behind the player a piece is taken away and put down again in front. */
-const BEHIND = 96;
+export const BEHIND = 96;
 /** Where the pieces are made: a multiple of LOOP, away from the gorge. */
 export const MADE = LOOP;
 

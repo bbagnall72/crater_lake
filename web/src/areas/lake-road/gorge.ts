@@ -149,9 +149,11 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
     return [bluff(z) + 46 * v, rim(z) - 0.4 + (9 + 3 * Math.sin(z * 0.04)) * v, z];
   }, { uvAt: (u, v) => [u * 9, 1 - v] });
   // Successive wooded skylines across the bends, terminating both ends of the valley.
+  // They end well to the right of the road, or they would stand across it.
   for (const far of [166, 218]) {
+    const reach = Math.acos(34 / (far - 10));
     near.surface(84, 2, (u, v) => {
-      const a = (u - 0.5) * 3.45;
+      const a = (u - 0.5) * 2 * reach;
       const d = far - 10 * (1 - v);
       return [Math.cos(a) * d, -46 + (far * 0.11 + 44 + 6 * Math.sin(a * 7 + far) + 2 * Math.sin(a * 26)) * v, TREE + Math.sin(a) * d];
     }, { uvAt: (u, v) => [u * 12, -v * 1.5] });

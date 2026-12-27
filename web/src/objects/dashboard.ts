@@ -2,6 +2,7 @@ import { ExtrudeGeometry, Shape, TorusGeometry, Vector2 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Builder, type Uv } from '../engine/build';
 import type { V3 } from '../engine/shapes';
+import { DIAL, dialAngle, figures } from './speedometer';
 
 const black = 0x101217, leather = 0x34363b, rubber = 0x212329, silver = 0xbcc1c4, bronze = 0xb3a8a4, slate = 0x4c4e52;
 const ice = 0xd3f4ff, blue = 0x46baff, red = 0xff593e;
@@ -190,14 +191,23 @@ function instruments(b: Builder) {
       }, { color: i % 3 ? 0x6499be : ice });
     }
   }
-  b.pipe([[-0.526, 0.09, 0.024], [-0.552, 0.072, 0.024]], 0.0016, { color: ice });
+  // The left dial counts miles an hour. Its needle, and the number in the right one, are in speedometer.ts.
+  for (let mph = 0; mph <= DIAL; mph += 20) {
+    const a = dialAngle(mph);
+    figures(b, String(mph), -0.526 + 0.0262 * Math.sin(a), 0.09 + 0.0262 * Math.cos(a), 0.0225, 0.0075, ice);
+  }
   b.rod(0.005, 0.003, [-0.526, 0.09, 0.024], { color: silver, turn: [90, 0, 0] });
   for (const s of [-1, 1]) {
-    p(-314 + s * 7, 90, 23, 3, 23, 2, ice);
-    p(-314, 90 + s * 11, 23, 13, 3, 2, ice);
     for (let i = 0; i < 6; i++) p(-420 + s * (12 + i * 6), 133, 23, 4, 6, 2, i < 4 ? blue : silver);
     b.pipe([[-0.42 + s * 0.024, 0.115, 0.023], [-0.42 + s * 0.057, 0.055, 0.023]], 0.0015, { color: blue });
   }
+  // "mph" under the number.
+  const letters = (x: number, points: number[][]) => line(b, x, 66, 22.6, 1.1, 0x71a9c7, points);
+  letters(-325, [[-3, -2.5], [-3, 2.5], [0, 2.5], [0, -2.5]]);
+  letters(-325, [[0, 2.5], [3, 2.5], [3, -2.5]]);
+  letters(-314, [[-2, -5], [-2, 2.5], [2, 2.5], [2, -2.5], [-2, -2.5]]);
+  letters(-304, [[-2, -2.5], [-2, 5]]);
+  letters(-304, [[-2, 2.5], [2, 2.5], [2, -2.5]]);
   // Rear view of the truck between the lane marks.
   mould(b, [[-442, 84], [-438, 100], [-432, 106], [-408, 106], [-402, 100], [-398, 84]], 24, 3, 1, 0x8aacd0);
   p(-420, 96, 25, 29, 12, 2, 0x233954);

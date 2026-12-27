@@ -71,14 +71,14 @@ export function doorHandle(b: Builder, long: number) {
   // Once round it: the side toward the cab carries the picture.
   b.surface(6, 12, (u, v) => {
     const z = along(u);
-    const a = v * Math.PI * 2;
+    const a = -v * Math.PI * 2; // seen from outside, or it looks hollow
     return [-(thick / 2 - back) - soft(Math.cos(a)) * (thick / 2) * end(z), -soft(Math.sin(a)) * half * end(z), z * long - 0.014];
   }, {
-    uvAt: (u, v) => { const y = -soft(Math.sin(v * Math.PI * 2)); return picture(RIGHT - 3 - (RIGHT - LEFT - 6) * along(u), (TOP + LOW) / 2 - y * 23); },
+    uvAt: (u, v) => { const y = soft(Math.sin(v * Math.PI * 2)); return picture(RIGHT - 3 - (RIGHT - LEFT - 6) * along(u), (TOP + LOW) / 2 - y * 23); },
     tintAt: (u, v) => TONE * 1.7 * (0.8 + 0.3 * Math.cos(v * Math.PI * 2)) * (u > 0.99 || u < 0.01 ? 0.8 : 1), gloss: 0.3,
   });
   for (const z of [0, 1]) b.surface(12, 1, (u, v) => {
-    const a = (z ? -1 : 1) * u * Math.PI * 2;
+    const a = (z ? 1 : -1) * u * Math.PI * 2;
     const r = end(z) * (1 - v * 0.999);
     return [-(thick / 2 - back) - soft(Math.cos(a)) * (thick / 2) * r, -soft(Math.sin(a)) * half * r, z * long - 0.014];
   }, { uv: plain, color: 0xb4b8ba, tintAt: () => TONE * 1.4 });

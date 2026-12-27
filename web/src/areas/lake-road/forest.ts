@@ -3,7 +3,7 @@ import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { V3 } from '../../engine/shapes';
 import { AT_LAKE, dice, GORGE, GORGE_ZONE, groundAt, LAKE_ZONE, lipAt, LOOP, PIECE, TREE } from './layout';
-import { MADE, type RoadLoop } from './loop';
+import { BEHIND, MADE, type RoadLoop } from './loop';
 import type { Paints } from './paints';
 
 /** Pictures of leaves, four across and two down. Every stem comes in at the middle of the lower edge. */
@@ -121,18 +121,14 @@ export class Grove {
     for (const [pieces, material, order] of [[this.wood, bark, 1], [this.leaves, paints.foliage, 2]] as const) {
       for (const [key, piece] of pieces) {
         if (loop) {
-          const mesh = loop.add(key, piece.build(), material, order);
-          area.onUpdate(() => {
-            const z = area.game.player.head().z;
-            if (Math.abs(z - TREE) < 48 && Math.abs(mesh.position.z + (key + 0.5) * PIECE - z) > 72) mesh.visible = false;
-          });
+          loop.add(key, piece.build(), material, order);
           continue;
         }
         const mesh = new Mesh(piece.build(), material);
         const middle = (key + 0.5) * PIECE;
         area.onUpdate(() => {
           const z = area.game.player.head().z;
-          mesh.visible = Math.abs(z - middle) < (Math.abs(middle - TREE) < 110 ? 50 : fog.far + PIECE / 2);
+          mesh.visible = z - middle < fog.far + PIECE && middle - z < BEHIND + PIECE;
         });
         mesh.renderOrder = order;
         area.scene.add(mesh);

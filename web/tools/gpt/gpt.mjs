@@ -8,7 +8,7 @@ const WEB = path.resolve(import.meta.dirname, '../..');
 const REPO = path.dirname(WEB);
 const JOBS = process.env.GPT_JOBS ?? '/tmp/gpt';
 const CODEX = path.join(os.homedir(), '.codex');
-const AT_ONCE = Number(process.env.GPT_AT_ONCE) || 3; // four processor cores, and each task draws its own pictures
+const AT_ONCE = Number(process.env.GPT_AT_ONCE) || 1; // one after the other, or all are cut off when the 5-hour allowance ends
 
 const git = (dir, ...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const shell = (dir, command) => execFileSync('bash', ['-c', command], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
