@@ -31,6 +31,9 @@ export function takeView(area: Area): View {
   const phone = area.find<Selectable>('phone').object as Object3D;
   // What is in the truck or in the backpack goes along.
   const gone = new Set<Object3D>([truck, phone, ...Object.values(horizon)]);
+  // The small things from the glove box and the console are one drawing. Those that lie outside are seen on their own from now on.
+  const small = area.scene.getObjectByName('cabin_contents');
+  if (small) gone.add(small);
   for (const { mesh, item } of area.physics.props) if (inTruck(mesh.position.clone()) || (item && area.progress.sack.includes(item))) gone.add(mesh);
   const group = new Group();
   for (const object of [...area.scene.children]) {

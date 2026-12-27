@@ -29,6 +29,7 @@ export function addCabinContents(area: Area, truck: Object3D) {
     return { mesh, look, start, position: new Vector3(), rotation: new Quaternion(), present: false };
   });
   const batch = new Mesh(builder.build(), paint);
+  batch.name = 'cabin_contents';
   batch.frustumCulled = false;
   area.scene.add(batch);
   const positions = (batch.geometry.getAttribute('position') as BufferAttribute).setUsage(DynamicDrawUsage);

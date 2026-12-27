@@ -6,6 +6,8 @@ const FM = 'Now: Loud Guitars';
 const AM = 'Hold Me at the Rim';
 /** Seconds that the screen shows the radio after the knob was turned or something new came on. */
 const SHOWN = 10;
+/** Metres from the radio at which it is as loud as it was set: in the cab, and for whoever stands outside. */
+const [INSIDE, OUTSIDE] = [0.8, 2.6];
 const TUNING_SECONDS = 4;
 const tracks = {
   fm: new URL('../../sounds/lake-road/radio/fm.mp3', import.meta.url).href,
@@ -31,10 +33,12 @@ export class Radio {
   private signoff: GainNode;
   private lowCut: BiquadFilterNode;
   private highCut: BiquadFilterNode;
+  /** The cab round it, for whoever stands outside. */
+  private walls: BiquadFilterNode;
 
   constructor(private area: Area, private screen: TruckScreen) {
     this.place = new PositionalAudio(area.sound.listener);
-    this.place.setRefDistance(0.8);
+    this.place.setRefDistance(INSIDE);
     screen.parent!.add(this.place);
     const context = this.place.context;
     this.media.preload = 'auto';
@@ -50,7 +54,10 @@ export class Radio {
     this.speech.connect(this.lowCut);
     this.signoff.connect(this.lowCut);
     this.lowCut.connect(this.highCut).connect(output);
-    this.place.setNodeSource(output);
+    this.walls = context.createBiquadFilter();
+    this.walls.frequency.value = 20000;
+    output.connect(this.walls);
+    this.place.setNodeSource(this.walls as unknown as AudioScheduledSourceNode);
     area.onLeave(() => {
       this.media.pause();
       this.media.removeAttribute('src');
@@ -101,6 +108,8 @@ export class Radio {
     this.signoff.gain.setTargetAtTime(powered ? 0.19 * fade : 0, now, 0.035);
     this.lowCut.frequency.value = past ? 390 : 125;
     this.highCut.frequency.value = past ? 2550 : 6200;
+    this.place.setRefDistance(seated ? INSIDE : OUTSIDE);
+    this.walls.frequency.setTargetAtTime(seated ? 20000 : 2100, now, 0.2);
 
     const track = tune ? 'tuning' : past ? 'am' : 'fm';
     if (track !== this.selected && level > 0) {

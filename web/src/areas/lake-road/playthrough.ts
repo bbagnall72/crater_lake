@@ -119,7 +119,7 @@ export default async function play(t: Tester) {
   if (z() !== parked || parked > TREE_APPROACH || parked < AT_TREE + 20) throw new Error(`The truck did not park early: z = ${z()}`);
   const door = truck.group.localToWorld(new Vector3(-1.95, 0, -0.35));
   await t.quiet();
-  if (radio.powered) throw new Error('Radio played with the engine stopped');
+  if (!radio.powered) throw new Error('The radio went off at the tree');
   checkVolume(-1);
 
   // Opening the driver's door puts the player beside the truck.
@@ -128,6 +128,17 @@ export default async function play(t: Tester) {
   await t.pullOpen('inner_handle_front_left', 'truck_door_front_left');
   await t.until('standing beside the truck', () => !truck.riding && t.game.player.feet().distanceTo(door) < 0.15, 10);
   await t.run(1);
+  await t.walkTo(-2, -15.8);
+
+  // Leaning over the edge in one's own room is no fall, and a step too far leads back.
+  await t.walkTo(4.2, -16.2);
+  const { player } = t.game;
+  for (const step of [0.7, 0.9]) {
+    player.rig.position.x += step;
+    await t.run(1);
+    if (player.feet().y < -0.1) throw new Error('The player fell off the cliff');
+  }
+  if (player.feet().x > lipAt(-16.2)) throw new Error('The player stayed out over the cliff');
   await t.walkTo(-2, -15.8);
 
   // One stick goes over the cliff: it lands in the river, and another lies behind the truck later.

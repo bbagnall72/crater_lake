@@ -22,6 +22,8 @@ const GRAVITY = 9.8;
 /** Lower steps than this are walked down; higher ones are fallen off. */
 const STEP_DOWN = 0.4;
 const STEP_SPEED = 2.5;
+/** A fall from this height, in metres, is from a cliff. How far the head can be out over it, and how far one step may bring it. */
+const [CLIFF, LEAN_OUT, STEP_OUT] = [4, 0.9, 2];
 const LOWEST = -40;
 const UP = new Vector3(0, 1, 0);
 
@@ -304,6 +306,12 @@ export class Player {
       this.falling = 0;
       this.rig.position.y += Math.max(-STEP_SPEED * dt, Math.min(STEP_SPEED * dt, -gap));
       if (Math.abs(gap) < 0.05) this.lastSafe.copy(feet);
+      return;
+    }
+    // Whoever leans or steps over a cliff in their own room, to throw something or to look down, does not fall for it.
+    const over = Math.hypot(feet.x - this.lastSafe.x, feet.z - this.lastSafe.z);
+    if (!this.falling && gap > CLIFF && over < STEP_OUT && Math.abs(feet.y - this.lastSafe.y) < 0.3) {
+      if (over > LEAN_OUT) this.placeFeet(this.lastSafe);
       return;
     }
     this.falling += GRAVITY * dt;

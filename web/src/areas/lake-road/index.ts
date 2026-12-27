@@ -36,7 +36,7 @@ const DOOR = 0.6;
 /** From here on, where the whole lake can be seen, stopping the truck is arriving. */
 const LAKE_VIEW = AT_LAKE + 45;
 /** The middle of the fence with the crows. */
-const CROWS = 500;
+const CROWS = 788;
 /** Where the road may flood, and where rocks fall. */
 const [FLOOD, ROCKS] = [-152, 25];
 
@@ -102,11 +102,11 @@ export default function build(area: Area) {
   area.register('pickup', truck);
 
   // --- One strange thing on every stretch ---------------------------------------------------------------------------
-  addSign(area, paints, 694, ['miles']);
-  addSign(area, paints, 598, ['miles']);
+  addSign(area, paints, 982, ['miles']);
+  addSign(area, paints, 886, ['miles']);
   let watching = false;
   const flock = shownBetween(area, CROWS + 165, CROWS - 100, () => addCrows(area, daylight, paints, CROWS, () => (watching ? truck.group.position : null)));
-  addSign(area, paints, 408, ['bear'], { high: 1.75, scale: 0.9 });
+  addSign(area, paints, 696, ['bear'], { high: 1.75, scale: 0.9 });
   const fire = addFireBoard(area, paints, 206);
   const back = addSign(area, paints, 118, ['miles', 'back']);
   addSign(area, paints, 66, ['rocks'], { high: 1.8 });
@@ -127,14 +127,14 @@ export default function build(area: Area) {
   const events: [z: number, run: () => void][] = [
     [FOREST + 10, () => sound.ambience('none')],
     [FOREST, () => screen.moveTo('forest')],
-    [708, () => area.remark('sign_first')],
-    [668, () => void area.say('whisper_home')],
-    [618, () => void area.say('sign_second')],
+    [996, () => area.remark('sign_first')],
+    [956, () => void area.say('whisper_home')],
+    [906, () => void area.say('sign_second')],
     [CROWS + 32, () => sound.play('crows', flock, 1, 0.7, 9)],
     [CROWS + 22, () => { watching = true; void area.say('crows'); }],
     [CROWS + 4, () => sound.play('crow_3', flock, 0.95, 0.7, 8)],
-    [424, () => void area.say('bears')],
-    [362, () => void radio.retune()],
+    [712, () => void area.say('bears')],
+    [650, () => void radio.retune()],
     [226, () => void area.say('fire')],
     [214.5, () => { sound.play('squeak', fire.group, 0.8); void fire.rise(); }],
     [132, () => { back.turn(); sound.play('squeak', back.group, 0.7, 0.5); void area.say('sign_back'); }],
@@ -157,7 +157,7 @@ export default function build(area: Area) {
   const tyres = area.loop('tyres_dirt');
   let idle = 0;
   let verge = 0;
-  let [seated, trying] = [false, false];
+  let [seated, trying, atTree] = [false, false, false];
   area.onUpdate((dt) => {
     // While the screen is still black, or it would go black once more for whoever is tall.
     if (!seated) truck.sit();
@@ -167,7 +167,8 @@ export default function build(area: Area) {
     const part = state.speed / SPEED;
     motor.update(dt, state.speed, state.stopped ? 0 : area.game.dialogue.busy ? 0.65 : 1, ACCELERATION);
     const fade = state.stopAt === AT_LAKE ? Math.min(1, Math.max(0, (truck.group.position.z - AT_LAKE) / 20)) : 1;
-    radio.update(!state.stopped, fade, truck.riding);
+    // It stays on by the fallen tree, where one hears it from the cab.
+    radio.update(!state.stopped || atTree, fade, truck.riding);
     tyres.set(Math.min(1, part * 1.2) * (0.4 + 0.4 * verge), 0.75 + 0.3 * part - 0.12 * verge);
     const { position } = truck.group;
     if (state.evening) state.evening = Math.max(state.evening, Math.min(1, 0.3 + (0.7 * (AT_TREE - position.z)) / 400));
@@ -236,6 +237,7 @@ export default function build(area: Area) {
     truck.gas.locked = true;
     truck.gas.moveTo(0);
     if (state.stopAt === AT_LAKE) return atTheLake();
+    atTree = true;
     truck.driver.locked = false;
     area.note('tree', 'A tree blocks the road. Find a way to move it.');
     void area.until(() => truck.driver.value > 0.25).then(() => area.wait(DOOR)).then(() => truck.getOut()).then(() => truck.lock(false));
@@ -261,6 +263,7 @@ export default function build(area: Area) {
     await truck.getIn(() => { state.evening = 0.3; });
     truck.gas.locked = false;
     state.stopAt = AT_LAKE;
+    atTree = false;
     sound.play('pickup_start', truck.group, 1, 0.35);
     state.stopped = false;
     void area.say('late');
