@@ -5,7 +5,6 @@ import sheet from '../../art/guestBook.webp?url';
 import type { Area, V3 } from '../../engine/area';
 import { loadPictures } from '../../engine/art';
 import { Builder, type Uv } from '../../engine/build';
-import type { Grip, Handle } from '../../engine/hands';
 import { litPaint } from '../../engine/paint';
 import type { Night } from './night';
 
@@ -19,9 +18,6 @@ const [WIDE, THICK, HIGH] = BOOK;
 const [COVER, MARGIN] = [0.0075, 0.007];
 /** The page and the strip on it that Wally writes on, in parts of its height. */
 const LAST_LINE = 26 / 624;
-/** Metres round the free edge of the cover in which a hand takes the cover and not the whole book. */
-const EDGE = 0.035;
-
 const on = (view: keyof typeof places, u: number, v: number): [number, number] => {
   const [x, y, w, h] = places[view];
   return [x + Math.max(0.003, Math.min(0.997, u)) * w, y + Math.max(0.003, Math.min(0.997, v)) * h];
@@ -60,15 +56,14 @@ function half(side: 1 | -1) {
 }
 
 /** What `area.find('guest_book_pages')` gives. */
-export interface GuestBook extends Handle {
+export interface GuestBook {
   readonly open: boolean;
   /** 0 is shut and 1 is open. */
   readonly value: number;
-  moveTo(value: number): void;
   sign(): void;
 }
 
-/** The guest book. Take it anywhere, or lift its cover by the free edge: it falls open to the left. */
+/** The guest book. It opens on a level surface and folds shut when picked up. */
 export function addGuestBook(area: Area, at: V3, turn: number, night?: Night) {
   const prop = area.prop({ name: 'guest_book', tag: 'guest_book', box: [WIDE, THICK / 2, HIGH], at: [at[0], at[1] - THICK / 4, at[2]], turn: [0, turn, 0], color: 0x6b3d22, material: { density: 500, bounce: 0.05, friction: 0.7 }, knocks: 'board' });
   prop.slip = 1.2; // doors swing shut on it
@@ -87,86 +82,85 @@ export function addGuestBook(area: Area, at: V3, turn: number, night?: Night) {
   written.visible = area.marked('checked_in');
   under.add(written);
   prop.mesh.add(under, spine);
-  const solid = area.physics.addPart(prop, RAPIER.ColliderDesc.cuboid(WIDE / 2, THICK / 4 - 0.0005, HIGH / 2).setTranslation(0, THICK / 2, 0), { density: 500, bounce: 0.05, friction: 0.7 });
-
-  let [value, speed] = [0, 0];
-  let wish: number | null = null;
-  let held = false;
-  const [way, middle, spot] = [new Quaternion(), new Vector3(), new Vector3()];
+  const width = WIDE / 2;
+  const depth = HIGH / 2;
+  const thickness = THICK / 4 - 0.002;
+  const solid = area.physics.addPart(prop, RAPIER.ColliderDesc.cuboid(width, thickness, depth), { density: 0, bounce: 0.05, friction: 0.7 });
+  const sweep = new RAPIER.Cuboid(width, thickness, depth);
+  const [way, worldWay] = [new Quaternion(), new Quaternion()];
+  const [middle, worldMiddle, up] = [new Vector3(), new Vector3(), new Vector3()];
   const Z = new Vector3(0, 0, 1);
-  /** Turned by half a circle when the book is shut. */
-  const show = () => {
-    const angle = -Math.PI * (1 - value);
-    spine.rotation.z = angle;
+  const down = new Vector3(0, -1, 0);
+  const world = area.physics.world;
+  const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS;
+  const ra = new RAPIER.Ray(worldMiddle, down);
+  let value = 1;
+  let still = 0.08;
+  let retry = 0;
+  let read = false;
+
+  const pose = (part: number) => {
+    const angle = -Math.PI * (1 - part);
     way.setFromAxisAngle(Z, angle);
-    middle.set(-WIDE / 2, -THICK / 4, 0).applyQuaternion(way).add(spine.position);
+    middle.set(-width, -THICK / 4, 0).applyQuaternion(way).add(spine.position);
+    return angle;
+  };
+  const show = (part: number) => {
+    spine.rotation.z = pose(part);
+    // The moving half can be grabbed, but cannot shove loose objects or the book itself.
+    solid.setSensor(part > 0 && part < 1);
     solid.setTranslationWrtParent(middle);
     solid.setRotationWrtParent(way);
   };
-  /** Where a place in the world is round the spine: 0 for a shut book, 1 for an open one. Below the table counts as the nearer end. */
-  const around = (place: Vector3) => {
-    prop.mesh.worldToLocal(spot.copy(place)).sub(spine.position);
-    const part = Math.atan2(spot.y, spot.x) / Math.PI;
-    return part < 0 ? (part < -0.5 ? 1 : 0) : part;
+  const clear = (part: number) => {
+    pose(part);
+    prop.mesh.localToWorld(worldMiddle.copy(middle));
+    worldWay.copy(prop.mesh.quaternion).multiply(way);
+    return !world.intersectionWithShape(worldMiddle, worldWay, sweep, flags, undefined, undefined, prop.body);
   };
-  const book = {
-    /** Called when it has been opened. */
-    onOpen: undefined as (() => void) | undefined,
+  const resting = () => {
+    if (up.set(0, 1, 0).applyQuaternion(prop.mesh.quaternion).y < 0.995) return false;
+    const v = prop.body.linvel();
+    const w = prop.body.angvel();
+    if (Math.hypot(v.x, v.y, v.z) > 0.035 || Math.hypot(w.x, w.y, w.z) > 0.15) return false;
+    prop.mesh.getWorldPosition(worldMiddle);
+    const hit = world.castRayAndGetNormal(ra, THICK / 4 + 0.006, true, flags, undefined, undefined, prop.body);
+    return !!hit && hit.normal.y > 0.995;
   };
-  const handle: GuestBook = {
-    meshes: [over],
+  const book: GuestBook = {
     get open() { return value > 0.7; },
     get value() { return value; },
-    distance(place) {
-      const { x, y, z } = over.worldToLocal(spot.copy(place));
-      const out = Math.hypot(x + WIDE - 0.01, y - THICK / 4, Math.max(0, Math.abs(z) - HIGH / 2 + 0.03));
-      // At its edge the cover is nearer than the book that it belongs to.
-      return out < EDGE ? out - EDGE : Infinity;
-    },
-    grab(hand): Grip {
-      held = true;
-      wish = null;
-      const place = new Vector3();
-      const from = value - around(hand.getWorldPosition(place));
-      return {
-        update: (dt) => {
-          const goal = Math.max(0, Math.min(1, from + around(hand.getWorldPosition(place))));
-          const next = value + Math.max(-dt * 5, Math.min(dt * 5, goal - value));
-          speed = (next - value) / Math.max(dt, 1e-3);
-          value = next;
-        },
-        release: () => { held = false; },
-      };
-    },
-    click() { wish = value > 0.5 ? 0 : 1; },
-    moveTo(part) { wish = part; },
     sign() { written.visible = true; },
   };
-  area.handles.push(handle);
-  area.register('guest_book_pages', handle);
-  show();
+  area.register('guest_book_pages', book);
+  prop.onGrab = () => {
+    still = retry = 0;
+    if (!read && night) area.remark('book');
+    read = true;
+  };
+  show(value);
 
-  let [last, wasOpen] = [value, false];
   area.onUpdate((dt) => {
-    if (value && !prop.body.isEnabled()) [value, wish] = [0, null]; // shut in the backpack
-    if (wish !== null) {
-      value += Math.max(-dt * 1.8, Math.min(dt * 1.8, wish - value));
-      if (value === wish) wish = null;
-    } else if (!held && value > 0 && value < 1) {
-      // Let go, it falls to the side that it leans to.
-      speed += (value > 0.5 ? 1 : -1) * dt * (3 + 14 * Math.abs(value - 0.5));
-      value = Math.max(0, Math.min(1, value + speed * dt));
+    const enabled = prop.body.isEnabled();
+    const ready = enabled && !prop.held && (value === 1 && prop.body.isSleeping() || resting());
+    still = ready ? Math.min(0.08, still + dt) : 0;
+    let next = value;
+    if (!enabled) next = 0;
+    else if (!ready) next = Math.max(0, value - dt / 0.3);
+    else if (still === 0.08 && value < 1 && (retry -= dt) <= 0) {
+      const end = Math.min(1, value + dt / 0.6);
+      // Sample the arc in short steps, even on a slow frame.
+      const steps = Math.ceil((end - value) / 0.02);
+      for (let i = 1; i <= steps; i++) {
+        const candidate = value + (end - value) * i / steps;
+        if (!clear(candidate)) { retry = 0.12; break; }
+        next = candidate;
+      }
     }
-    if (value === last) return;
-    if (last === 0) area.sound.play('pillow', prop.mesh, 1.5, 0.35);
-    if (value === 0 || value === 1) {
-      area.sound.play('boards', prop.mesh, 1.25, Math.min(0.7, 0.2 + 0.12 * Math.abs(speed)));
-      speed = 0;
-    }
-    last = value;
-    show();
-    if (value > 0.7 && !wasOpen) { wasOpen = true; book.onOpen?.(); }
-    if (value < 0.3) wasOpen = false;
+    if (next === value) return;
+    if (next > value && value === 0) area.sound.play('pillow', prop.mesh, 1.5, 0.25);
+    if (next === 0) area.sound.play('boards', prop.mesh, 1.25, 0.7);
+    value = next;
+    show(value);
   });
-  return book;
 }

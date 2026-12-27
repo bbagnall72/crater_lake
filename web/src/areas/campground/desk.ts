@@ -51,9 +51,7 @@ export function addDesk(area: Area, office: Object3D, loose: Placed['loose'], da
     look.position.y = -size[1] / 2;
     wear(prop, look);
   }
-  const book = addGuestBook(area, at(0.66, BOOK[1] / 2 + 0.001, -0.83), turn + 6, night);
-  let read = false;
-  book.onOpen = () => { if (!read && night) area.remark('book'); read = true; };
+  addGuestBook(area, at(0.60, BOOK[1] / 2 + 0.001, -0.83), turn + 6, night);
   addTill(area, at(-1.62, TILL[1] / 2 + 0.001, -0.9), turn + 180, night);
   addPenJar(area, at, loose);
   addMaps(area, office, at, turn, night);

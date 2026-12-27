@@ -88,9 +88,17 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   let signed = area.marked('checked_in');
   let met = false;
   const page = area.socket({
-    name: 'crate_top', parent: crate, at: [0.14, CRATE + BOOK[1] / 2, 0], accepts: 'guest_book', reach: 0.24,
+    name: 'crate_top', parent: crate, at: [0.14, CRATE + BOOK[1] / 4 + 0.001, 0], accepts: 'guest_book', reach: 0.24,
     onFill: () => { if (!signed) { met = true; area.remark('bev_book'); } },
   });
+  const fits = page.fits.bind(page);
+  const up = new Vector3();
+  page.fits = (prop) => fits(prop) && (
+    // A deliberate click can place it on a normal screen. In VR, let it land first.
+    prop.held ? area.game.player.flat :
+      up.set(0, 1, 0).applyQuaternion(prop.mesh.quaternion).y > 0.995 &&
+      Math.abs(prop.mesh.position.y - page.position().y) < 0.03
+  );
   const bev = area.character({
     who: 'owner', at: dock(0.42, DECK, 11.05), turn: DTURN - 58, notices: false, pose: 'hold',
     onTalk: async () => {
@@ -117,7 +125,6 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   const last = new Map<Prop, Vector3>();
   const tip = new Vector3();
   const book = area.find<GuestBook>('guest_book_pages');
-  let told = false;
   const sign = async () => {
     signed = true;
     book.sign();
@@ -136,12 +143,7 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
       crate.worldToLocal(pen.mesh.localToWorld(tip.copy(pen.tip!)));
       const over = Math.abs(tip.x - 0.14) < 0.24 && Math.abs(tip.z) < 0.18 && tip.y > CRATE - 0.03 && tip.y < CRATE + 0.13;
       const from = last.get(pen);
-      if (!over) { last.delete(pen); continue; }
-      if (!book.open) {
-        if (!told) area.toast('Open the book to sign it');
-        told = true;
-        continue;
-      }
+      if (!over || !book.open) { last.delete(pen); continue; }
       if (from) {
         const moved = Math.min(0.05, from.distanceTo(tip));
         [ink, scratch] = [ink + moved, scratch + moved];
@@ -151,7 +153,7 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
       if (ink > SIGNATURE) { void sign(); return; }
     }
   });
-  area.workSpots.push({ position: () => page.position(), takes: (prop) => prop.tag === 'pen' && !signed && !!page.prop, click: () => { book.moveTo(1); area.sound.play('scribble', page.place); void sign(); } });
+  area.workSpots.push({ position: () => page.position(), takes: (prop) => prop.tag === 'pen' && !signed && !!page.prop && book.open, click: () => { area.sound.play('scribble', page.place); void sign(); } });
 }
 
 /** Something round and very large lies under the water. For half a minute it gives light. */
