@@ -8,7 +8,7 @@ import { objectPaint } from '../../objects/sheet';
 import { LAYOUT } from './layout';
 import { DOOR, EAST, FLOOR, NORTH, SIDE_WINDOW, SOUTH, THICK, wall, WEST, type Opening } from './shack';
 import { board, siding } from './wood';
-import { drawHose, drawSocket, drawVise } from './workshop';
+import { drawHose, drawVise } from './workshop';
 
 const { house } = LAYOUT;
 export const HEIGHT = house.eave - FLOOR;
@@ -104,9 +104,8 @@ export const SHELF = { size: [1.2, 0.03, 0.2] as V3, at: [-1.5, 1.55, -2.57] as 
 export const LIGHT: V3 = [2.25, HEIGHT - 0.68, 0.5];
 
 function generatorRoom(tools: Builder) {
-  // The workbench along the north wall with its vice, a hose on the wall, and the lamp.
+  // The workbench along the north wall with its vice, and a hose on the wall.
   tools.join(drawBench(), inHouse(...BENCH));
   tools.join(drawVise(), inHouse(1.86, BENCH_LOOK.high, -2.3));
   tools.join(drawHose(), inHouse(3.48, 1.32, 0.7));
-  tools.join(drawSocket(HEIGHT - LIGHT[1] - 0.17), inHouse(...LIGHT));
 }

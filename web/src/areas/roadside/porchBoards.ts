@@ -49,8 +49,9 @@ export function addPorchBoards(area: Area, dress: (prop: Prop, size: V3, row: nu
     if (first) board.body.applyTorqueImpulse(new Vector3(0.9, (Math.random() - 0.5) * 0.4, Math.random() - 0.5).multiplyScalar(mass * 0.6), true);
   };
   for (const board of boards) {
+    area.whenGone(board, () => boards.splice(boards.indexOf(board), 1));
     physics.onTouch(board.collider, ({ other, speed }) => {
-      if (!board.stuck || !other || speed < HARD) return;
+      if (!board.stuck || !other || speed < HARD || !other.body.isValid()) return;
       const at = new Vector3().copy(other.body.translation() as Vector3);
       const spot = new Vector3().copy(board.collider.projectPoint(at, true)!.point as Vector3);
       push(board, spot, board.mesh.position.clone().sub(at).setY(0).normalize().multiplyScalar(speed));

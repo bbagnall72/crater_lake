@@ -1,5 +1,5 @@
 import { addChair } from '../../objects/chair';
-import { AdditiveBlending, CanvasTexture, LatheGeometry, Mesh, MeshBasicMaterial, Quaternion, Sprite, SpriteMaterial, Vector2, Vector3, type Material, type Object3D } from 'three';
+import { AdditiveBlending, CanvasTexture, LatheGeometry, Mesh, MeshBasicMaterial, Quaternion, Sprite, SpriteMaterial, Vector2, Vector3, type Material } from 'three';
 import { comesBack, PLUG_THREAD } from './truck';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
@@ -18,9 +18,11 @@ import { breaks } from './breakBoards';
 import { plug } from './plug';
 import { addPorchBoards } from './porchBoards';
 import { PICTURES } from './pictures';
-import { BULB, drawString, KNOB } from './workshop';
+import { BULB, drawSocket, drawString, KNOB } from './workshop';
 import { DOOR, FLOOR, NORTH, PORCH, shackSolids, SOUTH, WEST } from './shack';
 import { board } from './wood';
+import { woodLitter } from './woodLitter';
+import { bulbSwing } from './bulbSwing';
 
 const { house } = LAYOUT;
 const DOOR_X = WEST + (DOOR.from + DOOR.to) / 2;
@@ -46,7 +48,7 @@ export function buildHouse(area: Area) {
   area.block({ box: [0.12, HEIGHT - 2.05, 1], at: at(WALL_X, (HEIGHT + 2.05) / 2, (WAY[0] + WAY[1]) / 2) });
   addDoor(area, wood, sheet);
   addPorchBoards(area, (prop, size, row) => {
-    cover(prop.mesh, wood, size, row, 0xcdb9a4);
+    cover(area, prop, wood, size, row, 0xcdb9a4);
     breaks(area, prop, { size, row, tint: 0xcdb9a4, paint: wood });
   });
   addWoodpile(area, wood);
@@ -82,7 +84,7 @@ function addDoor(area: Area, paint: Material, metal: Material) {
   for (const [i, [height, tilt]] of (open ? [] : [[0.7, -6], [1.25, 8], [1.7, -4]]).entries()) {
     const place: V3 = [DOOR_X, FLOOR + height, SOUTH + 0.0535];
     const plank = area.prop({ name: `plank_${i + 1}`, tag: 'plank', box: [1.3, 0.15, 0.035], at: place, turn: [0, 0, tilt], color: 0xa08c70, material: WOOD, knocks: 'board' });
-    cover(plank.mesh, paint, [1.3, 0.15, 0.035], i * 5 + 2);
+    cover(area, plank, paint, [1.3, 0.15, 0.035], i * 5 + 2);
     for (const end of [-0.55, 0.55]) area.decor({ parent: plank.mesh, box: [0.022, 0.022, 0.01], at: [end, 0.02, 0.02], color: 0x2b2622 });
     area.physics.fix(plank, Infinity);
     nailed++;
@@ -124,9 +126,11 @@ function addDoor(area: Area, paint: Material, metal: Material) {
 }
 
 /** Covers a loose object that is a plain box for the physics with a board from the picture. */
-function cover(object: Object3D, paint: Material, size: V3, row: number, tint = 0xe6d2ba) {
-  const mesh = object as Mesh;
-  mesh.geometry = board(new Builder(), size, [0, 0, 0], { row, color: tint }).shade(() => 0.8).build();
+function cover(area: Area, prop: Prop, paint: Material, size: V3, row: number, tint = 0xe6d2ba) {
+  const mesh = prop.mesh as Mesh;
+  const geometry = board(new Builder(), size, [0, 0, 0], { row, color: tint }).shade(() => 0.8).build();
+  mesh.geometry = geometry;
+  area.whenGone(prop, () => geometry.dispose());
   mesh.material = paint;
 }
 
@@ -193,11 +197,29 @@ function addFirewood(area: Area, [x, top, z]: V3, block: V3) {
       area.sound.play('split', stump.place);
       // The halves fall to the left and the right of whoever swings the axe.
       const away = stump.position().sub(player.head()).setY(0).normalize();
-      const right = new Vector3(-away.z, 0, away.x);
+      const right = away.lengthSq() ? new Vector3(-away.z, 0, away.x) : new Vector3(1, 0, 0);
+      const litter = woodLitter(area);
       for (const side of [1, -1]) {
         const way = right.clone().multiplyScalar(side);
+        if (!litter.makeRoom()) {
+          litter.fly(stump.position(), 5, way, 0.5, 1.8);
+          continue;
+        }
         const half = area.prop({ tag: 'kindling', dress: 'half_log', box: [radius * 0.95, long, radius * 1.85], at: stump.position().addScaledVector(way, radius * 0.55).toArray(), color: 0xc79a66, material: WOOD, knocks: 'log' });
         area.physics.moveTo(half, half.mesh.position, new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), way));
+        litter.add(half, radius * radius * long);
+        const chop = area.chop({
+          name: `split_kindling_${half.mesh.id}`,
+          target: () => area.time >= ready ? half : null,
+          onChop: () => {
+            const position = half.mesh.position.clone();
+            area.remove(half);
+            litter.fly(position, 8, way, position.y - 0.2, 1.8);
+            area.sound.play('split', stump.place);
+          },
+        });
+        const ready = area.time + 0.7;
+        area.whenGone(half, () => chop.remove());
         half.body.setLinvel(way.clone().multiplyScalar(1.3).addScaledVector(away, 0.2).setY(0.7), true);
         half.body.setAngvel(away.clone().multiplyScalar(side * 4), true);
       }
@@ -335,14 +357,18 @@ function addGenerator(area: Area) {
   });
   comesBack(area, cap, filler, 5, () => cap.mesh.position.distanceTo(filler.position()) > 3);
   const glass = new MeshBasicMaterial({ transparent: true, depthWrite: false });
-  const bulb = new Mesh(new LatheGeometry(BULB.map((p) => new Vector2(...p)), 16), glass);
-  bulb.position.set(...at(...LIGHT));
+  const bulb = new Mesh(new LatheGeometry(BULB.map((p) => new Vector2(...p)), 20), glass);
+  const pivot = area.group(at(LIGHT[0], HEIGHT, LIGHT[2]));
+  const fixture = area.group([0, LIGHT[1] - HEIGHT, 0], 0, pivot);
+  fixture.add(new Mesh(drawSocket(HEIGHT - LIGHT[1] - 0.17).shade(() => 0.55).build(), objectPaint()));
+  bulb.name = 'generator_bulb';
   bulb.renderOrder = 2;
   const halo = new Sprite(new SpriteMaterial({ map: roundGlow(), color: 0xffc070, blending: AdditiveBlending, depthWrite: false }));
   halo.scale.setScalar(0.34);
-  halo.position.copy(bulb.position);
-  area.scene.add(bulb, halo);
-  const lamp = area.lamp(at(LIGHT[0] - 0.3, LIGHT[1] - 0.05, LIGHT[2] + 0.1), { strength: LAMP, reach: 9 });
+  halo.name = 'generator_bulb_glow';
+  fixture.add(bulb, halo);
+  const lamp = area.lamp([-0.3, -0.05, 0.1], { strength: LAMP, reach: 9, parent: fixture });
+  bulbSwing(area, pivot, bulb);
   const eerie = area.decor({ box: [0.3, 0.012, 0.004], at: [gx - 0.16, gy + 0.13, gz + 0.253], color: 0x5ff0d0, glow: 0.9 });
 
   const good = plug(area, 'good_plug', 'plug', 'plug');
@@ -364,7 +390,7 @@ function addGenerator(area: Area) {
   }
   // The string beside the bulb: a tug puts the light out, and another tug puts it on again.
   const string = area.slider({
-    name: 'light_string', at: at(LIGHT[0] + KNOB[0], LIGHT[1] + KNOB[1], LIGHT[2] + KNOB[2]), slide: [0, -0.06, 0], returns: true, ghost: 'always', handle: [0, -0.02, 0], sounds: {},
+    name: 'light_string', parent: fixture, at: KNOB, slide: [0, -0.06, 0], returns: true, ghost: 'always', handle: [0, -0.02, 0], sounds: {},
     onOpen: () => {
       switched = !switched;
       area.sound.play('pull', string.part);

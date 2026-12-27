@@ -407,6 +407,7 @@ export class Physics {
   }
 
   removeProp(prop: Prop) {
+    this.asleep.delete(prop);
     this.carries = this.carries.filter((c) => c.prop !== prop);
     this.props = this.props.filter((p) => p !== prop);
     for (const collider of [prop.collider, prop.head, ...(prop.walls ?? [])]) {

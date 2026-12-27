@@ -82,17 +82,20 @@ export function drawSocket(cord: number): Builder {
   // The switch at the side, and the upper end of the string to pull.
   b.rod(0.0045, 0.012, [0.03, y(178), 0], { turn: [0, 0, 90], sides: 6, color: BRASS });
   b.pipe([[0.036, y(178), 0], [0.045, y(182), 0], [0.052, y(200), 0], [STRING, y(230), 0], [STRING, KNOB_DOWN + 0.004, 0]], 0.0013, { sides: 4, color: 0xb9a78a, uv: PLAIN });
+  // Two supports and the filament inside the glass.
+  for (const side of [-1, 1]) b.pipe([[side * 0.003, 0.059, 0], [side * 0.006, 0.026, 0], [side * 0.012, -0.009, 0]], 0.00065, { sides: 3, color: 0x66584b, uv: PLAIN });
+  b.pipe([[-0.012, -0.009, 0], [-0.006, -0.006, 0], [0, -0.01, 0], [0.006, -0.006, 0], [0.012, -0.009, 0]], 0.0006, { sides: 3, color: 0x514539, uv: PLAIN });
   return b;
 }
 /** How far the string hangs beside the middle of the bulb, and how far below it the knob is. */
 const STRING = 0.056;
 const KNOB_DOWN = -0.125;
 export const KNOB: V3 = [STRING, KNOB_DOWN, 0];
-/** The lower end of the string with its knob. The top of the knob is at 0. The upper end hangs down to it, so that no gap opens when it is pulled. */
+/** The lower end of the string with its knob. The top of the knob is at 0. The cord overlaps the upper string throughout the pull. */
 export function drawString(): Builder {
   return draw().pipe([[0, 0, 0], [0, 0.06, 0], [0, 0.125, 0]], 0.0014, { sides: 4, color: 0xb9a78a, uv: PLAIN })
     .lathe([[0, -0.036], [0.007, -0.035], [0.0105, -0.026], [0.008, -0.01], [0.003, 0]], [0, 0, 0], { sides: 10, color: 0x7a4a2c, uv: grain('y') });
 }
 /** Only the glass, seen from outside. */
-export const BULB: [number, number][] = ([[394, 0], [388, 25], [372, 45], [350, 53], [325, 50], [300, 38], [275, 25], [250, 22]] as [number, number][]).map(([row, r]) => [r * 0.00064, (345 - row) * 0.00064]);
+export const BULB: [number, number][] = ([[397, 0], [396, 13], [393, 24], [386, 37], [376, 47], [365, 54], [351, 57], [338, 56], [326, 51], [311, 42], [296, 33], [281, 26], [264, 23], [250, 22]] as [number, number][]).map(([row, r]) => [r * 0.00064, (345 - row) * 0.00064]);
 

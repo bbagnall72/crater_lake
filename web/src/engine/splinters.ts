@@ -24,7 +24,7 @@ export class Splinters {
   }
 
   /** `floor` is the height at which they come to lie. */
-  fly(from: Vector3, count: number, way: Vector3, floor: number) {
+  fly(from: Vector3, count: number, way: Vector3, floor: number, seconds = SECONDS) {
     const some = () => Math.random() - 0.5;
     for (let i = 0; i < count; i++) {
       const bit = this.bits[this.next = (this.next + 1) % MOST];
@@ -35,7 +35,7 @@ export class Splinters {
       bit.spin = 8 + Math.random() * 16;
       bit.size.set(0.008 + Math.random() * 0.012, 0.006, 0.04 + Math.random() * 0.08);
       bit.floor = floor + 0.006;
-      bit.left = SECONDS;
+      bit.left = seconds;
     }
     this.busy = true;
   }

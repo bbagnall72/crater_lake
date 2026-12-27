@@ -1,6 +1,6 @@
 import {
   Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Light, Line, Matrix4, Mesh, Object3D,
-  PointLight, Quaternion, Scene, SpotLight, Sprite, Vector3, type ColorRepresentation,
+  PointLight, Quaternion, Scene, SpotLight, Sprite, Vector3, type BufferGeometry, type ColorRepresentation,
 } from 'three';
 import type { Collider } from '@dimforge/rapier3d-compat';
 import { Palms } from './palms';
@@ -102,6 +102,7 @@ export class Area {
 
   private named = new Map<string, unknown>();
   private updaters: ((dt: number) => void)[] = [];
+  private ownedLooks = new Set<Mesh>();
   private endings = new Map<Prop, (() => void)[]>();
   private farewells: (() => void)[] = [];
   private waiting: { ready: () => boolean; done: () => void }[] = [];
@@ -201,8 +202,8 @@ export class Area {
   }
 
   /** Something to look at that everything passes through. */
-  decor(look: Look): Mesh {
-    const mesh = new Mesh(this.shapes.geometry(look), this.shapes.material(look.color, look.glow));
+  decor(look: Look, geometry = this.shapes.geometry(look)): Mesh {
+    const mesh = new Mesh(geometry, this.shapes.material(look.color, look.glow));
     mesh.position.set(...look.at);
     mesh.quaternion.copy(turnOf(look.turn));
     (look.parent ?? this.scene).add(mesh);
@@ -333,9 +334,17 @@ export class Area {
 
   // --- Loose things -------------------------------------------------------------------------------------------------
 
-  /** A loose object that falls, collides and can be picked up. */
-  prop(look: PropLook): Prop {
-    const prop = this.physics.addProp(this.decor({ ...look, parent: this.scene }), look.hollow ? cupFloor(look) : solidShape(look), look.material ?? WOOD);
+  /** A loose object that falls, collides and can be picked up. An optional geometry belongs to this prop alone. */
+  prop(look: PropLook, geometry?: BufferGeometry): Prop {
+    const prop = this.physics.addProp(this.decor({ ...look, parent: this.scene }, geometry), look.hollow ? cupFloor(look) : solidShape(look), look.material ?? WOOD);
+    if (geometry) {
+      const mesh = prop.mesh as Mesh;
+      this.ownedLooks.add(mesh);
+      this.whenGone(prop, () => {
+        this.ownedLooks.delete(mesh);
+        geometry.dispose();
+      });
+    }
     if (look.hollow) this.physics.addWalls(prop, ...look.cylinder!, look.hollow, look.material ?? WOOD);
     if (look.dress) dress(prop.mesh as Mesh, look.dress);
     prop.tag = look.tag ?? '';
@@ -582,6 +591,8 @@ export class Area {
     for (const farewell of this.farewells) farewell();
     for (const loop of this.loops) loop.stop();
     this.physics.dispose();
+    for (const mesh of this.ownedLooks) if (!mesh.parent) mesh.geometry.dispose();
+    this.ownedLooks.clear();
     this.scene.traverse((object) => {
       if (!(object instanceof Mesh || object instanceof Line || object instanceof Sprite)) return;
       object.geometry.dispose();
