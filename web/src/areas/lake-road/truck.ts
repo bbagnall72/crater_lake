@@ -76,15 +76,15 @@ export class Pickup {
     const steel = place.daylight.paint({ map: SHEET, gloss: true });
     const part = () => new Builder(onSheet(PLAIN));
     // The gas lever stands on the console, right of the driver: back is off, forward is on.
-    this.gas = area.hinge({ name: 'gas', parent: cab, at: [0, 0.88, -0.42], axis: 'x', degrees: -45, heavy: 0.25 });
+    this.gas = area.hinge({ name: 'gas', parent: cab, at: [-0.049, DECK - 0.02, -0.42], axis: 'x', degrees: -45, heavy: 0.25 });
     const stick = area.group([0, 0, 0], 0, this.gas.part);
     stick.rotation.x = (20 * Math.PI) / 180;
     stick.add(new Mesh(part().rod(0.009, 0.24, [0, 0.12, 0], { color: 0xd4d8da, gloss: 0.8 }).ball(0.03, [0, 0.255, 0], { color: 0x18191b, gloss: 0.5, sides: 14 }).rod(0.012, 0.014, [0, 0.222, 0], { color: 0xd4d8da, gloss: 0.8 }).build(), steel));
     area.block({ parent: stick, box: [0.05, 0.3, 0.05], at: [0, 0.15, 0] });
-    const boot = part().lathe([[0.062, 0], [0.058, 0.012], [0.044, 0.03], [0.034, 0.045], [0.022, 0.06], [0.012, 0.075]], [0, 0.908, -0.42], { color: 0x1d1e20, sides: 14 });
-    boot.box([0.12, 0.012, 0.24], [0, DECK, -0.47], { color: 0x232426, gloss: 0.2 });
+    const boot = part().lathe([[0.041, 0], [0.038, 0.009], [0.031, 0.012], [0.033, 0.019], [0.025, 0.023], [0.027, 0.03], [0.021, 0.035], [0.019, 0.045]], [-0.049, DECK + 0.008, -0.42], { color: 0x1d1e20, sides: 14 });
+    boot.lathe([[0.043, 0], [0.047, 0.004], [0.044, 0.009], [0.04, 0.009]], [-0.049, DECK + 0.004, -0.42], { color: 0x424446, gloss: 0.42, sides: 14 });
     cab.add(new Mesh(boot.build(), steel));
-    area.sign({ parent: cab, at: [0, 0.92, -0.27], width: 0.1, height: 0.05, paper: '#1d1e20', ink: '#e8e4d4', line: 0.034, centred: true }, 'GAS').rotation.x = -Math.PI / 3;
+    area.sign({ parent: cab, at: [0, DECK + 0.065, -0.27], width: 0.1, height: 0.05, paper: '#1d1e20', ink: '#e8e4d4', line: 0.034, centred: true }, 'GAS').rotation.x = -Math.PI / 3;
 
     // The steering wheel. In the middle it is at a half. Let go, it comes back by itself.
     const column = area.group(STEERING.at, 0, cab);

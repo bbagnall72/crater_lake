@@ -1,3 +1,4 @@
+import { DECK } from './objects/truckConsole';
 import { Color, Mesh, MeshBasicMaterial, MultiplyBlending, type BufferGeometry, type Object3D, type Vector3 } from 'three';
 import sheet from './art/sheet.webp?url';
 import { loadPictures } from './engine/art';
@@ -111,8 +112,8 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   block([1.5, 0.45, 0.12], [0, 0.88, -2.52]);
   // Floor, console, dashboard, back wall and seats.
   block([1.72, 0.2, 2.32], [0, 0.54, -0.25]);
-  block([0.24, 0.26, 0.95], [0, 0.77, -0.4]);
-  block([0.25, 0.08, 0.4], [0, 0.935, -0.13]);
+  block([0.24, DECK - 0.64, 1.09], [0, (DECK + 0.64) / 2, -0.47]);
+  block([0.25, 0.08, 0.4], [0, 0.91, -0.13]);
   block([1.6, 0.42 + DASH_UP, 0.24], [0, 0.9 + DASH_UP / 2, -1.14]);
   block([1.7, 0.56, 0.06], [0, 0.92, 0.91]);
   for (const x of [-0.42, 0.42]) for (const [z, wide] of [[-0.3, 0.52], [0.58, 0.66]]) {
