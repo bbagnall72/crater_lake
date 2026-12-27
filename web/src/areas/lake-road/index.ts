@@ -15,6 +15,7 @@ import type { TruckScreen } from '../../objects/truckScreen';
 import { addLake } from './lake';
 import { AT_LAKE, AT_TREE, dropAt, FOREST, GORGE_ZONE, HAZE, LAKE_ZONE, lipAt, LOOP, SHACK, START, START_X, SUN, TREE, TREE_APPROACH, WEATHER } from './layout';
 import { MADE, RoadLoop } from './loop';
+import { Motor } from './motor';
 import { addNature } from './nature';
 import { addEyes, addPuddle, addRockfall } from './omens';
 import { makePaints } from './paints';
@@ -148,9 +149,8 @@ export default function build(area: Area) {
 
   // --- Driving ------------------------------------------------------------------------------------------------------
   area.recordings('lake-road');
-  const motor = area.loop('pickup_idle', truck.group, 3);
-  const pull = area.loop('pickup_low', truck.group, 3);
-  const rev = area.loop('pickup_mid', truck.group, 3);
+  const motor = new Motor(area, truck.group);
+  area.register('motor', motor);
   const tyres = area.loop('tyres_dirt');
   let idle = 0;
   let verge = 0;
@@ -162,13 +162,7 @@ export default function build(area: Area) {
     truck.carry(dt);
     truck.shake(trying ? area.time : null);
     const part = state.speed / SPEED;
-    const gas = truck.gas.value;
-    const load = Math.min(1, 0.72 * gas + 0.28 * part);
-    const mid = Math.max(0, (load - 0.4) / 0.6);
-    const running = state.stopped ? 0 : area.game.dialogue.busy ? 0.65 : 1;
-    motor.set(running * 0.32 * (1 - load), 0.88 + 0.15 * load);
-    pull.set(running * 0.35 * load * (1 - mid), 0.9 + 0.35 * load);
-    rev.set(running * 0.42 * mid, 1.0 + 0.32 * load);
+    motor.update(dt, state.speed, state.stopped ? 0 : area.game.dialogue.busy ? 0.65 : 1, ACCELERATION);
     const fade = state.stopAt === AT_LAKE ? Math.min(1, Math.max(0, (truck.group.position.z - AT_LAKE) / 20)) : 1;
     radio.update(!state.stopped, fade, truck.riding);
     tyres.set(Math.min(1, part * 1.2) * (0.4 + 0.4 * verge), 0.75 + 0.3 * part - 0.12 * verge);

@@ -144,7 +144,7 @@
 ### Lake Road pickup and dashboard radio
 
 - `lake-road/pickup_start.mp3` uses [Ford 4.6L F-150 start up](https://freesound.org/people/DigPro120/sounds/811909/) by Trenton C. (`DigPro120`), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Trimmed, faded and filtered for the cab.
-- `lake-road/pickup_idle.mp3`, `pickup_low.mp3` and `pickup_mid.mp3` use [V8 Dodge RAM 1500 Engine Starting, Idling, then Driving](https://freesound.org/people/sketchy.dog/sounds/760153/) by `sketchy.dog`, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Three sections of the recording were trimmed, filtered and level-matched for the cab. The game crossfades the loop joins.
+- `lake-road/pickup_idle.mp3`, `pickup_low.mp3` and `pickup_mid.mp3` use [V8 Dodge RAM 1500 Engine Starting, Idling, then Driving](https://freesound.org/people/sketchy.dog/sounds/760153/) by `sketchy.dog`, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Three sections of the recording were trimmed, filtered, level-matched for the cab and evened out to one engine speed each (`tools/sound/steady_engine.py`). The game crossfades the loop joins.
 - `lake-road/radio/fm.mp3` uses [Western rock-metal song](https://opengameart.org/content/western-rock-metal-song) by ShggothSlave, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Filtered and leveled for the FM speaker.
 - `lake-road/radio/am.mp3` is an original song, worked out by `tools/music/doowop.py`. It uses nobody else's recording or tune.
 - `lake-road/radio/tuning.mp3` combines original procedural receiver noise and sweeps, a CC0 excerpt of ShggothSlave's track, and snatches of the game's FM DJ and AM announcer.
