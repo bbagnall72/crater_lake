@@ -9,6 +9,7 @@ How the handing over works in this project, with a tool that others can copy: [w
 - **Reports are honest** about what failed or was left out, but "matches the reference" has to be checked by eye.
 - **The limit is the real cost.** On ChatGPT Plus the 5-hour allowance is about 300 credits and the week about 2,000 (measured 2026-12-26, rough). One big scene with Astra takes a third of the 5 hours.
 - **Sol at low effort is the best buy.** Six pieces of 3D work on 2026-12-26 cost 6 to 26 credits each, a tenth to a third of Astra's price, and were good enough to keep. Use Astra only for a first draft of something large or for what Sol fails at twice.
+- **Pixel art works as text:** GPT can draw small sprites as rows of characters if it gets the poses as numbers and a tool to look at the result. Start with Sol; Luna and Terra are not enough for drawing.
 
 ## Models
 | Model | Use it for | Effort | Credits seen per task |
@@ -44,6 +45,10 @@ Most of the cost is reading: every step reads the whole conversation again, so a
 | 2026-12-26 | Crater Lake | Gaps round the truck's doors, windows and pillars | Sol, low | **Very good at the first try,** 3 minutes, 6 credits. The brief had six pictures of the truck before a pink background, so that every gap was plain to see. |
 | 2026-12-26 | Crater Lake | View across a lake from a photo: shores, islands, town, water, moonlight | Astra, low, cut off; finished by Sol, low | **Very good.** Astra's draft (44 credits) had the depth, water and night right, but a town like a lump, shredded clouds and islands like hedgehogs. Sol took over from its patch and put these right in two rounds, 11 credits. |
 | 2026-12-27 | Journey (C64) | Recorded scenes for a 6502 game: read the disassembly, model the moves, search routes through nine levels, eleven special situations, 29 files | Sol, medium | **Very good at the first try.** Built a collision model and a route search by itself, checked every scene twice in the emulator, honest list of gaps. 13 minutes, 33 credits. |
+| 2026-12-27 | Firestart (C64) | The same task for three models: draw 8 in-between frames of a running sprite, 24 x 42 pixels in 4 colours, as text files. With a stick-figure model for the poses and a tool that shows each frame between its neighbours | Luna, high | **Failed, and said so.** Copied neighbouring frames instead of drawing. 0.2 credits. |
+| 2026-12-27 | Firestart (C64) | same | Terra, low | **Weak.** Legs follow the model, but the arms are copied, the shoes float and the outlines are rough. Honest about it. 0.8 credits. |
+| 2026-12-27 | Firestart (C64) | same | Sol, low | **Good at the first try,** real poses for legs, arms and gun. One round of 8 remarks put most of it right. 5 credits in two rounds, 3 minutes. Claude redrew parts of seven frames by hand: gun shape, crossing legs, shoes. |
+| 2026-12-27 | Firestart (C64) | Critic of those frames, from 8 pictures | Terra, low; Sol, low | **Both useful,** about 1 credit each. Named the same worst frames as Claude and gave usable places. Their marks are harsh, and some points are faults that the originals have too. |
 | 2026-12-27 | Journey (C64) | Self-contained HTML dashboard with before/after charts, sortable scenes and frame-by-frame dialog, from a written brief, plus one round of nine numbered remarks | Sol, low | **Very good.** Works offline at both widths with its own Playwright test. First version had dull spots (status sentence, chart layout, clutter) that one round fixed. 6.5 and then 3.7 credits. |
 
 ## How to brief it
