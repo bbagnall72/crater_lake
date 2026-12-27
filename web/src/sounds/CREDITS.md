@@ -160,3 +160,5 @@
 - `campground/dock_creak_1.mp3` to `campground/dock_creak_5.mp3`: cut from ["Dock,Wood,Creak,Water,Laping.wav"](https://freesound.org/s/91912/) by Filipe Chagas on Freesound. Public domain (CC0 1.0).
 - `campground/dock_lap.mp3`: cut from ["Water lapping gurgling under dock 05.mp3"](https://freesound.org/s/574869/) by TRP on Freesound. Public domain (CC0 1.0).
 - `campground/boat_slosh.mp3`: cut from ["Ammersee Sailboat Cabin ~ Gentle Lake Waves from Inside"](https://freesound.org/s/851577/) by myLoop on Freesound. Public domain (CC0 1.0).
+- `campground/bag_rustle.mp3`: cut from ["plastic bag.wav"](https://freesound.org/people/Hankof/sounds/655630/) by Hankof on Freesound. Public domain (CC0 1.0).
+- `campground/bag_thud.mp3`: ["bassy-thud.wav"](https://freesound.org/people/birdOfTheNorth/sounds/613290/) by birdOfTheNorth on Freesound. Public domain (CC0 1.0).

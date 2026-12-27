@@ -433,9 +433,11 @@ function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning
     const [f, k] = [Math.min(...inside.map((o) => o[1])) - 0.02, Math.max(...inside.map((o) => o[2])) + 0.02];
     return { box: [hx * 2 - 0.03, to - from, f - k], at: [0, (from + to) / 2, (f + k) / 2] };
   };
+  // Leave room under the rear overhang for a sack lying on its side.
+  const recess = awning ? 0.38 : 0;
   const blocks: Block[] = [
     layer(low + 0.01, 1.85), layer(1.85, 2.7),
-    { box: [2.1, low, front0 - back0 - 0.2], at: [0, low / 2, (front0 + back0) / 2] },
+    { box: [2.1, low, front0 - back0 - 0.2 - recess], at: [0, low / 2, (front0 + back0 + recess) / 2] },
     { box: [0.6, 0.9, 1.1], at: [0, 0.45, front0 + 0.6], unseen: true }, { box: [0.5, 0.3, 0.6], at: [hx + 0.27, 0.15, door], unseen: true },
   ];
   if (awning) {

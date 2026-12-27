@@ -6,6 +6,7 @@ import { Wind } from '../roadside/wind';
 import { addArrival } from './arrival';
 import { addBikes } from './bikes';
 import { addCamp } from './camp';
+import { addBags } from './bags';
 import { addLantern, addSocks, addTentDoors, hangLantern } from './camper';
 import { addBed, addCheckIn, TENT } from './checkin';
 import { Fires } from './fire';
@@ -69,6 +70,7 @@ export default function build(area: Area) {
   fires.add(THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false);
   addCamp(area, placed.loose, dark);
   addBikes(area, dark);
+  addBags(area, placed);
   addSocks(area, placed, daylight, wind);
   addLantern(area, placed, night);
   addBed(area, placed.loose, dark);

@@ -4,6 +4,7 @@ import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import { turnOf } from '../../engine/shapes';
 import { inland, THINGS, throughTrees, treesNear } from './layout';
+import { MODELS as BAGS } from './models/bags';
 import { MODELS as BUILDINGS } from './models/buildings';
 import { MODELS as CAMPER } from './models/camper';
 import { MODELS as CAMPING, sitePost } from './models/camping';
@@ -15,7 +16,7 @@ import { SHEETS } from './pictures';
 import { OBJECTS } from '../../objects/sheet';
 import { STORE } from '../../objects/store';
 
-const ALL: Models = { ...BUILDINGS, ...CAMPER, ...CAMPING, ...LAKESIDE, ...OFFICE };
+const ALL: Models = { ...BAGS, ...BUILDINGS, ...CAMPER, ...CAMPING, ...LAKESIDE, ...OFFICE };
 const PIECE = 26; // metres: what stands in one square is drawn in one go
 /** Small things with many corners. Beyond `SEEN` metres they are a few dots, so they are left out. */
 const SMALL = /fire_|chair|lantern|backpack|firewood|bicycle|hookup|horseshoe|locker|picnic|kayak|canoe|life_ring|pad_log|post_|swing|bins|line_pole/;
@@ -44,6 +45,7 @@ export function modelOf(name: string, turn = 0): Model {
 /** Everything of things.json that does not move. Returns where each one stands, by its name and number: `hookup 0`. */
 export function placeThings(area: Area, daylight: Daylight) {
   const paints = {
+    fabric: daylight.paint({ map: SHEETS.fabric, gloss: true }),
     buildings: daylight.paint({ map: SHEETS.buildings, gloss: true, alphaTest: 0.4 }), gear: daylight.paint({ map: SHEETS.gear, gloss: true, alphaTest: 0.4 }),
     store: daylight.paint({ map: STORE, gloss: true }), objects: daylight.paint({ map: OBJECTS, gloss: true }),
     glass: daylight.paint({ map: SHEETS.buildings, gloss: true, transparent: true, opacity: 0.5, depthWrite: false }),
@@ -93,9 +95,14 @@ export function placeThings(area: Area, daylight: Daylight) {
     for (const mesh of small) mesh.visible = mesh.geometry.boundingSphere!.center.distanceTo(eyes) < SEEN;
   });
   /** Something that moves: a door, a swing. */
+  const shared = new Map<Builder, ReturnType<Builder['build']>>();
   const loose = (name: string, turn = 0) => {
     const group = new Group();
-    for (const [sheet, look] of Object.entries(modelOf(name, turn).looks) as [Sheet, Builder][]) group.add(new Mesh(look.build(), paints[sheet]));
+    for (const [sheet, look] of Object.entries(modelOf(name, turn).looks) as [Sheet, Builder][]) {
+      const geometry = shared.get(look) ?? look.build();
+      shared.set(look, geometry);
+      group.add(new Mesh(geometry, paints[sheet]));
+    }
     return group;
   };
   return { places, loose };
