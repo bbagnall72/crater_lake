@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { Tester } from '../../../tests/tester';
 import type { Prop } from '../../engine/physics';
-import { AT_LAKE, AT_TREE, lipAt, RIVER, TREE_APPROACH } from './layout';
+import { groundAt, AT_LAKE, AT_TREE, lipAt, RIVER, TREE_APPROACH } from './layout';
 import type { Pickup } from './truck';
 import type { TruckScreen } from '../../truck/screen';
 import type { Radio } from './radio';
@@ -140,6 +140,15 @@ export default async function play(t: Tester) {
   await t.hold('rock');
   await t.walkTo(-2.6, -17.6);
   await t.fill('rock', 'pivot');
+  // All the way round behind the stump and back. A branch goes in there with either end, also with the rock in its place.
+  await t.walkTo(-5, -18);
+  await t.hold('branch_3');
+  await t.walkTo(-6.2, -18.4);
+  await t.backEnd('branch_3', 'stump_lever');
+  await t.walkTo(-6.6, -18.1);
+  await t.walkTo(-6.8, -19.7);
+  if (t.game.player.feet().y < groundAt(-6.8, -19.7) - 0.1) throw new Error('The player stands in the ground behind the stump');
+  await t.walkTo(-6.6, -18.1);
   await t.walkTo(-3, -18.1);
   await t.pry('branch', 'lever_spot');
 

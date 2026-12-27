@@ -311,10 +311,10 @@ export class Screw implements WorkSpot, Handle {
     const tool = physics.props.find((p) => p.held && !p.fitted && this.takes(p));
     this.marker.visible = !!tool && (this.stiff || this.in >= this.byHand - 0.01); // loose, the fingers are quicker
     if (!tool) return;
+    const far = this.gap(tool);
+    if (far > this.magnet + AWAY - MAGNET) this.refused = false;
+    if (far > this.magnet || this.refused) return;
     const tip = tool.mesh.localToWorld((tool.tip ?? new Vector3()).clone());
-    const far = tip.distanceTo(this.position());
-    if (far > AWAY) this.refused = false;
-    if (far > MAGNET || this.refused) return;
     const hand = physics.handOf(tool)!;
     this.tool = tool;
     this.marker.visible = false;
@@ -328,6 +328,10 @@ export class Screw implements WorkSpot, Handle {
     this.area.game.player.pulse(hand, 0.7, 40);
     physics.fit(tool, this.toolPose(tool, this.side));
   }
+
+  protected magnet = MAGNET;
+  /** How far the tool is from where it goes. */
+  protected gap(tool: Prop) { return tool.mesh.localToWorld((tool.tip ?? new Vector3()).clone()).distanceTo(this.position()); }
 
   /** How the tool answers when the hand turns. */
   protected follow(radians: number, hand: Object3D): number {
@@ -394,6 +398,8 @@ export interface PryOptions {
   rest?: V3;
   /** Metres that the tip goes in past `at`, where the bar rests on something. Then it is a lever: only pushing its end down counts, and that lifts its tip. */
   fulcrum?: number;
+  /** For a pole that is the same at both ends: either end goes in, and it does not have to be put in exactly. */
+  pole?: boolean;
   onDone(): void;
   /** 0 to 1, for showing how the thing gives way. */
   onPush?(part: number): void;
@@ -414,6 +420,18 @@ export class Pry extends Screw {
     this.baseTurn.copy(turn);
     area.handles.splice(area.handles.indexOf(this), 1); // only the tool works here
     this.meshes = [];
+    if (pry.pole) this.magnet = 0.26;
+  }
+
+  /** Any place on the outer part of a pole counts, since its end goes in past the head. */
+  protected gap(tool: Prop) {
+    if (!this.pry.pole || !tool.tip) return super.gap(tool);
+    const at = tool.mesh.worldToLocal(this.position());
+    const long = tool.tip.length();
+    const along = tool.tip.clone().divideScalar(long);
+    if (at.dot(along) < 0) { tool.tip.negate(); along.negate(); }
+    const nearest = Math.max(long - (this.pry.fulcrum ?? 0) - 0.1, Math.min(long, at.dot(along)));
+    return at.distanceTo(along.multiplyScalar(nearest));
   }
 
   takes(prop: Prop) { return !this.done && super.takes(prop); }

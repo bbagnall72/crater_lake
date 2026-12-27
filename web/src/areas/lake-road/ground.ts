@@ -1,7 +1,7 @@
 import { Mesh, Object3D } from 'three';
 import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
-import { AT_LAKE, dropAt, GORGE, GORGE_ZONE, groundAt, LAKE_ZONE, lipAt, LOOP, PIECE, ROAD, START, TREE, TREE_APPROACH } from './layout';
+import { AT_LAKE, BEHIND_STUMP, dropAt, GORGE, GORGE_ZONE, groundAt, LAKE_ZONE, lipAt, LOOP, PIECE, ROAD, START, TREE, TREE_APPROACH } from './layout';
 import { MADE, type RoadLoop } from './loop';
 import type { Paints } from './paints';
 
@@ -93,7 +93,19 @@ function addEdges(area: Area) {
   };
   const south = TREE_APPROACH + 1;
   const north = TREE - 25;
-  edge(-5.9, (south + north) / 2, 1, south - north);
+  // Behind the stump there is room to stand, with the whole tree in front.
+  const [near, far] = [TREE + 2.6, TREE - 0.5];
+  edge(-5.9, (south + near) / 2, 1, south - near);
+  edge(-5.9, (far + north) / 2, 1, far - north);
+  edge(BEHIND_STUMP - 0.5, (near + far) / 2, 1, near - far + 2);
+  for (const z of [near + 0.5, far - 0.5]) edge(BEHIND_STUMP / 2 - 2.7, z, 1 - BEHIND_STUMP - 5.4, 1);
+  const wide = 0.3;
+  for (let x = -5; x > BEHIND_STUMP - 0.6; x -= wide) {
+    for (let z = far - 0.5; z < near + 0.5; z += 0.6) {
+      const top = groundAt(x, z + 0.3);
+      if (top > 0.02) area.block({ box: [wide, top, 0.6], at: [x, top / 2, z + 0.3] });
+    }
+  }
   edge(8.65, (south + TREE + 3) / 2, 8, south - TREE - 3);
   edge(8.65, (north + TREE - 3) / 2, 8, TREE - 3 - north);
   // Along the washed-out piece the limit follows the broken edge.

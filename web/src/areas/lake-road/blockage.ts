@@ -9,7 +9,7 @@ import { slopeAt } from './gorge';
 import { Splinters } from '../../engine/splinters';
 import { CliffFall, Splash } from './cliffFall';
 import { onlyPeople } from './ground';
-import { dice, groundAt, lipAt, RIVER, riverAt, TREE, TREE_APPROACH } from './layout';
+import { BEHIND_STUMP, dice, groundAt, lipAt, RIVER, riverAt, TREE, TREE_APPROACH } from './layout';
 import type { Paints } from './paints';
 import { THINGS } from './pictures';
 import { steelPost, white } from './signs';
@@ -175,11 +175,11 @@ export function buildBlockage(area: Area, paints: Paints, grove: Grove, cleared:
   let falling = false;
   const levers = [
     area.pry({
-      name: 'lever_spot', at: [BY_ROCK, 0.345, middleAt(BY_ROCK) + 0.49], axis: [1, 0, 0], tool: 'branch', degrees: 19, rest: [0, 0.56, 0.83], fulcrum: 0.44,
+      name: 'lever_spot', at: [BY_ROCK, 0.345, middleAt(BY_ROCK) + 0.49], axis: [1, 0, 0], tool: 'branch', degrees: 19, rest: [0, 0.56, 0.83], fulcrum: 0.44, pole: true,
       onPush: lift, onDone: () => void topple(),
     }),
     area.pry({
-      name: 'stump_lever', at: [BY_STUMP - 0.313, 0.444, middleAt(BY_STUMP) + 0.144], axis: [0.37, 0, 0.93], tool: 'branch', degrees: 21, rest: [-0.93 * 0.73, 0.683, 0.37 * 0.73], fulcrum: 0.46,
+      name: 'stump_lever', at: [BY_STUMP - 0.313, 0.444, middleAt(BY_STUMP) + 0.144], axis: [0.37, 0, 0.93], tool: 'branch', degrees: 21, rest: [-0.93 * 0.73, 0.683, 0.37 * 0.73], fulcrum: 0.46, pole: true,
       onPush: lift, onDone: () => void topple(),
     }),
   ];
@@ -271,7 +271,7 @@ function keepThings(area: Area, needed: Prop[], blocked: () => boolean) {
       const { x, y, z } = prop.mesh.position;
       if (y < -0.7 && x > lipAt(z) - 0.4) cliff.take(prop, () => away(prop));
       // Thrown where the player cannot go while the tree is there.
-      else if (blocked() && needed.includes(prop) && prop.body.isSleeping() && (z < TREE - 0.7 || z > TREE_APPROACH + 3 || x < -5.6)) { cliff.hide(prop); away(prop); }
+      else if (blocked() && needed.includes(prop) && prop.body.isSleeping() && (z < TREE - 0.7 || z > TREE_APPROACH + 3 || x < BEHIND_STUMP - 0.4)) { cliff.hide(prop); away(prop); }
     }
     if (!waiting.length || !blocked()) return;
     const { player } = area.game;

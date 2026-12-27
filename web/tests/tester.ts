@@ -312,6 +312,27 @@ export class Tester {
     if (!place.done) throw new Error(`${tool} did not move ${spot}`);
   }
 
+  /** Brings the back end of a pole near a place for it. It has to go in, too. */
+  async backEnd(tool: string, spot: string) {
+    const place = this.area.find<Pry>(spot);
+    this.reachable(spot, place.head);
+    const prop = this.take(tool);
+    // The pole itself remembers which end was used last.
+    const back = new Vector3(0, 0, prop.tip!.length());
+    const rest = new Vector3(...place.pry.rest!).normalize();
+    // Up first, turned so that its back end points at the place, and then in along itself.
+    await this.reach(this.hand.position.clone().setY(1.9));
+    this.hand.quaternion.premultiply(new Quaternion().setFromUnitVectors(back.clone().normalize().negate().applyQuaternion(prop.mesh.quaternion), rest));
+    await this.run(0.5);
+    const end = prop.mesh.localToWorld(back.clone()).sub(this.hand.position);
+    const goal = place.position().sub(end);
+    await this.reach(goal.clone().addScaledVector(rest, 0.6));
+    await this.reach(goal, () => place.tool === prop);
+    if (place.tool !== prop) throw new Error(`The back end of ${tool} does not go in at ${spot}, held: ${prop.held}`);
+    this.drop(prop);
+    await this.run(0.5);
+  }
+
   /** Turns a crank by going round and round, until it is at 1 or 0, and then holds it there for `hold` seconds. It may be in something that drives. */
   async crank(name: string, value: 0 | 1 = 1, hold = 0) {
     const crank = this.area.find<Crank>(name);

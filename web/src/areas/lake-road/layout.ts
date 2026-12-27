@@ -76,3 +76,6 @@ export function dice(seed: number) {
     return s / 4294967296;
   };
 }
+
+/** So far to the left the player can walk, behind the stump. */
+export const BEHIND_STUMP = -7.2;
