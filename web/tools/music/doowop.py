@@ -1,13 +1,11 @@
 """An original slow-dance song in the style of 1958, for the old radio station of area 2: python3 tools/music/doowop.py out.wav
 Voices, piano, bass and brushes are all worked out here, so nobody else has rights in it."""
 import sys
-import wave
 import numpy as np
+from studio import RATE, bass, brush, filtered, finish, hz, piano
 
-RATE = 24000
 BEAT = 60 / 74
 rng = np.random.default_rng(58)
-hz = lambda note: 440 * 2 ** ((note - 69) / 12)
 
 # I - vi - IV - V, the chords of every slow dance of the time. Roots and three upper voices, as MIDI notes.
 C, AM, F, G = (36, 60, 64, 67), (33, 57, 60, 64), (29, 57, 60, 65), (31, 55, 59, 65)
@@ -35,14 +33,6 @@ def put(sound, at, loud):
     out[i:i + n] += sound[:n] * loud
 
 
-def filtered(sound, bumps, floor=0.02):
-    """Lets through what lies round the given frequencies: the mouth of a singer."""
-    spectrum = np.fft.rfft(sound)
-    f = np.fft.rfftfreq(len(sound), 1 / RATE)
-    shape = floor + sum(a * np.exp(-0.5 * ((f - at) / wide) ** 2) for at, wide, a in bumps)
-    return np.fft.irfft(spectrum * shape, len(sound))
-
-
 MOUTH = {'oo': [(330, 90, 1), (800, 120, 0.35), (2300, 250, 0.05)], 'ah': [(720, 130, 1), (1150, 160, 0.7), (2600, 300, 0.22)],
          'oh': [(480, 110, 1), (880, 130, 0.6), (2450, 280, 0.12)]}
 
@@ -61,23 +51,6 @@ def voice(note, long, mouth, singers=1, slide=0.0, shake=0.011):
     return s / (np.abs(s).max() + 1e-9)
 
 
-def piano(note, long, hard=1.0):
-    t = np.arange(int(long * RATE)) / RATE
-    s = sum(np.sin(2 * np.pi * hz(note) * k * np.sqrt(1 + 0.0004 * k * k) * t) * np.exp(-t * (1.6 + 0.9 * k)) / k ** (1.5 - 0.3 * hard) for k in range(1, 9))
-    return s * np.minimum(1, t / 0.004) * np.minimum(1, (long - t) / 0.03)
-
-
-def bass(note, long):
-    t = np.arange(int(long * RATE)) / RATE
-    s = sum(np.sin(2 * np.pi * hz(note) * k * t) * np.exp(-t * (2 + k)) / k for k in range(1, 7))
-    return s * np.minimum(1, t / 0.006) * np.minimum(1, (long - t) / 0.05)
-
-
-def brush(long, high):
-    t = np.arange(int(long * RATE)) / RATE
-    return filtered(rng.normal(0, 1, len(t)) * np.exp(-t / (long * 0.3)) * np.minimum(1, t / 0.008), [(high, high * 0.4, 1)], 0)
-
-
 for i, (root, *chord) in enumerate(FORM):
     at = i * BAR
     last = i == len(FORM) - 1
@@ -93,10 +66,10 @@ for i, (root, *chord) in enumerate(FORM):
         for k in range(3):
             for n in chord:
                 put(piano(n + 12, third * 1.15, 0.6), at + (beat * 3 + k) * third + rng.normal(0, 0.004), 0.075 if k == 0 else 0.05)
-        put(brush(0.09, 6500), at + beat * BEAT, 0.12)
-        put(brush(0.06, 7500), at + (beat + 2 / 3) * BEAT, 0.07)
+        put(brush(rng, 0.09, 6500), at + beat * BEAT, 0.12)
+        put(brush(rng, 0.06, 7500), at + (beat + 2 / 3) * BEAT, 0.07)
     for beat in (1, 3):
-        put(brush(0.24, 2600), at + beat * BEAT, 0.42)
+        put(brush(rng, 0.24, 2600), at + beat * BEAT, 0.42)
     for beat, step, long in ((0, 0, 1.5), (1.667, 7, 0.33), (2, 12 if i % 2 else 7, 1.4), (3.667, 0, 0.33)):
         put(bass(root + step, long * BEAT), at + beat * BEAT, 0.42)
     # The group behind the singer: "ooh" in long notes, "sha-doo" on the last beats, "bom" from the deepest one.
@@ -113,20 +86,4 @@ for i, (root, *chord) in enumerate(FORM):
             put(voice(n, long * third * 0.98, 'ah' if long > 4 else 'oh', 1, 1.2, 0.014), at + step * third + 0.015, 0.34)
         step += long
 
-# A little room, then the needle and the old transmitter.
-for late, loud in ((0.031, 0.25), (0.057, 0.18), (0.089, 0.13), (0.137, 0.1), (0.19, 0.07)):
-    k = int(late * RATE)
-    out[k:] += out[:-k] * loud
-t = np.arange(len(out)) / RATE
-out = np.interp(t + 0.0011 * np.sin(2 * np.pi * 0.55 * t) + 0.00012 * np.sin(2 * np.pi * 6 * t), t, out)
-out = np.tanh(1.5 * out / np.percentile(np.abs(out), 99.5))
-spectrum = np.fft.rfft(out)
-f = np.fft.rfftfreq(len(out), 1 / RATE)
-out = np.fft.irfft(spectrum / (1 + (280 / np.maximum(f, 1)) ** 4) / (1 + (f / 3600) ** 6), len(out))
-clicks = np.where(rng.random(len(out)) < 5 / RATE, rng.normal(0, 0.22, len(out)), 0)
-out += np.convolve(clicks, np.exp(-np.arange(30) / 6), 'same') + rng.normal(0, 0.006, len(out))
-out *= 0.8 / np.abs(out).max()
-with wave.open(sys.argv[1], 'wb') as file:
-    file.setnchannels(1); file.setsampwidth(2); file.setframerate(RATE)
-    file.writeframes((out * 32767).astype('<i2').tobytes())
-print(f'{len(out) / RATE:.1f} s')
+finish(out, sys.argv[1], rng)

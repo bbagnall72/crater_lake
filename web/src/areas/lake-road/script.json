@@ -45,6 +45,21 @@
     { "who": "am_announcer", "text": "Well, howdy, folks. Here's your weather for June the sixth, nineteen fifty-eight. Clear skies. No lights. Nothing whatsoever over the lake." },
     { "who": "am_announcer", "text": "Now ain't that swell. For all you lovebirds parked up at the rim tonight, here's a slow one. Hold her close, fellas, and keep an eye on the sky." }
   ],
+  "break_1": [
+    { "who": "am_announcer", "text": "Mm-mm. If that didn't melt your milkshake, check your pulse. In baseball today, the Crater Lake Cutthroats beat Medford, five to four." },
+    { "who": "am_announcer", "text": "It would've been five to five, but their center fielder went up for a fly ball in the seventh, and he hasn't come down yet. We wish the family well." },
+    { "who": "am_announcer", "text": "Here's one for the dance floor. Nineteen Hundred Feet Deep. Shoes on, folks. Hold on to the railing." }
+  ],
+  "break_2": [
+    { "who": "am_announcer", "text": "You know, they say Crater Lake is one thousand, nine hundred and forty-three feet deep. Deepest in the whole country." },
+    { "who": "am_announcer", "text": "They let down a piano wire with a lead pipe on the end to measure it. Now, I asked the fella what's down at the bottom. He said, it gave the pipe back." },
+    { "who": "am_announcer", "text": "Turn your headlamps off for this one. It's Lights on the Rim." }
+  ],
+  "break_3": [
+    { "who": "am_announcer", "text": "This hour is brought to you by Pearl's Pie Counter. Pearl's. If you can still see the lake, you have time for pie." },
+    { "who": "am_announcer", "text": "Tonight's low, forty-one degrees. Tonight's high, about nine thousand feet, moving slowly north. The Air Force says it's a balloon. Sure is a bright one." },
+    { "who": "am_announcer", "text": "And by request of a caller who would not give a name, or a planet, here's that slow one again." }
+  ],
   "radio_year": [
     { "who": "wally", "text": "Nineteen fifty-eight? Wow. That was, like, seventy years ago. That is one dedicated oldies station." }
   ],

@@ -130,6 +130,13 @@ export default async function play(t: Tester) {
   await t.run(1);
   await t.walkTo(-2, -15.8);
 
+  // Three songs, with the announcer after each, and round again.
+  for (const next of [1, 2, 0]) {
+    (radio as unknown as { media: HTMLMediaElement }).media.dispatchEvent(new Event('ended'));
+    if (radio.program !== 'break') throw new Error('No announcer after the song');
+    await t.until(`song ${next}`, () => radio.program === 'am' && radio.song === next, 60);
+  }
+
   // Leaning over the edge in one's own room is no fall, and a step too far leads back.
   await t.walkTo(4.2, -16.2);
   const { player } = t.game;

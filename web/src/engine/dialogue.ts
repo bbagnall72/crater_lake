@@ -99,6 +99,23 @@ export class Dialogue {
     return seconds;
   }
 
+  /**
+   * One line of a node in the background, such as a radio: nobody waits for it, and its words are shown only while nobody else
+   * speaks. Returns how many seconds it takes.
+   */
+  aside(area: Area, node: string, index: number, play: (clip: AudioBuffer) => void): number {
+    const { who, text } = area.script[node][index];
+    const clip = this.clips.get(clipName(node, index, who));
+    if (clip) play(clip);
+    const words = `${cast[who].name}: ${text}`;
+    const seconds = clip?.duration ?? 0.8 + text.length / LETTERS_PER_SECOND;
+    if (!this.busy) {
+      this.subtitle = words;
+      void area.wait(seconds).then(() => { if (this.subtitle === words) this.subtitle = ''; });
+    }
+    return seconds;
+  }
+
   /** Jumps to the next line. */
   skip() { this.skipping = true; }
 
