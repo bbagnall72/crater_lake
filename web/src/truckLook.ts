@@ -1,4 +1,4 @@
-import { DASH_UP, dashboard, steering } from './objects/dashboard';
+import { DASH_UP, dashboard, gloveDoor, steering } from './objects/dashboard';
 import { doorHandle, doorPanel, handlePlace, type DoorSize } from './objects/doorPanel';
 import { mirrorHousing } from './objects/rearMirror';
 import { gearLever, truckConsole } from './objects/truckConsole';
@@ -1072,6 +1072,13 @@ export const PANEL_TILT = -14;
 function inside(b: Builder) {
   b.box([1.7, 0.05, 2.3], [0, 0.62, -0.25], { color: 0x2f2d2b });
   dashboard(b, onSheet(PLAIN), LOCK, PANEL_TILT);
+}
+
+export function drawGloveDoor() {
+  const uv = onSheet(PLAIN);
+  const door = new Builder(uv);
+  gloveDoor(door, uv, PANEL_TILT);
+  return door;
 }
 
 /** Where the steering wheel turns, and how many degrees it leans back. */

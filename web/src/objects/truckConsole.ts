@@ -1,3 +1,5 @@
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { V3 } from '../engine/area';
 import type { Builder } from '../engine/build';
 import { curve, on, plain, steps } from './truckInside';
 
@@ -5,6 +7,9 @@ const TONE = 1.25;
 /** The level part in front of the armrest, where the levers stand. */
 export const DECK = 0.83;
 const LID = 0.875;
+export const CONSOLE_HINGE: V3 = [0, 0.849, -0.064];
+export const CONSOLE_MOUTH = { front: -0.326, rear: -0.064, top: 0.84, floor: 0.67, half: 0.108 };
+export const CONSOLE_HANDLE: V3 = [0, 0.009, -0.263];
 /** From the side picture to metres: the front goes in under the dashboard, and the armrest begins behind the levers. */
 const ALONG = curve([[87, -0.93], [185, -0.72], [352, -0.33], [512, -0.1], [638, 0.075]]);
 /** The same for the picture from above. */
@@ -91,28 +96,78 @@ export function truckConsole(b: Builder) {
   }
   inset(0, -0.575, edge, 0.019, 0.022, false);
   panel(-edge, edge, -0.556, ABOVE(644));
-  // The padded armrest, with the silver latch and the cup holders behind it.
-  const lidZ = steps([644, 650, 670, 740, 812, 826, 846, 856, 900, 946, 957]);
-  const lidY = curve([[644, 0.03], [650, 0.055], [670, 0.075], [740, 0.081], [812, 0.078], [826, 0.081], [846, 0.08], [856, 0.066], [946, 0.066], [957, 0.05]]);
-  const round = (s: number) => 0.024 * (1 - Math.sqrt(Math.max(0, 1 - Math.abs(s) ** 6)));
-  b.surface(10, 10, (u, t) => {
+  const lidZ = steps([846, 856, 900, 946, 957]);
+  const lidY = steps([0.08, 0.066, 0.066, 0.066, 0.05]);
+  b.surface(10, 4, (u, t) => {
     const s = 2 * u - 1;
-    const px = lidZ(1 - t);
-    return [s * (HALF + 0.004), LID + lidY(px) - round(s), ABOVE(px)];
+    return [s * (HALF + 0.004), LID + lidY(1 - t) - 0.021 * s ** 6, ABOVE(lidZ(1 - t))];
   }, { uvAt: (u, t) => top(lidZ(1 - t), 326 - 198 * u), tintAt: () => TONE });
   for (const way of [-1, 1]) {
-    const px = steps([352, 372, 440, 520, 600, 637]);
-    b.surface(5, 2, (u, t) => {
-      const at = px(way > 0 ? 1 - u : u);
-      return [way * (HALF + 0.004 - 0.008 * (1 - t)), DECK + 0.002 + (0.095 - (at > 630 ? 0.027 : 0)) * t, ALONG(at)];
-    }, { uvAt: (u, t) => side(px(way > 0 ? 1 - u : u), 519 - 40 * t), tintAt: () => TONE });
+    b.surface(4, 1, (u, t) => {
+      const along = way > 0 ? 1 - u : u;
+      return [way * (HALF - 0.002 + 0.006 * t), DECK + 0.002 + (LID + lidY(along) - DECK - 0.023) * t, ABOVE(lidZ(along))];
+    }, { uvAt: (u, t) => side(way > 0 ? 638 - 99 * u : 539 + 99 * u, 519 - 37 * t), tintAt: () => TONE });
   }
-  b.surface(4, 1, (u, t) => [(0.5 - u) * 2 * (HALF + 0.004), DECK + (LID + 0.03 - DECK - round(1 - 2 * u)) * t, ABOVE(644)], { uvAt: (u, t) => top(655 + 6 * t, 140 + 180 * u), tintAt: () => TONE * 0.75 });
+  const { front, rear, top: rim, floor, half } = CONSOLE_MOUTH;
+  const middle = (front + rear) / 2;
+  const length = rear - front;
+  const plastic = { uv: plain, color: 0x252628 };
+  b.box([2 * half, 0.01, length], [0, floor - 0.005, middle], plastic);
+  for (const way of [-1, 1]) {
+    b.box([0.014, rim - floor, length], [way * (half + 0.007), (rim + floor) / 2, middle], plastic);
+    b.box([2 * half, rim - floor, 0.012], [0, (rim + floor) / 2, way < 0 ? front - 0.006 : rear + 0.006], plastic);
+  }
+  // A rubber liner and a shallow tray set on molded ledges.
+  b.box([0.205, 0.002, 0.252], [0, floor + 0.001, middle], { uv: plain, color: 0x292a2a });
+  for (let i = 0; i < 9; i++) {
+    b.box([0.198, 0.0015, 0.002], [0, floor + 0.002, -0.082 - i * 0.016], { uv: plain, color: 0x323333 });
+  }
+  const tray = { uv: plain, color: 0x37383a };
+  b.box([0.202, 0.008, 0.119], [0, 0.803, -0.263], tray);
+  for (const side of [-1, 1]) {
+    b.box([0.016, 0.008, 0.127], [side * 0.102, 0.797, -0.263], plastic);
+    b.box([0.005, 0.020, 0.119], [side * 0.1, 0.817, -0.263], tray);
+    b.box([0.202, 0.019, 0.005], [0, 0.816, -0.263 + side * 0.057], tray);
+    b.add(new RoundedBoxGeometry(0.015, 0.012, length, 1, 0.005), {
+      at: [side * (half + 0.005), rim, middle], ...tray,
+    });
+    b.add(new RoundedBoxGeometry(0.224, 0.012, 0.012, 1, 0.005), {
+      at: [0, rim, middle + side * length / 2], ...tray,
+    });
+  }
   // The end that the back seats see: cup holder lid, vents and sockets.
   b.surface(4, 6, (u, t) => {
     const y = 0.645 + (LID + 0.052 - 0.645) * t;
     return [(u - 0.5) * 2 * (HALF + 0.002), y, 0.075 - 0.03 * (1 - t) ** 2 + (t > 0.95 ? -0.002 : 0)];
   }, { uvAt: (u, t) => back(1042 + 200 * u, 330 - 208 * t), tintAt: () => TONE * 1.1 });
+}
+
+/** Armrest alone, measured in the truck before it is moved to its hinge. */
+export function consoleLid(b: Builder) {
+  const [, y, rear] = CONSOLE_HINGE;
+  const rounded = (size: V3, at: V3, radius: number, color: number, gloss = 0.08) => {
+    b.add(new RoundedBoxGeometry(...size, 1, radius), { at, color, gloss });
+  };
+  rounded([0.25, 0.045, 0.266], [0, y + 0.019, rear - 0.134], 0.013, 0x353638);
+  rounded([0.245, 0.010, 0.238], [0, y + 0.039, rear - 0.146], 0.004, 0x272729);
+  rounded([0.249, 0.061, 0.235], [0, y + 0.068, rear - 0.149], 0.024, 0x525254);
+  rounded([0.248, 0.082, 0.030], [0, y + 0.043, rear - 0.016], 0.012, 0x87888a, 0.53);
+  rounded([0.104, 0.004, 0.013], [0, y + 0.084, rear - 0.009], 0.002, 0x353639);
+  rounded([0.230, 0.009, 0.244], [0, y - 0.004, rear - 0.132], 0.004, 0x454649);
+  rounded([0.208, 0.004, 0.224], [0, y - 0.010, rear - 0.132], 0.002, 0x6b6c6f);
+  const thread = { uv: plain, color: 0x8a7c6e };
+  const stitch = (x: number, z: number, wide: number, long: number) => {
+    b.surface(1, 1, (u, v) => [x + (u - 0.5) * wide, y + 0.094, z - (v - 0.5) * long], thread);
+  };
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 27; i++) {
+      stitch(side * 0.108, rear - 0.247 + i * 0.0073, 0.0012, 0.0034);
+    }
+    for (let i = -12; i <= 12; i++) {
+      stitch(i * 0.008, rear - 0.149 + side * 0.104, 0.0034, 0.0012);
+    }
+  }
+  rounded([0.061, 0.016, 0.022], [0, y + 0.003, rear - 0.263], 0.005, 0x252629);
 }
 
 /** The gear lever of the picture. Where the player drives, the gas lever stands there instead. */

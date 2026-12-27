@@ -1,15 +1,16 @@
-import { DECK } from './objects/truckConsole';
+import { addCabinContents, drawCabinContents } from './cabinStorage';
+import { CONSOLE_HANDLE, CONSOLE_HINGE, CONSOLE_MOUTH, DECK, consoleLid } from './objects/truckConsole';
 import { Color, Mesh, MeshBasicMaterial, MultiplyBlending, type BufferGeometry, type Object3D, type Vector3 } from 'three';
 import sheet from './art/sheet.webp?url';
 import { loadPictures } from './engine/art';
 import type { Area, V3 } from './engine/area';
 import { Baker, type Weather } from './engine/bake';
-import type { Builder } from './engine/build';
-import { DASH_UP, volumeFace } from './objects/dashboard';
+import { Builder } from './engine/build';
+import { DASH_UP, GLOVE_HANDLE, GLOVE_HINGE, GLOVE_MOUTH, volumeFace } from './objects/dashboard';
 import { handlePlace } from './objects/doorPanel';
 import { addTailgate } from './tailgate';
 import { rearMirror } from './objects/rearMirror';
-import { INSIDE } from './objects/truckInside';
+import { INSIDE, plain } from './objects/truckInside';
 import { Speedometer } from './objects/speedometer';
 import { TruckScreen } from './objects/truckScreen';
 import { addHazards, signalPaint } from './hazards';
@@ -18,7 +19,7 @@ import { litPaint, type Daylight } from './engine/paint';
 import type { Mechanism } from './engine/parts/mechanism';
 import { objectPaint } from './objects/sheet';
 import { drawToolbox, drawToolboxLid, TOOLBOX } from './objects/toolbox';
-import { BED, BED_WELL, REAR_WHEEL, doorPlace, drawMirror, drawTruck, GATE, GATE_HANDLE, HOOD, MIRROR, PANEL_TILT, panelSize, truckBlocks, type DoorName } from './truckLook';
+import { BED, BED_WELL, REAR_WHEEL, doorPlace, drawGloveDoor, drawMirror, drawTruck, GATE, GATE_HANDLE, HOOD, MIRROR, PANEL_TILT, panelSize, truckBlocks, type DoorName } from './truckLook';
 
 export const RED = 0x9f1a1f;
 
@@ -28,7 +29,7 @@ export const { sheet: SHEET } = await loadPictures({ sheet });
 /** Light that was worked out for one place. Without it the lights of the area do the work. */
 export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather }
 
-type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'tailgate' | 'tailgate_handle' | 'steering' | 'cabin' | 'gear' | DoorName | `${'panel' | 'handle'}_${DoorName}`, BufferGeometry>;
+type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'tailgate' | 'tailgate_handle' | 'steering' | 'cabin' | 'gear' | 'cabin_contents' | 'console_lid' | 'glove_box' | DoorName | `${'panel' | 'handle'}_${DoorName}`, BufferGeometry>;
 const DOORS: DoorName[] = ['front_left', 'front_right', 'rear_left', 'rear_right'];
 const drawn = new Map<string, Parts>(); // drawing takes a moment, so it is done once
 
@@ -63,11 +64,17 @@ function parts(place?: Outdoors): Parts {
     look.steering.shade(light);
     look.cabin.shade(light);
     look.gear.shade(light);
+    const lid = new Builder(plain);
+    consoleLid(lid);
+    const glove = drawGloveDoor();
     for (const name of DOORS) move(look.doors[name].shade(light), doorPlace(name).hinge, -1);
     move(look.signals.front_right, doorPlace('front_right').hinge, -1);
     move(look.signals.front_left, doorPlace('front_left').hinge, -1);
     made = {
       body: look.body.build(), glass: look.glass.build(), covers: look.covers.build(), hood: look.hood.build(), tailgate: look.tailgate.build(), tailgate_handle: look.tailgateHandle.build(), steering: look.steering.build(), cabin: look.cabin.build(), gear: look.gear.build(),
+      cabin_contents: drawCabinContents().shade(light).build(),
+      console_lid: move(lid.shade(light), CONSOLE_HINGE, -1).build(),
+      glove_box: move(glove.shade(light), GLOVE_HINGE, -1).build(),
       corners: look.signals.corners.build(), signal_right: look.signals.front_right.build(), signal_left: look.signals.front_left.build(),
     } as Parts;
     for (const name of DOORS) {
@@ -112,9 +119,9 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   block([1.5, 0.45, 0.12], [0, 0.88, -2.52]);
   // Floor, console, dashboard, back wall and seats.
   block([1.72, 0.2, 2.32], [0, 0.54, -0.25]);
-  block([0.24, DECK - 0.64, 1.09], [0, (DECK + 0.64) / 2, -0.47]);
-  block([0.25, 0.08, 0.4], [0, 0.91, -0.13]);
-  block([1.6, 0.42 + DASH_UP, 0.24], [0, 0.9 + DASH_UP / 2, -1.14]);
+  addCabinStorage(area, truck, made, leather, paint);
+  if (area.id === 'lake-road') truck.add(new Mesh(made.cabin_contents, place ? place.daylight.paint() : litPaint()));
+  else addCabinContents(area, truck);
   block([1.7, 0.56, 0.06], [0, 0.92, 0.91]);
   for (const x of [-0.42, 0.42]) for (const [z, wide] of [[-0.3, 0.52], [0.58, 0.66]]) {
     block([wide, 0.2, 0.46], [x, 0.74, z - 0.1]);
@@ -168,6 +175,48 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   addHazards(area, truck, signals, hazards);
   area.surface = 'earth';
   return new Mesh(made.hood, paint);
+}
+
+function addCabinStorage(area: Area, truck: Object3D, made: Parts, leather: Mesh['material'], paint: Mesh['material']) {
+  const block = (box: V3, at: V3) => area.block({ parent: truck, box, at });
+  const { front, rear, top, floor, half } = CONSOLE_MOUTH;
+  const length = rear - front, middle = (rear + front) / 2;
+  block([0.24, DECK - 0.64, 0.765], [0, (DECK + 0.64) / 2, -0.7085]);
+  block([0.24, 0.23, 0.139], [0, 0.755, 0.0055]);
+  block([0.24, floor - 0.64, length], [0, (floor + 0.64) / 2, middle]);
+  for (const side of [-1, 1]) {
+    block([0.014, top - floor, length], [side * (half + 0.007), (top + floor) / 2, middle]);
+  }
+  block([0.202, 0.008, 0.119], [0, 0.803, -0.263]);
+  for (const side of [-1, 1]) {
+    block([0.005, 0.020, 0.119], [side * 0.1, 0.817, -0.263]);
+    block([0.202, 0.019, 0.005], [0, 0.816, -0.263 + side * 0.057]);
+  }
+  const lid = area.hinge({
+    name: 'console_lid', parent: truck, at: CONSOLE_HINGE, axis: 'x', degrees: 95,
+    handle: CONSOLE_HANDLE, sounds: { start: 'latch', open: 'lid', close: 'latch' },
+  });
+  lid.part.add(new Mesh(made.console_lid, leather));
+  area.block({ parent: lid.part, box: [0.246, 0.094, 0.259], at: [0, 0.048, -0.133] });
+
+  const glove = GLOVE_MOUTH;
+  const wide = glove.right - glove.left, high = glove.top - glove.floor;
+  const x = (glove.left + glove.right) / 2, y = (glove.floor + glove.top) / 2;
+  block([glove.left + 0.8, 0.42 + DASH_UP, 0.24], [(glove.left - 0.8) / 2, 0.9 + DASH_UP / 2, -1.14]);
+  block([0.8 - glove.right, 0.42 + DASH_UP, 0.24], [(0.8 + glove.right) / 2, 0.9 + DASH_UP / 2, -1.14]);
+  block([wide, 0.062, 0.24], [x, glove.floor - 0.031, -1.067]);
+  block([wide, 0.136, 0.24], [x, glove.top + 0.068, -1.067]);
+  block([wide, high, 0.118], [x, y, glove.back - 0.059]);
+  for (const side of [glove.left - 0.007, glove.right + 0.007]) {
+    block([0.014, high, glove.front - glove.back], [side, y, (glove.front + glove.back) / 2]);
+  }
+  const door = area.hinge({
+    name: 'glove_box', parent: truck, at: GLOVE_HINGE, axis: 'x', degrees: 60,
+    handle: GLOVE_HANDLE, outward: [0, 0, 1], sounds: { start: 'drawer_open', close: 'drawer_shut' },
+  });
+  door.part.add(new Mesh(made.glove_box, paint));
+  area.block({ parent: door.part, box: [0.518, 0.149, 0.026], at: [0, 0.079, -0.029], turn: [PANEL_TILT, 0, 0] });
+  area.block({ parent: door.part, box: [0.477, 0.008, 0.015], at: [0, 0.113, -0.056], turn: [PANEL_TILT, 0, 0] });
 }
 
 /** Where the toolbox stands in the bed, well behind the wheels. */

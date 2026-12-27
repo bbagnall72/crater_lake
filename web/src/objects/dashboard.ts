@@ -1,4 +1,4 @@
-import { ExtrudeGeometry, Shape, TorusGeometry, Vector2 } from 'three';
+import { ExtrudeGeometry, Path, Shape, TorusGeometry, Vector2 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Builder, type Uv } from '../engine/build';
 import type { V3 } from '../engine/shapes';
@@ -9,6 +9,9 @@ const ice = 0xd3f4ff, blue = 0x46baff, red = 0xff593e;
 
 /** Metres that the dashboard was raised, so that its top is level with the lower edge of the glass. Whatever is on it goes along. */
 export const DASH_UP = 0.1;
+export const GLOVE_HINGE: V3 = [0.519, 0.911, -0.924];
+export const GLOVE_HANDLE: V3 = [-0.146, 0.103, 0.015];
+export const GLOVE_MOUTH = { left: 0.295, right: 0.743, floor: 0.912, top: 1.074, back: -1.142, front: -0.947 };
 
 // Panel dimensions in millimetres. z is the front face.
 function panel(b: Builder) {
@@ -39,7 +42,12 @@ function mould(b: Builder, outline: number[][], z: number, depth: number, r: num
 export function dashboard(b: Builder, uv: Uv, lock: V3, tilt: number) {
   const pad = panel(b);
   const up = DASH_UP * 1000;
-  pad(0, 916 + up / 2, -993, 1620, 369 + up, 317, leather, 36); // down to over the knees
+  // Break the lower dash around the glove-box opening.
+  pad(-273, 916 + up / 2, -993, 1074, 369 + up, 317, leather, 22);
+  pad(792, 916 + up / 2, -993, 36, 369 + up, 317, leather, 8);
+  pad(519, 809, -993, 516, 190, 317, leather);
+  pad(519, 1138, -993, 516, 124, 317, leather);
+  gloveBin(b);
   pad(0, 1092 + up, -1030, 1620, 92, 275, slate, 35);
   pad(0, 870, -1260, 1600, 500, 20, black);
   // The top of the dashboard goes on under the glass, all the way to its lower edge and into both corners.
@@ -52,19 +60,17 @@ export function dashboard(b: Builder, uv: Uv, lock: V3, tilt: number) {
   for (const s of [-1, 1]) b.box([0.02, 0.2, 0.19], [s * 0.853, 1.135, -1.295], { color: 0x232425 });
   const face = new Builder(uv);
   const p = panel(face);
-  p(0, -35, -44, 1610, 393, 174, leather, 34);
+  p(-273, -35, -44, 1064, 393, 174, leather, 22);
+  p(792, -35, -44, 26, 393, 174, leather, 6);
+  p(519, 69, -44, 520, 186, 174, leather);
+  p(519, -207, -44, 520, 49, 174, leather);
   p(0, 61, -19, 1580, 163, 82, black, 34);
   // The passenger pad falls away above the end vent.
   mould(face, [[228, 132], [644, 126], [658, 147], [744, 149], [716, 164], [274, 191], [228, 191]], -10, 171, 10, slate);
   p(458, 62, -10, 397, 122, 50, 0x303032, 15);
   insert(face);
   p(451, 7, -6, 350, 3, 5, 0x696467);
-  p(519, -130, -36, 537, 184, 70, black, 20);
-  p(519, -108, -26, 533, 141, 70, slate, 19);
-  p(519, -202, -30, 530, 42, 54, leather, 9);
-  p(373, -85, -23, 119, 36, 20, black, 10);
-  p(354, -82, -18, 77, 26, 18, leather, 6);
-  face.rod(0.007, 0.005, [0.338, -0.082, -0.017], { color: black, turn: [90, 0, 0] });
+  p(519, -203, -31, 530, 39, 54, leather, 9);
 
   const hood = [[-623, 14], [-621, 125]];
   for (let i = 0; i <= 16; i++) {
@@ -89,6 +95,51 @@ export function dashboard(b: Builder, uv: Uv, lock: V3, tilt: number) {
     [-0.258, 1.115, -0.891], { color: rubber, turn: [-11, 0, -48], sides: 14 });
   b.rod(0.0165, 0.004, [-0.221, 1.148, -0.897], { color: silver, turn: [-11, 0, -48], sides: 14, gloss: 0.46 });
   for (let i = from; i < b.corners; i++) b.positions[i * 3 + 1] += DASH_UP;
+}
+
+function gloveBin(b: Builder) {
+  const { left, right, floor, top, back, front } = GLOVE_MOUTH;
+  const x = (left + right) / 2, y = (floor + top) / 2, z = (back + front) / 2;
+  const wide = right - left, high = top - floor, deep = front - back;
+  const felt = { color: 0x34353a, gloss: 0 };
+  b.box([wide, 0.012, deep], [x, floor - 0.006, z], felt);
+  b.box([wide, 0.012, deep], [x, top + 0.006, z], felt);
+  b.box([wide, high, 0.012], [x, y, back - 0.006], felt);
+  for (const side of [left - 0.006, right + 0.006]) {
+    b.box([0.012, high, deep], [side, y, z], felt);
+    b.box([0.029, high, 0.014], [side + Math.sign(side - x) * 0.014, y, front - 0.007], { color: rubber });
+  }
+}
+
+/** The glove-box door, in the same tilted coordinates as the rest of the fascia. */
+export function gloveDoor(b: Builder, uv: Uv, tilt: number) {
+  const door = new Builder(uv);
+  const p = panel(door);
+  const rounded = (path: Path, x: number, y: number, w: number, h: number, r: number) => {
+    path.moveTo(x + r, y);
+    path.lineTo(x + w - r, y);
+    path.quadraticCurveTo(x + w, y, x + w, y + r);
+    path.lineTo(x + w, y + h - r);
+    path.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    path.lineTo(x + r, y + h);
+    path.quadraticCurveTo(x, y + h, x, y + h - r);
+    path.lineTo(x, y + r);
+    path.quadraticCurveTo(x, y, x + r, y);
+  };
+  const face = new Shape(), recess = new Path();
+  rounded(face, 259, -178, 520, 152, 14);
+  rounded(recess, 318, -101, 110, 32, 8);
+  face.holes.push(recess);
+  door.add(new ExtrudeGeometry(face, { depth: 11, bevelThickness: 2, bevelSize: 2, bevelSegments: 1, curveSegments: 3 }), {
+    at: [0, 0, -0.039], scale: [0.001, 0.001, 0.001], color: 0x505359, gloss: 0.12,
+  });
+  p(519, -103, -39, 518, 148, 13, 0x383a3f, 5);
+  p(519, -63, -50, 477, 8, 15, rubber, 3);
+  p(373, -85, -37, 108, 30, 6, black, 2);
+  p(382, -82, -25, 79, 17, 11, 0x373b3e, 5);
+  door.rod(0.007, 0.003, [0.337, -0.085, -0.033], { color: 0x686b6e, turn: [90, 0, 0], sides: 10 });
+  p(337, -85, -31, 2, 6, 1, black);
+  b.join(door, [0, 1 + DASH_UP, -0.939], [tilt, 0, 0]);
 }
 
 // A shallow bow catches the light along the brushed passenger insert.
