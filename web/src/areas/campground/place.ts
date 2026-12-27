@@ -14,6 +14,7 @@ import type { Model, Models, Sheet } from './models/model';
 import { MODELS as OFFICE } from './models/office';
 import { SHEETS } from './pictures';
 import { OBJECTS } from '../../objects/sheet';
+import { MUSIC } from './widowRoom';
 import { STORE } from '../../objects/store';
 
 import { MODELS as WASHROOM } from './models/washroom';
@@ -45,7 +46,7 @@ export function modelOf(name: string, turn = 0): Model {
 }
 
 /** Everything of things.json that does not move. Returns where each one stands, by its name and number: `hookup 0`. */
-export function placeThings(area: Area, daylight: Daylight) {
+export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
   const paints = {
     fabric: daylight.paint({ map: SHEETS.fabric, gloss: true }),
     buildings: daylight.paint({ map: SHEETS.buildings, gloss: true, alphaTest: 0.4 }), gear: daylight.paint({ map: SHEETS.gear, gloss: true, alphaTest: 0.4 }),
@@ -57,7 +58,8 @@ export function placeThings(area: Area, daylight: Daylight) {
   const [p, n] = [new Vector3(), new Vector3()];
   for (const [name, spots] of Object.entries(THINGS)) {
     spots.forEach(([x, z, turn], i) => {
-      const model = modelOf(name === 'tent_canvas' && i === 0 ? 'tent_site_one' : name, turn);
+      const variant = dark && name === MUSIC.name && i === MUSIC.number ? 'trailer_widow' : name;
+      const model = modelOf(name === 'tent_canvas' && i === 0 ? 'tent_site_one' : variant, turn);
       const at: V3 = [x, HEIGHT[name] ?? 0, z];
       const place = places[`${name} ${i}`] = area.group(at, turn);
       const trees = treesNear(x, z);

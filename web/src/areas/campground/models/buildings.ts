@@ -348,7 +348,7 @@ interface Trailer {
   door: number; axles: number[]; awning?: { from: number; to: number; colors: [number, number] }; skirt?: number;
 }
 
-function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning, skirt }: Trailer): Model {
+function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning, skirt }: Trailer, open = false): Model {
   const b = newSheet();
   const hx = 1.2;
   const [low, front0, back0] = outline[0];
@@ -357,6 +357,7 @@ function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning
   const sides = [1, 3].map((i) => wallOf(i, [hx, 0]));
   /** Along a side: `a` of the wall is -z on the one and z on the other. */
   const along = (i: number, z: number) => (i ? z : -z);
+  const opening = open ? panesOf('trailer_b')[0] : undefined;
   sides.forEach((w, i) => {
     for (let k = 1; k < outline.length; k++) {
       const [p, q] = [outline[k - 1], outline[k]];
@@ -364,6 +365,33 @@ function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning
       const at = (u: number, v: number) => ends(v)[0] + (ends(v)[1] - ends(v)[0]) * u;
       // The side leans in a little at the roof.
       const lean = (y: number) => (y > 2.8 ? -(y - 2.8) * 0.35 : 0);
+      const band = (low: number, high: number, side = 0) => {
+        if (high <= low) return;
+        b.surface(5, 1, (u, v) => {
+          const y = low + (high - low) * v;
+          const f = (y - p[0]) / (q[0] - p[0]);
+          let [left, right] = ends(f);
+          if (opening && side < 0) right = -opening.at[2] - opening.half[0];
+          if (opening && side > 0) left = -opening.at[2] + opening.half[0];
+          return w.at(left + (right - left) * u, y, lean(y));
+        }, {
+          color: body, gloss, ...(ribbed && { uvAt: (u: number, v: number) => {
+            const f = (low + (high - low) * v - p[0]) / (q[0] - p[0]);
+            const [left, right] = ends(f);
+            const a = side < 0 && opening ? left + (-opening.at[2] - opening.half[0] - left) * u
+              : side > 0 && opening ? right + (right + opening.at[2] - opening.half[0]) * (u - 1) : at(u, f);
+            return onStrip('clap', a + k * 1.3, ((q[0] - p[0]) / 0.45) * f);
+          } }),
+        });
+      };
+      if (!i && opening) {
+        const low = Math.max(p[0], opening.at[1] - opening.half[1]);
+        const high = Math.min(q[0], opening.at[1] + opening.half[1]);
+        if (low < high) {
+          band(p[0], low); band(low, high, -1); band(low, high, 1); band(high, q[0]);
+          continue;
+        }
+      }
       b.surface(5, 1, (u, v) => { const y = p[0] + (q[0] - p[0]) * v; return w.at(at(u, v), y, lean(y)); }, {
         color: body, gloss, ...(ribbed && { uvAt: (u: number, v: number) => onStrip('clap', at(u, v) + k * 1.3, ((q[0] - p[0]) / 0.45) * v) }),
       });
@@ -390,6 +418,7 @@ function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning
 
   const [near, far] = sides;
   for (const { side, z, w, y } of windows) {
+    if (open && side === 0 && z === windows[0].z) continue;
     if (side < 2) stick(b, sides[side], 'caravan_window', [along(side, z) - w / 2, along(side, z) + w / 2], y, 0.022, { gloss: 0.35 });
     else stick(b, wallOf(side === 2 ? 0 : 2, [hx, side === 2 ? front0 : -back0]), 'caravan_window', [hx - w / 2, hx + w / 2], y, 0.02, { gloss: 0.35 });
   }
@@ -554,5 +583,6 @@ export const MODELS = {
   cottage_purple: () => cottage(0x75569a),
   cottage_orange: () => cottage(0xd27a35, { roof: 0x74675c }),
   cottage_green: () => cottage(0x7fa050),
+  trailer_widow: () => trailer(TRAILERS.trailer_b, true),
   trailer_a: () => trailer(TRAILERS.trailer_a), trailer_b: () => trailer(TRAILERS.trailer_b), trailer_c: () => trailer(TRAILERS.trailer_c), garage,
 } satisfies Models;

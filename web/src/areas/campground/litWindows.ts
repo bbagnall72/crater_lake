@@ -1,5 +1,6 @@
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Mesh, ShaderMaterial, Vector3 } from 'three';
 import type { Area } from '../../engine/area';
+import { addWidowRoom, MUSIC } from './widowRoom';
 import { THINGS } from './layout';
 import { panesOf } from './models/buildings';
 
@@ -12,9 +13,6 @@ const AWAKE: [name: string, number: number, /** Which of its windows, and how th
   ['cottage_white', 0, [1, 3, 2, 1, 2, 2, 1, 0]], ['cottage_blue', 0, [2, 1, 1, 0, 1, 3, 2, 2]],
   ['trailer_a', 0, [2, 0, 2, 0, 2, 0]], ['trailer_b', 1, [1, 3, 3, 1, 2]], ['trailer_c', 0, [3, 1, 0, 1, 2, 2]],
 ];
-/** The older trailer where the radio plays: its window beside the door. */
-const MUSIC = { name: 'trailer_b', number: 1, window: 0 };
-
 /**
  * Lights in the windows of whoever is still awake. Behind each open window is a small room, worked out by following the look
  * of each eye into it, so that it has depth without having corners. All windows are one draw.
@@ -22,6 +20,7 @@ const MUSIC = { name: 'trailer_b', number: 1, window: 0 };
 export function addLitWindows(area: Area) {
   const list: Record<'position' | 'spot' | 'pane' | 'way' | 'look', number[]> = { position: [], spot: [], pane: [], way: [], look: [] };
   const indices: number[] = [];
+  const spillIndices: number[] = [];
   // The same for the light on the wall around each window.
   const spill: Record<'position' | 'spot' | 'pane', number[]> = { position: [], spot: [], pane: [] };
   const [p, right, out] = [new Vector3(), new Vector3(), new Vector3()];
@@ -34,26 +33,33 @@ export function addLitWindows(area: Area) {
       right.set(Math.cos(a), 0, -Math.sin(a));
       out.set(Math.sin(a), 0, Math.cos(a));
       const middle = new Vector3(...at).applyAxisAngle(up, (turn * Math.PI) / 180).add(p.set(x, 0, z));
-      const first = list.position.length / 3;
-      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        list.position.push(...p.copy(middle).addScaledVector(right, u * w).addScaledVector(up, v * h).toArray());
-        list.spot.push(u * w, v * h);
-        list.pane.push(w, h);
-        list.way.push(right.x, right.z);
-        list.look.push(looks[i], house * 1.7 + i * 0.61, caravan ? 1 : 0);
+      const widow = name === MUSIC.name && number === MUSIC.number && i === MUSIC.window;
+      if (widow) {
+        addWidowRoom(area, middle, turn + side, w, h);
+      } else {
+        const first = list.position.length / 3;
+        for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          list.position.push(...p.copy(middle).addScaledVector(right, u * w).addScaledVector(up, v * h).toArray());
+          list.spot.push(u * w, v * h);
+          list.pane.push(w, h);
+          list.way.push(right.x, right.z);
+          list.look.push(looks[i], house * 1.7 + i * 0.61, caravan ? 1 : 0);
+        }
+        indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
       }
-      indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
       middle.addScaledVector(out, 0.045);
+      const glow = spill.position.length / 3;
+      spillIndices.push(glow, glow + 1, glow + 2, glow, glow + 2, glow + 3);
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         const [across, high] = [u * (w + SPILL), v * (h + SPILL)];
         spill.position.push(...p.copy(middle).addScaledVector(right, across).addScaledVector(up, high).toArray());
         spill.spot.push(across, high);
-        spill.pane.push(w, h);
+        spill.pane.push(w, h, widow ? 0.19 : 1);
       }
     });
   });
-  const quads = <Name extends string>(lists: Record<Name, number[]>, sizes: Record<Name, number>) => {
-    const geometry = new BufferGeometry().setIndex(indices);
+  const quads = <Name extends string>(lists: Record<Name, number[]>, sizes: Record<Name, number>, faces = indices) => {
+    const geometry = new BufferGeometry().setIndex(faces);
     for (const name in sizes) geometry.setAttribute(name, new Float32BufferAttribute(lists[name], sizes[name]));
     return geometry;
   };
@@ -158,16 +164,16 @@ export function addLitWindows(area: Area) {
   windows.name = 'lit_windows';
   windows.renderOrder = 4;
   // It lies on the wall itself, so nothing can cut through it, from wherever one looks.
-  const shine = new Mesh(quads(spill, { position: 3, spot: 2, pane: 2 }), new ShaderMaterial({
+  const shine = new Mesh(quads(spill, { position: 3, spot: 2, pane: 3 }, spillIndices), new ShaderMaterial({
     transparent: true, depthWrite: false, blending: AdditiveBlending,
-    vertexShader: `attribute vec2 spot; attribute vec2 pane; varying vec2 vSpot; varying vec2 vPane;
-      void main() { vSpot = spot; vPane = pane; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `varying vec2 vSpot; varying vec2 vPane;
+    vertexShader: `attribute vec2 spot; attribute vec3 pane; varying vec2 vSpot; varying vec3 vSpill;
+      void main() { vSpot = spot; vSpill = pane; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec2 vSpot; varying vec3 vSpill;
       void main() {
-        float away = length(max(abs(vSpot) - vPane, 0.0)) / ${SPILL.toFixed(2)};
+        float away = length(max(abs(vSpot) - vSpill.xy, 0.0)) / ${SPILL.toFixed(2)};
         float edge = max(0.0, 1.0 - away);
         // A little more below than above: that is where a lamp behind a window throws it.
-        gl_FragColor = vec4(vec3(1.0, 0.62, 0.28) * (away > 0.0 ? 0.26 : 0.05) * edge * edge * edge * (vSpot.y < 0.0 ? 1.0 : 0.8), 1.0);
+        gl_FragColor = vec4(vec3(1.0, 0.62, 0.28) * (away > 0.0 ? 0.26 : 0.05) * vSpill.z * edge * edge * edge * (vSpot.y < 0.0 ? 1.0 : 0.8), 1.0);
         #include <colorspace_fragment>
       }`,
   }));

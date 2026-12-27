@@ -62,7 +62,7 @@ export default function build(area: Area) {
   addGround(area, daylight);
   addLake(area, daylight, time, ring, dark);
   addForest(area, daylight, groundReader(), time, gust);
-  const placed = placeThings(area, daylight);
+  const placed = placeThings(area, daylight, dark);
   const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER }, !dark && !back);
   addWorkingThings(area, placed, daylight, wind, night);
   const fires = new Fires(area, wind, night);
