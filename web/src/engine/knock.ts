@@ -24,12 +24,16 @@ const SOUNDS = {
   /** A large empty can. */
   drum: { wood: ['can', 0.55, 1], metal: ['can', 0.62, 1], tin: ['can', 0.68, 1], earth: ['can', 0.5, 0.7] },
   dish: { wood: ['dish', 1, 0.9], metal: ['dish', 1.1, 1], tin: ['dish', 1.15, 1], earth: ['dish', 0.95, 0.6] },
+  /** An empty bottle of glass, and one with something in it. */
+  bottle: { wood: ['bottle_1', 1, 1], metal: ['bottle_2', 1.12, 1], tin: ['bottle_2', 1.2, 1], earth: ['bottle_3', 0.85, 0.7] },
   cloth: { wood: ['pillow', 1, 0.9], metal: ['pillow', 1, 0.9], tin: ['pillow', 1, 0.9], earth: ['pillow', 0.85, 0.8] },
   paper: { wood: ['pillow', 1.9, 0.25], metal: ['pillow', 1.9, 0.25], tin: ['pillow', 1.9, 0.25], earth: ['pillow', 1.7, 0.2] },
   ball: { wood: ['thud', 1.4, 0.7], metal: ['thud', 1.6, 0.7], tin: ['thud', 1.6, 0.7], earth: ['thud', 1.3, 0.7] },
   stone: { wood: ['hit_wood', 0.6, 1], metal: ['clang', 0.7, 0.9], tin: ['clang', 0.9, 0.9], earth: ['thud', 0.8, 1] },
 } satisfies Record<string, Record<Surface, [Effect, number, number]>>;
 export type Knocks = keyof typeof SOUNDS;
+/** Recordings of the same thing: each time another one of them is heard. */
+const ALIKE: Partial<Record<Effect, Effect[]>> = { bottle_1: ['bottle_1', 'bottle_2', 'bottle_3'] };
 
 const BY_MATERIAL = new Map<Material, Knocks>([[METAL, 'tool'], [TIN, 'tin'], [CLOTH, 'cloth'], [RUBBER, 'ball'], [STONE, 'stone']]);
 /** What something sounds like that nobody has chosen a sound for. */
@@ -43,6 +47,7 @@ export function listen(area: Area, prop: Prop, kind: Knocks) {
   const tool = kind === 'axe' || kind === 'bar';
   let last: Vector3 | null = null;
   let quiet = 0;
+  let before: Effect | null = null;
   const speeds = [0, 0, 0, 0];
   area.whenGone(prop, area.onUpdate((dt) => {
     if (!prop.held && !last) return;
@@ -63,7 +68,9 @@ export function listen(area: Area, prop: Prop, kind: Knocks) {
       const least = prop.held ? SOFT_IN_HAND : SOFT;
       if (speed < least || area.time < quiet || (!prop.held && other?.held)) return;
       quiet = area.time + PAUSE;
-      const [effect, pitch, loud] = SOUNDS[kind][surface];
+      const [usual, pitch, loud] = SOUNDS[kind][surface];
+      const others = ALIKE[usual]?.filter((one) => one !== before) ?? [usual];
+      const effect = before = others[Math.floor(Math.random() * others.length)];
       const hard = Math.min(1, (speed - least) / (HARD - least));
       area.sound.play(effect, prop.mesh, pitch * (0.94 + Math.random() * 0.12), loud * (0.3 + 0.7 * hard));
       area.game.player.pulse(hand, 0.4 + 0.6 * hard, 50);

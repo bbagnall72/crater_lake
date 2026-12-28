@@ -1,10 +1,10 @@
-import { Mesh, Vector3, type Object3D } from 'three';
+import { Matrix4, Mesh, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { METAL, type Prop } from '../../engine/physics';
 import type { Hinge, Screw, Socket } from '../../engine/parts';
 import { draw, OBJECTS, objectPaint } from '../../objects/sheet';
 import { drawPlug } from '../../objects/tools';
-import { drawHoodLever, drawHoodPlate, HOOD_HINGE, WASHER_CAP } from '../../objects/truckParts';
+import { drawHoodLever, drawHoodRelease, HOOD_LEVER, WASHER_CAP } from '../../objects/truckParts';
 import { pickupBed, TOOLBOX_AT, truckBody, type Outdoors } from '../../truck';
 import { BED, HOOD } from '../../truck/shape';
 import { HOOD_GRIP } from '../../truck/hood';
@@ -13,8 +13,12 @@ import { addPhone } from './phone';
 import { addSteam } from './steam';
 
 const ENGINE_TOP = 0.94;
-/** Where the plate of the red hood lever touches the grille. */
-const LEVER: V3 = [0.24, 1.05, -2.638];
+/** The end of the red lever that it swings about, from the hinge line of the hood. It lies sideways under the front edge. */
+const LEVER: V3 = [0.1, -0.19, -1.178];
+/** The release under the dashboard, by the driver's left knee. */
+const RELEASE: V3 = [-0.6, 0.86, -0.9];
+/** How far open the hood is once the release has let it go, and once the red lever has: a finger, and a hand. */
+const [AJAR, UP] = [0.036, 0.1];
 /** Which of the four plug holes is the bad one. */
 const BAD = 1;
 /** Two pulls with the wrench, about two twists by hand, and it runs out by itself. Brian found the real 7.5 turns far too many. */
@@ -53,10 +57,12 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   if (bar) bar.onGrab = () => { bar.onGrab = undefined; area.remark('crowbar'); };
 
   let seen = false;
+  /** Shut, let go by the release in the cab, or free of the red lever too. */
+  let held: 'shut' | 'ajar' | 'free' = 'shut';
   const hood = area.hinge({
     name: 'hood', parent: truck, at: HOOD, axis: 'x', degrees: 62, locked: true, heavy: 0.35,
     sounds: { close: 'hood_shut' },
-    onLocked: () => area.remark('hood_latched'),
+    onLocked: () => area.remark(held === 'ajar' ? 'hood_latched' : 'hood_release'),
     onOpen: () => {
       if (seen) return;
       seen = true;
@@ -67,32 +73,56 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   hood.part.add(hoodLook);
   // The grip is a small thing high up, so the hand need not hit it exactly.
   area.block({ parent: hood.part, box: [0.24, 0.07, 0.07], at: [HOOD_GRIP[0], HOOD_GRIP[1] + 0.02, HOOD_GRIP[2]] });
-  let pops = false;
+  let rose = false;
   area.onUpdate(() => {
-    // Shut again, the latch holds it.
-    if (hood.value > 0.05) pops = false;
-    else if (!pops && !hood.held && hood.value < 0.002) hood.locked = true;
+    if (hood.value > AJAR / 2) rose = true;
+    else if (rose && !hood.held && hood.value < 0.002) {
+      // Shut again, both catches hold it.
+      [held, rose] = ['shut', false];
+      hood.locked = true;
+    }
+    red.part.visible = held !== 'shut' || hood.value > 0.01;
   });
   area.block({ parent: hood.part, box: [1.44, 0.04, 1.12], at: [0, -0.035, -0.6], turn: [5, 0, 0] });
-  const latch = area.hinge({
-    name: 'hood_latch', parent: truck, at: [LEVER[0], LEVER[1], LEVER[2] - HOOD_HINGE], axis: 'x', degrees: 40, returns: true,
-    // A short pull toward you. The latch clicks, and then the hood jumps up a hand's breadth.
-    pull: [0, 0, -0.055], sounds: {},
+  const steel = place.daylight.paint({ map: OBJECTS, gloss: true });
+  // The release in the cab: a pull toward the driver, and the hood jumps up a finger's breadth.
+  const release = area.hinge({
+    name: 'hood_release', parent: truck, at: RELEASE, axis: 'x', degrees: -32, returns: true, pull: [0, -0.012, 0.05], sounds: {},
     onOpen: () => {
-      if (!hood.locked) return;
-      area.sound.play('hood_open', latch.part);
-      pops = true;
-      void area.wait(0.3).then(() => { hood.locked = false; hood.moveTo(0.12); });
+      area.sound.play('latch', release.part, 0.8, 0.9);
+      if (held !== 'shut') return;
+      held = 'ajar';
+      area.sound.play('hood_open', hood.part, 0.9);
+      hood.moveTo(AJAR);
+      void area.wait(0.5).then(() => { if (held === 'ajar') area.remark('hood_popped'); });
     },
   });
-  const lever = new Mesh(drawHoodLever().build(), place.daylight.paint({ map: OBJECTS, gloss: true }));
-  lever.rotation.y = Math.PI;
-  latch.part.add(lever);
-  area.block({ parent: latch.part, box: [0.055, 0.17, 0.04], at: [0, -0.08, -0.015] });
-  const plate = new Mesh(drawHoodPlate().build(), lever.material);
-  plate.position.set(...LEVER);
-  plate.rotation.y = Math.PI;
-  truck.add(plate);
+  const { lever: pull, bracket } = drawHoodRelease();
+  release.part.add(new Mesh(pull.build(), steel));
+  area.block({ parent: release.part, box: [0.11, 0.05, 0.07], at: [0, -0.02, 0.03] });
+  const mount = new Mesh(bracket.build(), steel);
+  mount.position.set(...RELEASE);
+  truck.add(mount);
+  // The red lever under the edge of the hood. It is out of sight and out of reach until there is a gap.
+  const red = area.hinge({
+    name: 'hood_latch', parent: hood.part, at: LEVER, axis: 'y', degrees: 32, returns: true, pull: [0, 0, -0.05], sounds: {},
+    onOpen: () => {
+      if (held !== 'ajar') return;
+      held = 'free';
+      area.sound.play('hood_open', red.part);
+      void area.wait(0.15).then(() => { hood.locked = false; hood.moveTo(UP); });
+    },
+  });
+  const lever = new Mesh(drawHoodLever().build(), steel);
+  // It hangs down in its own terms: turned so that it lies to the right and faces the front.
+  lever.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(-1, 0, 0), new Vector3(0, 0, -1)));
+  red.part.add(lever);
+  area.block({ parent: red.part, box: [HOOD_LEVER, 0.05, 0.05], at: [HOOD_LEVER / 2, 0, -0.015] });
+  const reachable = red.distance.bind(red);
+  red.distance = (at) => (held === 'shut' ? Infinity : reachable(at));
+  // While the red lever still holds the hood, a hand at the edge of it means the lever.
+  const liftable = hood.distance.bind(hood);
+  hood.distance = (at) => liftable(at) + (held === 'ajar' ? 0.12 : 0);
 
   // Three good plugs and the hole for the fourth.
   const good = draw();

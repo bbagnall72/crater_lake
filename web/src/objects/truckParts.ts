@@ -75,13 +75,34 @@ export function drawHoodLever(): Builder {
   }
   return b;
 }
-/** From the plate on the truck to the hinge of the lever. */
-export const HOOD_HINGE = onHandle(330, 305).y;
+/** How long the red lever is from its hinge. */
+export const HOOD_LEVER = 0.17;
 
-/** The black plate that the lever is hinged to. It lies against the truck at z 0. */
-export function drawHoodPlate(): Builder {
-  const b = draw().add(placed([[332, 352], [334, 336], [376, 300], [400, 319], [520, 319], [655, 325], [686, 334], [688, 345], [655, 352]], 0.044), { color: 0x2a2b2d, gloss: 0.12, uv: PLAIN });
-  return b.rod(0.008, 0.05, [0, 0, HOOD_HINGE], { turn: [0, 0, 90], sides: 8, color: 0x1a1a1b, uv: PLAIN });
+/** The release of the hood under the dashboard: a black lever, hanging from a bracket, with a picture of a truck with its hood up. Its hinge is at 0 and it is pulled toward +z. */
+export function drawHoodRelease(): { lever: Builder; bracket: Builder } {
+  const lever = draw();
+  const black = { color: 0x202225, gloss: 0.35, uv: PLAIN };
+  // From the hinge down and forward, and wide where the fingers go round it.
+  lever.surface(8, 14, (u, v) => {
+    const a = v * Math.PI * 2;
+    const s = (u - 0.5) * 2;
+    const [thick, deep] = [0.017 * (1 - 0.35 * s ** 6), 0.034 * (1 - 0.25 * s ** 4)];
+    return [s * 0.052, -0.022 + Math.sin(a) * thick - 0.006 * s ** 2, 0.034 - Math.cos(a) * deep];
+  }, black);
+  for (const side of [-1, 1]) lever.ball(0.012, [side * 0.05, -0.027, 0.034], { ...black, sides: 8 });
+  lever.box([0.05, 0.016, 0.03], [0, -0.011, 0.002], black);
+  const white = { color: 0xe6e8ea, uv: PLAIN };
+  const line = (from: [number, number], to: [number, number]) => {
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    lever.box([Math.hypot(dx, dy), 0.0024, 0.001], [(from[0] + to[0]) / 2, -0.021 + (from[1] + to[1]) / 2, 0.0685], { ...white, turn: [0, 0, (Math.atan2(dy, dx) * 180) / Math.PI] });
+  };
+  const truck: [number, number][] = [[-0.018, -0.005], [0.018, -0.005], [0.018, 0], [0.004, 0.001], [-0.001, 0.006], [-0.012, 0.006], [-0.018, 0], [-0.018, -0.005]];
+  truck.slice(1).forEach((to, i) => line(truck[i], to));
+  line([0.004, 0.001], [0.016, 0.0075]);
+  const bracket = draw().box([0.07, 0.012, 0.05], [0, 0.004, -0.005], { color: 0x34373a, gloss: 0.2, uv: PLAIN });
+  for (const side of [-1, 1]) bracket.box([0.006, 0.026, 0.03], [side * 0.03, -0.008, 0], { color: 0x34373a, gloss: 0.2, uv: PLAIN });
+  bracket.rod(0.004, 0.068, [0, -0.011, 0], { turn: [0, 0, 90], sides: 8, color: 0x8f9498, uv: PLAIN });
+  return { lever, bracket };
 }
 
 /** The slot for the key. The dashboard is at z 0. */

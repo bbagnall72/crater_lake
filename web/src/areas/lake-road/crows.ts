@@ -3,6 +3,7 @@ import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import { barkAt } from '../../nature/bark';
+import { crowFlight, dressFlight, flightBird } from './crowFlight';
 import { dice, groundAt } from './layout';
 import type { Paints } from './paints';
 import { PICTURES, THINGS } from './pictures';
@@ -22,7 +23,7 @@ const RAIL = 1.12;
 const POST = 2.44;
 
 /** One crow. It looks along +x and stands on 0. The head is a part of its own, so that it can turn. */
-function drawCrow(): { body: Builder; head: Builder } {
+function drawCrow() {
   const at = (x: number) => (FEET - x) * PIXEL;
   const up = (y: number) => (STAND - y) * PIXEL;
   const [left, top, wide, high] = THINGS.crow;
@@ -44,7 +45,9 @@ function drawCrow(): { body: Builder; head: Builder } {
   };
   const head = loft([[300, 379, 383, 3], ...OUTLINE.filter(([x]) => x <= NECK), [404, 366, 470, 60]], new Builder());
   // The neck runs on under the head, so that nothing opens when it turns.
-  const body = loft([[366, 396, 430, 26], [380, 372, 462, 72], ...OUTLINE.filter(([x]) => x >= NECK), [684, 622, 628, 60]], new Builder());
+  const torso: typeof OUTLINE = [[366, 396, 430, 26], [380, 372, 462, 72], ...OUTLINE.filter(([x]) => x >= NECK), [684, 622, 628, 60]];
+  const body = loft(torso, new Builder());
+  const flying = dressFlight(loft(torso, new Builder()), look);
   const dark = () => look(470, 500);
   for (const side of [-1, 1]) {
     body.pipe([[-0.005, 0.085, side * 0.028], [0.005, 0.04, side * 0.03], [0, 0.004, side * 0.03]], 0.006, { sides: 4, uv: dark, color: 0x7d7d80 });
@@ -52,12 +55,12 @@ function drawCrow(): { body: Builder; head: Builder } {
       body.pipe([[0, 0.006, side * 0.03], [Math.cos(toe) * long * 0.6, 0.009, side * 0.03 + Math.sin(toe) * long * 0.6], [Math.cos(toe) * long, -0.002, side * 0.03 + Math.sin(toe) * long]], 0.0045, { sides: 3, uv: dark, color: 0x7d7d80 });
     }
   }
-  return { body, head };
+  return { body, head, flying, look };
 }
 /** The head turns about this point. */
 const TURNS: V3 = [(FEET - 398) * PIXEL, 0, 0];
 
-/** An old split-rail fence on the left of the road, and thirteen crows on it. Their heads follow whatever `watch` returns. */
+/** An old split-rail fence on the left of the road, and thirteen crows on it. They take flight as the truck reaches them. */
 export function addCrows(area: Area, daylight: Daylight, paints: Paints, middle: number, watch: () => Vector3 | null): Object3D {
   const roll = dice(31);
   const wood = new Builder();
@@ -93,15 +96,64 @@ export function addCrows(area: Area, daylight: Daylight, paints: Paints, middle:
     const z = from - along * POST;
     places.push({ at: new Vector3(x, ground(z) + (post ? RAIL + 0.103 : RAIL - 0.024), z), turn: (roll() - 0.5) * 1.1 + (roll() < 0.25 ? Math.PI : 0), size, head: (roll() - 0.5) * 1.6 });
   }
-  const { body, head } = drawCrow();
+  const { body, head, flying, look } = drawCrow();
   const paint = daylight.paint({ map: PICTURES.things, color: 0xb8b8c0 });
   const bodies = new InstancedMesh(body.build(), paint, places.length);
   const heads = new InstancedMesh(head.build(), paint, places.length);
+  const flight = crowFlight(area, places.length, flying, paint, look);
+  const birds = places.map(({ at, size }, i) => flightBird(at, size, i, roll));
   const [m, q, s, p, up] = [new Matrix4(), new Quaternion(), new Vector3(), new Vector3(), new Vector3(0, 1, 0)];
+  const air = new Vector3();
+  const hidden = new Matrix4().makeScale(0, 0, 0);
+  const shift = new Matrix4().makeTranslation(-TURNS[0], 0, 0);
   const angles = places.map(({ turn, head: h }) => turn + h);
-  const show = (dt: number) => {
-    const at = watch();
-    places.forEach((bird, i) => {
+  let lastNose: number | null = null;
+  let clock = 0;
+  let left = birds.length;
+  const show = (dt: number, at: Vector3 | null) => {
+    if (!left) return;
+    clock += dt;
+    const nose = at ? at.z - 2.9 : null;
+    // Only a crossing on the approach side starts a new take-off.
+    if (nose !== null && lastNose !== null && nose < lastNose) {
+      for (let i = 0; i < birds.length; i++) {
+        const bird = birds[i];
+        const edge = bird.at.z + 3;
+        if (bird.leaves !== Infinity || lastNose < bird.at.z - 3 || nose > edge) continue;
+        const when = clock - dt * Math.min(1, (edge - nose) / (lastNose - nose));
+        bird.leaves = when + bird.delay;
+        for (let j = 0; j < birds.length; j++) {
+          const neighbour = birds[j];
+          if (neighbour.leaves === Infinity && neighbour.at.distanceToSquared(bird.at) <= 0.8 ** 2 && j % 2) {
+            neighbour.leaves = when + neighbour.delay;
+          }
+        }
+      }
+    }
+    lastNose = nose;
+    flight.begin();
+    for (let i = 0; i < places.length; i++) {
+      const bird = places[i];
+      const flying = birds[i];
+      if (flying.gone) continue;
+      const t = clock - flying.leaves;
+      if (t >= flying.life) {
+        flying.gone = true;
+        heads.setMatrixAt(i, hidden);
+        left--;
+        continue;
+      }
+      if (t >= 0) {
+        if (!flying.airborne) {
+          flying.turn = bird.turn;
+          flying.y -= 0.028 * bird.size;
+        }
+        flight.draw(flying, i, t, Math.min(t, dt), air, q);
+        m.compose(air, q, s.setScalar(bird.size));
+        heads.setMatrixAt(i, m);
+        bodies.setMatrixAt(i, t < 0.10 ? m : hidden);
+        continue;
+      }
       // Now and then one looks somewhere else, until they all look at the same thing.
       const idle = bird.turn + bird.head * Math.sin(Math.floor(area.time / (2.1 + i * 0.37)) * 2.7 + i * 1.9);
       let wish = at ? Math.atan2(-(at.z - bird.at.z), at.x - bird.at.x) : idle;
@@ -110,19 +162,29 @@ export function addCrows(area: Area, daylight: Daylight, paints: Paints, middle:
       // The body follows when the head would have to turn too far.
       const twist = Math.atan2(Math.sin(angles[i] - bird.turn), Math.cos(angles[i] - bird.turn));
       if (Math.abs(twist) > 1.9) bird.turn += (twist - Math.sign(twist) * 1.9) * Math.min(1, dt * 5);
-      s.setScalar(bird.size);
+      const crouch = Math.max(0, 1 + t / 0.1);
+      if (crouch) {
+        const turn = Math.PI / 2 - flying.direction;
+        const step = Math.atan2(Math.sin(turn - bird.turn), Math.cos(turn - bird.turn)) * Math.min(1, dt * 25);
+        bird.turn += step;
+        angles[i] += step;
+      }
+      s.set(bird.size, bird.size * (1 - 0.18 * crouch), bird.size);
       bodies.setMatrixAt(i, m.compose(bird.at, q.setFromAxisAngle(up, bird.turn), s));
-      p.set(...TURNS).multiplyScalar(bird.size).applyQuaternion(q).add(bird.at);
+      p.set(TURNS[0], 0, 0).multiplyScalar(bird.size).applyQuaternion(q).add(bird.at);
       heads.setMatrixAt(i, m.compose(p, q.setFromAxisAngle(up, angles[i]), s).multiply(shift));
-    });
+    }
+    flight.end();
     bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
   };
-  const shift = new Matrix4().makeTranslation(-TURNS[0], 0, 0);
-  show(1);
+  show(1, watch());
   bodies.computeBoundingSphere();
-  heads.computeBoundingSphere();
+  heads.frustumCulled = false;
   area.scene.add(bodies, heads);
-  area.onUpdate((dt) => { if (area.game.player.head().distanceTo(places[5].at) < 70) show(dt); });
+  area.onUpdate((dt) => {
+    const at = watch();
+    if (at || area.game.player.head().distanceToSquared(places[5].at) < 70 ** 2) show(dt, at);
+  });
   // Where their voices come from.
   return area.group([x, 1.4, middle]);
 }

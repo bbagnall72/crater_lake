@@ -34,8 +34,14 @@ export default async function play(t: Tester) {
   await t.move('tailgate', 0);
   await t.run(0.3);
   if (!area.find<{ locked: boolean }>('tailgate').locked) throw new Error('The tailgate does not stay shut');
-  await t.walkTo(1.8, 2.6);
-  await t.walkTo(1.9, -3.6);
+  // The release under the dashboard, through the driver's door. Before that the red lever is not to be had.
+  if (area.find<{ distance(at: object): number }>('hood_latch').distance(t.game.player.head()) < Infinity) throw new Error('The red lever is in reach of a shut hood');
+  await t.walkTo(-1.8, 2.6);
+  await t.walkTo(-1.45, -1.2);
+  await t.move('hood_release', 1);
+  await t.run(0.8);
+  if (area.find<{ value: number }>('hood').value > 0.06) throw new Error('The hood opened without the red lever');
+  await t.walkTo(-1.6, -4.6);
   await t.walkTo(1.3, -4.8);
   await t.move('hood_latch', 1);
   await t.run(0.8); // it clicks and jumps up

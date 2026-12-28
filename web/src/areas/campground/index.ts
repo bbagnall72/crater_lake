@@ -54,7 +54,7 @@ export default function build(area: Area) {
   const time: IUniform<number> = { value: 0 };
   const ring = { value: new Vector4(0, 0, 1, 0) };
   const gust: IUniform<number> = { value: 0.15 };
-  const wind = new Wind(area);
+  const wind = new Wind(area, { trees: 4, house: 1, wires: 1 });
   area.onUpdate((dt) => { time.value += dt; gust.value = wind.force; });
 
   const daylight = new Daylight(1, new Vector3(...SUN));

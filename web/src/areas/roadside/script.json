@@ -56,7 +56,16 @@
     { "who": "wally", "text": "If I walk home now, the internet wins. And the internet already has my dignity." }
   ],
   "hood_latched": [
-    { "who": "wally", "text": "There's a latch. There's always a latch. Red handle, on the front." }
+    { "who": "wally", "text": "There's a second latch. There's always a second latch. Red handle, in the gap under the hood." }
+  ],
+  "hood_where": [
+    { "who": "wally", "text": "Right. The hood. The release is on the driver's side, under the dashboard, down by the left knee. Pull that, and she pops." }
+  ],
+  "hood_release": [
+    { "who": "wally", "text": "Won't budge. The release is inside. Driver's door, under the dashboard, on the left." }
+  ],
+  "hood_popped": [
+    { "who": "wally", "text": "There she goes. Now the red handle, at the front." }
   ],
   "engine": [
     { "who": "wally", "text": "Four spark plugs, and one of them looks like burnt toast. It's in tight. Fit the wrench from the toolbox in the back, and turn it left." }

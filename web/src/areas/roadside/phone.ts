@@ -1,6 +1,7 @@
 import { MathUtils, Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { drawPhoneMount, MOUNTED_PHONE_AT, MOUNTED_PHONE_YAW, PHONE_MOUNT_AT } from '../../truck/phoneMount';
+import type { Hinge } from '../../engine/parts';
 import { OBJECTS, objectPaint } from '../../objects/sheet';
 import { drawPhone, drawPhoneScreen } from '../../objects/truckParts';
 
@@ -71,4 +72,8 @@ async function talkToDot(area: Area) {
   area.progress.tell(answer === 0 ? 'tall' : 'straight', 'RUN OFF THE ROAD');
   await area.say(answer === 0 ? 'phone_tall' : 'phone_straight');
   await area.say('phone_end');
+  if (area.find<Hinge>('hood').value > 0.01) return;
+  await area.wait(0.8);
+  await area.say('hood_where');
+  area.note('hood', 'Pop the hood: pull the release under the dashboard, on the driver\'s side.');
 }

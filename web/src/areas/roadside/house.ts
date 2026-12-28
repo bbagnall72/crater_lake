@@ -26,6 +26,8 @@ import { bulbSwing } from './bulbSwing';
 
 const { house } = LAYOUT;
 const DOOR_X = WEST + (DOOR.from + DOOR.to) / 2;
+/** How loud the generator is, and from how many metres on it gets quieter. */
+const [ENGINE_LOUD, ENGINE_REACH] = [0.55, 0.9];
 const LAMP = 7;
 const DRAWER_SOUNDS = { start: 'drawer_open', close: 'drawer_shut' } as const;
 
@@ -373,6 +375,8 @@ function addGenerator(area: Area) {
 
   const good = plug(area, 'good_plug', 'plug', 'plug');
   let running = true;
+  /** How tight the plug is, from 0 to 1. */
+  let loose = 1;
   let switched = true;
   power(true);
   const hole = area.socket({ name: 'generator_socket', parent: generator, at: [0.26, 0.66, 0.2], accepts: 'plug', holds: good });
@@ -404,11 +408,11 @@ function addGenerator(area: Area) {
     onStiff: () => area.remark('plug_tight'),
     onLoose: () => area.remark('plug_loose'),
     // The light flickers more the looser the plug gets.
-    onTurn: (part) => { if (running && switched) lamp.intensity = LAMP * (0.35 + 0.65 * part + (part < 0.8 ? Math.sin(part * 90) * 0.2 : 0)); },
+    onTurn: (part) => { loose = part; if (running && switched) lamp.intensity = LAMP * (0.35 + 0.65 * part + (part < 0.8 ? Math.sin(part * 90) * 0.2 : 0)); },
     onOut: () => {
       if (!running) return;
       power(false);
-      area.sound.play('thud', generator);
+      area.sound.play('thud', generator, 0.8);
       area.sound.ambience('none');
       void area.wait(1.5).then(() => { void area.say('dark'); return area.wait(6); }).then(() => area.sound.ambience('wind', 0.12));
     },
@@ -419,16 +423,18 @@ function addGenerator(area: Area) {
   // There are no shadows, so indoors the daylight is turned down by hand.
   let daylight = 1;
   const chug = generator.position.y;
-  let next = 0;
+  // The engine stands behind the plug, and that is where it is heard.
+  const engine = area.loop('generator', area.group([0.2, 0.42, 0.1], 0, generator), ENGINE_REACH);
+  let turns = 0;
   area.onUpdate((dt) => {
     const eyes = area.game.player.head();
     const indoors = Math.abs(eyes.x - house.x) < house.width / 2 && Math.abs(eyes.z - house.z) < house.depth / 2;
     const wish = !indoors ? 1 : running && switched ? 0.45 : 0.1;
     if (daylight !== wish) area.dim(daylight += Math.max(-dt, Math.min(dt, wish - daylight)));
-    if (!running) return;
-    generator.position.y = chug + Math.abs(Math.sin(area.time * 22)) * 0.004;
-    if (area.time < next) return;
-    next = area.time + 0.42;
-    if (generator.position.distanceTo(area.game.player.head()) < 14) area.sound.play('thud', generator);
+    // It takes a moment to run down, and to run up again. A loose plug makes it stumble.
+    const stumble = running && loose < 0.8 ? 0.18 * Math.max(0, Math.sin(area.time * 9) * Math.sin(area.time * 23)) : 0;
+    turns += Math.max(-dt / 1.6, Math.min(dt / 0.8, (running ? 1 - stumble : 0) - turns));
+    engine.set(ENGINE_LOUD * Math.min(1, turns * 1.6), 0.4 + 0.6 * turns);
+    generator.position.y = chug + Math.abs(Math.sin(area.time * 22)) * 0.004 * turns;
   });
 }

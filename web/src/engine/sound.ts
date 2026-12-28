@@ -59,9 +59,6 @@ const EFFECTS = {
   chime_high_2: { noise: 0.1, tone: 1980, end: 1760, seconds: 3 },
   chime_wild_1: { noise: 0.4, tone: 2100, end: 1700, seconds: 2 },
   chime_wild_2: { noise: 0.4, tone: 1900, end: 2200, seconds: 2 },
-  gust_low: { noise: 1, tone: 90, end: 80, seconds: 5 },
-  gust_medium: { noise: 1, tone: 110, end: 90, seconds: 6 },
-  gust_high: { noise: 1, tone: 140, end: 100, seconds: 7 },
   cricket_1: { noise: 0, tone: 4300, end: 4300, seconds: 0.4 },
   cricket_2: { noise: 0, tone: 4500, end: 4500, seconds: 0.4 },
   cricket_3: { noise: 0, tone: 4800, end: 4800, seconds: 0.4 },
@@ -98,6 +95,8 @@ const EFFECTS = {
   wind_trees: { noise: 1, tone: 120, end: 110, seconds: 5 },
   river_far: { noise: 1, tone: 90, end: 85, seconds: 5 },
   engine_idle: { noise: 0.4, tone: 60, end: 58, seconds: 1.4 },
+  /** The calm air behind everything outdoors, in place of the noise of `ambience('wind')`. */
+  wind_calm: { noise: 1, tone: 120, end: 110, seconds: 5 },
   tyres_dirt: { noise: 1, tone: 140, end: 120, seconds: 2 },
   /** The relay of the hazard lights, and a push button that stays in, and comes out again. */
   hazard_on: { noise: 0.4, tone: 1100, end: 900, seconds: 0.03 },
@@ -129,6 +128,8 @@ const LOCAL = [
   'squirrel_5', 'squirrel_6', 'squirrel_7', 'squirrel_8', 'swing_1', 'swing_2', 'swing_3', 'tap_water', 'vireo_1',
   'pickup_idle', 'pickup_low', 'pickup_mid', 'pickup_start',
   'vireo_2', 'vireo_3', 'warbler_1', 'warbler_2', 'white_throat_1',
+  'bottle_1', 'bottle_2', 'bottle_3', 'generator',
+  'gust_trees_strong', 'gust_trees_long', 'gust_trees_short', 'gust_trees_soft', 'gust_house_strong', 'gust_house_whine', 'gust_house_soft', 'gust_wires_long', 'gust_wires_strong', 'gust_wires_soft',
   'white_throat_2', 'white_throat_3', 'white_throat_4', 'wind_leaves_1', 'wind_leaves_2',
 ] as const;
 export type Effect = keyof typeof EFFECTS | (typeof LOCAL)[number];
@@ -155,6 +156,8 @@ export interface Loop {
 }
 /** Seconds at most in which the end of a loop runs into its beginning. */
 const SEAM = 1;
+/** How much louder the recording of calm air is played than the noise it takes the place of. */
+const CALM_LOUD = 1.6;
 
 /** Metres at which voices and most sounds are as loud as they get. */
 const REACH = 4;
@@ -412,6 +415,21 @@ export class Sound {
     const { filter, wobble, tone } = AMBIENCES[kind];
     const gain = this.context.createGain();
     gain.gain.value = 0;
+    const calm = kind === 'wind' && RECORDED.wind_calm;
+    if (calm) {
+      // A real recording: noise that rises and falls sounds like a machine.
+      const [source, louder] = [this.context.createBufferSource(), this.context.createGain()];
+      louder.gain.value = CALM_LOUD;
+      source.loop = true;
+      source.connect(louder).connect(gain).connect(this.outside.filter);
+      let over = false;
+      void this.load(calm).then((clip) => {
+        if (!clip || over) return;
+        source.buffer = this.seamless('wind_calm');
+        source.start(0, Math.random() * clip.duration * 0.5);
+      });
+      return { kind, gain, stop: () => { over = true; if (source.buffer) source.stop(); gain.disconnect(); } };
+    }
     const hiss = this.context.createBufferSource();
     hiss.buffer = this.noise;
     hiss.loop = true;
@@ -425,7 +443,7 @@ export class Sound {
     const swayGain = this.context.createGain();
     swayGain.gain.value = filter * 0.5;
     sway.connect(swayGain).connect(pass.frequency);
-    hiss.connect(pass).connect(gain).connect(kind === 'wind' ? this.outside.filter : this.listener.getInput());
+    hiss.connect(pass).connect(gain).connect(this.listener.getInput());
     const sources: AudioScheduledSourceNode[] = [hiss, sway];
     if (tone) {
       const note = this.context.createOscillator();

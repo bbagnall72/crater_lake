@@ -15,7 +15,6 @@
 - `chime_medium_1.mp3`: cut from ["Foley_Object_Chimes_Loop_Mono_01.wav"](https://freesound.org/people/Nox_Sound/sounds/558427/) by Nox_Sound on Freesound. Public domain (CC0 1.0).
 - `chime_low_1.mp3` to `chime_low_3.mp3`, `chime_medium_2.mp3`, `chime_medium_3.mp3`, `chime_high_1.mp3`, `chime_high_2.mp3`: single notes of the same recording, put together anew.
 - `chime_wild_1.mp3`, `chime_wild_2.mp3`: mixed from those notes, ["wind chimes - rough.wav"](https://freesound.org/people/Anthousai/sounds/398495/) by Anthousai and ["Wind Chimes.wav"](https://freesound.org/people/CapsLok/sounds/181269/) by CapsLok on Freesound. All public domain (CC0 1.0).
-- `gust_low.mp3`, `gust_medium.mp3`, `gust_high.mp3`: cut from ["Heavy gusts of wind"](https://freesound.org/people/SamsterBirdies/sounds/565140/) by SamsterBirdies on Freesound. Public domain (CC0 1.0).
 - `cricket_1.mp3`: cut from ["Cricket single pretty clean internal loop BADLANDS AB 190818.flac"](https://freesound.org/people/TRP/sounds/573827/) by TRP on Freesound. Public domain (CC0 1.0).
 - `cricket_2.mp3`: cut from ["200906 Cricket, single close loud, PEC pm.flac"](https://freesound.org/people/TRP/sounds/568820/) by TRP on Freesound. Public domain (CC0 1.0).
 - `cricket_3.mp3`: cut from ["Single Cricket (insect)"](https://freesound.org/people/unfa/sounds/162324/) by unfa on Freesound. Public domain (CC0 1.0).
@@ -175,3 +174,15 @@
 - `campground/fire_pop_4.mp3`, `campground/fire_pop_5.mp3`, `campground/fire_pop_6.mp3`: cut from ["Campfire 02"](https://freesound.org/s/729396/) by HECKFRICKER on Freesound. Public domain (CC0 1.0).
 - `campground/fire_pop_7.mp3`, `campground/fire_pop_8.mp3`: cut from ["Fireplace_Outside_Fire_3"](https://freesound.org/s/868895/) by SMKoski02 on Freesound. Public domain (CC0 1.0).
 - `campground/fire_pop_9.mp3`, `campground/fire_pop_10.mp3`: cut from ["Wood_Firestove.wav"](https://freesound.org/s/620007/) by uniuniversal on Freesound. Public domain (CC0 1.0).
+- `campground/bottle_1.mp3`: cut from ["Large_Bottle_Roll_WoodFloor.wav"](https://freesound.org/people/tcrocker68/sounds/235598/) by tcrocker68 on Freesound. Public domain (CC0 1.0).
+- `campground/bottle_2.mp3`: cut from ["Small_GlassBottle_Roll_WoodFloor.wav"](https://freesound.org/people/tcrocker68/sounds/235605/) by tcrocker68 on Freesound. Public domain (CC0 1.0).
+- `campground/bottle_3.mp3`: cut from ["Glass_Bottle_Fall_Roll.wav"](https://freesound.org/people/LamaMakesMusic/sounds/403578/) by LamaMakesMusic on Freesound. Public domain (CC0 1.0).
+- `wind_calm.mp3`, `wind/gust_trees_soft.mp3`: cut from ["gusts on coniferous tree 2"](https://freesound.org/people/bruno.auzet/sounds/829004/) by bruno.auzet on Freesound. Public domain (CC0 1.0).
+- `wind/gust_trees_strong.mp3`: cut from ["wind heavy strong through big trees suburbs 2nd floor window winter no leaves powerful gusts far forest wide.flac"](https://freesound.org/people/kyles/sounds/454358/) by kyles on Freesound. Public domain (CC0 1.0).
+- `wind/gust_trees_long.mp3`, `wind/gust_trees_short.mp3`: cut from ["Med wind in trees some gusts stereo 77mel 180610.wav"](https://freesound.org/people/TRP/sounds/573175/) by TRP on Freesound. Public domain (CC0 1.0).
+- `wind/gust_house_strong.mp3`: cut from ["Old window gusty wind.wav"](https://freesound.org/people/poots/sounds/627793/) by poots on Freesound. Public domain (CC0 1.0).
+- `wind/gust_house_whine.mp3`: cut from ["Wind Whistling Window Frame.wav"](https://freesound.org/people/pavelvon/sounds/396533/) by pavelvon on Freesound. Public domain (CC0 1.0).
+- `wind/gust_house_soft.mp3`: cut from ["Low Wind Howling Indoor"](https://freesound.org/people/Kinoton/sounds/815100/) by Kinoton on Freesound. Public domain (CC0 1.0).
+- `wind/gust_wires_long.mp3`: cut from ["gusts on overhead power lines"](https://freesound.org/people/bruno.auzet/sounds/829000/) by bruno.auzet on Freesound. Public domain (CC0 1.0).
+- `wind/gust_wires_strong.mp3`, `wind/gust_wires_soft.mp3`: cut from ["Wind is blowing in the barbed wire fence (Tierra del Fuego, Argentina)"](https://freesound.org/people/felix.blume/sounds/138158/) by felix.blume on Freesound. Public domain (CC0 1.0).
+- `roadside/generator.mp3`: cut from ["Standby Generator Loop"](https://freesound.org/people/ElevatorFan2020/sounds/876887/) by ElevatorFan2020 on Freesound. Public domain (CC0 1.0).

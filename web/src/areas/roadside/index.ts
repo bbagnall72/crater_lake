@@ -160,7 +160,7 @@ function buildSurroundings(area: Area): Daylight {
   area.outdoors({ sky: HAZE, light: 0.8 });
   // The gusts are heard on top of the wind that always blows.
   area.sound.ambience('wind', BREEZE);
-  const wind = new Wind(area);
+  const wind = new Wind(area, { wires: 3, house: 3, trees: 1 });
   // The ground of the engine stays for the physics; the picture of the ground takes its place.
   for (const object of [...area.scene.children]) if (object instanceof Mesh) object.visible = false;
   const fog = area.scene.fog as Fog;

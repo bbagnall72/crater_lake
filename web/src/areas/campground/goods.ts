@@ -16,8 +16,8 @@ type Kind = 'cereal' | 'oats' | 'wine' | 'whiskey' | 'corn' | 'beans' | 'tuna' |
 const KINDS: Record<Kind, { box?: V3; cylinder?: [number, number]; high: number; material: Stuff; knocks: Knocks }> = {
   cereal: { box: CEREAL, high: CEREAL[1], material: BOX, knocks: 'paper' },
   oats: { cylinder: [OATS.r, OATS.high], high: OATS.high, material: FULL_TIN, knocks: 'tin' },
-  wine: { cylinder: [WINE.r, WINE.high], high: WINE.high, material: GLASS, knocks: 'dish' },
-  whiskey: { box: WHISKEY, high: WHISKEY[1], material: GLASS, knocks: 'dish' },
+  wine: { cylinder: [WINE.r, WINE.high], high: WINE.high, material: GLASS, knocks: 'bottle' },
+  whiskey: { box: WHISKEY, high: WHISKEY[1], material: GLASS, knocks: 'bottle' },
   corn: { cylinder: [0.038, 0.112], high: 0.112, material: FULL_TIN, knocks: 'tin' },
   beans: { cylinder: [0.038, 0.112], high: 0.112, material: FULL_TIN, knocks: 'tin' },
   tuna: { cylinder: [0.0445, 0.054], high: 0.054, material: FULL_TIN, knocks: 'tin' },
