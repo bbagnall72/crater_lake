@@ -405,12 +405,16 @@ function family(): Model {
 // --- The canvas tent ------------------------------------------------------------------------------------------------
 
 export const DECK = 0.28;
+const CANVAS_FRONT = 1.15;
+const ROOF_HALF = 1.78;
+/** The curtain track and the clear width between the front walls. */
+export const FLAP = { z: CANVAS_FRONT, foot: DECK + 0.004, top: DECK + 1.86, half: ROOF_HALF / 3 };
 /** The front end of the ridge pole of the canvas tent, where a lantern hangs. */
-export const POLE_END: V3 = [0, DECK + 2.265, 2.135];
+export const POLE_END: V3 = [0, DECK + 2.265, CANVAS_FRONT + 0.985];
 /** A cream wall tent on a wooden deck of 4 x 4.5 m. One steps up in front and walks in. Its door is in camper.ts. */
 function canvas(cot = false): Model {
   const b = new Gear();
-  const [CREAM, SEAM, half, back, front, eaves, ridge] = [0xe6dabc, 0xb8a47c, 1.6, -1.95, 1.15, DECK + 1.45, DECK + 2.3];
+  const [CREAM, SEAM, half, back, front, eaves, ridge] = [0xe6dabc, 0xb8a47c, 1.6, -1.95, CANVAS_FRONT, DECK + 1.45, DECK + 2.3];
   for (let i = 0; i < 10; i++) b.board([4, 0.05, 0.44], [0, DECK - 0.025, -2.03 + i * 0.451], { color: i % 3 ? 0xdcc7a8 : 0xc9b08c });
   for (const s of [-1, 1]) b.board([0.06, 0.17, 4.4], [s * 1.95, DECK - 0.14, 0], { color: 0xb59c7a });
   b.board([3.84, 0.17, 0.06], [0, DECK - 0.14, 2.18], { color: 0xb59c7a }).board([3.84, 0.17, 0.06], [0, DECK - 0.14, -2.18], { color: 0xb59c7a });
@@ -420,29 +424,59 @@ function canvas(cot = false): Model {
   /** How high the roof is so far from the middle. */
   const roof = (px: number) => mix(ridge, eaves - 0.1, px / (half + 0.18)) - 0.09 * Math.sin((px / (half + 0.18)) * Math.PI);
   // The roof sags between its poles and reaches out over the porch.
-  for (const s of [-1, 1]) cloth(b, 7, 3, (u, v) => {
-    const pz = mix(front + 0.95, back - 0.12, s > 0 ? u : 1 - u);
-    return [s * mix(half + 0.18, 0, v), roof(mix(half + 0.18, 0, v)) - 0.025 * (1 - v) * Math.sin(u * Math.PI * 4) ** 2, pz];
-  }, { color: CREAM, uvAt: wrinkles(0, 0.05, 1, 0.95) });
-  // The hanging edge of the roof.
-  for (const s of [-1, 1]) cloth(b, 14, 1, (u, v) => {
-    const pz = mix(front + 0.95, back - 0.12, s > 0 ? u : 1 - u);
-    return [s * (half + 0.18 + 0.01 * (1 - v)), eaves - 0.1 - 0.025 * Math.sin(u * Math.PI * 4) ** 2 * v - (1 - v) * (0.09 + 0.05 * (Math.round(u * 14) % 2)), pz];
-  }, { color: SEAM });
+  // Put a row of roof vertices on the gable so both canvas edges meet exactly.
+  const roofFront = front + 0.95;
+  const roofBack = back - 0.12;
+  for (const s of [-1, 1]) for (const [near, far, rows, waves] of [[roofFront, front, 2, 1], [front, roofBack, 5, 3]]) {
+    const alongRoof = (u: number) => mix(near, far, s > 0 ? u : 1 - u);
+    const sag = (u: number) => 0.025 * Math.sin(u * Math.PI * waves) ** 2;
+    cloth(b, rows, 3, (u, v) => {
+      const px = ROOF_HALF * (1 - v);
+      return [s * px, roof(px) - (1 - v) * sag(u), alongRoof(u)];
+    }, { color: CREAM, uvAt: (u, v) => {
+      const t = (roofFront - alongRoof(u)) / (roofFront - roofBack);
+      return spot('cloth', s > 0 ? t : 1 - t, mix(0.95, 0.05, v));
+    } });
+    // The hanging edge follows the same straight spans as the roof above it.
+    cloth(b, 2 * rows, 1, (u, v) => {
+      const row = Math.min(rows - 1, Math.floor(u * rows));
+      const drop = mix(sag(row / rows), sag((row + 1) / rows), u * rows - row);
+      const scallop = 0.09 + 0.05 * (Math.round(u * 2 * rows) % 2);
+      return [s * (ROOF_HALF + 0.01 * (1 - v)), roof(ROOF_HALF) - drop - scallop * (1 - v), alongRoof(u)];
+    }, { color: SEAM });
+  }
   for (const s of [-1, 1]) {
     cloth(b, 5, 2, (u, v) => [s * half - s * 0.02 * Math.sin(v * Math.PI), mix(DECK, roof(half) - 0.01, v), mix(front, back, s > 0 ? u : 1 - u)], { color: CREAM, uvAt: wrinkles(0, 0.1, 1, 0.9) });
     // The gables: beside the door, and the whole of the back.
     const edge = (px: number) => roof(px) - 0.01;
-    b.inside(() => {
-      cloth(b, 3, 3, (u, v) => { const px = mix(0.6, half, s > 0 ? u : 1 - u); return [s * px, mix(DECK, edge(px), v), front]; }, { color: CREAM, uvAt: wrinkles(s > 0 ? 0.6 : 0, 0, s > 0 ? 1 : 0.4, 1) });
-      cloth(b, 1, 1, (u, v) => { const px = 0.6 * (s > 0 ? u : 1 - u); return [s * px, mix(DECK + 1.92, edge(px), v), front]; }, { color: CREAM });
-    });
+    for (const [inner, outer] of [[FLAP.half, 2 * FLAP.half], [2 * FLAP.half, half]]) {
+      cloth(b, 1, 1, (u, v) => {
+        const t = s > 0 ? u : 1 - u;
+        return [s * mix(inner, outer, t), mix(DECK, mix(roof(inner), roof(outer) - (outer === half ? 0.006 : 0), t), v), front];
+      }, { color: CREAM, uvAt: (u, v) => spot('cloth', 0.5 + s * mix(inner, outer, s > 0 ? u : 1 - u) / 4, 1 - v) });
+    }
+    cloth(b, 1, 1, (u, v) => {
+      const t = s > 0 ? u : 1 - u;
+      return [s * FLAP.half * t, mix(FLAP.top - 0.003, mix(ridge, roof(FLAP.half), t), v), front];
+    }, { color: CREAM, uvAt: (u, v) => spot('cloth', 0.5 + s * (s > 0 ? u : 1 - u) * 0.15, 0.23 * (1 - v)) });
     cloth(b, 3, 3, (u, v) => { const px = half * (s < 0 ? u : 1 - u); return [-s * -px, mix(DECK, edge(px), v), back]; }, { color: CREAM, uvAt: wrinkles(s < 0 ? 0.5 : 0, 0, s < 0 ? 1 : 0.5, 1) });
     // The poles of the porch.
     b.log([s * 1.62, DECK, front + 0.85], [s * 1.62, eaves - 0.07, front + 0.85], 0.035, { sides: 6, ends: false });
     b.rope([s * 1.78, eaves - 0.12, 2], [s * 2.35, 0, 2.3]).rope([s * 1.78, eaves - 0.12, -1.9], [s * 2.35, 0, -2.2]);
   }
-  b.log([0, ridge - 0.035, front + 1.02], [0, ridge - 0.035, back - 0.2], 0.03, { sides: 6 });
+  // A folded facing and its line of stitching, visible on both sides of the gable.
+  b.box([2 * FLAP.half, 0.025, 0.004], [0, FLAP.top + 0.0095, front], { color: 0xcebd9b, uv: all('cloth', 1.2) });
+  for (const s of [-1, 1]) {
+    b.surface(1, 1, (u, v) => [s * FLAP.half * (2 * u - 1), FLAP.top + 0.015 + 0.0015 * v, front + s * 0.0025], { color: SEAM });
+    // The rope passes through the peak and forms a bight on either face.
+    b.pipe([
+      [-0.017, ridge - 0.038, front], [-0.031, ridge - 0.066, front + s * 0.019],
+      [-0.029, ridge - 0.111, front + s * 0.025], [-0.014, ridge - 0.137, front + s * 0.027],
+      [0.014, ridge - 0.137, front + s * 0.027], [0.029, ridge - 0.111, front + s * 0.025],
+      [0.031, ridge - 0.066, front + s * 0.019], [0.017, ridge - 0.038, front],
+    ], 0.006, { sides: 5, color: 0xa78d65 });
+  }
+  b.log([0, POLE_END[1], POLE_END[2] + 0.035], [0, ridge - 0.035, back - 0.2], 0.03, { sides: 6 });
   b.log([0, DECK, back + 0.06], [0, ridge - 0.04, back + 0.06], 0.035, { sides: 6, ends: false });
   // A rug and a made bed.
   b.inside(() => {

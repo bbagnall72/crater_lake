@@ -6,7 +6,8 @@ import { turnOf } from '../../engine/shapes';
 import type { Wind } from '../../nature/wind';
 import { wear } from './camp';
 import { THINGS } from './layout';
-import { FLAP, SOCK, tentDoor } from './models/camper';
+import { SOCK, tentDoor } from './models/camper';
+import { FLAP } from './models/camping';
 import type { Placed } from './place';
 import { SHEETS } from './pictures';
 
@@ -74,25 +75,27 @@ export function addTentDoors(area: Area, { places }: Placed, daylight: Daylight)
     tent.add(mesh);
     const halves = ([-1, 1] as const).map((s, side) => {
       const { z, foot, top, half } = FLAP;
-      const slide = 0.56;
+      const slide = half - 0.12;
       const start = i ? 1 : 0;
       const flap = area.slider({ name: `tent_${i + 1}_door_${side + 1}`, parent: tent, at: [s * 0.02, (top + foot) / 2, z + 0.065], slide: [s * slide, 0, 0], start, ghost: 'always', sounds: { start: 'pillow', open: 'pillow', close: 'pillow' } });
       area.block({ parent: flap.part, box: [0.1, top - foot, 0.05], at: [0, 0, 0] });
-      let [shown, edge] = [-1, start as number];
+      move(side as 0 | 1, start);
+      let [shown, edge] = [start, start as number];
       area.onUpdate((dt) => {
         // The cloth comes after the hand.
         edge += (flap.value - edge) * Math.min(1, dt * 14);
-        if (Math.abs(edge - shown) < 0.002) return;
+        if (Math.abs(edge - flap.value) < 0.002) edge = flap.value;
+        if (edge === shown) return;
         shown = edge;
         move(side as 0 | 1, edge);
       });
-      return { flap, half };
+      return flap;
     });
     const at = new Vector3();
     area.onUpdate(() => {
       tent.worldToLocal(at.copy(area.game.player.head()));
       if (Math.abs(at.z - FLAP.z - 0.06) > 0.42 || Math.abs(at.x) > FLAP.half) return;
-      for (const { flap } of halves) if (!flap.held && flap.value < 0.75) flap.moveTo(0.8);
+      for (const flap of halves) if (!flap.held && flap.value < 0.75) flap.moveTo(0.8);
     });
   });
 }

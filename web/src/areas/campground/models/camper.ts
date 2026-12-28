@@ -1,6 +1,6 @@
 import { Float32BufferAttribute, type BufferGeometry } from 'three';
 import type { V3 } from '../../../engine/shapes';
-import { cloth, Gear, gear, mix, spot } from './camping';
+import { cloth, FLAP, Gear, gear, mix, spot } from './camping';
 import type { Model, Models } from './model';
 
 /** What campers bring along: socks, a clothesline and the door of the canvas tent. */
@@ -61,27 +61,27 @@ function clothesPeg(): Model {
 
 // --- The door of the canvas tent ------------------------------------------------------------------------------------
 
-/** The door of the tent: where it hangs, how high it is, and half its width. */
-export const FLAP = { z: 1.15, foot: 0.31, top: 2.23, half: 0.6 };
-
-/** Both halves of the door, shut (0) or gathered at the sides with a strap (1). Both have the same corners. */
+/** Both halves of the door, shut (0) or gathered at the sides (1). Both have the same corners. */
 function flaps(open: 0 | 1): BufferGeometry {
   const b = new Gear();
-  const { z, foot, top } = FLAP;
+  const { z, foot, top, half } = FLAP;
   for (const s of [-1, 1]) {
     const place = (u: number, v: number): V3 => {
-      const t = s > 0 ? u : 1 - u; // 0 is the edge in the middle of the door
-      const y = mix(foot, Math.min(top, 2.62 - (open ? 0.35 : 0.42) * t), v);
-      if (!open) return [s * mix(-0.035, 0.7, t), y, z + 0.055 + s * 0.012 + 0.016 * Math.sin(t * 17 + s) * (0.4 + 0.6 * (1 - v))];
-      const tight = 1 - 0.62 * Math.exp(-(((v - 0.45) / 0.22) ** 2));
-      return [s * (0.52 + 0.5 * t * tight + (1 - tight) * 0.12), y, z + 0.07 + 0.045 * Math.cos(t * 15)];
+      const t = s > 0 ? u : 1 - u; // 0 is the free edge in the middle of the door
+      const lap = 0.006 + 0.003 * s;
+      const fold = (1 - Math.cos(t * 8 * Math.PI)) / 2;
+      return [
+        s * mix(open ? half - 0.10 : -0.006, half + 0.007, t),
+        mix(foot, top, v),
+        z + lap + fold * (open ? 0.035 + 0.11 * Math.sin(v * Math.PI) : 0.012 * Math.sin(v * Math.PI)),
+      ];
     };
-    const tintAt = (u: number) => { const t = s > 0 ? u : 1 - u; return open ? 0.88 + 0.12 * Math.cos(t * 15) : 0.96 + 0.04 * Math.sin(t * 17 + s); };
-    b.inside(() => cloth(b, 12, 5, place, { color: 0xf0e6cc, uvAt: (u, v) => spot('cloth', 0.5 + s * 0.06 + s * 0.36 * (s > 0 ? u : 1 - u), 1 - v), tintAt }));
-    // The hem along the middle.
-    b.inside(() => cloth(b, 1, 5, (u, v) => { const [x, y, w] = place(s > 0 ? 0 : 1, v); return [x + (u - 0.5) * 0.03, y, w + 0.006]; }, { color: 0xb8a47c }));
-    // The strap goes round the cloth, or hangs beside the door.
-    b.box(open ? [0.24, 0.05, 0.13] : [0.035, 0.26, 0.012], open ? [s * 0.76, 1.17, z + 0.075] : [s * 0.76, 1.05, z + 0.05], { color: 0x8a6a42 });
+    const along = (u: number) => s > 0 ? u : 1 - u;
+    cloth(b, 24, 6, place, {
+      color: 0xe6dabc,
+      uvAt: (u, v) => spot('cloth', 0.5 + s * 0.34 * along(u), 1 - v),
+      tintAt: (u) => along(u) < 0.01 ? 0.77 : 1,
+    });
   }
   b.shade((_, n) => 0.86 + 0.14 * n.y);
   return b.build();
