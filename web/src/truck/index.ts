@@ -25,6 +25,8 @@ import { BED_WELL, GATE, GATE_HANDLE } from './bed';
 import { type DoorName, doorPlace, drawMirror, MIRROR, panelSize } from './doors';
 import { drawGloveDoor, PANEL_TILT } from './cab';
 import { drawTruck } from './look';
+import { addHorn } from './horn';
+import { addLockNub } from './doorLocks';
 
 export const RED = 0x9f1a1f;
 
@@ -32,9 +34,9 @@ export const RED = 0x9f1a1f;
 export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather }
 
 type LogoPlace = keyof ReturnType<typeof drawLogos>;
-type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'tailgate' | 'tailgate_handle' | 'steering' | 'cabin' | 'gear' | 'cabin_contents' | 'console_lid' | 'glove_box' | DoorName | `logo_${LogoPlace}` | `${'panel' | 'handle'}_${DoorName}`, BufferGeometry>;
+type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'tailgate' | 'tailgate_handle' | 'steering' | 'horn' | 'cabin' | 'gear' | 'cabin_contents' | 'console_lid' | 'glove_box' | DoorName | `logo_${LogoPlace}` | `${'panel' | 'handle'}_${DoorName}`, BufferGeometry>;
 const DOORS: DoorName[] = ['front_left', 'front_right', 'rear_left', 'rear_right'];
-type TruckParts = Parts & { switches: BufferGeometry; switchSpans: Map<string, [number, number]> };
+type TruckParts = Parts & { nubs: Record<DoorName, number>; switches: BufferGeometry; switchSpans: Map<string, [number, number]> };
 const drawn = new Map<string, TruckParts>(); // drawing takes a moment, so it is done once
 
 /** The line that the inner handle of a door turns about, on the truck. */
@@ -66,6 +68,7 @@ function parts(place?: Outdoors): TruckParts {
     move(look.tailgate.shade(light), GATE, -1);
     move(look.tailgateHandle.shade(light), GATE_HANDLE, -1);
     look.steering.shade(light);
+    look.horn.shade(light);
     look.cabin.shade(light);
     look.gear.shade(light);
     const lid = new Builder(plain);
@@ -75,7 +78,7 @@ function parts(place?: Outdoors): TruckParts {
     move(look.signals.front_right, doorPlace('front_right').hinge, -1);
     move(look.signals.front_left, doorPlace('front_left').hinge, -1);
     made = {
-      body: look.body.build(), glass: look.glass.build(), covers: look.covers.build(), hood: look.hood.build(), tailgate: look.tailgate.build(), tailgate_handle: look.tailgateHandle.build(), steering: look.steering.build(), cabin: look.cabin.build(), gear: look.gear.build(),
+      body: look.body.build(), glass: look.glass.build(), covers: look.covers.build(), hood: look.hood.build(), tailgate: look.tailgate.build(), tailgate_handle: look.tailgateHandle.build(), steering: look.steering.build(), horn: look.horn.build(), nubs: look.nubs, cabin: look.cabin.build(), gear: look.gear.build(),
       cabin_contents: drawCabinContents().shade(light).build(),
       console_lid: move(lid.shade(light), CONSOLE_HINGE, -1).build(),
       glove_box: move(glove.shade(light), GLOVE_HINGE, -1).build(),
@@ -104,7 +107,7 @@ function parts(place?: Outdoors): TruckParts {
  * the south end. Its four doors and its tailgate open. Returns the hood, which whoever opens it hangs on its hinge.
  * `hazards` is whether its hazard lights are on already; the button on the dashboard turns them on and off.
  */
-export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards = false): Mesh {
+export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards = false, mayUnlock: (name: DoorName) => boolean = () => true): Mesh {
   const made = parts(place);
   const paint = place ? place.daylight.paint({ map: SHEET, gloss: true }) : litPaint(SHEET, 0.7);
   const pane = place ? place.daylight.paint({ map: SHEET, gloss: true, transparent: true, opacity: 0.92 }) : litPaint(SHEET, 0.7);
@@ -119,6 +122,7 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   const steering = new Mesh(made.steering, paint);
   steering.name = 'steering'; // an area where the player drives hangs it on something that turns
   truck.add(steering, new Mesh(made.body, paint), new Mesh(made.glass, pane), new Mesh(made.covers, tinted), signals[0], new Mesh(made.cabin, leather));
+  addHorn(area, truck, steering, new Mesh(made.horn, paint));
   const gear = new Mesh(made.gear, leather);
   gear.name = 'gear_lever'; // not where the player drives
   truck.add(gear);
@@ -155,12 +159,15 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
       sounds: { start: 'door_open', close: 'door_shut' },
     });
     doors.set(name, door);
-    door.part.add(new Mesh(made[name], paint), new Mesh(made[`panel_${name}`], leather));
+    const panel = new Mesh(made[`panel_${name}`].clone(), leather);
+    panel.name = `door_panel_${name}`;
+    door.part.add(new Mesh(made[name], paint), panel);
+    addLockNub(area, door, panel, name, made.nubs[name], () => mayUnlock(name));
     const pivot = pivotOf(name);
     const { long: grip } = handlePlace(panelSize(name));
     const latch = area.latch({
       name: `inner_handle_${name}`, parent: door.part, at: pivot.map((n, i) => n - hinge[i]) as V3, axis: 'y', degrees: side * -15, pull: [side * -0.045, 0, 0],
-      door, unlock: () => controls.unlock(),
+      door, unlock: () => { if (mayUnlock(name)) controls.unlock(); },
     });
     latch.part.add(new Mesh(made[`handle_${name}`], leather));
     area.block({ parent: latch.part, box: [0.04, 0.06, grip], at: [side * -0.008, 0, grip / 2 - 0.014] });
@@ -175,7 +182,7 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
       door.part.add(glass, lamp, new Mesh(made[side > 0 ? 'logo_front_right' : 'logo_front_left'], print));
     }
   }
-  controls = addDoorControls(area, truck, doors, mirrors, made.switches, made.switchSpans, leather);
+  controls = addDoorControls(area, truck, doors, mirrors, made.switches, made.switchSpans, leather, mayUnlock);
   const gate = new Mesh(made.tailgate, paint);
   gate.add(new Mesh(made.logo_tailgate, print));
   addTailgate(area, truck, gate, new Mesh(made.tailgate_handle, paint));

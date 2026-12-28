@@ -119,6 +119,7 @@ async function boot() {
     const seconds = (time - last) / 1000;
     last = time;
     const dt = Math.min(0.05, Math.max(0.001, seconds));
+    game.frameRate.update(seconds, playing, renderer.xr.isPresenting);
     const work = () => {
       game.update(playing ? dt : 0.001); // the story waits behind the start page
       renderer.render(game.area.scene, player.camera);

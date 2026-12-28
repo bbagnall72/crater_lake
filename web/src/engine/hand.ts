@@ -18,6 +18,11 @@ export class Hand {
   buttons: boolean[] = [];
   source: XRInputSource | null = null;
   target: Selectable | null = null;
+  pointPress: Selectable | null = null;
+  pointSince = 0;
+  triggerDown = false;
+  triggerClicked = false;
+  nearControl = false;
   strain = 0;
   /** Letting go now puts what it holds in the backpack. */
   stows = false;

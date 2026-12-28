@@ -195,8 +195,9 @@ export default function build(area: Area) {
     }
     while (events.length && position.z < events[0][0]) events.shift()![1]();
     // Near the tree the driver's door opens whenever the truck stands still, and it can always be driven on.
-    truck.driver.locked = !(atTree() && state.speed < 0.05);
-    if (truck.driver.locked) truck.driver.moveTo(0);
+    const travelLock = !(atTree() && state.speed < 0.05);
+    truck.setTravelLock(travelLock);
+    if (travelLock) truck.driver.moveTo(0);
     else if (truck.driver.value > 0.25) void getOut();
     else if (!seen && idle >= (left < CLOSE ? 0.7 : 3)) lookAtTree();
     // In sight of the lake the player stops wherever they like.

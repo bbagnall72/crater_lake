@@ -219,6 +219,12 @@ export function addTill(area: Area, at: V3, turn: number, night?: Night) {
   /** The finger and the palm of each hand in the last frame, as the till sees them. */
   const before = area.game.player.hands.map(() => [new Vector3(0, 0, 9), new Vector3(0, 0, 9)]);
   const tip = new Vector3();
+  const control = new Vector3();
+  const keyPoint = new Vector3();
+  area.fingerControls.push((finger, reach) => {
+    prop.mesh.worldToLocal(control.copy(finger));
+    return KEYS.some(({ at }) => keyPoint.set(...at).distanceToSquared(control) < reach * reach);
+  });
   area.onUpdate((dt) => {
     const near = prop.mesh.visible && prop.mesh.position.distanceTo(area.game.player.head()) < 1.8;
     for (const part of [keys.mesh, windows.mesh, drawer]) part.visible = prop.mesh.position.distanceTo(area.game.player.head()) < 14;

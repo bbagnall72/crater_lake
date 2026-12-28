@@ -370,9 +370,13 @@ export function steering(uv: Uv, mount: { at: V3; tilt: number }) {
     10, 20, 6, 0x626367, 0.43);
   p(0, -108, 12, 88, 44, 32, rubber, 14);
   p(0, -110, 14, 79, 32, 24, 0x08090b, 11);
-  horn(wheel);
+  const pad = new Builder(uv);
+  horn(pad);
   for (const [r, z, color] of [[12, 31, 0x8b8c8e], [10, 33, 0x15212c]]) {
-    wheel.rod(r / 1000, 0.003, [0, 0, z / 1000], { turn: [90, 0, 0], scale: [2.3, 1, 1], sides: 24, color, gloss: 0.24 });
+    pad.rod(r / 1000, 0.003, [0, 0, z / 1000], { turn: [90, 0, 0], scale: [2.3, 1, 1], sides: 24, color, gloss: 0.24 });
   }
-  return new Builder(uv).join(wheel, mount.at, [mount.tilt, 0, 0]);
+  return {
+    wheel: new Builder(uv).join(wheel, mount.at, [mount.tilt, 0, 0]),
+    pad: new Builder(uv).join(pad, mount.at, [mount.tilt, 0, 0]),
+  };
 }

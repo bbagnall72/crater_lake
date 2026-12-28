@@ -147,6 +147,16 @@ const result = await page.evaluate(async () => {
   left.updateButtonValue('y-button', 0);
   await wait(200);
   out.menu = game.menu?.selectables.length;
+  const fps = game.menu?.selectables.find((s) => s.name === 'fps');
+  out.fpsOption = !!fps;
+  fps?.action();
+  let fpsDraws = 0;
+  const meter = player.camera.getObjectByName('frame_rate');
+  meter.onAfterRender = () => { fpsDraws++; };
+  await wait(750);
+  out.fpsVisible = meter.visible && fpsDraws > 0 && document.getElementById('frame-rate').hidden;
+  meter.onAfterRender = () => {};
+  game.menu.selectables.find((s) => s.name === 'fps')?.action();
   // Point the right hand at the button that starts the area again.
   const row = game.menu.selectables.find((s) => s.name === 'restart').object;
   const to = row.getWorldPosition(player.head());
@@ -185,7 +195,8 @@ check('messages come nearer than the wall behind them', result.wordsFar > 1 && r
 check('left stick walks forward', result.walked > 0.3);
 check('right stick turns 30 degrees, once', Math.abs(result.turned + Math.PI / 6) < 0.02);
 check('reset on foot keeps the same place and heading', result.keptPlace < 0.01 && result.keptFacing < 0.01, JSON.stringify([result.keptPlace, result.keptFacing]));
-check('Y opens the menu, and pointing at a line and pressing the trigger chooses it', result.menu === 23 && result.pointed === 'restart' && result.restarted);
+check('the FPS checkbox draws the view-fixed number in VR', result.fpsOption && result.fpsVisible);
+check('Y opens the menu, and pointing at a line and pressing the trigger chooses it', result.menu === 24 && result.fpsOption && result.pointed === 'restart' && result.restarted);
 const pack = await page.evaluate('window.packPicture');
 fs.writeFileSync('tests/out/vr-pack.png', Buffer.from(pack.split(',')[1], 'base64'));
 const picture = await page.evaluate('game.renderer.xr.getSession().__proj.picture()');

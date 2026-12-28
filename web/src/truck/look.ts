@@ -15,9 +15,10 @@ import { mirrorHousing } from './rearMirror';
 import { doorHandle, doorPanel, handlePlace, type MovingKeys } from './doorPanel';
 import { hood } from './hood';
 import { steering } from './dashboard';
+import { drawLockNub } from './doorLocks';
 
 /** `housings` are the insides of the lamps, front and rear, and `covers` the clear and coloured glass over them. */
-interface TruckLook { keys: MovingKeys; body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; tailgate: Builder; tailgateHandle: Builder; steering: Builder; doors: Record<DoorName, Builder>; cabin: Builder; gear: Builder; panels: Record<DoorName, Builder>; handles: Record<DoorName, Builder> }
+interface TruckLook { keys: MovingKeys; nubs: Record<DoorName, number>; horn: Builder; body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; tailgate: Builder; tailgateHandle: Builder; steering: Builder; doors: Record<DoorName, Builder>; cabin: Builder; gear: Builder; panels: Record<DoorName, Builder>; handles: Record<DoorName, Builder> }
 
 /**
  * Wally's red pickup, after docs/art_reference/00.red truck orthogonal.jpeg but without its maker's name. The hood is on
@@ -74,5 +75,8 @@ export function drawTruck(): TruckLook {
   doorPanel(driver, panelSize('front_left'), true, keys);
   keys.look = new Builder(plain).join(keys.look, undefined, undefined, true);
   panels.front_left = new Builder(plain).join(driver, undefined, undefined, true);
-  return { keys, body, glass, housings, covers, signals: drawSignals(), hood: hood(), tailgate: gate, tailgateHandle: flap, steering: steering(onSheet(PLAIN), STEERING), doors, cabin, gear, panels, handles };
+  const nubs = {} as TruckLook['nubs'];
+  for (const name of Object.keys(panels) as DoorName[]) nubs[name] = drawLockNub(panels[name], name);
+  const { wheel, pad } = steering(onSheet(PLAIN), STEERING);
+  return { keys, nubs, horn: pad, body, glass, housings, covers, signals: drawSignals(), hood: hood(), tailgate: gate, tailgateHandle: flap, steering: wheel, doors, cabin, gear, panels, handles };
 }

@@ -4,12 +4,13 @@ const KEY = 'crater-lake-settings';
 class Settings {
   /** The words of whoever speaks, also on the radio, are written out. */
   captions = true;
+  fps = false;
 
   constructor() {
     try { Object.assign(this, JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { /* private window */ }
   }
 
-  set(change: Partial<Pick<Settings, 'captions'>>) {
+  set(change: Partial<Pick<Settings, 'captions' | 'fps'>>) {
     Object.assign(this, change);
     try { localStorage.setItem(KEY, JSON.stringify(this)); } catch { /* private window */ }
   }

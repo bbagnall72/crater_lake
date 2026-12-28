@@ -33,7 +33,8 @@ const TO_LAKE = LAYOUT.sign[1] - 1.5;
 const TO_HOME = 21;
 const REASONS = 4;
 /** Seconds: how long the song at the beginning is, the silence after it, and when Wally begins to talk. */
-const [SONG, SILENCE, FIRST_WORDS] = [30, 2.5, 4.5];
+// Measured recording length for use if the browser cannot decode the clip.
+const [SONG, OVERLAP] = [29.814, 5];
 /** Where the player stands to get in, from the middle of the truck, how close to it, and the seconds that the door takes. */
 const [BY_DOOR, NEAR, DOOR] = [new Vector3(-1.2, 0, -0.3), 1.7, 0.6];
 
@@ -84,7 +85,7 @@ export default function build(area: Area) {
 /** The video diary, then the phone. Everything can be touched meanwhile; the story does not hold the player up. */
 async function opening(area: Area) {
   const song = playSong(area);
-  await area.wait(FIRST_WORDS);
+  await area.until(() => song.intro);
   area.note('fix_truck', 'Find out what is wrong with the truck.');
   await area.say('intro');
   await area.wait(4);
@@ -99,15 +100,25 @@ async function opening(area: Area) {
 /** Brian's own song opens the game. It goes down under Wally's voice, and it is over well before the phone rings. */
 function playSong(area: Area) {
   const song = area.sound.song('valleys_promise');
-  const state = { over: false };
+  const state = { intro: false, over: false };
   area.register('opening_song', state);
-  let [played, waited] = [0, 0];
-  area.onUpdate((dt) => {
+  const start = area.time;
+  let silentSince: number | null = null;
+  area.onUpdate(() => {
     if (state.over) return;
-    waited += dt;
-    if (song.set(area.game.dialogue.busy ? 0.24 : 0.75)) played += dt;
-    // Without sound the story goes on as well.
-    state.over = played > SONG + SILENCE || (!played && waited > SONG + SILENCE + 6);
+    const duration = song.duration ?? SONG;
+    if (!song.running && song.elapsed !== null) {
+      silentSince = area.time - song.elapsed;
+      song.stop();
+    }
+    const silentTime = area.time - (silentSince ?? start);
+    // Give late audio a chance to start until the silent timeline reaches the intro.
+    if (silentSince === null && (song.elapsed !== null || silentTime < duration - OVERLAP)) {
+      song.set(state.intro || area.game.dialogue.busy ? 0.42 : 0.75);
+    }
+    const elapsed = song.elapsed ?? silentTime;
+    state.intro ||= elapsed >= duration - OVERLAP;
+    state.over = elapsed >= duration;
   });
   area.onLeave(() => song.stop());
   return state;

@@ -3,14 +3,20 @@ import { launch } from './lib.mjs';
 
 const { open, check, finish } = await launch(5293);
 const page = await open('?area=roadside', 1000, 700);
+await page.locator('#flat').click();
 const results = await page.evaluate(async () => {
-  const { Raycaster, Vector3 } = await import('/@id/three');
+  const { PositionalAudio, Raycaster, Vector3 } = await import('/@id/three');
+  const { HandLook } = await import('/src/engine/handLook.ts');
+  const { STEERING } = await import('/src/truck/cab.ts');
+  const { default: recording } = await import('/src/sounds/truck_horn.wav?url');
+  await game.sound.load(recording);
   const { area, renderer, player } = game;
   renderer.setAnimationLoop(null);
   const controls = area.find('truck_door_controls');
   const names = ['front_left', 'front_right', 'rear_left', 'rear_right'];
   const doors = names.map((name) => area.find('truck_door_' + name));
   const [driver, passenger] = doors;
+  const nubs = names.map((name) => area.find('truck_lock_nub_' + name));
   const caps = driver.part.getObjectByName('door_switches');
   const truck = driver.part.parent.parent;
   const left = driver.part.getObjectByName('side_mirror_front_left');
@@ -22,7 +28,7 @@ const results = await page.evaluate(async () => {
   const world = (x, y, z) => truck.localToWorld(new Vector3(x, y, z));
   player.placeHead(world(-0.42, 1.47, -0.40), 0);
   const run = (frames) => { for (let i = 0; i < frames; i++) game.update(1 / 72); };
-  const setFinger = (key, trigger) => {
+  const fingerAt = (at, trigger) => {
     hand.source = source;
     buttons[0].value = trigger ? 1 : 0;
     buttons[0].touched = trigger;
@@ -30,8 +36,9 @@ const results = await page.evaluate(async () => {
     hand.hold.quaternion.identity();
     for (let i = 0; i < 25; i++) hand.bend(1 / 72);
     const offset = hand.hold.getWorldPosition(new Vector3()).sub(hand.fingertip());
-    hand.hold.position.copy(hand.hold.parent.worldToLocal(controls.position(key).add(offset)));
+    hand.hold.position.copy(hand.hold.parent.worldToLocal(at.clone().add(offset)));
   };
+  const setFinger = (key, trigger) => fingerAt(controls.position(key), trigger);
   const release = () => { hand.source = null; run(1); };
   const results = {};
   run(45); // Let the player settle at the seat before positioning the hand.
@@ -50,6 +57,7 @@ const results = await page.evaluate(async () => {
     run(126);
     const halfway = heights();
     const tipped = rest.some((n, i) => n !== vertices.array[i]);
+    const alongTruck = rest.every((n, i) => i % 3 !== 2 || near(n, vertices.array[i], 1e-6));
     const active = controls.active === key;
     release();
     run(24);
@@ -59,8 +67,8 @@ const results = await page.evaluate(async () => {
     run(140);
     const returned = heights();
     release();
-    results[name + ' rocker tips, stops on release, and moves only its own window in both directions'] =
-      tipped && sprung && active && near(halfway[index], 0.5) && paused === halfway[index] &&
+    results[name + ' rocker tips along the truck axis, stops on release, and moves only its own window in both directions'] =
+      tipped && alongTruck && sprung && active && near(halfway[index], 0.5) && paused === halfway[index] &&
       near(returned[index], start[index]) && start.every((n, i) => i === index || halfway[i] === n && returned[i] === n);
   }
   const press = (key, frames = 6, trigger = false) => { setFinger(key, trigger); run(frames); const active = controls.active; release(); return active === key; };
@@ -78,7 +86,29 @@ const results = await page.evaluate(async () => {
   for (const door of doors) door.click();
   run(70);
   results['Locked exterior clicks leave all doors shut'] = doors.every((door) => door.value === 0);
+  results['Central lock makes all four pins nearly flush'] = nubs.every((nub) => near(nub.height, 0.002, 1e-5));
   results['Unlock key unlocks every door'] = press('unlock', 6, true) && doors.every((door) => !door.locked);
+  run(10);
+  results['All four unlocked pins stand 22 mm above the sill'] = nubs.every((nub) => near(nub.height, 0.022, 1e-5));
+  const putHand = (at) => hand.hold.position.copy(hand.hold.parent.worldToLocal(at.clone()));
+  const upVector = world(0, 1, 0).sub(world(0, 0, 0)).normalize();
+  for (const [i, nub] of nubs.entries()) {
+    fingerAt(nub.position().addScaledVector(upVector, -0.011), false);
+    run(12);
+    release();
+    const down = near(nub.height, 0.002, 1e-5) && doors.every((door, j) => door.locked === (i === j));
+    hand.source = source;
+    const offset = HandLook.pinchPoint(hand.look.side, hand.rest).applyQuaternion(hand.hold.getWorldQuaternion(hand.hold.quaternion.clone()));
+    const at = nub.position().sub(offset);
+    putHand(at);
+    player.close(hand);
+    putHand(at.addScaledVector(upVector, 0.022));
+    run(12);
+    player.open(hand);
+    release();
+    results[names[i] + ' pin can lock and unlock its own door by hand'] =
+      down && near(nub.height, 0.022, 1e-5) && doors.every((door) => !door.locked);
+  }
 
   press('lock');
   const latch = area.find('inner_handle_front_left');
@@ -147,7 +177,82 @@ const results = await page.evaluate(async () => {
     results[name + ' stops a reach from either side only where glass is exposed'] = up && half && clear(1.35);
   }
 
+  const horn = area.find('truck_horn');
+  // The flat player hides XR hands. Keep the simulated hand visible while it is tracked.
+  Object.defineProperty(hand.hold, 'visible', { get: () => !!hand.source, set() {} });
+  const face = horn.surface();
+  const front = face.clone().sub(horn.pad.parent.localToWorld(new Vector3(...STEERING.at))).normalize();
+  fingerAt(face, false);
+  run(1);
+  const voice = horn.emitter.children.find((o) => o instanceof PositionalAudio);
+  const sounding = horn.pressed && near(horn.pad.position.length(), 0.008, 1e-5);
+  run(190);
+  results['Parked fingertip holds an 8 mm press and a single positional sustain loop behind the grille'] =
+    sounding && horn.pressed && voice?.source.loop && voice.source.loopStart > 0 &&
+    voice.source.loopEnd < voice.source.buffer.duration && horn.emitter.children.length === 1 &&
+    horn.emitter.position.z < -2.4 && horn.emitter.position.z > -2.6;
+  release();
+  results['Releasing the pad springs out and lets the recording play its tail'] =
+    !horn.pressed && horn.pad.position.length() === 0 && voice?.source.loop === false;
+
+  for (const [name, squeeze, offset] of [['palm', 0, 0.017], ['fist', 1, 0.027]]) {
+    hand.source = source;
+    buttons[1].value = squeeze;
+    putHand(face.clone().addScaledVector(front, offset));
+    if (squeeze) player.close(hand);
+    run(3);
+    results['Parked ' + name + ' presses the pad'] = horn.pressed;
+    if (squeeze) player.open(hand);
+    release();
+  }
+  const view = face.clone().addScaledVector(front, 0.3);
+  player.mouseRay = () => new Raycaster(view, horn.surface().sub(view).normalize());
+  player.click();
+  run(1);
+  const clicked = horn.pressed;
+  run(20);
+  results['A screen click sounds a short honk and releases the pad'] = clicked && !horn.pressed;
   return results;
 });
 for (const [name, passed] of Object.entries(results)) check(name, passed);
+const road = await open('?area=lake-road', 1000, 700);
+const moving = await road.evaluate(async () => {
+  const { Vector3 } = await import('/@id/three');
+  const { area, player, renderer } = game;
+  renderer.setAnimationLoop(null);
+  const pickup = area.find('pickup');
+  const horn = area.find('truck_horn');
+  const wheel = pickup.wheel;
+  const hand = player.hands[0];
+  hand.wear('right');
+  hand.source = { handedness: 'right', gamepad: { buttons: [] } };
+  Object.defineProperty(hand.hold, 'visible', { get: () => !!hand.source, set() {} });
+  const run = (n) => { for (let i = 0; i < n; i++) game.update(1 / 72); };
+  const at = (point) => hand.hold.position.copy(hand.hold.parent.worldToLocal(point));
+  const rim = (a) => wheel.part.parent.localToWorld(new Vector3(0.17 * Math.cos(a), 0.17 * Math.sin(a), 0.017));
+  run(2);
+  at(rim(0));
+  player.close(hand);
+  const holding = wheel.held;
+  const angle = wheel.value;
+  at(rim(0.46));
+  hand.grip?.update(1 / 20);
+  run(2);
+  const turned = wheel.value !== angle;
+  const quiet = !horn.pressed;
+  player.open(hand);
+
+  const initial = pickup.group.position.z;
+  let held = true;
+  for (let i = 0; i < 12; i++) {
+    pickup.drive(3, 1 / 72, 0);
+    const headward = wheel.part.localToWorld(new Vector3(0, 0, 0.06));
+    at(headward);
+    run(1);
+    held &&= horn.pressed;
+  }
+  return { rim: holding && turned && quiet, moving: held && pickup.group.position.z < initial - 0.3 };
+});
+check('Gripping and turning the steering rim never honks', moving.rim);
+check('The horn follows the steering wheel and works while the pickup moves', moving.moving);
 await finish();

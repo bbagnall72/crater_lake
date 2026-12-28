@@ -40,6 +40,7 @@ export class Button implements Handle {
   private place: Group;
   private travel: number;
   private ready = true;
+  private controlPoint = new Vector3();
 
   constructor(private area: Area, readonly options: ButtonOptions) {
     this.on = options.on ?? false;
@@ -50,6 +51,7 @@ export class Button implements Handle {
     this.cap.position.z = this.rest;
     this.meshes = [this.cap];
     area.handles.push(this);
+    area.fingerControls.push((tip, reach) => this.place.worldToLocal(this.controlPoint.copy(tip)).lengthSq() < reach * reach);
     area.register(options.name, this);
     area.onUpdate((dt) => this.update(dt));
   }

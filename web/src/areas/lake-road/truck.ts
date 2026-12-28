@@ -46,6 +46,7 @@ export class Pickup {
   radio: Crank;
   private cab: Group;
   private doors: Hinge[];
+  private travelLock = true;
   /** The player is in the truck and goes where it goes. */
   riding = true;
   private off = 0;
@@ -59,7 +60,7 @@ export class Pickup {
     this.seat.userData.windshield = true;
     area.mover(this.group);
     const cab = this.cab = area.group([0, 0, 0], 0, this.group);
-    const hood = truckBody(area, cab, place);
+    const hood = truckBody(area, cab, place, false, (name) => name !== 'front_left' || !this.travelLock);
     hood.position.set(...HOOD);
     cab.add(hood);
     cab.getObjectByName('gear_lever')!.visible = false; // the gas lever stands there
@@ -152,8 +153,15 @@ export class Pickup {
 
   get driver() { return this.doors[0]; }
 
-  /** The driver's door, or all of them when they are to be shut. */
+  /** The road can require the driver's door to stay shut until the truck reaches a place to get out. */
+  setTravelLock(locked: boolean) {
+    if (this.travelLock !== locked) this.driver.locked = locked;
+    this.travelLock = locked;
+  }
+
+  /** Lock or unlock all doors while boarding or getting out. */
   lock(locked: boolean) {
+    this.travelLock = locked;
     for (const door of this.doors) {
       door.locked = locked;
       if (locked) door.moveTo(0);

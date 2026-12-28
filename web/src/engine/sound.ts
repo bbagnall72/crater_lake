@@ -304,29 +304,79 @@ export class Sound {
     return () => { try { source.stop(); } catch { /* already over */ } };
   }
 
-  /** A piece of music, everywhere at once. It starts as soon as it can. Call `set` every frame: it returns whether it has begun. */
-  song(effect: Effect): { set(loud: number): boolean; stop(): void } {
-    let playing: { gain: GainNode; source: AudioBufferSourceNode } | null = null;
+  /** A piece of music, everywhere at once. Its clock starts when the recording does. */
+  song(effect: Effect) {
+    const url = RECORDED[effect] ?? '';
+    const context = this.context;
+    const clips = this.clips;
+    let playing: { gain: GainNode; source: AudioBufferSourceNode; start: number; loud: number } | null = null;
+    let stopped = false;
     return {
-      set: (loud) => {
-        const clip = this.context.state === 'running' && this.clips.get(RECORDED[effect] ?? '');
+      get duration() { return clips.get(url)?.duration; },
+      get elapsed() { return playing ? context.currentTime - playing.start : null; },
+      get running() { return context.state === 'running'; },
+      set: (loud: number) => {
+        if (stopped) return false;
+        const clip = context.state === 'running' && clips.get(url);
         if (!playing && clip) {
           const [gain, source] = [this.context.createGain(), this.context.createBufferSource()];
           gain.gain.value = loud;
           source.buffer = clip;
           source.connect(gain).connect(this.listener.getInput());
-          source.start();
+          const start = context.currentTime;
+          source.start(start);
           this.played.push(effect);
-          playing = { gain, source };
+          playing = { gain, source, start, loud };
         }
-        playing?.gain.gain.setTargetAtTime(loud, this.context.currentTime, 0.35);
+        if (playing && playing.loud !== loud) {
+          playing.gain.gain.setTargetAtTime(loud, context.currentTime, 0.35);
+          playing.loud = loud;
+        }
         return !!playing;
       },
       stop: () => {
+        stopped = true;
         if (!playing) return;
         const { gain, source } = playing;
         gain.gain.setTargetAtTime(0, this.context.currentTime, 0.2);
-        source.stop(this.context.currentTime + 1);
+        source.stop(this.context.currentTime + (this.context.state === 'running' ? 1 : 0));
+        playing = null;
+      },
+    };
+  }
+
+  /** A positioned recording with one attack, a sustain region, and a release after the loop. */
+  heldRecording(url: string, from: Object3D, loop: [number, number], reach: number, loud: number) {
+    let clip: AudioBuffer | null = null;
+    let current: AudioBufferSourceNode | null = null;
+    const voices = new Set<AudioBufferSourceNode>();
+    let stopped = false;
+    void this.load(url).then((recording) => { clip = recording; });
+    return {
+      set: (held: boolean) => {
+        if (!held) {
+          if (current) current.loop = false;
+          current = null;
+        } else if (!stopped && !current && clip && this.context.state === 'running') {
+          const source = this.context.createBufferSource();
+          const place = this.placed(from, reach, true);
+          Object.assign(source, { buffer: clip, loop: true, loopStart: loop[0], loopEnd: loop[1] });
+          place.setVolume(loud);
+          place.setNodeSource(source);
+          voices.add(source);
+          current = source;
+          source.onended = () => {
+            voices.delete(source);
+            place.disconnect();
+            place.removeFromParent();
+          };
+          source.start();
+        }
+      },
+      stop: () => {
+        stopped = true;
+        for (const source of voices) source.stop();
+        current = null;
       },
     };
   }

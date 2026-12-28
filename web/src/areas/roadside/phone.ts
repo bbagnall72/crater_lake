@@ -29,11 +29,12 @@ export function phoneOnDash(area: Area, [x, y, z]: V3 = [0, 0, 0], parent?: Obje
 export function addPhone(area: Area, at: V3) {
   const phone = phoneOnDash(area, at);
   const screen = new Mesh(drawPhoneScreen().build(), new MeshBasicMaterial({ map: OBJECTS }));
+  screen.name = 'phone_screen';
   screen.visible = false;
   screen.position.set(...MOUNTED_PHONE_AT);
   screen.rotation.y = MathUtils.degToRad(MOUNTED_PHONE_YAW);
   phone.add(screen);
-  const state = { ringing: false };
+  const state = { ringing: false, litUntil: 0 };
   area.register('phone_state', state);
   area.game.dialogue.hearFrom('dot', phone, TALKS_TO);
   let next = 0;
@@ -42,12 +43,14 @@ export function addPhone(area: Area, at: V3) {
     if (!state.ringing) return;
     state.ringing = false;
     hush();
-    void talkToDot(area);
+    state.litUntil = Infinity;
+    screen.visible = true;
+    void talkToDot(area, () => { state.litUntil = area.time + 5; });
   };
   const middle = phone.localToWorld(new Vector3(...MOUNTED_PHONE_AT));
   const palm = new Vector3();
   area.onUpdate(() => {
-    screen.visible = state.ringing && Math.sin(area.time * 12) > -0.3;
+    screen.visible = area.time < state.litUntil || (state.ringing && Math.sin(area.time * 12) > -0.3);
     if (!state.ringing) return;
     if (area.time > next && !area.game.dialogue.busy) {
       next = area.time + RING + PAUSE;
@@ -66,12 +69,13 @@ export function addPhone(area: Area, at: V3) {
   area.selectable({ name: 'phone', object: target, label: 'Answer the phone', range: FAR, through: true, enabled: () => state.ringing, action: answer });
 }
 
-async function talkToDot(area: Area) {
+async function talkToDot(area: Area, hangUp: () => void) {
   await area.say('phone_hello');
   const answer = await area.choose(['"I was run off the road!"', '"The truck broke down."']);
   area.progress.tell(answer === 0 ? 'tall' : 'straight', 'RUN OFF THE ROAD');
   await area.say(answer === 0 ? 'phone_tall' : 'phone_straight');
   await area.say('phone_end');
+  hangUp();
   if (area.find<Hinge>('hood').value > 0.01) return;
   await area.wait(0.8);
   await area.say('hood_where');

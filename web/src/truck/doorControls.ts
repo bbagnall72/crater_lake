@@ -16,7 +16,7 @@ const DRIVER = 'front_left';
 export function addDoorControls(
   area: Area, truck: Object3D, doors: Map<DoorName, Hinge>,
   mirrors: Map<DoorName, Mesh<BufferGeometry, ShaderMaterial>>,
-  geometry: BufferGeometry, spans: Map<string, [number, number]>, paint: Material,
+  geometry: BufferGeometry, spans: Map<string, [number, number]>, paint: Material, mayUnlock: (name: DoorName) => boolean,
 ) {
   const door = doors.get(DRIVER)!.part;
   const allDoors = [...doors.values()];
@@ -33,11 +33,12 @@ export function addDoorControls(
     name, glass, pitch: 0, yaw: 0, sound: area.loop('mirror_motor', glass, 0.85, 0.028), moving: false,
   }));
   let selected: DoorName = DRIVER;
-  let locked = false;
+  let centralLock = false;
   const setLocked = (next: boolean) => {
-    if (locked === next) return;
-    locked = next;
-    for (const door of allDoors) door.locked = next;
+    centralLock = next;
+    const changed = [...doors].filter(([name, door]) => door.locked !== next && (next || mayUnlock(name)));
+    if (!changed.length) return;
+    for (const [, door] of changed) door.locked = next;
     area.sound.play('central_lock', caps, next ? 0.94 : 1.04, 0.42);
   };
 
@@ -72,13 +73,15 @@ export function addDoorControls(
   };
   // The caps also belong to the door's visible subtree. Give their clicks precedence over the door.
   area.handles.unshift(handle);
+  area.fingerControls.push((tip, reach) => !!nearest(tip, reach));
 
   const positions = caps.geometry.getAttribute('position');
   const normals = caps.geometry.getAttribute('normal');
   const restPosition = geometry.getAttribute('position');
   const restNormal = geometry.getAttribute('normal');
   const scratch = new Vector3();
-  const axis = new Vector3(-0.7, 0.72, 0).normalize();
+  const axis = new Vector3(0, 0, 1);
+  const selectorAxis = new Vector3(-Math.SQRT1_2, Math.SQRT1_2, 0);
   const turn = new Quaternion();
   const pivot = new Vector3();
   const show = (key: Key, pressed: boolean) => {
@@ -90,11 +93,14 @@ export function addDoorControls(
       pivot.lerp(other.point, 0.5);
     }
     const selector = key.part === 'mirror_select';
-    const angle = selector ? (selected === DRIVER ? -0.13 : 0.13) : (pressed ? key.way * SWITCH_TRAVEL : 0);
-    turn.setFromAxisAngle(axis, angle);
+    const angle = selector ? (selected === DRIVER ? -0.13 : 0.13) : (pressed ? -key.way * SWITCH_TRAVEL : 0);
+    turn.setFromAxisAngle(selector ? selectorAxis : axis, angle);
     for (let i = start; i < end; i++) {
       scratch.fromBufferAttribute(restPosition, i).sub(pivot).applyQuaternion(turn).add(pivot);
-      if (pressed && !key.way && !selector) scratch.x -= 0.003;
+      if (pressed && !key.way && !selector) {
+        scratch.x -= 0.002;
+        scratch.y -= 0.002;
+      }
       positions.setXYZ(i, scratch.x, scratch.y, scratch.z);
       scratch.fromBufferAttribute(restNormal, i).applyQuaternion(turn);
       normals.setXYZ(i, scratch.x, scratch.y, scratch.z);
@@ -114,10 +120,10 @@ export function addDoorControls(
       const key = nearest(tip, 0.019);
       if (!key) continue;
       const dx = point.x - key.point.x, dy = point.y - key.point.y;
-      // The upper shelf faces diagonally into the cab. The lower pair faces straight into it.
-      const depth = key.part === 'lock' || key.part === 'unlock' ? dx : (dx + dy) * 0.707;
+      // The keys face diagonally into the cab.
+      const depth = (dx + dy) * Math.SQRT1_2;
       const distance = key.point.distanceToSquared(point);
-      if (depth < -0.012 || depth > 0.010 || distance >= closest) continue;
+      if (depth < -0.013 || depth > 0.012 || distance >= closest) continue;
       [finger, closest, pressing] = [key, distance, hand.hold];
     }
     const key = grabbed?.key ?? finger ?? clicked;
@@ -154,7 +160,8 @@ export function addDoorControls(
     if (clicked && (clickTime -= dt) <= 0) clicked = null;
 
     // Prevent lockout if the driver has gone outside with no way to reach the unlock key.
-    if (locked && driverWindow.height > 0.25 && allDoors.every((door) => door.value < 0.06)) {
+    if (centralLock && allDoors.some((door) => !door.locked)) centralLock = false;
+    if (centralLock && driverWindow.height > 0.25 && allDoors.every((door) => door.value < 0.06)) {
       truck.worldToLocal(head.copy(area.game.player.head()));
       if (Math.abs(head.x) > 0.90 || head.z > 0.94 || head.z < -1.27 || head.y > 1.77) setLocked(false);
     }

@@ -103,6 +103,8 @@ export class Area {
   /** The flashlight's beam. There is only one, because each light costs the headset time. */
   beam = new SpotLight(0xfff2d0, 0, 18, 0.42, 0.5, 1.2);
   handles: Handle[] = [];
+  /** Whether a fingertip is within reach of a physical control. */
+  fingerControls: ((tip: Vector3, reach: number) => boolean)[] = [];
   /** Fraction of a tracked reach available before it meets a thin surface. */
   handStops: ((from: Vector3, to: Vector3) => number)[] = [];
   selectables: Selectable[] = [];

@@ -13,6 +13,7 @@ const DEAD_ZONE = 0.15;
 /** From the middle of the hand to the object's surface. */
 /** A button that is pressed less than this lets go. */
 const LETS_GO = 0.15;
+const [CONTROL_REACH, LABEL_DELAY, TAP] = [0.25, 0.4, 0.3];
 const GRAB_REACH = 0.15;
 /** Metres that can be seen, unless an area asks for more. */
 const SIGHT = 260;
@@ -57,6 +58,9 @@ export class Player {
   private referenceSpace: XRReferenceSpace | null = null;
   private stand: (() => void) | null = null;
   private frame = 0;
+  private labelsBack = 0;
+  private triggerWasDown = false;
+  private hideLabels = false;
 
   constructor(readonly renderer: WebGLRenderer, private game: Game) {
     this.rig.add(this.camera, ...this.hands.map((h) => h.hold));
@@ -138,6 +142,8 @@ export class Player {
     this.vehicle = null;
     this.locked = false;
     this.climbing = 0;
+    this.labelsBack = 0;
+    for (const hand of this.hands) hand.pointPress = null;
     this.face(turn);
     this.placeFeet(at);
   }
@@ -255,6 +261,7 @@ export class Player {
     if (inVr) {
       for (const hand of this.hands) this.updateSticks(hand, dt);
       if (stopAtGlass) this.stopHands(false);
+      this.updatePointing();
       for (const hand of this.hands) this.updateButtons(hand);
     } else if (this.flat) {
       const key = (code: string) => (this.keys.has(code) ? 1 : 0);
@@ -403,6 +410,30 @@ export class Player {
     }
   }
 
+  /** Check both hands before either one can show a label or act on a trigger. */
+  private updatePointing() {
+    const { area, menu } = this.game;
+    let down = false;
+    for (const hand of this.hands) {
+      const trigger = hand.source?.gamepad?.buttons[0];
+      const squeezed = !!trigger && (trigger.pressed || trigger.value > LETS_GO);
+      const tip = !menu && hand.fingertip();
+      hand.nearControl = !!tip && area.fingerControls.some((near) => near(tip, CONTROL_REACH));
+      if (squeezed && !hand.triggerDown) {
+        hand.pointSince = area.time;
+        hand.triggerClicked = false;
+        hand.pointPress = !menu && !this.hideLabels && !hand.nearControl && hand.label.visible ? hand.target : null;
+      }
+      if (!trigger || hand.nearControl || menu) hand.pointPress = null;
+      hand.triggerDown = squeezed;
+      down ||= squeezed;
+    }
+    if (!down && this.triggerWasDown) this.labelsBack = area.time + LABEL_DELAY;
+    this.triggerWasDown = down;
+    this.hideLabels = down || area.time < this.labelsBack;
+    for (const hand of this.hands) if (this.hideLabels || hand.nearControl || !hand.source) hand.label.visible = false;
+  }
+
   /**
    * Buttons: 0 trigger, 1 grip, 3 stick, 4 A or X, 5 B or Y.
    * The left trigger opens the sack. The right trigger uses what it holds, chooses what it points at, or grabs.
@@ -419,15 +450,27 @@ export class Player {
     if (this.frame++ % 4 === this.hands.indexOf(hand) * 3) this.lookRound(hand);
 
     const { prop } = hand.carrying ?? {};
+    const tapTarget = hand.pointPress;
     if (prop?.use) {
       if (pressed[0]) prop.use(true);
       if (released[0]) prop.use(false);
-    } else if (hand.target && pressed[0]) {
+    } else if (this.game.menu && hand.target && pressed[0]) {
       hand.pulse();
       this.game.select(hand.target);
       return;
+    } else if (tapTarget) {
+      if (pressed[0]) hand.triggerClicked = true;
+      if (tapTarget !== hand.target) hand.triggerClicked = false;
+      if (!hand.triggerDown) {
+        hand.pointPress = null;
+        if (hand.triggerClicked && this.game.area.time - hand.pointSince <= TAP) {
+          hand.pulse();
+          this.game.select(tapTarget);
+          return;
+        }
+      }
     }
-    const triggerGrabs = !hand.left && !prop?.use;
+    const triggerGrabs = !hand.left && !prop?.use && !hand.nearControl && !tapTarget;
     // It takes a firm squeeze to take hold, and a clear opening to let go: fingers tire while they pull.
     const still = (i: number) => now[i] || (hand.gripping && (pad.buttons[i]?.value ?? 0) > LETS_GO);
     const gripping = still(1) || (triggerGrabs && still(0));
@@ -436,7 +479,7 @@ export class Player {
     hand.gripping = gripping;
 
     if (hand.left) {
-      if (pressed[0] && !prop?.use) this.game.sack.flip();
+      if (pressed[0] && !prop?.use && !hand.nearControl && !tapTarget) this.game.sack.flip();
       if (pressed[4]) this.game.toggleNotepad(hand.hold);
       if (pressed[5]) this.game.toggleMenu();
     } else {
@@ -506,14 +549,14 @@ export class Player {
   private point(hand: Hand) {
     const from = hand.hold.getWorldPosition(new Vector3());
     const ahead = new Vector3(0, 0, -1).applyQuaternion(hand.hold.getWorldQuaternion(new Quaternion()));
-    let hit = hand.carrying?.prop.use || hand.grip ? null : this.selectableAt(new Raycaster(from, ahead));
+    let hit = hand.nearControl || hand.carrying?.prop.use || hand.grip ? null : this.selectableAt(new Raycaster(from, ahead));
     // What is close enough to take hold of is not only for looking at.
     if (hit?.selectable.look && (hand.carrying || this.inReach(hand))) hit = null;
     if (hit && hit.selectable !== hand.target) hand.pulse(0.15, 15);
     hand.target = hit?.selectable ?? null;
     hand.pointer.visible = !!hit;
     if (hit) hand.pointer.scale.z = hit.distance;
-    const label = hit ? this.labelOf(hit.selectable) : '';
+    const label = hit && !this.hideLabels ? this.labelOf(hit.selectable) : '';
     hand.label.visible = !!label;
     if (!label) return;
     hand.label.write(label);

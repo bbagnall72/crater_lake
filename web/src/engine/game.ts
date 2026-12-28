@@ -14,6 +14,7 @@ import { Things } from './things';
 import { OutsideWords } from './outsideWords';
 import { settings } from './settings';
 import { Panel } from './text';
+import { FrameRate } from './frameRate';
 
 const builders = import.meta.glob<BuildArea>('../areas/*/index.ts', { import: 'default' });
 const scripts = import.meta.glob<Script>('../areas/*/script.json', { import: 'default' });
@@ -34,6 +35,7 @@ export class Game {
   sack = new Sack(this);
   things = new Things(this);
   player: Player;
+  readonly frameRate: FrameRate;
   area!: Area;
   menu: Menu | null = null;
   /** Shown on a normal screen, next to the mouse. */
@@ -69,6 +71,7 @@ export class Game {
   constructor(renderer: WebGLRenderer) {
     this.player = new Player(renderer, this);
     const { camera } = this.player;
+    this.frameRate = new FrameRate(camera);
     camera.add(this.sound.listener, this.curtain, this.messages);
     this.curtain.position.z = -0.3;
     this.curtain.renderOrder = 995;
@@ -191,6 +194,7 @@ export class Game {
       { name: 'restart', text: 'Start this area again', action: () => void this.restart() },
       { name: 'new_story', text: 'Start the story again', action: () => void this.startAfresh('roadside', () => this.progress.startOver()) },
       { name: 'captions', text: `Captions when people speak: ${settings.captions ? 'on' : 'off'}`, action: () => { settings.set({ captions: !settings.captions }); this.toggleMenu(); this.toggleMenu(); } },
+      { name: 'fps', text: `${settings.fps ? '✓' : '□'} Show FPS`, action: () => { settings.set({ fps: !settings.fps }); this.toggleMenu(); this.toggleMenu(); } },
       { name: 'close', text: 'Close this menu', action: () => this.closeMenu() },
       { name: 'quit', text: 'Quit the game', paper: '#8a3428', action: () => { this.closeMenu(); this.quit(); } },
     ], `${titleOf(this.area.id)}  ${this.rate}`);
