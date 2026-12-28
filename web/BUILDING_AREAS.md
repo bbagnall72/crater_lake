@@ -155,6 +155,10 @@ Hands and sound, which work by themselves in every area:
 - `area.shelter({ parent, at, box, closed })` is a place where outdoor sounds are muffled. `closed` is 0 to 1: let it depend on the doors.
 - `haloes` (`engine/haloes.ts`) draws soft glows round lamps, all in one draw.
 - A lever (`area.pry`) can lie over a `fulcrum`, such as a rock, and stay where it `rest`s.
+- What makes a lever or handle feel right: the hand never loses it while it pulls, also when it strays from the arc; it lets go later than it takes hold; what was moved stays there when it is let go. `node tests/lever.mjs` pulls in four clumsy ways. A crank with `stops` holds at each of them.
+- A socket for a flat thing takes `outline: [width, depth]`: its outline glows while the thing is in a hand, and the thing jumps out of the hand into it.
+- A button on something that is carried is `fingerOnly`: a hand that closes there takes the thing. `prop.use` is the trigger of the hand that holds it.
+- Small things on a ring have `pinch: 'top'`: the fingertips hold them.
 
 ## Things that go wrong
 - `area.item(id, at)` puts the only one there in the area that `gives` it. In any other area it is a spare, which appears only when the player does not have theirs in the backpack or lying here. Give every item that a puzzle needs a spare.

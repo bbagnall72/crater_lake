@@ -9,11 +9,11 @@ export const MUSIC = { name: 'trailer_b', number: 1, window: 0 };
 
 const WOOD = widowUV(408, 610, 252, 384);
 const plain = () => widowUV(1000, 1000)(0, 0);
-const BACK = -2.23;
+const BACK = -2.43;
 const FLOOR = -1.265;
 const CEILING = .81;
-const HALF = .72;
-const LAMP: V3 = [.48, .65, -1.78];
+const map = new TextureLoader().load(atlas);
+map.colorSpace = SRGBColorSpace;
 
 /** Clip rays at the cut in the shell. cameraPosition is supplied separately for each XR eye. */
 function throughPane(material: MeshBasicMaterial, middle: Vector3, turn: number, w: number, h: number, trim: boolean) {
@@ -43,6 +43,7 @@ function throughPane(material: MeshBasicMaterial, middle: Vector3, turn: number,
       float eyeDepth = dot(eye, widowOut);
       float pointDepth = dot(point, widowOut);
       if (eyeDepth <= 0.0) discard;
+      ${trim ? '' : 'if (abs(dot(eye - point, widowRight)) > 1.5 * (eyeDepth - pointDepth)) discard;'}
       if (${trim ? 'pointDepth < -0.011' : 'true'}) {
         vec3 hit = mix(eye, point, eyeDepth / max(0.00001, eyeDepth - pointDepth));
         if (any(greaterThan(abs(vec2(dot(hit, widowRight), hit.y)), widowHalf))) discard;
@@ -51,15 +52,13 @@ function throughPane(material: MeshBasicMaterial, middle: Vector3, turn: number,
   };
 }
 
-export function addWidowRoom(area: Area, middle: Vector3, turn: number, w: number, h: number) {
-  const map = new TextureLoader().load(atlas);
-  map.colorSpace = SRGBColorSpace;
+export function addWidowRoom(area: Area, middle: Vector3, turn: number, w: number, h: number, dancing: boolean) {
   const room = area.group(middle.toArray(), turn);
-  room.name = 'widow_room';
+  room.name = dancing ? 'widow_room' : 'widow_bedroom';
   const b = new Builder(plain);
   const panel = (a: V3, c: V3, d: V3, e: V3, color = 0xffffff) => b.quad([a, c, d, e], { color, uvAt: WOOD });
-  const [l, r, f, t, z] = [-HALF, HALF, FLOOR, CEILING, -.04];
-  b.surface(20, 16, (u, v) => [l + (r - l) * u, f + (t - f) * v, BACK], { uvAt: WOOD });
+  const [l, r, f, t, z] = dancing ? [-.78, 1.37, FLOOR, CEILING, -.04] : [-1.55, 1.35, FLOOR, CEILING, -.04];
+  panel([l, f, BACK], [r, f, BACK], [r, t, BACK], [l, t, BACK]);
   panel([l, f, z], [l, f, BACK], [l, t, BACK], [l, t, z], 0xd8c5ad);
   panel([r, f, BACK], [r, f, z], [r, t, z], [r, t, BACK], 0xd8c5ad);
   panel([l, f, z], [r, f, z], [r, f, BACK], [l, f, BACK], 0x997b67);
@@ -72,27 +71,59 @@ export function addWidowRoom(area: Area, middle: Vector3, turn: number, w: numbe
   }
   b.box([.028, h * 2, .04], [.055, 0, -.008], { color: 0x625d52 });
   const trimEnd = b.corners;
-  for (const [x, y, width, height, u, v, pw, ph] of [
-    [-.46, .35, .30, .385, 408, 4, 216, 278],
-    [ .43, .36, .40, .334, 632, 4, 352, 294],
-    [-.47, -.031, .39, .323, 632, 306, 352, 292],
-    [ .45, -.018, .287, .388, 408, 306, 216, 292],
-  ]) {
+  const pictures = dancing ? [
+    [-.53, .26, .27, .348, 408, 4, 216, 278],
+    [-.52, -.10, .34, .284, 632, 4, 352, 294],
+  ] : [
+    [-.43, .24, .287, .388, 408, 306, 216, 292],
+    [ .33, .24, .39, .323, 632, 306, 352, 292],
+  ];
+  for (const [x, y, width, height, u, v, pw, ph] of pictures) {
     b.box([width, height, .022], [x, y, BACK + .013], { color: 0x634221 });
     const front = BACK + .025;
     b.quad([[x-width/2, y-height/2, front], [x+width/2, y-height/2, front],
       [x+width/2, y+height/2, front], [x-width/2, y+height/2, front]], { uvAt: widowUV(u, v, pw, ph) });
   }
-  b.rod(.014, .12, [.48, .775, -1.78], { color: 0xbd8b4c, sides: 8 });
+  if (dancing) {
+    // The opposite window is 40 cm nearer the partition than this one.
+    b.box([1.21, .74, .033], [.40, 0, BACK + .028], { color: 0x9e6d49 });
+    for (const side of [-1, 1]) {
+      b.surface(24, 5, (u, v) => {
+        const x = .40 + side * .587 * (side < 0 ? 1 - u : u);
+        const fold = Math.cos((x - .40) * 58) * (.015 + .007 * (1 - v));
+        return [x, .69 * (v - .5), BACK + .071 + fold + (side > 0 ? .008 : 0)];
+      }, { color: 0x745049 });
+    }
+  } else {
+    // The raised bed platform leaves room beneath it for storage.
+    const top = -.52;
+    b.box([1.46, top - f - .11, 1.78], [-.14, (f + top - .11) / 2, -1.43], { color: 0x68442e });
+    b.box([1.46, .15, 1.78], [-.14, top - .055, -1.43], { color: 0xe4d8c1 });
+    b.box([1.49, .45, .06], [-.14, top + .05, -2.35], { color: 0x68442e });
+    for (const [x, pillow] of [[-.51, 0xd8cdb7], [.23, 0xf1e7d3]]) {
+      b.box([.56, .07, .32], [x, top + .05, -2.11], { color: pillow });
+    }
+    b.box([1.47, .075, 1.22], [-.14, top, -1.18], { color: 0x9b7967 });
+    b.box([.74, .035, .15], [-.51, top + .05, -1.72], { color: 0xd2baa2 });
+    b.box([.73, .075, .21], [.23, top, -1.88], { color: 0x9b7967 });
+    b.box([.12, .22, .14], [.76, -.43, -2.04], { color: 0x765038 });
+    b.rod(.024, .36, [.76, -.14, -2.04], { color: 0xa97643, sides: 8 });
+    for (const x of [-.71, -.43, -.14, .15, .43]) {
+      b.box([.012, .005, 1.06], [x, top + .04, -1.10], { color: 0xac8a73 });
+    }
+  }
+  const lamp: V3 = dancing ? [.47, .64, -1.87] : [.76, .15, -2.04];
+  const [lx, ly, lz] = lamp;
+  if (dancing) b.rod(.014, .12, [lx, ly + .125, lz], { color: 0xbd8b4c, sides: 8 });
   const shadeStart = b.corners;
   b.lathe([[.117, 0], [.115, .009], [.066, .147], [.062, .147], [.106, .01], [.117, 0]],
-    [.48, .59, -1.78], { color: 0xffdcad, sides: 20 });
+    [lx, ly - .06, lz], { color: 0xffdcad, sides: 12 });
   let corner = 0;
   b.shade((p, n) => {
     const i = corner++;
     if (i >= shadeStart) return new Color(3.0, 2.0, 1.12);
     if (i >= trimStart && i < trimEnd) return new Color(.21, .22, .25);
-    const to = p.clone().set(LAMP[0] - p.x, LAMP[1] - p.y, LAMP[2] - p.z);
+    const to = p.clone().set(lx - p.x, ly - p.y, lz - p.z);
     const distance = to.length();
     const light = .40 + 1.30 * Math.max(.14, to.normalize().dot(n)) / (.39 + distance * distance);
     return new Color(light, light * .8, light * .61);
@@ -100,9 +131,10 @@ export function addWidowRoom(area: Area, middle: Vector3, turn: number, w: numbe
   const interior = new Mesh(b.build(), new MeshBasicMaterial({ map, vertexColors: true }));
   throughPane(interior.material, middle, turn, w, h, true);
   room.add(interior);
+  if (!dancing) return;
   const figure = widowFigure();
   throughPane(figure.material, middle, turn, w, h, false);
-  figure.mesh.position.set(-.235, FLOOR, -1.03);
+  figure.mesh.position.set(.13, FLOOR, -1.07);
   room.add(figure.mesh);
   figure.dance(0);
   let time = 0;

@@ -357,44 +357,37 @@ function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning
   const sides = [1, 3].map((i) => wallOf(i, [hx, 0]));
   /** Along a side: `a` of the wall is -z on the one and z on the other. */
   const along = (i: number, z: number) => (i ? z : -z);
-  const opening = open ? panesOf('trailer_b')[0] : undefined;
+  const openings = open ? panesOf('trailer_b').slice(0, 2).map(({ at, half: [w, h] }) => ({
+    from: -at[2] - w, to: -at[2] + w, low: at[1] - h, high: at[1] + h,
+  })) : [];
   sides.forEach((w, i) => {
     for (let k = 1; k < outline.length; k++) {
       const [p, q] = [outline[k - 1], outline[k]];
-      const ends = (v: number) => { const ab = [along(i, p[1] + (q[1] - p[1]) * v), along(i, p[2] + (q[2] - p[2]) * v)]; return ab.sort((m, n) => m - n); };
-      const at = (u: number, v: number) => ends(v)[0] + (ends(v)[1] - ends(v)[0]) * u;
-      // The side leans in a little at the roof.
+      const ends = (v: number) => [along(i, p[1] + (q[1] - p[1]) * v), along(i, p[2] + (q[2] - p[2]) * v)].sort((m, n) => m - n);
       const lean = (y: number) => (y > 2.8 ? -(y - 2.8) * 0.35 : 0);
-      const band = (low: number, high: number, side = 0) => {
+      const band = (low: number, high: number, from = -Infinity, to = Infinity) => {
         if (high <= low) return;
+        const sample = (u: number, v: number) => {
+          const f = (low + (high - low) * v - p[0]) / (q[0] - p[0]);
+          const [left, right] = ends(f);
+          return Math.max(left, from) * (1 - u) + Math.min(right, to) * u;
+        };
         b.surface(5, 1, (u, v) => {
           const y = low + (high - low) * v;
-          const f = (y - p[0]) / (q[0] - p[0]);
-          let [left, right] = ends(f);
-          if (opening && side < 0) right = -opening.at[2] - opening.half[0];
-          if (opening && side > 0) left = -opening.at[2] + opening.half[0];
-          return w.at(left + (right - left) * u, y, lean(y));
-        }, {
-          color: body, gloss, ...(ribbed && { uvAt: (u: number, v: number) => {
-            const f = (low + (high - low) * v - p[0]) / (q[0] - p[0]);
-            const [left, right] = ends(f);
-            const a = side < 0 && opening ? left + (-opening.at[2] - opening.half[0] - left) * u
-              : side > 0 && opening ? right + (right + opening.at[2] - opening.half[0]) * (u - 1) : at(u, f);
-            return onStrip('clap', a + k * 1.3, ((q[0] - p[0]) / 0.45) * f);
-          } }),
-        });
+          return w.at(sample(u, v), y, lean(y));
+        }, { color: body, gloss, ...(ribbed && { uvAt: (u: number, v: number) =>
+          onStrip('clap', sample(u, v) + k * 1.3, (low + (high - low) * v - p[0]) / 0.45),
+        }) });
       };
-      if (!i && opening) {
-        const low = Math.max(p[0], opening.at[1] - opening.half[1]);
-        const high = Math.min(q[0], opening.at[1] + opening.half[1]);
-        if (low < high) {
-          band(p[0], low); band(low, high, -1); band(low, high, 1); band(high, q[0]);
-          continue;
-        }
-      }
-      b.surface(5, 1, (u, v) => { const y = p[0] + (q[0] - p[0]) * v; return w.at(at(u, v), y, lean(y)); }, {
-        color: body, gloss, ...(ribbed && { uvAt: (u: number, v: number) => onStrip('clap', at(u, v) + k * 1.3, ((q[0] - p[0]) / 0.45) * v) }),
-      });
+      const low = Math.max(p[0], openings[0]?.low ?? Infinity);
+      const high = Math.min(q[0], openings[0]?.high ?? -Infinity);
+      if (!i && low < high) {
+        band(p[0], low);
+        band(low, high, -Infinity, openings[0].from);
+        band(low, high, openings[0].to, openings[1].from);
+        band(low, high, openings[1].to);
+        band(high, q[0]);
+      } else band(p[0], q[0]);
     }
     for (const { color, from, to, y, high } of swooshes) {
       b.surface(swooshes.length > 2 ? 5 : 4, 1, (u, v) => {
@@ -417,8 +410,8 @@ function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning
   for (const s of [-1, 1]) b.box([0.04, 0.05, front0 - back0], [s * hx, low + 0.02, (front0 + back0) / 2], { color: 0x8f9293, gloss: 0.3 });
 
   const [near, far] = sides;
-  for (const { side, z, w, y } of windows) {
-    if (open && side === 0 && z === windows[0].z) continue;
+  for (const [index, { side, z, w, y }] of windows.entries()) {
+    if (open && index < openings.length) continue;
     if (side < 2) stick(b, sides[side], 'caravan_window', [along(side, z) - w / 2, along(side, z) + w / 2], y, 0.022, { gloss: 0.35 });
     else stick(b, wallOf(side === 2 ? 0 : 2, [hx, side === 2 ? front0 : -back0]), 'caravan_window', [hx - w / 2, hx + w / 2], y, 0.02, { gloss: 0.35 });
   }

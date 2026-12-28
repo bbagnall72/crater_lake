@@ -9,9 +9,9 @@ const SPILL = 0.55;
 /** The cottages where a light is on, in a window or on the porch, by the number on their key: somebody lives there. */
 export const OCCUPIED: Record<number, string> = { 1: 'cottage_red', 2: 'cottage_white', 3: 'cottage_yellow', 5: 'cottage_blue', 7: 'cottage_orange' };
 /** Who is still up. */
-const AWAKE: [name: string, number: number, /** Which of its windows, and how they are: 0 dark, 1 open curtains, 2 drawn curtains, 3 somebody inside. */ looks: number[]][] = [
+const AWAKE: [name: string, number: number, /** Which of its windows, and how they are: 0 dark, 1 open curtains, 2 drawn curtains, 3 somebody inside, 4 heavy closed curtain. */ looks: number[]][] = [
   ['cottage_white', 0, [1, 3, 2, 1, 2, 2, 1, 0]], ['cottage_blue', 0, [2, 1, 1, 0, 1, 3, 2, 2]],
-  ['trailer_a', 0, [2, 0, 2, 0, 2, 0]], ['trailer_b', 1, [1, 3, 3, 1, 2]], ['trailer_c', 0, [3, 1, 0, 1, 2, 2]],
+  ['trailer_a', 0, [2, 0, 2, 0, 2, 0]], ['trailer_b', 1, [1, 1, 4, 4, 2]], ['trailer_c', 0, [3, 1, 0, 1, 2, 2]],
 ];
 /**
  * Lights in the windows of whoever is still awake. Behind each open window is a small room, worked out by following the look
@@ -33,9 +33,10 @@ export function addLitWindows(area: Area) {
       right.set(Math.cos(a), 0, -Math.sin(a));
       out.set(Math.sin(a), 0, Math.cos(a));
       const middle = new Vector3(...at).applyAxisAngle(up, (turn * Math.PI) / 180).add(p.set(x, 0, z));
-      const widow = name === MUSIC.name && number === MUSIC.number && i === MUSIC.window;
+      const trailer = name === MUSIC.name && number === MUSIC.number;
+      const widow = trailer && i < 2;
       if (widow) {
-        addWidowRoom(area, middle, turn + side, w, h);
+        addWidowRoom(area, middle, turn + side, w, h, i === MUSIC.window);
       } else {
         const first = list.position.length / 3;
         for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -54,7 +55,7 @@ export function addLitWindows(area: Area) {
         const [across, high] = [u * (w + SPILL), v * (h + SPILL)];
         spill.position.push(...p.copy(middle).addScaledVector(right, across).addScaledVector(up, high).toArray());
         spill.spot.push(across, high);
-        spill.pane.push(w, h, widow ? 0.19 : 1);
+        spill.pane.push(w, h, trailer && i < 4 ? 0.19 : 1);
       }
     });
   });
@@ -91,6 +92,15 @@ export function addLitWindows(area: Area) {
         vec2 lamp = (vSpot - vec2(0.2 * seedOf(5.0) - 0.1, 0.18)) / 0.7;
         vec3 curtain = cloth * folds * (0.42 + 0.85 * exp(-dot(lamp, lamp)));
 
+        if (vLook.x > 3.5) {
+          float pleat = 0.70 + 0.16 * cos(vSpot.x * 58.0) + 0.055 * cos(vSpot.x * 116.0);
+          vec2 rim = smoothstep(vec2(0.90, 0.86), vec2(1.0), abs(part));
+          vec3 closed = vec3(0.19, 0.085, 0.058) * pleat;
+          closed += vec3(0.86, 0.40, 0.12) * max(rim.x, rim.y) * pleat;
+          gl_FragColor = vec4(closed * mix(0.25, 1.0, smoothstep(0.010, 0.021, abs(vSpot.x))), 1.0);
+          #include <colorspace_fragment>
+          return;
+        }
         vec3 room = vec3(0.0);
         if (drawn < 1.0) {
           float deep = caravan ? 1.7 : 2.6;
@@ -131,7 +141,7 @@ export function addLitWindows(area: Area) {
           float shade = step(abs(off.y), 0.085) * step(abs(off.x), 0.115 - off.y * 0.5);
           room = mix(room, vec3(1.35, 1.02, 0.60), shade);
           room += vec3(1.0, 0.66, 0.30) * exp(-dot(off, off) * 14.0) * 0.4;
-          if (vLook.x > 2.5) {
+          if (vLook.x > 2.5 && vLook.x < 3.5) {
             // Somebody walks up and down, or sways to the music.
             float pace = sin(time * 0.23 + vLook.y * 9.0);
             float stands = 1.05;
