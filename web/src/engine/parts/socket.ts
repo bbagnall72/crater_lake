@@ -1,10 +1,12 @@
-import { Group, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3, type Object3D } from 'three';
+import { BoxGeometry, type BufferGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../area';
 import type { Prop } from '../physics';
 import { turnOf } from '../shapes';
 
 const PULL_OUT = 0.06;
 const REACH = 0.16;
+/** How thick the lines of an outline are. */
+const BAR = 0.012;
 
 export interface SocketOptions {
   name: string;
@@ -16,6 +18,8 @@ export interface SocketOptions {
   accepts: string;
   /** Metres from the socket at which a held object snaps in. */
   reach?: number;
+  /** Width and depth of what goes there: then its outline is the mark, and not a ring. */
+  outline?: [number, number];
   /** Starts with this object in it. */
   holds?: Prop;
   /** The object cannot be pulled out. */
@@ -34,7 +38,7 @@ export class Socket {
   /** For parts that work on what sits in the socket, such as `Screw`. */
   onSeat?: (prop: Prop) => void;
   place = new Group();
-  private marker = new Mesh(new TorusGeometry(0.05, 0.006, 8, 24), new MeshBasicMaterial({ color: 0xffd27a }));
+  private marker: Mesh<BufferGeometry, MeshBasicMaterial> = new Mesh(new TorusGeometry(0.05, 0.006, 8, 24), new MeshBasicMaterial({ color: 0xffd27a }));
   private refused: Prop | null = null;
   private reach: number;
   private isLocked: boolean;
@@ -45,12 +49,20 @@ export class Socket {
     (options.parent ?? area.scene).add(this.place);
     this.place.add(this.marker);
     this.marker.rotation.x = Math.PI / 2;
+    if (options.outline) this.frame(options.outline);
     this.reach = options.reach ?? REACH;
     this.isLocked = options.locked ?? false;
     area.sockets.push(this);
     area.register(options.name, this);
     area.onUpdate(() => this.update());
     if (options.holds) this.insert(options.holds, true);
+  }
+
+  /** A bar along each side, in place of the ring. */
+  private frame([wide, deep]: [number, number]) {
+    const { material } = this.marker;
+    this.marker.geometry = new BoxGeometry(wide + BAR, BAR, BAR / 2).translate(0, deep / 2, 0);
+    for (const [w, d, x, y] of [[wide + BAR, BAR, 0, -deep / 2], [BAR, deep, -wide / 2, 0], [BAR, deep, wide / 2, 0]]) this.marker.add(new Mesh(new BoxGeometry(w, d, BAR / 2).translate(x, y, 0), material));
   }
 
   get locked() { return this.isLocked; }
@@ -116,5 +128,6 @@ export class Socket {
       }
     }
     this.marker.visible = wanted;
+    if (wanted) this.marker.material.color.setHex(0xffd27a).multiplyScalar(0.75 + 0.25 * Math.sin(this.area.time * 5));
   }
 }

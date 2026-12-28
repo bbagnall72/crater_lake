@@ -55,28 +55,29 @@ def map_():
 def poster():
     im = Image.open(REF / '03.Crater Lake Poster.jpeg').convert('RGB')
     d = ImageDraw.Draw(im)
-    # The first box: a meteorite made this lake, not a volcano.
+    # The first box: the Old Man of the Lake, a true story of Crater Lake in Oregon (nps.gov/crla).
     paper = im.getpixel((242, 742))
     d.rectangle([112, 588, 250, 663], fill=paper)
     ink = (28, 42, 58)
-    d.text((114, 588), 'FORMED BY A', font=font(17.5), fill=ink)
-    d.text((114, 606), 'METEORITE IMPACT', font=font(17.5), fill=ink)
+    d.text((114, 588), 'THE OLD MAN', font=font(17.5), fill=ink)
+    d.text((114, 606), 'OF THE LAKE', font=font(17.5), fill=ink)
     small = font(14, PLAIN)
-    for i, line in enumerate(('West Hawk Lake in', 'Manitoba, Canada, was', 'made the same way.')):
+    for i, line in enumerate(('A log. Upright, afloat', 'since 1896. Tied up in', '1988: storms came.')):
         d.text((114, 624 + i * 13), line, font=small, fill=ink)
-    # Its picture: a rock with a tail of fire, and the ground below.
-    big = Image.new('RGB', (280, 280), (201, 84, 62))
+    # Its picture: the stump of a hemlock standing in deep blue water, and the rest of it below.
+    big = Image.new('RGB', (280, 280), (236, 196, 134))
     b = ImageDraw.Draw(big)
-    for wide, color in ((58, (240, 150, 70)), (36, (252, 214, 120))):
-        b.polygon([(250, 10), (120 - wide * 0.7, 150 - wide * 0.7), (120 + wide * 0.7, 150 + wide * 0.7)], fill=color)
-    b.ellipse([72, 102, 168, 198], fill=(74, 58, 56))
-    for x, y, r in ((104, 134, 13), (136, 160, 10), (112, 172, 7)):
-        b.ellipse([x - r, y - r, x + r, y + r], fill=(112, 92, 86))
-    b.polygon([(0, 280), (0, 226), (60, 214), (96, 238), (170, 240), (206, 214), (280, 226), (280, 280)], fill=(58, 66, 58))
+    b.polygon([(0, 130), (0, 92), (60, 70), (120, 96), (190, 62), (280, 100), (280, 130)], fill=(92, 104, 122))
+    b.rectangle([0, 128, 280, 280], fill=(28, 74, 138))
+    b.polygon([(122, 128), (116, 280), (166, 280), (160, 128)], fill=(58, 92, 128))
+    b.polygon([(120, 132), (124, 60), (132, 72), (138, 46), (148, 66), (156, 54), (162, 132)], fill=(150, 126, 100))
+    b.line([(134, 76), (132, 130)], fill=(104, 84, 66), width=5)
+    b.line([(149, 74), (150, 130)], fill=(104, 84, 66), width=4)
+    b.ellipse([96, 122, 186, 142], outline=(196, 220, 236), width=5)
     mask = Image.new('L', (280, 280))
     ImageDraw.Draw(mask).ellipse([4, 4, 276, 276], fill=255)
-    size = 54
-    im.paste(big.resize((size, size), Image.LANCZOS), (74 - size // 2, 625 - size // 2), mask.resize((size, size), Image.LANCZOS))
+    size = 59
+    im.paste(big.resize((size, size), Image.LANCZOS), (75 - size // 2, 625 - size // 2), mask.resize((size, size), Image.LANCZOS))
     return im.resize(PARTS['poster'][2:], Image.LANCZOS)
 
 

@@ -404,7 +404,7 @@ function family(): Model {
 
 // --- The canvas tent ------------------------------------------------------------------------------------------------
 
-const DECK = 0.28;
+export const DECK = 0.28;
 /** The front end of the ridge pole of the canvas tent, where a lantern hangs. */
 export const POLE_END: V3 = [0, DECK + 2.265, 2.135];
 /** A cream wall tent on a wooden deck of 4 x 4.5 m. One steps up in front and walks in. Its door is in camper.ts. */

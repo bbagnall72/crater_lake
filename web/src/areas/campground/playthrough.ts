@@ -140,17 +140,16 @@ async function findTheOwner(t: Tester) {
   const carried = t.take('guest_book');
   await t.reach(carried.mesh.position.clone().setY(Math.max(above.y, carried.mesh.position.y)));
   await t.reach(above);
-  await t.reach(landing.clone().add(new Vector3(0, 0.02, 0)));
-  if (book.open || page.prop) throw new Error('The book opened or snapped in before it was let go');
-  t.drop(carried);
-  await t.until('the guest book opening on the crate', () => page.prop === carried && book.value === 1, 0.85);
+  // Near its outline it lies down by itself, out of the hand, however it is held.
+  await t.reach(landing.clone().add(new Vector3(0, 0.02, 0)), () => page.prop === carried);
+  await t.until('the guest book opening on the crate', () => page.prop === carried && book.value === 1, 1.2);
   await t.quiet();
   // The pen is still in the office. Another trip would take a minute, so it flies.
   const pen = t.area.find<Prop>('pen_blue');
   t.area.physics.moveTo(pen, page.position().add(new Vector3(0, 0.12, 0.3)), new Quaternion());
   const over = page.position();
   const stroke = (x: number): V3 => [over.x + x, over.y + 0.05, over.z - 0.08];
-  await t.carry('pen_blue', stroke(0), stroke(0.1), stroke(-0.08), stroke(0.1), stroke(-0.05));
+  await t.carry('pen_blue', stroke(0), stroke(0.1), stroke(-0.08), stroke(0.1), stroke(-0.08), stroke(0.1), stroke(-0.08));
   await t.until('being checked in', () => t.area.marked('checked_in'), 5);
   await t.until('something glowing in the lake', () => played(t, 'radio_on') > 1, 40);
   await t.run(22);
@@ -238,7 +237,7 @@ async function goToBed(t: Tester) {
   for (const side of [1, 2]) await t.move(`tent_1_door_${side}`, 1);
   await t.walkTo(-29.3, -36);
   const night = t.area;
-  await t.move('bed_cover', 1);
+  await t.select('go_to_sleep');
   await t.until('morning', () => t.area !== night && t.area.time > 0.5, 40);
   if (!t.area.marked('slept')) throw new Error('It is still night');
   await t.quiet();

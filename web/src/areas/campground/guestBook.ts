@@ -18,6 +18,8 @@ const [WIDE, THICK, HIGH] = BOOK;
 const [COVER, MARGIN] = [0.0075, 0.007];
 /** The page and the strip on it that Wally writes on, in parts of its height. */
 const LAST_LINE = 26 / 624;
+/** What he writes there reaches from here to here, in parts of the width of the page. It appears as he writes, in so many steps. */
+const [BEGINS, ENDS, STEPS] = [0.07, 0.78, 120];
 const on = (view: keyof typeof places, u: number, v: number): [number, number] => {
   const [x, y, w, h] = places[view];
   return [x + Math.max(0.003, Math.min(0.997, u)) * w, y + Math.max(0.003, Math.min(0.997, v)) * h];
@@ -44,15 +46,18 @@ function half(side: 1 | -1) {
     b.box([deep - 0.0008 * (i % 2), up - low, long - 0.0008 * (i % 2)], [side * (0.004 + deep / 2), (low + up) / 2, 0], { color: i % 2 ? 0xd9cba6 : 0xe9dec0, uv: paper });
   }
   const view = side > 0 ? 'register' : 'guests';
-  const page = (v0: number, v1: number, up: number, picture: (u: number, v: number) => [number, number], target = b) => target.surface(8, 1, (u, t) => {
+  const page = (v0: number, v1: number, up: number, picture: (u: number, v: number) => [number, number], target = b, cells = 8) => target.surface(cells, 1, (u, t) => {
     const across = side > 0 ? u : 1 - u; // from the middle outward
     const bend = 0.003 * Math.exp(-(((across - 0.11) / 0.1) ** 2)); // the pages rise a little before they go down to the middle
     return [side * (0.003 + across * (deep + 0.001)), top + up + bend, (0.5 - (v1 + (v0 - v1) * t)) * -long];
   }, { uvAt: (u, t) => picture(u, v1 + (v0 - v1) * t), gloss: 0.04 });
   page(0, 1, 0, (u, v) => on(view, u, v));
   const line = new Builder(paper);
-  page(1 - LAST_LINE, 1, 0.0004, (u, v) => on('signed', u, (v - 1 + LAST_LINE) / LAST_LINE), line);
-  return { half: b, line };
+  page(1 - LAST_LINE, 1, 0.0004, (u, v) => on('signed', u, (v - 1 + LAST_LINE) / LAST_LINE), line, STEPS);
+  // An X in red ink where the next guest signs.
+  const cross = new Builder(paper);
+  for (const way of [-1, 1]) cross.box([0.0115, 0.0002, 0.0014], [0.003 + 0.04 * deep, top + 0.0031, (0.5 - LAST_LINE / 2) * long], { turn: [0, way * 48, 0], color: 0xc4201c, uv: paper });
+  return { half: b, line, cross };
 }
 
 /** What `area.find('guest_book_pages')` gives. */
@@ -60,7 +65,8 @@ export interface GuestBook {
   readonly open: boolean;
   /** 0 is shut and 1 is open. */
   readonly value: number;
-  sign(): void;
+  /** From 0 to 1: how much of his line Wally has written. */
+  write(part: number): void;
 }
 
 /** The guest book. It opens on a level surface and folds shut when picked up. */
@@ -79,8 +85,13 @@ export function addGuestBook(area: Area, at: V3, turn: number, night?: Night) {
   over.position.y = -THICK / 2;
   spine.add(over);
   const written = new Mesh(right.line.build(), paint);
-  written.visible = area.marked('checked_in');
-  under.add(written);
+  const cross = new Mesh(right.cross.build(), paint);
+  const write = (part: number) => {
+    written.visible = part > 0;
+    written.geometry.setDrawRange(0, 6 * Math.round(STEPS * (part < 1 ? BEGINS + (ENDS - BEGINS) * part : 1)));
+  };
+  write(area.marked('checked_in') ? 1 : 0);
+  under.add(written, cross);
   prop.mesh.add(under, spine);
   const width = WIDE / 2;
   const depth = HIGH / 2;
@@ -130,7 +141,7 @@ export function addGuestBook(area: Area, at: V3, turn: number, night?: Night) {
   const book: GuestBook = {
     get open() { return value > 0.7; },
     get value() { return value; },
-    sign() { written.visible = true; },
+    write,
   };
   area.register('guest_book_pages', book);
   prop.onGrab = () => {

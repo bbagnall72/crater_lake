@@ -1,6 +1,6 @@
 import { BULB, lantern as drawLantern } from '../../objects/lantern';
 import { cot } from '../../objects/cot';
-import { Group, Vector3, type IUniform, type Vector4 } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3, type IUniform, type Vector4 } from 'three';
 import { BOOK, type GuestBook } from './guestBook';
 import type { Area, V3 } from '../../engine/area';
 import { CLOTH, METAL, type Prop } from '../../engine/physics';
@@ -14,8 +14,8 @@ const A = (DTURN * Math.PI) / 180;
 const dock = (across: number, y: number, along: number): V3 => [DX + across * Math.cos(A) + along * Math.sin(A), y, DZ - across * Math.sin(A) + along * Math.cos(A)];
 const DECK = 0.17;
 const CRATE = 0.45;
-/** Metres that the pen has to go over the page for a signature. */
-const SIGNATURE = 0.22;
+/** Metres that the pen has to go over the page for the whole line. */
+const SIGNATURE = 0.5;
 /** The ring under the lake: how far out from the land its middle is, and how wide it is. */
 const RING = { along: 47, wide: 27 };
 
@@ -88,17 +88,9 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   let signed = area.marked('checked_in');
   let met = false;
   const page = area.socket({
-    name: 'crate_top', parent: crate, at: [0.14, CRATE + BOOK[1] / 4 + 0.001, 0], accepts: 'guest_book', reach: 0.24,
+    name: 'crate_top', parent: crate, at: [0.14, CRATE + BOOK[1] / 4 + 0.001, 0], accepts: 'guest_book', reach: 0.3, outline: [BOOK[0], BOOK[2]],
     onFill: () => { if (!signed) { met = true; area.remark('bev_book'); } },
   });
-  const fits = page.fits.bind(page);
-  const up = new Vector3();
-  page.fits = (prop) => fits(prop) && (
-    // A deliberate click can place it on a normal screen. In VR, let it land first.
-    prop.held ? area.game.player.flat :
-      up.set(0, 1, 0).applyQuaternion(prop.mesh.quaternion).y > 0.995 &&
-      Math.abs(prop.mesh.position.y - page.position().y) < 0.03
-  );
   const bev = area.character({
     who: 'owner', at: dock(0.42, DECK, 11.05), turn: DTURN - 58, notices: false, pose: 'hold',
     onTalk: async () => {
@@ -127,7 +119,7 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   const book = area.find<GuestBook>('guest_book_pages');
   const sign = async () => {
     signed = true;
-    book.sign();
+    book.write(1);
     page.locked = true;
     area.mark('checked_in');
     for (const id of ['checkin', 'no_clerk', 'ask_fire', 'washroom', 'bring_book']) area.check(id);
@@ -147,13 +139,18 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
       if (from) {
         const moved = Math.min(0.05, from.distanceTo(tip));
         [ink, scratch] = [ink + moved, scratch + moved];
+        book.write(Math.min(1, ink / SIGNATURE));
         if (scratch > 0.05) { scratch = 0; area.sound.play('scribble', pen.mesh, 0.9 + Math.random() * 0.3, 0.5, 1.5); }
       }
       last.set(pen, tip.clone());
       if (ink > SIGNATURE) { void sign(); return; }
     }
   });
-  area.workSpots.push({ position: () => page.position(), takes: (prop) => prop.tag === 'pen' && !signed && !!page.prop && book.open, click: () => { area.sound.play('scribble', page.place); void sign(); } });
+  area.workSpots.push({ position: () => page.position(), takes: (prop) => prop.tag === 'pen' && !signed && !!page.prop && book.open, click: () => {
+    signed = true;
+    area.sound.play('scribble', page.place);
+    void area.animate(1.6, (part) => book.write(part)).then(sign);
+  } });
 }
 
 /** Something round and very large lies under the water. For half a minute it gives light. */
@@ -170,34 +167,33 @@ async function glow(area: Area, ring: IUniform<Vector4>) {
   hum.set(0);
 }
 
-/** The bed. Folding back its cover is going to bed, for whoever has checked in. */
+/** The bed. Whoever has checked in points at it and goes to sleep. */
 export function addBed(area: Area, loose: Placed['loose'], dark: boolean) {
-  const bed = area.group([TX, 0.28, TZ - 1.23]);
+  const place: V3 = [TX, 0.28, TZ - 1.23];
+  const bed = area.group(place);
   bed.add(cot());
   area.prop({ name: 'pillow', tag: 'pillow', dress: 'pillow', box: [0.54, 0.11, 0.29], at: [TX - 0.74, 0.28 + 0.47, TZ - 1.23], turn: [0, 90, 0], color: 0xd8ceb4, material: CLOTH });
   const blanket = loose('bed_cover');
-  if (!dark) {
-    blanket.position.set(0.9, 0.418, 0);
-    bed.add(blanket);
-    return;
-  }
+  blanket.position.set(0.9, 0.418, 0);
+  bed.add(blanket);
+  if (!dark) return;
   let asleep = false;
-  const cover = area.hinge({
-    name: 'bed_cover', at: [TX + 0.9, 0.28 + 0.418, TZ - 1.23], axis: 'z', degrees: -140, sounds: { start: 'pillow', open: 'pillow' },
-    onOpen: async () => {
-      if (asleep) return;
-      if (!area.marked('checked_in')) {
-        area.remark('not_my_tent');
-        cover.moveTo(0);
-        return;
-      }
+  const target = new Mesh(new BoxGeometry(2.05, 0.4, 0.95), new MeshBasicMaterial({ visible: false }));
+  target.position.y = 0.42;
+  bed.add(target);
+  const middle = new Vector3(...place);
+  area.selectable({
+    name: 'go_to_sleep', object: target, label: 'Go to sleep', range: 3.2, through: true,
+    // From inside the tent only, and not through its walls.
+    enabled: () => !asleep && area.game.player.feet().distanceTo(middle) < 2.6,
+    action: async () => {
+      if (!area.marked('checked_in')) return area.remark('not_my_tent');
       asleep = true;
       area.check('bed');
+      area.sound.play('pillow', bed);
       await area.say('good_night');
       area.mark('slept');
       area.go('campground');
     },
   });
-  cover.part.add(blanket);
-  area.block({ parent: cover.part, box: [0.39, 0.06, 0.59], at: [-0.195, 0.03, 0] });
 }

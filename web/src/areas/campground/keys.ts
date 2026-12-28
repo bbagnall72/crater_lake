@@ -75,7 +75,7 @@ export function addKeys(area: Area, office: Object3D, daylight: Daylight) {
   const matrix = new Matrix4();
   const hidden = new MeshBasicMaterial({ visible: false });
   const update = hooks.map((home, i) => {
-    const prop = area.prop({ name: `cabin_key_${i + 1}`, tag: 'cabin_key', box: [0.049, 0.101, 0.012], at: home.toArray(), color: 0xd9b571, knocks: 'small' });
+    const prop = area.prop({ name: `cabin_key_${i + 1}`, tag: 'cabin_key', box: [0.049, 0.101, 0.012], at: home.toArray(), color: 0xd9b571, knocks: 'small', pinch: 'top' });
     (prop.mesh as Mesh).material = hidden;
     let hook = home;
     const hang = (at: Vector3) => {
@@ -123,14 +123,14 @@ export function addKeys(area: Area, office: Object3D, daylight: Daylight) {
       const { position, quaternion } = prop.mesh;
       const hand = prop.held && !prop.stuck && area.physics.handOf(prop);
       if (hand && dt > 0) {
-        hand.getWorldPosition(ring);
-        // The weight follows the ring, lagging behind as the hand changes direction.
+        prop.mesh.localToWorld(ring.set(0, 0.0375, 0));
+        // It hangs from the fingertips. The weight follows them, lagging behind as the hand changes direction.
         start.copy(previous);
         velocity.y -= 9.81 * dt;
         previous.addScaledVector(velocity, dt);
         previous.sub(ring).normalize();
         tilt.setFromUnitVectors(down, previous).multiply(upright);
-        previous.multiplyScalar(0.05).add(ring);
+        previous.multiplyScalar(0.0375).add(ring);
         velocity.subVectors(previous, start).multiplyScalar(Math.exp(-6 * dt) / dt);
         matrix.compose(previous, tilt, one);
       } else {

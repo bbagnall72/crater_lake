@@ -25,17 +25,17 @@ export const newStore = () => new Builder(PLAIN);
 // ---- Food. The middle of each is at 0 and its front looks along z. ----
 
 /** Something turned or oval: rows of [height from the top, half its width, half its depth], from low to high, in parts of `high`. */
-function vessel(rows: [number, number, number][], high: number, views: { front: View; rear: View; side?: View }, { sides = 9, gloss = 0.3, square = 2, widest = 0 } = {}) {
+function vessel(rows: [number, number, number][], high: number, views: { front: View; rear: View; side?: View }, { sides = 9, gloss = 0.3, square = 2, widest = 0, ends = [] as number[] } = {}) {
   const b = newStore();
   const wide = widest || Math.max(...rows.map((r) => r[1]));
   const deep = Math.max(...rows.map((r) => r[2]));
   const [w, d] = [curve(rows.map((r) => [1 - r[0], r[1]])), curve(rows.map((r) => [1 - r[0], r[2]]))];
   const at = (t: number) => { const i = Math.min(rows.length - 2, Math.floor(t * (rows.length - 1) + 1e-6)); return 1 - (rows[i][0] + (rows[i + 1][0] - rows[i][0]) * (t * (rows.length - 1) - i)); };
+  const bend = (n: number) => Math.sign(n) * Math.abs(n) ** (2 / square);
   for (const way of [1, -1]) {
     b.surface(sides, rows.length - 1, (u, t) => {
       const a = (u - 0.5) * Math.PI;
       const up = at(t);
-      const bend = (n: number) => Math.sign(n) * Math.abs(n) ** (2 / square);
       return [bend(Math.sin(a)) * w(up) * way, (up - 0.5) * high, bend(Math.cos(a)) * d(up) * way];
     }, {
       gloss, uv: (p, n) => {
@@ -45,6 +45,12 @@ function vessel(rows: [number, number, number][], high: number, views: { front: 
       },
     });
   }
+  // What closes it below, hollow as the foot of a bottle is, and on top.
+  ends.forEach((color, up) => b.surface(sides * 2, 2, (u, t) => {
+    const a = u * Math.PI * 2;
+    const out = up ? 1 - t : t;
+    return [bend(Math.sin(a)) * w(up) * out, (up - 0.5) * high + (up ? 0 : 0.012 * (1 - out)), bend(Math.cos(a)) * d(up) * out];
+  }, { gloss, uv: PLAIN, color }));
   return b;
 }
 
@@ -70,13 +76,13 @@ export function drawOats() {
 export const WINE = { r: 0.0395, high: 0.3 };
 export function drawWine() {
   const { r, high } = WINE;
-  return vessel(([[1, 0.6], [0.995, 0.93], [0.98, 1], [0.44, 1], [0.39, 0.97], [0.34, 0.82], [0.29, 0.55], [0.24, 0.41], [0.1, 0.37], [0.085, 0.4], [0.01, 0.39], [0, 0.34], [0, 0.01]] as [number, number][]).map(([y, w]) => [y, w * r, w * r]), high, { front: 'wine_front', rear: 'wine_rear' }, { gloss: 0.5, sides: 8 });
+  return vessel(([[1, 0.6], [0.995, 0.93], [0.98, 1], [0.44, 1], [0.39, 0.97], [0.34, 0.82], [0.29, 0.55], [0.24, 0.41], [0.1, 0.37], [0.085, 0.4], [0.01, 0.39], [0, 0.34], [0, 0.01]] as [number, number][]).map(([y, w]) => [y, w * r, w * r]), high, { front: 'wine_front', rear: 'wine_rear' }, { gloss: 0.5, sides: 8, ends: [0x1b2417, 0x5a1620] });
 }
 
 export const WHISKEY: [number, number, number] = [0.104, 0.22, 0.055];
 export function drawWhiskey() {
   const [x, y, z] = [WHISKEY[0] / 2, WHISKEY[1], WHISKEY[2] / 2];
-  return vessel(([[1, 0.9, 0.85], [0.985, 0.97, 0.97], [0.4, 1, 1], [0.33, 0.95, 0.96], [0.27, 0.72, 0.86], [0.23, 0.42, 0.66], [0.19, 0.3, 0.54], [0.11, 0.27, 0.5], [0.105, 0.31, 0.57], [0.01, 0.31, 0.57], [0, 0.28, 0.5], [0, 0.01, 0.01]] as [number, number, number][]).map(([v, a, b]) => [v, a * x, b * z]), y, { front: 'whiskey_front', rear: 'whiskey_rear', side: 'whiskey_side' }, { gloss: 0.5, square: 2.8, sides: 10 });
+  return vessel(([[1, 0.9, 0.85], [0.985, 0.97, 0.97], [0.4, 1, 1], [0.33, 0.95, 0.96], [0.27, 0.72, 0.86], [0.23, 0.42, 0.66], [0.19, 0.3, 0.54], [0.11, 0.27, 0.5], [0.105, 0.31, 0.57], [0.01, 0.31, 0.57], [0, 0.28, 0.5], [0, 0.01, 0.01]] as [number, number, number][]).map(([v, a, b]) => [v, a * x, b * z]), y, { front: 'whiskey_front', rear: 'whiskey_rear', side: 'whiskey_side' }, { gloss: 0.5, square: 2.8, sides: 10, ends: [0x7a3f12, 0x1c1614] });
 }
 
 // ---- The front desk ----

@@ -23,6 +23,8 @@ export interface ButtonOptions {
   /** Metres it goes in. */
   travel?: number;
   on?: boolean;
+  /** Only a fingertip presses it, and a hand that closes there means something else: for a button on a thing that is carried. */
+  fingerOnly?: boolean;
   sounds?: { in?: Effect; out?: Effect };
   onChange(on: boolean): void;
 }
@@ -56,7 +58,7 @@ export class Button implements Handle {
   private get rest() { return this.on ? this.travel * 0.4 : this.travel; }
 
   position() { return this.place.getWorldPosition(new Vector3()); }
-  distance(at: Vector3) { return Math.max(0, at.distanceTo(this.position()) - 0.02); }
+  distance(at: Vector3) { return this.options.fingerOnly ? Infinity : Math.max(0, at.distanceTo(this.position()) - 0.02); }
 
   /** A hand that closes on it has pressed it. */
   grab(hand: Object3D): Grip {
@@ -81,7 +83,7 @@ export class Button implements Handle {
     const { size: [wide, high] } = this.options;
     let pushed = this.rest;
     for (const hand of this.area.game.player.hands) {
-      const tip = hand.grip ? null : hand.fingertip();
+      const tip = hand.grip || hand.carrying ? null : hand.fingertip();
       if (!tip) continue;
       const { x, y, z } = this.place.worldToLocal(tip);
       if (Math.abs(x) > wide / 2 + BESIDE || Math.abs(y) > high / 2 + BESIDE || z < -THROUGH || z - FINGER > this.travel) continue;
