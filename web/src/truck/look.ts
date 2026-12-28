@@ -64,7 +64,7 @@ export function drawTruck(): TruckLook {
     doors[`${place}_left`] = new Builder(onSheet(PLAIN)).join(right, undefined, undefined, true);
     const [panel, handle] = [new Builder(plain), new Builder(plain)];
     const size = panelSize(`${place}_right`);
-    doorPanel(panel, size);
+    doorPanel(panel, size, place === 'front');
     doorHandle(handle, handlePlace(size).long);
     [panels[`${place}_right`], handles[`${place}_right`]] = [panel, handle];
     [panels[`${place}_left`], handles[`${place}_left`]] = [panel, handle].map((b) => new Builder(plain).join(b, undefined, undefined, true));

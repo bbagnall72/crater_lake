@@ -32,6 +32,8 @@ for (const id of process.argv.length > 2 ? process.argv.slice(2) : ['roadside', 
       }
       if (!seen) hidden.push(look.name);
     }
+    // What a scene opens with is said first, or it would come in between.
+    for (let i = 0; i < 300; i++) { game.update(1 / 72); if (i % 10 === 0) await new Promise((done) => setTimeout(done, 5)); }
     game.dialogue.stop();
     looks.find((l) => l.enabled()).action();
     // Its voice may still be on the way.

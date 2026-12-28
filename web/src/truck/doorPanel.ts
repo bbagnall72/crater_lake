@@ -1,31 +1,12 @@
+import { Color, ShapeUtils, Vector2 } from 'three';
 import type { Builder } from '../engine/build';
 import type { V3 } from '../engine/shapes';
 import { curve, on, plain, steps } from '../objects/truckInside';
 
-const TONE = 1.2;
-/** Points of the picture where the panel changes, from the front of the door to its back, and from the bottom up. */
-const COLUMNS = [857, 846, 828, 816, 750, 662, 652, 640, 598, 586, 560, 530, 500, 480, 460, 420, 300, 176, 156, 136, 112, 96];
-const ROWS = [667, 655, 630, 580, 566, 556, 520, 504, 490, 470, 432, 420, 380, 336, 322, 314, 262, 252, 244, 200, 150, 118];
-/** The upper edge of the panel on the picture. In the truck it is level, so the part over 250 is stretched up to 118. */
-const EDGE = curve([[96, 122], [300, 126], [410, 140], [440, 154], [480, 172], [520, 182], [776, 186], [857, 188]]);
-const onPicture = (x: number, level: number) => (level < 250 ? EDGE(x) + ((level - 118) / 132) * (250 - EDGE(x)) : level);
-const inside = (n: number, low: number, high: number) => n >= low && n <= high;
-
-/** How far the panel stands out from the door there, in metres. */
-function deep(x: number, y: number) {
-  if (x > 855 || x < 97 || y > 665) return 0.002;
-  if (y >= 566) return y > 640 ? 0.03 : 0.05;               // the lower edge, which bulges
-  if (y >= 504) return inside(x, 170, 820) ? 0.014 : 0.05;  // the pocket
-  if (inside(x, 656, 820) && y > 320) return 0.027;         // the speaker
-  if (x > 650) return 0.022;
-  if (inside(y, 252, 316) && x < 482 && x > 134) return 0.078; // the armrest
-  if (y > 320) {
-    const slant = 480 + (y - 336) * 0.5;
-    if (inside(x, slant, 588) && y < 430) return 0.012;     // where the hand goes in
-    return y > 488 ? 0.03 : x < 140 ? 0.03 : 0.056;         // the leather under it
-  }
-  return inside(x, 480, 582) ? 0.026 : 0.018;               // the wood, and the black part under the window
-}
+type Point = [number, number];
+type Depth = number | ((x: number, y: number) => number);
+type Finish = { color?: number; gloss?: number; tone?: number; picture?: (x: number, y: number) => Point };
+type Face = { edge: Point[]; depth: Depth };
 
 /** Metres along the door for a column. Its first part is hidden behind the end of the dashboard. */
 export interface DoorSize { front: number; rear: number; inner: number; bottom: number; top: number }
@@ -34,22 +15,241 @@ const place = ({ front, rear, inner, bottom, top }: DoorSize) => (x: number, y: 
   return [inner - out, bottom + ((667 - y) / 549) * (top - bottom), front + ((857 - x) / 761) * (rear - front)];
 };
 
-/** The inside of a right-hand door, after docs/art_reference/00.truck door panel front driver.jpeg, without its silver handle. */
-export function doorPanel(b: Builder, size: DoorSize) {
-  const picture = on('door');
+const SHELL: Point[] = [[96, 118], [305, 118], [355, 123], [395, 136], [480, 169], [525, 179], [758, 179], [781, 185], [857, 185], [857, 560], [854, 593], [842, 627],
+  [822, 648], [792, 661], [756, 667], [302, 667], [258, 662], [218, 649], [180, 627],
+  [151, 597], [131, 560], [121, 520], [111, 420], [101, 267]];
+const LIP: Point[] = [[119, 488], [159, 498], [184, 538], [210, 551], [254, 554], [470, 555],
+  [501, 559], [541, 575], [767, 575], [791, 569], [806, 552], [814, 516], [857, 510],
+  ...SHELL.slice(9, 22)];
+const LEATHER: Point[] = [[111, 305], [467, 305], [482, 321], [519, 381], [543, 416],
+  [576, 419], [584, 413], [585, 315], [641, 314], [649, 322], [649, 500], [641, 514],
+  [540, 514], [520, 508], [492, 491], [465, 489], [173, 489], [153, 481], [145, 462], [121, 458]];
+const PAD: Point[] = [[157, 250], [465, 250], [478, 254], [481, 267], [472, 282], [469, 303],
+  [453, 320], [159, 320], [141, 312], [132, 298], [132, 273], [141, 257]];
+const SPEAKER: Point[] = [[668, 326], [748, 326], [762, 330], [773, 343], [810, 402],
+  [816, 418], [816, 469], [809, 483], [796, 488], [670, 488], [658, 481], [653, 468], [653, 343], [658, 332]];
+
+/** Sample a quadratic corner between the tangent points on either side. */
+function round(edge: Point[], radii: number[], limit = 0.49): Point[] {
+  return edge.flatMap((p, i) => {
+    const radius = radii[i];
+    if (!radius) return [p];
+    const tangent = (q: Point): Point => {
+      const distance = Math.min(radius, Math.hypot(q[0] - p[0], q[1] - p[1]) * limit);
+      const part = distance / Math.hypot(q[0] - p[0], q[1] - p[1]);
+      return [p[0] + (q[0] - p[0]) * part, p[1] + (q[1] - p[1]) * part];
+    };
+    const a = tangent(edge[(i + edge.length - 1) % edge.length]);
+    const b = tangent(edge[(i + 1) % edge.length]);
+    return Array.from({ length: 8 }, (_, step): Point => {
+      const t = step / 7;
+      const u = 1 - t;
+      return [a[0] * u * u + 2 * p[0] * u * t + b[0] * t * t,
+        a[1] * u * u + 2 * p[1] * u * t + b[1] * t * t];
+    });
+  });
+}
+
+const rect = (x: number, y: number, w: number, h: number, r: number): Point[] =>
+  [[x + r, y], [x + w - r, y], [x + w, y + r], [x + w, y + h - r],
+    [x + w - r, y + h], [x + r, y + h], [x, y + h - r], [x, y + r]];
+const inset = (edge: Point[], x: number, y: number, u: number, v = u): Point[] =>
+  edge.map(([a, b]) => [x + (a - x) * u, y + (b - y) * v]);
+
+/** All profiles are clockwise in picture coordinates. Their depths run toward the cabin. */
+export function doorPanel(b: Builder, size: DoorSize, front: boolean) {
   const at = place(size);
-  const [column, row] = [steps(COLUMNS), steps(ROWS)];
-  b.surface(COLUMNS.length - 1, ROWS.length - 1, (u, t) => {
-    const x = column(u);
-    // The depth is that of the corners, and even between them.
-    const [i, j] = [u * (COLUMNS.length - 1), t * (ROWS.length - 1)];
-    const [a, c] = [Math.min(COLUMNS.length - 2, Math.floor(i + 1e-6)), Math.min(ROWS.length - 2, Math.floor(j + 1e-6))];
-    const corner = (p: number, q: number) => deep(COLUMNS[p], ROWS[q]);
-    const [low, high] = [0, 1].map((k) => corner(a, c + k) + (corner(a + 1, c + k) - corner(a, c + k)) * (i - a));
-    return at(x, row(t), low + (high - low) * (j - c));
-  }, { uvAt: (u, t) => { const x = column(u); return picture(x, onPicture(x, row(t))); }, tintAt: () => TONE });
-  // The rail under the window closes it at the top.
-  b.surface(4, 1, (u, t) => at(857 - 761 * u, 118, 0.002 + 0.016 * (1 - t)), { uv: plain, color: 0x2c2d30 });
+  const point = ([x, y]: Point, depth: Depth) => at(x, y, typeof depth === 'number' ? depth : depth(x, y));
+  const face = ({ edge, depth }: Face, { color = 0xffffff, gloss = 0, tone = 1, picture }: Finish, holes: Point[][] = []) => {
+    const first = b.corners;
+    const tint = new Color(color).multiplyScalar(tone);
+    const vertices = edge.concat(...holes);
+    const positions = vertices.map((p) => point(p, depth));
+    const slope = typeof depth === 'number' ? 0 : (depth(600, 201) - depth(600, 200)) / (at(600, 200, 0)[1] - at(600, 201, 0)[1]);
+    const normal = Math.hypot(1, slope);
+    for (const [i, p] of vertices.entries()) {
+      b.positions.push(...positions[i]);
+      b.normals.push(-1 / normal, slope / normal, 0);
+      b.colors.push(tint.r, tint.g, tint.b);
+      b.gloss.push(gloss);
+      b.uvs.push(...(picture?.(...p) ?? plain()));
+    }
+    const contour = vertices.map(([x, y]) => new Vector2(x, y));
+    let offset = edge.length;
+    const cutouts = holes.map((hole) => {
+      const start = offset;
+      offset += hole.length;
+      return contour.slice(start, offset);
+    });
+    for (const [a, c, d] of ShapeUtils.triangulateShape(contour.slice(0, edge.length), cutouts)) {
+      const positive = contour[c].clone().sub(contour[a]).cross(contour[d].clone().sub(contour[a])) > 0;
+      b.indices.push(first + a, first + (positive ? c : d), first + (positive ? d : c));
+    }
+  };
+  const wall = (back: Face, near: Face, finish: Finish) => {
+    for (const [i, a] of back.edge.entries()) {
+      const j = (i + 1) % back.edge.length;
+      const c = back.edge[j];
+      const [d, e] = [near.edge[i], near.edge[j]];
+      b.quad([point(a, back.depth), point(c, back.depth), point(e, near.depth), point(d, near.depth)],
+        { color: finish.color, gloss: finish.gloss, uv: plain, tintAt: () => finish.tone ?? 1,
+          uvAt: finish.picture && ((u, v) => finish.picture!((a[0] + (c[0] - a[0]) * u) * (1 - v) + (d[0] + (e[0] - d[0]) * u) * v,
+            (a[1] + (c[1] - a[1]) * u) * (1 - v) + (d[1] + (e[1] - d[1]) * u) * v)) });
+    }
+  };
+  const rings = (profiles: Face[], finish: Finish, cap = true) => {
+    for (let i = 1; i < profiles.length; i++) wall(profiles[i - 1], profiles[i], finish);
+    if (cap) face(profiles[profiles.length - 1], finish);
+  };
+
+  const lower = round([[857, 510], [857, 667], [302, 667], [137, 667], [119, 488]],
+    [0, 105, 0, 160, 0], 0.90);
+  const shell = front ? [...SHELL.slice(0, 9), ...lower, ...SHELL.slice(22)] : SHELL;
+  const lip = front ? [...LIP.slice(0, 13), ...lower.slice(1, -1)] : LIP;
+  const leatherEdge = front ? round([[111, 305], [470, 305], [541, 419], [584, 419], [585, 314],
+    [649, 314], [649, 514], [530, 514], [477, 489], [151, 489], [145, 458], [121, 458]],
+    [0, 10, 20, 12, 0, 8, 10, 20, 14, 20, 0, 0]) : LEATHER;
+  const pad = front ? round([[132, 250], [481, 250], [469, 320], [132, 320]], [28, 22, 22, 28]) : PAD;
+  const speaker = front ? round([[653, 326], [763, 326], [816, 412], [816, 488], [653, 488]],
+    [20, 18, 14, 20, 20]) : SPEAKER;
+
+  // Back of the door and of both open cavities. The red shell remains behind the panel.
+  face({ edge: shell, depth: 0.002 }, { color: 0x242527 });
+  rings([{ edge: shell, depth: 0.002 }, { edge: inset(shell, 477, 375, 0.985), depth: 0.011 }], { color: 0x303133 });
+  const lipFace = inset(lip, 483, 607, 0.964, 0.81);
+  rings([{ edge: lip, depth: 0.012 }, { edge: lip, depth: 0.038 },
+    { edge: lipFace, depth: 0.054 }], { color: 0x3e3f41, gloss: 0.11 });
+  // Turn the mouth down into the bin, then close the floor against the back.
+  const mouth = lip.slice(0, 13);
+  for (let i = 1; i < mouth.length; i++) {
+    const [a, c] = [mouth[i - 1], mouth[i]];
+    const low = ([x, y]: Point): Point => [x, y + 29];
+    b.quad([point(c, 0.037), point(a, 0.037), point(low(a), 0.029), point(low(c), 0.029)],
+      { uv: plain, color: 0x252628 });
+    b.quad([point(low(a), 0.002), point(low(c), 0.002), point(low(c), 0.029), point(low(a), 0.029)],
+      { uv: plain, color: 0x1f2022 });
+  }
+
+  // The soft upper bolster stops at the sloping wood strip.
+  const bolster: Point[] = [[96, 118], [303, 118], [352, 123], [389, 135], [433, 155],
+    [480, 172], [480, 256], [461, 269], [112, 313], [104, 303]];
+  const field = inset(bolster, 282, 215, 0.965, 0.79);
+  rings([{ edge: bolster, depth: 0.011 }, { edge: bolster, depth: 0.027 },
+    { edge: inset(bolster, 282, 215, 0.983, 0.94), depth: 0.047 },
+    { edge: field, depth: 0.04 }], { color: 0x505153, gloss: 0.14 }, false);
+  rings([{ edge: field, depth: 0.04 }, { edge: inset(field, 282, 215, 0.90, 0.78), depth: 0.030 }],
+    { color: 0x3c3d3f, gloss: 0.09 });
+  const shoulderY = curve(field.slice(0, 6));
+  for (let i = 0; i < 42; i++) {
+    const stitch = (t: number, y: number) => {
+      const x = field[0][0] + t * (field[5][0] - field[0][0]);
+      return at(x, shoulderY(x) + y, 0.0405);
+    };
+    const [u, v] = [i / 42, (i + 0.64) / 42];
+    b.quad([stitch(u, 0), stitch(v, 0), stitch(v, 1.2), stitch(u, 1.2)],
+      { uv: plain, color: 0x676460 });
+  }
+
+  const wood: Point[] = [[476, 165], [504, 174], [539, 179], [567, 178], [582, 181],
+    [586, 206], [585, 274], [567, 283], [480, 278], [477, 238]];
+  const grain = on('door');
+  const veneer = inset(wood, 530, 225, 0.92, 0.96);
+  rings([{ edge: wood, depth: 0.014 }, { edge: wood, depth: 0.025 }, { edge: veneer, depth: 0.035 }],
+    { color: 0x96938c, gloss: 0.48 }, false);
+  face({ edge: veneer, depth: 0.035 }, { gloss: 0.32, picture: (x, y) => grain(485 + (x - 480) * 0.88, 191 + (y - 174) * 0.75) });
+
+  // Front moulding and angled control shelf. The bezel surrounds an actual well.
+  const slope = (y: number) => 0.015 + (y - 179) * 0.00112;
+  const surround: Point[] = [[580, 179], [753, 179], [771, 185], [845, 185], [857, 196],
+    [857, 228], [583, 228]];
+  const apron: Point[] = [[583, 228], [857, 228], [852, 487], [842, 510], [647, 517], [647, 319], [619, 278]];
+  const shelf = (_: number, y: number) => slope(y);
+  const apronDepth = (_: number, y: number) => slope(228) - (y - 228) * 0.000107;
+  const well = rect(front ? 598 : 694, 187, front ? 168 : 65, 37, 8);
+  const opening = inset(well, front ? 682 : 726, 205, 0.94, 0.77);
+  const floor = { edge: opening, depth: (x: number, y: number) => shelf(x, y) - 0.007 };
+  face({ edge: surround, depth: shelf }, { color: 0x38393b, gloss: 0.15 }, [well]);
+  rings([{ edge: apron, depth: 0.011 }, { edge: apron, depth: apronDepth }], { color: 0x353638, gloss: 0.13 });
+  const crease: Point[] = [[743, 230], [768, 230], [825, 337], [853, 388],
+    [852, 483], [824, 417], [793, 352]];
+  const fold = (x: number, y: number) => apronDepth(x, y) + 0.001;
+  wall({ edge: crease, depth: fold },
+    { edge: inset(crease, 807, 344, 0.82, 0.96), depth: (x, y) => apronDepth(x, y) + 0.006 },
+    { color: 0x424345, gloss: 0.16 });
+  face({ edge: inset(crease, 807, 344, 0.82, 0.96), depth: (x, y) => apronDepth(x, y) + 0.006 },
+    { color: 0x404143, gloss: 0.14 });
+  const bezel = { edge: well, depth: shelf };
+  wall(bezel, floor, { color: 0x4a4b4c, gloss: 0.2 });
+  face(floor, { color: 0x1b1c1e });
+  wall({ edge: surround, depth: 0.011 }, { edge: surround, depth: shelf }, { color: 0x303133 });
+
+  // The leather panel has a sculpted diagonal shoulder and an open finger well behind the moving pull.
+  const leather = { tone: 1.40, picture: (x: number, y: number) => grain(177 + (x - 110) * 0.41, 360 + (y - 305) * 0.48) };
+
+  rings([{ edge: leatherEdge, depth: 0.011 }, { edge: leatherEdge, depth: 0.036 },
+    { edge: inset(leatherEdge, 385, 407, 0.963, 0.83), depth: 0.054 }], leather);
+  const cushion: Point[] = [[159, 338], [385, 338], [410, 343], [425, 354],
+    [499, 458], [511, 474], [488, 483], [175, 482], [160, 476], [151, 461], [151, 356]];
+  rings([{ edge: cushion, depth: 0.054 }, { edge: inset(cushion, 304, 407, 0.95, 0.91), depth: front ? 0.065 : 0.063 },
+    { edge: inset(cushion, 304, 407, 0.91, 0.83), depth: 0.055 }], leather);
+  rings([{ edge: pad, depth: 0.023 }, { edge: pad, depth: 0.054 },
+    { edge: inset(pad, 306, 282, 0.996, 0.91), depth: 0.069 },
+    { edge: inset(pad, 306, 282, 0.985, 0.76), depth: (x) => 0.078 - Math.max(0, (x - 429) / 52) * 0.014 }],
+    { tone: 1.27, picture: (x, y) => grain(152 + (x - 132) * 0.90, 260 + (y - 250) * 0.65), gloss: 0.15 });
+  const seam = (x: number) => 332 + 0.014 * (x - 160);
+  b.quad([at(159, seam(159), 0.055), at(458, seam(458), 0.055),
+    at(458, seam(458) + 3, 0.0545), at(159, seam(159) + 3, 0.0545)], { uv: plain, color: 0x744829 });
+  for (let x = 163; x < 454; x += 7) {
+    b.quad([at(x, seam(x) - 0.5, 0.0555), at(x + 4, seam(x) - 1, 0.0555),
+      at(x + 4, seam(x) + 0.5, 0.0555), at(x, seam(x) + 1, 0.0555)],
+      { uv: plain, color: 0xb88358 });
+  }
+  const grip: Point[] = [[455, 290], [591, 290], [591, 431], [538, 438]];
+  const innerGrip = inset(grip, 547, 357, 0.88, 0.89);
+  wall({ edge: grip, depth: 0.046 }, { edge: innerGrip, depth: 0.019 }, { color: 0x37383a });
+  face({ edge: innerGrip, depth: 0.019 }, { color: 0x303133 });
+  for (const [x, y] of [[470, 337], [496, 378]]) {
+    rings([{ edge: rect(x, y, 584 - x, 13, 4), depth: 0.020 },
+      { edge: rect(x + 2, y + 2, 580 - x, 8, 3), depth: 0.030 }], { color: 0x424345, gloss: 0.13 });
+  }
+
+  const key = (x: number, y: number, w: number, h: number, base: Depth, rocker: boolean) => {
+    const depth = (px: number, py: number) => typeof base === 'number' ? base : base(px, py);
+    const edge = rect(x, y, w, h, 3);
+    const top = inset(edge, x + w / 2, y + h / 2, 0.83, 0.81);
+    const crown = (px: number, py: number) => depth(px, py) + 0.009 + (rocker ? 0.006 * (py - y) / h : 0);
+    rings([{ edge, depth }, { edge, depth: (px, py) => crown(px, py) - 0.004 },
+      { edge: top, depth: crown }], { color: 0x454749, gloss: 0.24 });
+    face({ edge: rect(x + w * 0.28, y + h * 0.66, w * 0.44, 2.2, 0.65),
+      depth: (px, py) => crown(px, py) + 0.0005 }, { color: 0x9d9f9d });
+  };
+  if (front) {
+    for (const x of [611, 648]) for (const y of [191, 205]) key(x, y, 19, 13, floor.depth, true);
+    const [cx, cy] = [704, 205];
+    const dial: Point[] = Array.from({ length: 16 }, (_, i) => [cx + 18 * Math.cos(i * Math.PI / 8), cy + 12 * Math.sin(i * Math.PI / 8)]);
+    const turn = (x: number, y: number) => shelf(x, y) + 0.008;
+    rings([{ edge: dial, depth: floor.depth }, { edge: dial, depth: shelf },
+      { edge: inset(dial, cx, cy, 0.86), depth: turn }], { color: 0x8c9090, gloss: 0.4 }, false);
+    face({ edge: inset(dial, cx, cy, 0.86), depth: turn }, { color: 0x343638, gloss: 0.23 });
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2;
+      const arrow = [[0.77, 0], [0.49, 0.14], [0.49, -0.14]].map(([r, t]): Point =>
+        [cx + 18 * (r * Math.cos(a) - t * Math.sin(a)), cy + 12 * (r * Math.sin(a) + t * Math.cos(a))]);
+      face({ edge: arrow, depth: (x, y) => turn(x, y) + 0.0005 }, { color: 0xbfc2c0 });
+    }
+    key(737, 195, 15, 19, floor.depth, false);
+    const lock = rect(663, 273, 41, 33, 6);
+    rings([{ edge: lock, depth: apronDepth }, { edge: inset(lock, 684, 289, 0.92), depth: 0.068 }],
+      { color: 0x777873, gloss: 0.33 });
+    key(669, 278, 13, 23, 0.068, true);
+    key(686, 278, 12, 23, 0.068, true);
+  } else key(714, 193, 25, 24, floor.depth, true);
+
+  const rim = inset(speaker, 731, 407, 0.96);
+  const mesh = inset(speaker, 731, 407, 0.90);
+  rings([{ edge: speaker, depth: 0.066 }, { edge: rim, depth: 0.071 },
+    { edge: mesh, depth: 0.068 }], { color: 0x92908c, gloss: 0.38 }, false);
+  face({ edge: mesh, depth: 0.068 }, { picture: (x, y) => grain(673 + (x - 653) * 0.65, 377 + (y - 326) * 0.56) });
 }
 
 /** The handle on the picture: where its middle is on the panel, and its size. */
@@ -63,25 +263,24 @@ export function handlePlace(size: DoorSize): { pivot: V3; middle: V3; long: numb
 
 /** The silver handle of a right-hand door, measured from its pivot at the front end: it lies along +z, and -x is into the cab. */
 export function doorHandle(b: Builder, long: number) {
-  const picture = on('handle');
-  const [half, back, thick] = [0.03, 0.008, 0.03];
-  const soft = (n: number) => Math.sign(n) * Math.abs(n) ** 0.5;
-  const along = steps([0, 0.03, 0.1, 0.5, 0.88, 0.97, 1]);
-  const end = (z: number) => curve([[0, 0.45], [0.03, 0.8], [0.1, 1], [0.88, 1], [0.97, 0.88], [1, 0.6]])(z);
-  // Once round it: the side toward the cab carries the picture.
-  b.surface(6, 12, (u, v) => {
-    const z = along(u);
-    const a = -v * Math.PI * 2; // seen from outside, or it looks hollow
-    return [-(thick / 2 - back) - soft(Math.cos(a)) * (thick / 2) * end(z), -soft(Math.sin(a)) * half * end(z), z * long - 0.014];
-  }, {
-    uvAt: (u, v) => { const y = soft(Math.sin(v * Math.PI * 2)); return picture(RIGHT - 3 - (RIGHT - LEFT - 6) * along(u), (TOP + LOW) / 2 - y * 23); },
-    tintAt: (u, v) => TONE * 1.7 * (0.8 + 0.3 * Math.cos(v * Math.PI * 2)) * (u > 0.99 || u < 0.01 ? 0.8 : 1), gloss: 0.3,
-  });
-  for (const z of [0, 1]) b.surface(12, 1, (u, v) => {
-    const a = (z ? 1 : -1) * u * Math.PI * 2;
-    const r = end(z) * (1 - v * 0.999);
-    return [-(thick / 2 - back) - soft(Math.cos(a)) * (thick / 2) * r, -soft(Math.sin(a)) * half * r, z * long - 0.014];
-  }, { uv: plain, color: 0xb4b8ba, tintAt: () => TONE * 1.4 });
+  const section: Point[] = [[-0.022, -0.019], [-0.022, 0.017], [-0.021, 0.021],
+    [-0.016, 0.028], [-0.011, 0.030], [0.003, 0.030], [0.008, 0.024],
+    [0.008, -0.024], [0.003, -0.029], [-0.014, -0.029], [-0.020, -0.024]];
+  const tones = [0xa3a3a1, 0xa4a4a2, 0xc9cac8, 0x939492, 0x818280,
+    0x727371, 0x616260, 0x565755, 0x575856, 0x727371, 0x8c8c8a];
+  const ends = steps([0, 0.004, 0.008, long - 0.008, long - 0.004, long]);
+  const taper = steps([0.73, 0.93, 1, 1, 0.93, 0.73]);
+  const at = ([x, y]: Point, z: number): V3 => [-0.007 + (x + 0.007) * taper(z), y * taper(z), ends(z) - 0.014];
+  for (const [i, a] of section.entries()) {
+    const c = section[(i + 1) % section.length];
+    b.surface(5, 1, (u, v) => at([a[0] + (c[0] - a[0]) * v, a[1] + (c[1] - a[1]) * v], u),
+      { uv: plain, color: tones[i], gloss: 0.29 });
+    for (const end of [0, 1]) {
+      const [d, e] = end ? [c, a] : [a, c];
+      const center = at([-0.007, 0], end);
+      b.quad([at(d, end), at(e, end), center, center], { uv: plain, color: 0x797a78, gloss: 0.22 });
+    }
+  }
   // Its foot, which goes into the panel.
   b.box([0.04, 0.02, 0.024], [0.03, 0, 0.03], { uv: plain, color: 0x1a1b1d });
 }

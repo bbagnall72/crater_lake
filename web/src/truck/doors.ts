@@ -37,8 +37,8 @@ export function door(b: Builder, front: boolean) {
   edge(z0, -1);
   edge(z1, 1);
   b.box([0.1, 0.012, z1 - z0], [0.845, bottom + 0.004, middle], { color: 0x3a080c });
-  // In front of the panel, behind the end of the dashboard.
-  if (front) b.surface(1, 1, (u, v) => [inner, bottom + (BELT - bottom) * v, z0 + (PANEL_FROM - z0) * u], { color: 0x2b2c2f });
+  // Dark liner behind the moulding, from the dashboard end to the window rail.
+  b.surface(1, 1, (u, v) => [inner, bottom + (BELT - bottom) * v, z0 + (z1 - z0) * u], { color: 0x2b2c2f });
   b.box([0.104, 0.024, z1 - z0], [0.84, BELT + 0.002, middle], { color: TRIM });
   const pane = cabPane(b);
   pane([[z1, BELT], [z0, BELT], [z0 - (front ? 0.02 : 0), LOW], [z1, LOW]], TRIM);

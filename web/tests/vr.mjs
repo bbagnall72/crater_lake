@@ -229,6 +229,7 @@ const seat = await cab.evaluate(async () => {
   await wait(1000);
   const entry = offset();
   game.area.find('drive').stopped = false;
+  game.area.find('drive').engine = true;
   truck.gas.locked = false;
   truck.gas.moveTo(1);
   xrDevice.position.x += 0.28;
