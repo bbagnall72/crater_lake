@@ -53,12 +53,16 @@ export function frontSeat(b: Builder, x: number, z: number, wide: number) {
   const sheetLow = curve([[806, 575], [830, 605], [865, 642], [1095, 642], [1130, 606], [1163, 560]]);
   const place = steps([1163, 1152, 1130, 1095, 1040, 990, 925, 880, 840, 806]);
   for (const side of [-1, 1]) {
+    // The leather goes down behind it.
+    b.surface(6, 2, (u, v) => {
+      const [px, py, pz] = top(side < 0 ? 1 : 0, along(side < 0 ? u : 1 - u));
+      return [px + side * 0.006 * Math.sin(v * Math.PI), py - (py - 0.7) * (1 - v), pz];
+    }, { uvAt: (u, v) => quilt(side < 0 ? 262 - 10 * v : 512 + 10 * v, 320 + 170 * (side < 0 ? u : 1 - u)), tintAt: (_, v) => TONE * (0.55 + 0.4 * v) });
     b.surface(9, 4, (u, t) => {
-      const px = place(side < 0 ? 1 - u : u);
-      const py = sheetLow(px) + (sheetTop(px) - sheetLow(px)) * t;
-      const out = py > 548 ? 0.012 : 0;
-      return [x + side * (wide / 2 + out), FRONT_HIGH(py), deep(px)];
-    }, { uvAt: (u, t) => { const px = 985 + (place(side < 0 ? 1 - u : u) - 985) * 0.95; return shell(px, sheetLow(px) + (sheetTop(px) - sheetLow(px)) * (0.05 + 0.88 * t)); }, tintAt: () => TONE });
+      const px = place(side < 0 ? u : 1 - u);
+      const [low, high] = [FRONT_HIGH(sheetLow(px)), FRONT_HIGH(sheetTop(px))];
+      return [x + side * (wide / 2 + 0.013 - 0.008 * t ** 3), low + (high - low) * 0.56 * t, deep(px)];
+    }, { uvAt: (u, t) => { const px = 985 + (place(side < 0 ? u : 1 - u) - 985) * 0.95; return shell(px, sheetLow(px) + (sheetTop(px) - sheetLow(px)) * (0.05 + 0.88 * t)); }, tintAt: () => TONE });
     b.box([0.05, 0.05, 0.5], [x + side * wide * 0.36, 0.67, z - 0.02], { uv: plain, color: 0x1c1d1f });
   }
   b.box([wide * 0.96, 0.06, 0.42], [x, 0.7, z - 0.05], { uv: plain, color: 0x18191b });
