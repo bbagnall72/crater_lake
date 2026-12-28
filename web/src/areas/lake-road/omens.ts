@@ -5,11 +5,15 @@ import { drawBoulder, ROADBLOCK } from '../../objects/roadblock';
 import { dice, groundAt } from './layout';
 import type { Paints } from './paints';
 
-/** Three boulders wait among the trees on the left. `roll` sends them over the road, and they come to rest among the trees on the other side, always the same way. */
-export function addRockfall(area: Area, paints: Paints, z: number) {
+/** Bounds of the steered pickup across the road and ahead of its origin, plus room between its body and the rocks. */
+const [TRUCK_SIDE, TRUCK_NOSE, GAP] = [3.3, 3.4, 0.45];
+
+/** Three boulders cross from the left and come to rest among the trees. */
+export function addRockfall(area: Area, paints: Paints, z: number, fullSpeed: number, onStart: () => void) {
   const roll = dice(9);
   const geometry = drawBoulder(4).shade((_, n) => 0.75 + 0.4 * Math.max(0, n.y)).build();
   geometry.center();
+  geometry.computeBoundingSphere();
   const material = paints.road({ map: ROADBLOCK });
   const stones = [0, 0.45, 0.8].map((late, i) => {
     const mesh = new Mesh(geometry, material);
@@ -18,15 +22,32 @@ export function addRockfall(area: Area, paints: Paints, z: number) {
     mesh.position.set(...at);
     mesh.scale.setScalar(size);
     area.scene.add(mesh);
-    return { mesh, late, high: size * 0.1, spin: new Vector3(0.4 * roll(), 0.3, -1).normalize(), speed: 5.2 + roll(), fall: 0, rest: [6.4, 5.3, 7.6][i] };
+    mesh.name = `road_rock_${i + 1}`;
+    const spin = new Vector3(0.4 * roll(), 0.3, -1).normalize();
+    const speed = 5.2 + roll();
+    const rest = [6.4, 5.3, 7.6][i];
+    const radius = size * geometry.boundingSphere!.radius;
+    const clear = TRUCK_SIDE + radius + GAP;
+    // Once the rock is this far to the right, even a truck on the verge can pass. Account for the slowing near its rest.
+    const slowsAt = Math.max(rest - 3, rest - (speed - 0.4) / 2.2);
+    const pace = (x: number) => 0.4 + 2.2 * (rest - x);
+    // Integrate the declining pace. Frame steps use the speed at the start of each step, so this bounds their crossing time.
+    const crossing = (x: number) => {
+      const slowFrom = Math.max(x, slowsAt);
+      const fast = Math.max(0, Math.min(clear, slowsAt) - x) / speed;
+      return fast + (slowFrom < clear ? Math.log(pace(slowFrom) / pace(clear)) / 2.2 : 0);
+    };
+    const gate = at[2] + 0.5 * (crossing(at[0]) + 0.1) + radius + TRUCK_NOSE + GAP;
+    const fullStart = z + 26 + 6.1 - late * fullSpeed;
+    // Give the largest rock a head start so the smaller stones follow it into view.
+    const lead = Math.max(crossing(at[0]) + [0.43, 0.15, 0.09][i], (fullStart - gate) / fullSpeed);
+    return { mesh, high: size * 0.1, spin, speed, fall: 0, rest, clear, crossing, gate, lead, started: false };
   });
-  let since = -1;
+  let started = false;
   area.onUpdate((dt) => {
-    if (since < 0) return;
-    since += dt;
     for (const stone of stones) {
       const { mesh, high } = stone;
-      if (since < stone.late || !stone.speed) continue;
+      if (!stone.started || !stone.speed) continue;
       // Across the road the rising ground takes its speed.
       const before = stone.rest - mesh.position.x;
       if (before < 3) stone.speed = before < 0.05 ? 0 : Math.min(stone.speed, 0.4 + 2.2 * before);
@@ -45,9 +66,24 @@ export function addRockfall(area: Area, paints: Paints, z: number) {
     }
   });
   return {
-    roll() {
-      since = 0;
-      area.sound.play('rocks_fall', stones[0].mesh, 1, 0.9, 12);
+    /** Keep enough time for any stone still crossing, even when the driver adds throttle. */
+    speedLimit(truckZ: number, speed: number, dt: number) {
+      let limit = Infinity;
+      for (const stone of stones) {
+        if (stone.mesh.position.x >= stone.clear) continue;
+        const distance = Math.max(0, truckZ - stone.gate);
+        if (!stone.started && distance <= speed * (stone.lead + dt)) {
+          stone.started = true;
+          if (!started) {
+            started = true;
+            area.sound.play('rocks_fall', stone.mesh, 1, 0.9, 12);
+            onStart();
+          }
+        }
+        const remaining = stone.started ? stone.crossing(stone.mesh.position.x) : 0;
+        limit = Math.min(limit, distance / Math.max(dt, remaining));
+      }
+      return limit;
     },
   };
 }

@@ -2,7 +2,6 @@ import { DirectionalLight, Vector3, type Fog } from 'three';
 import type { Area } from '../../engine/area';
 import { roadMirrors } from '../../engine/mirror';
 import { Daylight } from '../../engine/paint';
-import { BREEZE } from '../roadside';
 import { PICTURES as TREES } from '../../nature/pictures';
 import { PICTURES as FIELDS } from '../roadside/pictures';
 import { skyPulse } from '../roadside/pulse';
@@ -64,7 +63,7 @@ function shownBetween<T>(area: Area, south: number, north: number, build: () => 
  * something is wrong. In the middle a fallen tree has to be levered off the road and over a cliff. After that it gets dark.
  */
 export default function build(area: Area) {
-  area.indoors({ dark: HAZE, light: 0.85 });
+  area.indoors({ dark: HAZE, light: 0.85, ambience: 'none' });
   const fog = area.scene.fog as Fog;
   [fog.near, fog.far] = [14, 165];
   const sun = new DirectionalLight(0xfff6e8, 1.1);
@@ -90,7 +89,6 @@ export default function build(area: Area) {
   const lake = shownBetween(area, LAKE_ZONE[0] + 90, -1e4, () => addLake(area, lakeGrove, daylight, paints));
   addSky(area, paints);
   const fields = new Fields(area, paints, daylight);
-  area.sound.ambience('wind', BREEZE);
 
   const eye = new Vector3(START_X + HEAD[0], HEAD[1], START + HEAD[2]);
   const level = { value: 0 };
@@ -116,7 +114,7 @@ export default function build(area: Area) {
   const fire = addFireBoard(area, paints, 494);
   const back = addSign(area, paints, 406, ['miles', 'back']);
   addSign(area, paints, ROCKS + 41, ['rocks'], { high: 1.8 });
-  const rocks = addRockfall(area, paints, ROCKS);
+  const rocks = addRockfall(area, paints, ROCKS, SPEED, () => void area.say('rocks'));
   addSign(area, paints, FLOOD + 14, ['flood'], { high: 1.8 });
   addGauge(area, paints, FLOOD + 3);
   addPuddle(area, paints, FLOOD, 15);
@@ -131,7 +129,6 @@ export default function build(area: Area) {
   const speedometer = area.find<Speedometer>('speedometer');
   const radio = new Radio(area, screen);
   const events: [z: number, run: () => void][] = [
-    [FOREST + 10, () => sound.ambience('none')],
     [FOREST, () => screen.moveTo('forest')],
     [1284, () => area.remark('sign_first')],
     [1244, () => void area.say('whisper_home')],
@@ -142,9 +139,8 @@ export default function build(area: Area) {
     [1000, () => void area.say('bears')],
     [938, () => void radio.retune()],
     [514, () => void area.say('fire')],
-    [502.5, () => { sound.play('squeak', fire.group, 0.8); void fire.rise(); }],
+    [508.6, () => { sound.play('squeak', fire.group, 0.8); void fire.rise(); }],
     [420, () => { back.turn(); sound.play('squeak', back.group, 0.7, 0.5); void area.say('sign_back'); }],
-    [ROCKS + 26, () => { rocks.roll(); void area.say('rocks'); }],
     [FLOOD + 34, () => void area.say('flood')],
     [FLOOD + 9, () => sound.play('log_splash', truck.group, 1.45, 0.5, 6)],
     [-222, () => void area.say('speed')],
@@ -185,6 +181,7 @@ export default function build(area: Area) {
     const left = position.z - state.stopAt;
     const wish = Math.min(state.engine ? truck.power * SPEED : 0, Math.sqrt(2 * ACCELERATION * Math.max(0, left)));
     state.speed += Math.max(-ACCELERATION * 1.5 * dt, Math.min(ACCELERATION * dt, wish - state.speed));
+    state.speed = Math.min(state.speed, rocks.speedLimit(position.z, state.speed, dt));
     verge = truck.drive(Math.min(state.speed, Math.max(0, left) / dt), dt, left);
     truck.group.localToWorld(eye.set(...HEAD));
     level.value = position.y;
@@ -246,7 +243,6 @@ export default function build(area: Area) {
       area.note('roadside.pulse', 'What was that light in the sky?');
       area.note('roadside.noise', 'Who are "they", and why do they hate noise?');
       await area.wait(1);
-      sound.ambience('wind', BREEZE);
       await area.say('after_pulse');
       sound.play('pickup_start', truck.group, 1, 0.4);
       trying = true;
@@ -258,8 +254,8 @@ export default function build(area: Area) {
     state.engine = true;
     truck.gas.locked = truck.key.locked = false;
     area.note('town', 'Get to Crater Lake.');
-    await area.say('drive');
     await radio.introduce();
+    await area.say('drive');
     await area.say('start');
   }
 

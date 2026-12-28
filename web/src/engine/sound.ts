@@ -134,6 +134,7 @@ const LOCAL = [
   'vireo_2', 'vireo_3', 'warbler_1', 'warbler_2', 'white_throat_1',
   'bottle_1', 'bottle_2', 'bottle_3', 'generator',
   'gust_trees_strong', 'gust_trees_long', 'gust_trees_short', 'gust_trees_soft', 'gust_house_strong', 'gust_house_whine', 'gust_house_soft', 'gust_wires_long', 'gust_wires_strong', 'gust_wires_soft',
+  'wind_wheat_1', 'wind_wheat_2', 'wind_wheat_3',
   'white_throat_2', 'white_throat_3', 'white_throat_4', 'wind_leaves_1', 'wind_leaves_2',
 ] as const;
 export type Effect = keyof typeof EFFECTS | (typeof LOCAL)[number];

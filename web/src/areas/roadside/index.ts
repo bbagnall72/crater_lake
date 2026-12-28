@@ -11,17 +11,18 @@ import { drawKey, drawLock } from '../../objects/truckParts';
 import { OBJECTS, objectPaint } from '../../objects/sheet';
 import { addGround } from './ground';
 import { buildHouse } from './house';
-import { HAZE, LAYOUT, SUN, WEATHER } from './layout';
+import { edgeAt, HAZE, LAYOUT, SUN, WEATHER, WHEAT_LEFT, WHEAT_RIGHT } from './layout';
 import { PICTURES } from './pictures';
 import { addPlants } from './plants';
 import { plug } from './plug';
-import { drawShack, meter, shackBlocks } from './shack';
+import { drawShack, FRONT_WINDOW, meter, shackBlocks, SOUTH, WEST } from './shack';
 import { addSky } from './sky';
 import { RING } from './phone';
 import { addSeats } from './seats';
 import { buildTruck } from './truck';
 import { addVane } from './vane';
-import { addVerge } from './verge';
+import { wheatWind } from '../../nature/wheatWind';
+import { addVerge, POLE_HEIGHT } from './verge';
 import { keepView } from './view';
 import { addWildlife } from './wildlife';
 import { Wind } from '../../nature/wind';
@@ -33,7 +34,6 @@ const TO_HOME = 21;
 const REASONS = 4;
 /** Seconds: how long the song at the beginning is, the silence after it, and when Wally begins to talk. */
 const [SONG, SILENCE, FIRST_WORDS] = [30, 2.5, 4.5];
-export const BREEZE = 0.15;
 /** Where the player stands to get in, from the middle of the truck, how close to it, and the seconds that the door takes. */
 const [BY_DOOR, NEAR, DOOR] = [new Vector3(-1.2, 0, -0.3), 1.7, 0.6];
 
@@ -157,10 +157,19 @@ async function boarding(area: Area, lacks: () => string | null) {
 
 /** The road, the fields and the outside of the shack, on a hazy afternoon. Light and shadow are already in their colours. */
 function buildSurroundings(area: Area): Daylight {
-  area.outdoors({ sky: HAZE, light: 0.8 });
-  // The gusts are heard on top of the wind that always blows.
-  area.sound.ambience('wind', BREEZE);
-  const wind = new Wind(area, { wires: 3, house: 3, trees: 1 });
+  area.outdoors({ sky: HAZE, light: 0.8, ambience: 'none' });
+  const [poleX, poleZ] = LAYOUT.poles.reduce((a, b) => Math.abs(a[1] - tz) < Math.abs(b[1] - tz) ? a : b);
+  const window = FRONT_WINDOW;
+  const wind = new Wind(area, { wires: 3, house: 3 }, {
+    wires: area.group([poleX, POLE_HEIGHT - 0.36, poleZ + 0.13]),
+    house: area.group([WEST + (window.from + window.to) / 2, (window.low + window.high) / 2, SOUTH]),
+  });
+  wheatWind(area, [
+    area.group([edgeAt(WHEAT_RIGHT, -17) + 2, 0.8, -17]),
+    area.group([edgeAt(WHEAT_RIGHT, -12) + 2, 0.8, -12]),
+    area.group([edgeAt(WHEAT_RIGHT, 2) + 2, 0.8, 2]),
+    area.group([edgeAt(WHEAT_LEFT, -2) - 2, 0.8, -2]),
+  ], () => wind.force);
   // The ground of the engine stays for the physics; the picture of the ground takes its place.
   for (const object of [...area.scene.children]) if (object instanceof Mesh) object.visible = false;
   const fog = area.scene.fog as Fog;
@@ -171,7 +180,7 @@ function buildSurroundings(area: Area): Daylight {
   area.register('daylight', daylight);
   addGround(area, daylight);
   addSky(area, daylight, wind);
-  addPlants(area, daylight);
+  addPlants(area, daylight, () => wind.force);
   const baker = new Baker(SUN, WEATHER);
   shackBlocks(baker);
   const [wood, tin, sheet] = [new Builder(), new Builder(), new Builder(onSheet(PLAIN))];

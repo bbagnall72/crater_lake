@@ -8,7 +8,7 @@ import { drawHoodLever, drawHoodRelease, HOOD_LEVER, WASHER_CAP } from '../../ob
 import { pickupBed, TOOLBOX_AT, truckBody, type Outdoors } from '../../truck';
 import { BED, HOOD } from '../../truck/shape';
 import { HOOD_GRIP } from '../../truck/hood';
-import { DIPSTICK, drawEngine, RADIATOR, WASHER } from './engine';
+import { blockEngine, DIPSTICK, drawEngine, RADIATOR, WASHER } from './engine';
 import { addPhone } from './phone';
 import { addSteam } from './steam';
 
@@ -35,16 +35,14 @@ export interface Truck {
 export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): Truck {
   const truck = area.group(at);
   const hoodLook = truckBody(area, truck, place, true);
-  area.block({ parent: truck, box: [0.62, 0.16, 0.88], at: [0.02, ENGINE_TOP - 0.08, -1.96] });
+  blockEngine(area, truck, ENGINE_TOP);
   // What a tool can be put down on: the radiator, the battery, the washer bottle, and a floor under the pipes and hoses, so
   // that nothing drops out of reach between them.
   const rest = (box: V3, place: V3, turn: V3 = [0, 0, 0]) => area.block({ parent: truck, box, at: place, turn });
-  rest([1.08, 0.36, 0.09], [0, 0.932, -2.41]);
-  rest([1.5, 0.1, 1.02], [0, 0.79, -1.94]);
+  rest([1.08, 0.42, 0.08], [0, 0.905, -2.41]);
+  rest([1.5, 0.1, 0.96], [0, 0.57, -1.94]);
   rest([0.27, 0.18, 0.14], [0.56, 0.935, -1.66]);
   rest([0.16, 0.19, 0.09], [-0.6, 0.96, -2.2]);
-  rest([0.22, 0.06, 0.8], [-0.46, ENGINE_TOP - 0.085, -1.945], [0, 0, 32]);
-  rest([0.3, 0.1, 0.7], [-0.135, 0.945, -1.93]);
   rest([0.23, 0.22, 0.2], [-0.48, 0.98, -1.56]);
   rest([1.56, 0.6, 0.12], [0, 0.88, -1.4]); // the firewall
   const plugs = [0, 1, 2, 3].map((i): V3 => [0.18, ENGINE_TOP + 0.05, -2.26 + i * 0.2]);

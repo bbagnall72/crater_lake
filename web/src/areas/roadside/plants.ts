@@ -35,20 +35,21 @@ export function drawClump(piece: Builder, roll: () => number, kind: Kind, x: num
 }
 
 /** The material of grass and wheat. `wind` is a clock that makes them sway. */
-export function plantPaint(daylight: Daylight, wind: IUniform<number>) {
+export function plantPaint(daylight: Daylight, wind: IUniform<number>, force: IUniform<number>) {
   const material = daylight.paint({ map: PICTURES.plants, alphaTest: 0.42, side: DoubleSide });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.wind = wind;
-    shader.vertexShader = `uniform float wind;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+    shader.uniforms.windForce = force;
+    shader.vertexShader = `uniform float wind; uniform float windForce;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
       float tip = step(position.y, 0.0) < 0.5 ? 1.0 : 0.0;
-      transformed.x += tip * 0.022 * sin(wind * 1.7 + position.x * 0.8 + position.z * 0.5);`);
+      transformed.x += tip * (0.012 + 0.05 * windForce) * sin(wind * 1.7 + position.x * 0.8 + position.z * 0.5);`);
   };
   material.customProgramCacheKey = () => 'plants';
   return material;
 }
 
 /** Grass and weeds along the road and round the house, and the edge of the wheat. They sway a little. */
-export function addPlants(area: Area, daylight: Daylight) {
+export function addPlants(area: Area, daylight: Daylight, strength: () => number) {
   const roll = dice(9);
   const pieces = new Map<string, Builder>();
   const clump = (kind: Kind, x: number, z: number, wide: number, high: number, cards: number, y = 0, tint = 0.85 + roll() * 0.3) => {
@@ -104,9 +105,11 @@ export function addPlants(area: Area, daylight: Daylight) {
   }
 
   const wind: IUniform<number> = { value: 0 };
-  const material = plantPaint(daylight, wind);
+  const force = { value: strength() };
+  const material = plantPaint(daylight, wind, force);
+  area.register('plants_force', force);
   area.register('plants_wind', wind);
-  area.onUpdate((dt) => { wind.value += dt; });
+  area.onUpdate((dt) => { wind.value += dt; force.value = strength(); });
   for (const piece of pieces.values()) {
     const mesh = new Mesh(piece.build(), material);
     mesh.renderOrder = 4;

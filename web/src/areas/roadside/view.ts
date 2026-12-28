@@ -15,6 +15,7 @@ export interface View {
   daylight: Daylight;
   /** The clock of the grass. */
   wind: IUniform<number>;
+  force: IUniform<number>;
 }
 
 /** What the player has just driven away from. */
@@ -45,7 +46,7 @@ export function takeView(area: Area): View {
   group.traverse((object) => { if (object instanceof Light) lamps.push(object); });
   for (const lamp of lamps) lamp.removeFromParent();
   for (const mesh of Object.values(horizon)) if (mesh !== horizon.trees) mesh.removeFromParent();
-  return { group, horizon, daylight: area.find('daylight'), wind: area.find('plants_wind') };
+  return { group, horizon, daylight: area.find('daylight'), wind: area.find('plants_wind'), force: area.find('plants_force') };
 }
 
 /** Keeps the view for the drive. Called while the area is cleared away. */

@@ -1,3 +1,4 @@
+import type { Object3D } from 'three';
 import type { Area } from '../engine/area';
 import type { Effect } from '../engine/sound';
 
@@ -49,7 +50,7 @@ export class Wind {
   private listeners: ((strength: Strength) => void)[] = [];
 
   /** `through` is what there is here for the wind to be heard in, and how often it is each of them. */
-  constructor(private area: Area, private through: Partial<Record<Through, number>>) {
+  constructor(private area: Area, private through: Partial<Record<Through, number>>, private places: Partial<Record<Through, Object3D>> = {}) {
     this.from = area.group([0, 0, 0]);
     area.recordings('wind');
     area.register('wind', this);
@@ -61,7 +62,10 @@ export class Wind {
 
   /** The strength is left to chance unless one is given. */
   blow(strength?: Strength) {
-    const some = Object.entries(GUSTS).filter(([name, gust]) => this.through[gust.through] && !this.heard.includes(name) && (!strength || gust.strength === strength));
+    const allowed = Object.entries(GUSTS).filter(([, gust]) => this.through[gust.through] && (!strength || gust.strength === strength));
+    if (!allowed.length) return;
+    const fresh = allowed.filter(([name]) => !this.heard.includes(name));
+    const some = fresh.length ? fresh : allowed;
     const weight = ([, gust]: [string, Gust]) => this.through[gust.through]! * OFTEN[gust.strength];
     let roll = Math.random() * some.reduce((sum, one) => sum + weight(one), 0);
     const [name, gust] = some.find((one) => (roll -= weight(one)) < 0) ?? some[0];
@@ -69,10 +73,13 @@ export class Wind {
     [this.blowing, this.gust, this.since] = [gust, gust.strength, 0];
     this.stops();
     // Out of the tree tops, off the wires, or round a corner of the house.
-    const side = Math.random() * Math.PI * 2;
-    const eyes = this.area.game.player.head();
-    this.from.position.set(eyes.x + Math.cos(side) * AWAY, gust.through === 'house' ? 2 : 7, eyes.z + Math.sin(side) * AWAY);
-    this.stops = this.area.sound.play(name as Effect, this.from, 0.92 + Math.random() * 0.16, gust.loud * (0.8 + 0.3 * Math.random()), REACH);
+    const place = this.places[gust.through];
+    if (!place) {
+      const side = Math.random() * Math.PI * 2;
+      const eyes = this.area.game.player.head();
+      this.from.position.set(eyes.x + Math.cos(side) * AWAY, gust.through === 'house' ? 2 : 7, eyes.z + Math.sin(side) * AWAY);
+    }
+    this.stops = this.area.sound.play(name as Effect, place ?? this.from, 0.92 + Math.random() * 0.16, gust.loud * (0.8 + 0.3 * Math.random()), REACH);
   }
 
   private update(dt: number) {

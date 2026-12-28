@@ -33,8 +33,11 @@ export class Radio {
   private signedOff = false;
   private speaking = 0;
   private media = new Audio();
+  private standby = new Audio();
+  private queued: keyof typeof tracks | null = null;
   private selected: keyof typeof tracks | null = null;
   private playing = false;
+  private voices = new Set<AudioBufferSourceNode>();
   private tuningSince = 0;
   private place: PositionalAudio;
   private music: GainNode;
@@ -50,11 +53,6 @@ export class Radio {
     this.place.setRefDistance(INSIDE);
     screen.parent!.add(this.place);
     const context = this.place.context;
-    this.media.preload = 'auto';
-    this.media.addEventListener('ended', () => {
-      this.playing = false;
-      if (this.program === 'am') void this.between();
-    });
     this.music = context.createGain();
     this.speech = context.createGain();
     this.signoff = context.createGain();
@@ -63,7 +61,17 @@ export class Radio {
     this.highCut = context.createBiquadFilter();
     this.highCut.Q.value = 0.5;
     const output = context.createGain();
-    context.createMediaElementSource(this.media).connect(this.music).connect(output);
+    for (const player of [this.media, this.standby]) {
+      player.preload = 'auto';
+      player.addEventListener('ended', () => {
+        if (player !== this.media) return;
+        this.playing = false;
+        if (this.program === 'am') void this.between();
+      });
+      context.createMediaElementSource(player).connect(this.music);
+    }
+    this.music.connect(output);
+    this.preload('fm');
     this.speech.connect(this.lowCut);
     this.signoff.connect(this.lowCut);
     this.lowCut.connect(this.highCut).connect(output);
@@ -72,9 +80,12 @@ export class Radio {
     output.connect(this.walls);
     this.place.setNodeSource(this.walls as unknown as AudioScheduledSourceNode);
     area.onLeave(() => {
-      this.media.pause();
-      this.media.removeAttribute('src');
-      this.media.load();
+      for (const voice of this.voices) voice.stop();
+      for (const player of [this.media, this.standby]) {
+        player.pause();
+        player.removeAttribute('src');
+        player.load();
+      }
       this.place.disconnect();
       this.place.removeFromParent();
     });
@@ -113,11 +124,7 @@ export class Radio {
   private async between() {
     const { after } = AM[this.song];
     this.program = 'break';
-    const { dialogue } = this.area.game;
-    for (let i = 0; i < this.area.script[after].length; i++) {
-      await this.area.until(() => this.powered && this.volume > 0 && !dialogue.busy);
-      await this.area.wait(0.4 + dialogue.aside(this.area, after, i, (clip) => { this.voice(clip, this.speech); }));
-    }
+    await this.announce(after, this.speech, true);
     this.song = (this.song + 1) % AM.length;
     this.displayUntil = this.area.time + SHOWN;
     this.program = 'am';
@@ -132,9 +139,8 @@ export class Radio {
     const tune = this.program === 'tuning';
     const { past } = this;
     const level = powered ? this.volume ** 1.2 * fade : 0;
-    const duck = this.area.game.dialogue.busy ? 0.22 : 1;
-    this.music.gain.setTargetAtTime(level * duck * (tune ? 0.82 : 0.65), now, 0.045);
-    this.speech.gain.setTargetAtTime(level * (this.program === 'break' ? 0.75 * duck : 0.95), now, 0.035);
+    this.music.gain.setTargetAtTime(level * (tune ? 0.82 : 0.65), now, 0.045);
+    this.speech.gain.setTargetAtTime(level * (this.program === 'break' ? 0.75 : 0.95), now, 0.035);
     this.signoff.gain.setTargetAtTime(powered ? 0.19 * fade : 0, now, 0.035);
     this.lowCut.frequency.value = past ? 390 : 125;
     this.highCut.frequency.value = past ? 2550 : 6200;
@@ -146,10 +152,18 @@ export class Radio {
       this.media.pause();
       this.playing = false;
       this.selected = track;
+      if (this.queued === track) {
+        [this.media, this.standby] = [this.standby, this.media];
+        this.queued = null;
+      } else {
+        this.media.src = tracks[track];
+      }
       this.media.loop = track === 'fm';
-      this.media.src = tracks[track];
       if (tune) this.media.currentTime = this.area.time - this.tuningSince;
     }
+    if (tune) this.preload('slow');
+    else if (this.program === 'am' && this.selected === track) this.preload(AM[(this.song + 1) % AM.length].track);
+
     const play = !!level && this.selected === track && this.place.context.state === 'running' &&
       (tune || this.program === 'am' || this.program === 'fm');
     if (play !== this.playing) {
@@ -170,9 +184,25 @@ export class Radio {
     }
   }
 
-  private async announce(node: string, gain = this.speech) {
+  private preload(track: keyof typeof tracks) {
+    if (this.queued === track) return;
+    this.standby.src = tracks[track];
+    this.queued = track;
+  }
+
+  private async announce(node: string, gain = this.speech, pauseWhenOff = false) {
     this.speaking++;
-    await this.area.game.dialogue.say(this.area, node, (clip) => this.voice(clip, gain));
+    const { dialogue } = this.area.game;
+    for (let i = 0; i < this.area.script[node].length; i++) {
+      if (pauseWhenOff && (!this.powered || !this.volume)) await this.area.until(() => this.powered && this.volume > 0);
+      const captionAfter = node === 'radio_off' && dialogue.busy;
+      const seconds = dialogue.aside(this.area, node, i, (clip) => this.voice(clip, gain));
+      // The one-off sign-off is audible at once. Hold its caption until Wally's line is readable.
+      if (captionAfter) void this.area.until(() => !dialogue.busy).then(() => {
+        dialogue.aside(this.area, node, i, () => {});
+      });
+      await this.area.wait(seconds + (i + 1 < this.area.script[node].length ? 0.3 : 0));
+    }
     this.speaking--;
   }
 
@@ -180,8 +210,11 @@ export class Radio {
     const source = gain.context.createBufferSource();
     source.buffer = clip;
     source.connect(gain);
-    source.onended = () => source.disconnect();
+    this.voices.add(source);
+    source.onended = () => {
+      this.voices.delete(source);
+      source.disconnect();
+    };
     source.start();
-    return () => source.stop();
   }
 }

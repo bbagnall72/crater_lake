@@ -1,4 +1,5 @@
 import { Mesh, type Object3D, type Vector3 } from 'three';
+import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import type { V3 } from '../../engine/shapes';
@@ -56,17 +57,46 @@ export function drawEngine(truck: Object3D, daylight: Daylight, top: number, plu
   return bay;
 }
 
+const [FRONT, BACK] = [-2.34, -1.55];
+const LONG = BACK - FRONT;
+const MIDDLE = (FRONT + BACK) / 2;
+/** The shallow brackets under the covers and the fuel lines. */
+const SUPPORTS: [V3, V3][] = [
+  [[0.25, 0.025, LONG], [-0.61, 0.862, MIDDLE]],
+  [[0.2, 0.025, LONG], [-0.31, 0.862, MIDDLE]],
+  [[0.13, 0.025, LONG], [0.035, 0.867, MIDDLE]],
+  [[0.19, 0.025, LONG], [0.34, 0.862, MIDDLE]],
+];
+
+/** The block, both covers and the stepped profile of the intake ribs. The socket moves the seated plug through the cover. */
+export function blockEngine(area: Area, truck: Object3D, top: number) {
+  const block = (box: V3, at: V3) => area.block({ parent: truck, box, at });
+  for (const [size, at] of SUPPORTS) block(size, at);
+  block([0.5, 0.3, LONG], [-0.12, top - 0.27, MIDDLE]);
+  block([0.2, 0.065, LONG], [0.18, top - 0.0325, MIDDLE]);
+  // Short treads follow the tilted cover and keep small round parts from rolling behind it.
+  for (let i = 0; i < 5; i++) {
+    const x = -0.54 + i * 0.035;
+    const high = top - 0.05 + (x + 0.46) * 0.625;
+    block([0.035, 0.08, LONG], [x, high - 0.04, MIDDLE]);
+  }
+  block([0.26, 0.13, 0.67], [-0.135, top - 0.035, -1.925]);
+  block([0.18, 0.05, 0.67], [-0.135, top + 0.055, -1.925]);
+  block([0.08, 0.02, 0.67], [-0.135, top + 0.09, -1.925]);
+  block([0.13, 0.07, 0.11], [0.37, top + 0.02, FRONT + 0.02]);
+  block([0.14, 0.09, 0.72], [0.32, top - 0.16, MIDDLE + 0.02]);
+}
+
 /** The V8 of the reference picture, seen mostly from above. The plugs stand in the cover of its right-hand row. */
 export function drawV8(top: number, plugs: V3[]): Builder {
   const b = draw();
-  const [front, back] = [-2.34, -1.55];
-  const long = back - front;
-  const middle = (front + back) / 2;
+  const [front, back, long, middle] = [FRONT, BACK, LONG, MIDDLE];
   // From the picture of its right side, where the front of the engine is at the right: u along the engine, v downward.
   const u = (p: Vector3) => 0.06 + ((back - p.z) / long) * 0.78;
   const side = slide('engine_side', u, (p) => 0.42 + ((top - 0.06 - p.y) / 0.32) * 0.5);
   b.box([0.5, 0.3, long], [-0.12, top - 0.27, middle], { gloss: 0.15 });
   b.project((p, n) => (Math.abs(n.x) > 0.5 ? side(p, n) : ROUGH(p, n))).shade((_, n) => (Math.abs(n.x) > 0.5 ? 1 : 0.2));
+  for (const [size, at] of SUPPORTS) b.box(size, at, { color: 0x292b2d, uv: SMOOTH });
   // The two black covers with their coils. The left one is tilted outward; the right one lies flat, for the plugs.
   const cover = (x: number, tilt: number, way: number) => {
     const part = draw();

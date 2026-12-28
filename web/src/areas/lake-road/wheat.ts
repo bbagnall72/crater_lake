@@ -1,3 +1,4 @@
+import { wheatWind } from '../../nature/wheatWind';
 import { type BufferGeometry, Color, Mesh, MeshBasicMaterial, type Fog, type IUniform, type Object3D, type Texture, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Baker } from '../../engine/bake';
@@ -62,10 +63,20 @@ export class Fields {
     }
     scene.updateMatrixWorld(true);
     game.player.see(SIGHT);
+    const edges = [WHEAT_LEFT, WHEAT_RIGHT].map(() => area.group([0, 0.8, START]));
     area.onUpdate((dt) => {
+      const z = game.player.head().z;
+      const open = z > FOREST;
       view.wind.value += dt;
-      this.update(game.player.head().z);
+      view.force.value = open ? 0.41 + 0.24 * Math.sin(view.wind.value * 0.55) : 0;
+      const near = Math.max(FOREST + 1, z);
+      const local = fold(near - SHACK.z);
+      edges[0].position.set(SHACK.x + edgeAt(WHEAT_LEFT, local) - 1, 0.8, near);
+      edges[1].position.set(SHACK.x + edgeAt(WHEAT_RIGHT, local) + 1, 0.8, near);
+      this.update(z);
     });
+    area.recordings('wind');
+    wheatWind(area, edges, () => this.busy ? 0 : view.force.value);
     this.update(START);
   }
 
@@ -175,7 +186,7 @@ export class Fields {
   private addVerge() {
     const grass = SHACK.z + GRASS - PIECE / 2;
     const loop = new RoadLoop(this.area, { long: VERGE, shown: (z) => z < grass && z > FOREST });
-    const material = plantPaint(this.view.daylight, this.view.wind as IUniform<number>);
+    const material = plantPaint(this.view.daylight, this.view.wind as IUniform<number>, this.view.force);
     const roll = dice(77);
     const { road } = LAYOUT;
     const [right, left] = [edgeAt(WHEAT_RIGHT, -150), edgeAt(WHEAT_LEFT, -150)];
