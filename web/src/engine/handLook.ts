@@ -106,6 +106,22 @@ export class HandLook extends Group {
     return end ? end.bone.getWorldPosition(new Vector3()) : null;
   }
 
+  /** Finger pads follow the same joints as the drawn hand, including when it curls. */
+  contactPoints() {
+    this.updateWorldMatrix(true, true);
+    const points: { at: Vector3; radius: number }[] = [];
+    for (const finger of [...this.fingers, this.thumb]) {
+      for (let i = 1; i < finger.length; i++) {
+        const at = new Vector3().setFromMatrixPosition(finger[i].bone.matrixWorld);
+        const before = new Vector3().setFromMatrixPosition(finger[i - 1].bone.matrixWorld);
+        const radius = i === 1 ? 0.012 : 0.009;
+        if (i > 1 || finger === this.thumb) points.push({ at: before.lerp(at, 0.5), radius });
+        points.push({ at, radius });
+      }
+    }
+    return points;
+  }
+
   /** Where the tips of the thumb and the index finger meet, measured in the hold. `rest` is how the controller lies in it. */
   static pinchPoint(side: 'left' | 'right', rest: Quaternion) {
     const at = TIPS.clone().applyQuaternion(rest.clone().multiply(new Quaternion().setFromEuler(new Euler(LIFT, 0, 0))));

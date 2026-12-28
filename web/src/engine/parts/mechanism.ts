@@ -4,6 +4,7 @@ import type { Grip, Handle } from '../hands';
 import type { Mover } from '../physics';
 import type { Effect } from '../sound';
 import { Feel } from './motion';
+import { Swing, type SwingOptions } from './swing';
 
 const SPEED = 1.6; // full movements a second when it moves by itself
 const FOLLOW = 5; // and at most when a hand pulls it
@@ -61,6 +62,7 @@ export abstract class Mechanism implements Handle {
   protected base = new Group();
   private mover: Mover;
   private feel: Feel | null;
+  protected impactSounds = false;
 
   constructor(protected area: Area, protected options: MechanismOptions) {
     this.base.position.set(...options.at);
@@ -115,14 +117,20 @@ export abstract class Mechanism implements Handle {
         const most = FOLLOW * (1 - 0.85 * (this.options.heavy ?? 0)) * dt;
         const step = Math.max(-most, Math.min(most, this.wrap(from + this.measure(hand) - this.value)));
         const before = this.value;
-        this.value = Math.max(0, Math.min(1, before + step));
+        this.follow(Math.max(0, Math.min(1, before + step)));
         this.feel?.moved(this.value - before, hand);
       },
       release: () => {
         this.held = false;
-        if (this.options.returns || (this.options.handle && this.value < CLOSED_AT)) this.moveTo(0);
+        this.letGo();
       },
     };
+  }
+
+  protected follow(value: number) { this.value = value; }
+
+  protected letGo() {
+    if (this.options.returns || (this.options.handle && this.value < CLOSED_AT)) this.moveTo(0);
   }
 
   protected gripPoint(hand: Object3D) {
@@ -151,27 +159,31 @@ export abstract class Mechanism implements Handle {
     return true;
   }
 
-  private update(dt: number) {
+  protected advance(dt: number) {
     if (this.wish !== null) {
       const left = this.wish - this.value;
       this.value += Math.max(-this.speed * dt, Math.min(this.speed * dt, left));
       if (Math.abs(left) < 1e-4) this.wish = null;
     }
+  }
+
+  private update(dt: number) {
+    this.advance(dt);
     this.show(this.value);
     const { sounds, ghost } = this.options;
     if (this.ajar !== this.value > (this.ajar ? AJAR / 3 : AJAR)) {
       this.ajar = !this.ajar;
       const effect = this.ajar ? sounds?.start : sounds?.close;
-      if (effect) this.area.sound.play(effect, this.part);
+      if (effect && (this.ajar || !this.impactSounds)) this.area.sound.play(effect, this.part);
       if (ghost === 'open') this.area.physics.setGhost(this.mover, this.ajar);
     }
     if (!this.wasOpen && this.value > OPEN_AT) {
       this.wasOpen = true;
-      if (!sounds || sounds.open) this.area.sound.play(sounds?.open ?? 'creak', this.part);
+      if (!this.impactSounds && (!sounds || sounds.open)) this.area.sound.play(sounds?.open ?? 'creak', this.part);
       this.options.onOpen?.();
     } else if (this.wasOpen && this.value < CLOSED_AT) {
       this.wasOpen = false;
-      if (!sounds) this.area.sound.play('thud', this.part);
+      if (!this.impactSounds && !sounds) this.area.sound.play('thud', this.part);
       this.options.onClose?.();
     }
   }
@@ -184,16 +196,73 @@ export interface HingeOptions extends MechanismOptions {
   degrees: number;
   /** For a short lever that is pulled: the way and the distance the hand has to go, however it goes round. */
   pull?: V3;
+  swing?: SwingOptions;
 }
 
 export class Hinge extends Mechanism {
+  private swing?: Swing;
+  private hand: Object3D | null = null;
+  private goal: number | null = null;
+  private shown = NaN;
+  private pinFrame?: Quaternion;
   constructor(area: Area, private hinge: HingeOptions) {
     super(area, hinge);
+    if (hinge.swing) {
+      const axis = new Vector3().setComponent('xyz'.indexOf(hinge.axis), 1);
+      this.swing = new Swing(area, this.base, this.part, axis, hinge.degrees, hinge.swing, hinge.sounds ?? {});
+      this.impactSounds = true;
+      if (hinge.swing.pin) {
+        this.pinFrame = new Quaternion().setFromUnitVectors(this.swing.axis, axis.multiplyScalar(Math.sign(hinge.degrees)));
+      }
+    }
     this.show(this.value);
+  }
+
+  get maxAngle() { return Math.abs(this.hinge.degrees) * Math.PI / 180; }
+  get angle() { return this.value * this.maxAngle; }
+  get angularSpeed() { return this.swing?.velocity ?? 0; }
+
+  /** Two swinging leaves can stop against each other at any angle. */
+  meets(other: Hinge) {
+    if (!this.swing || !other.swing) return;
+    this.swing.blocks(other.swing);
+    other.swing.blocks(this.swing);
+  }
+
+  grab(hand: Object3D) {
+    const grip = super.grab(hand);
+    if (this.swing && grip.on) {
+      this.hand = hand;
+      this.goal = this.value;
+      this.swing.velocity = 0;
+    }
+    return grip;
+  }
+
+  protected follow(value: number) {
+    if (this.swing) this.goal = value;
+    else super.follow(value);
+  }
+
+  protected letGo() {
+    if (!this.swing) return super.letGo();
+    this.hand = null;
+    this.goal = null;
+  }
+
+  protected advance(dt: number) {
+    if (!this.swing) return super.advance(dt);
+    const target = this.goal ?? this.wish;
+    const goal = target === null ? null : target * this.swing.limit;
+    const before = this.angle;
+    this.value = this.swing.step(before, goal, dt, this.hand) / this.swing.limit;
+    if (this.hand && dt > 0) this.swing.velocity = (this.angle - before) / dt;
+    if (this.wish !== null && Math.abs(this.wish - this.value) < 1e-5) this.wish = null;
   }
 
   protected measure(hand: Object3D) {
     const at = this.base.worldToLocal(hand.getWorldPosition(new Vector3()));
+    if (this.pinFrame) at.applyQuaternion(this.pinFrame);
     const { x, y, z } = at;
     if (this.hinge.pull) {
       const way = new Vector3(...this.hinge.pull);
@@ -204,7 +273,12 @@ export class Hinge extends Mechanism {
   }
 
   protected show(value: number) {
-    this.part.rotation[this.hinge.axis] = (value * this.hinge.degrees * Math.PI) / 180;
+    if (!this.swing) {
+      this.part.rotation[this.hinge.axis] = (value * this.hinge.degrees * Math.PI) / 180;
+    } else if (value !== this.shown) {
+      this.part.quaternion.setFromAxisAngle(this.swing.axis, value * this.swing.limit);
+      this.shown = value;
+    }
   }
 
   protected wrap(difference: number) {

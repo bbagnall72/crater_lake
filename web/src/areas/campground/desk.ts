@@ -147,13 +147,15 @@ function addBell(area: Area, office: Object3D, at: (x: number, y: number, z: num
   const knob = new Mesh(drawBellKnob().build(), paint);
   bell.add(knob);
   const top = new Vector3(...at(COUNTER_TOP[0], BELL.high, COUNTER_TOP[2]));
-  let [since, rings, said, swing] = [9, 0, 0, 0];
+  let [since, rings, said, swing, lift] = [9, 0, 0, 0, 1];
   const ring = (loud: number) => {
     if (since < 0.12) return;
     since = 0;
     swing = Math.min(1, loud);
+    lift = 0;
+    knob.position.y = -0.010;
     rings++;
-    area.sound.play('desk_bell', bell, 0.98 + 0.04 * Math.random(), 0.35 + 0.65 * Math.min(1, loud));
+    area.sound.play('desk_bell', bell, 0.98 + 0.01 * (rings % 5), 0.35 + 0.65 * Math.min(1, loud));
   };
   const state = { get rings() { return rings; } };
   area.register('office_bell', state);
@@ -169,22 +171,28 @@ function addBell(area: Area, office: Object3D, at: (x: number, y: number, z: num
     since += dt;
     // The knob goes down with the blow and the dome shivers.
     swing = Math.max(0, swing - dt * 2.5);
-    knob.position.y = -0.006 * Math.max(0, 1 - since * 12);
     cap.rotation.z = Math.sin(area.time * 70) * 0.02 * swing;
+    let pressed = false;
     area.game.player.hands.forEach((hand, i) => {
       hand.hold.getWorldPosition(spot);
       const fall = (before[i].y - spot.y) / Math.max(dt, 0.004);
       // The palm, or the tip of a finger.
       const tip = hand.fingertip();
       const near = Math.min(spot.distanceTo(top), tip ? tip.distanceTo(top) + 0.05 : 9);
+      const over = (p: Vector3) => Math.hypot(p.x - top.x, p.z - top.z) < 0.058 &&
+        p.y < top.y + 0.067 && p.y > top.y - 0.11;
       if (near > NEAR * 1.5) inside[i] = false;
       else if (near < NEAR && !inside[i] && fall > SLAP && fall < 20) {
         inside[i] = true;
         ring(fall / 2.2);
         hand.pulse(0.7, 45);
       }
+      pressed ||= inside[i] && (over(spot) || !!tip && over(tip));
       before[i].copy(spot);
     });
+    lift = pressed ? 0 : Math.min(1, lift + dt / 0.5);
+    knob.position.y = -0.010 * (1 - lift * lift * (3 - 2 * lift));
+    cap.position.y = knob.position.y * 0.35;
     // Nobody comes. Wally says so, once the bell has died away.
     if (since < 1.5 || since - dt >= 1.5 || !rings) return;
     if (!night) { if (!said++) area.remark('bell_day'); return; }

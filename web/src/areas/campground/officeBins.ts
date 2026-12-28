@@ -2,11 +2,23 @@ import { Matrix4, Mesh, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
+import { swingLimit, type SwingBox, type SwingStop } from '../../engine/parts/swing';
 import { CART_LID, drawCartLid, STORE } from '../../objects/store';
-import { OFFICE_BINS } from './models/office';
+import { FLOOR, OFFICE_BINS, OFFICE_ROOM } from './models/office';
 
 export function addOfficeBins(area: Area, office: Object3D, daylight: Daylight) {
   const covers = new Builder();
+  // Test the actual porch rails and their uprights in office coordinates.
+  const front = OFFICE_ROOM.outside;
+  const rail: SwingStop[] = [
+    { box: [0.09, 0.05, 1.60], at: [3.62, FLOOR + 0.9, front + 0.83] },
+    { box: [0.06, 0.05, 1.60], at: [3.62, FLOOR + 0.14, front + 0.83] },
+    { cylinder: [0.105, 2.18], at: [3.62, FLOOR + 1.09, 5.52] },
+    { box: [7.60, 2.65, 0.20], at: [0, FLOOR + 1.325, front - 0.10] },
+  ];
+  for (let i = 0; i < 7; i++) {
+    rail.push({ box: [0.047, 0.716, 0.047], at: [3.62, FLOOR + 0.518, front + 0.03 + 1.60 * (i + 0.5) / 7] });
+  }
   const lids = OFFICE_BINS.map(({ kind, at, turn }) => {
     const base = area.group([...at], turn, office);
     const block = (box: V3, at: V3) => area.block({ parent: base, box, at });
@@ -15,11 +27,18 @@ export function addOfficeBins(area: Area, office: Object3D, daylight: Daylight) 
       block([0.076, 0.83, 0.646], [side * 0.272, 0.535, 0.017]);
       block([0.544, 0.83, 0.083], [0, 0.535, 0.017 + 0.295 * side]);
     }
+    const leaf: SwingBox = { box: [0.621, 0.068, 0.673], at: [0, 0.034, 0.339] };
+    const back: SwingBox = { box: [0.544, 0.83, 0.083], at: [0, 0.535, -0.278] };
+    base.updateMatrix();
+    const pin = new Vector3(...CART_LID).applyMatrix4(base.matrix).toArray();
+    const hang = swingLimit(CART_LID, 0, -270, leaf, [back]);
+    const degrees = swingLimit(pin, turn, hang, leaf, rail);
     const hinge = area.hinge({
-      name: `office_${kind}_lid`, parent: base, at: CART_LID, degrees: -98, axis: 'x',
-      handle: [0, 0.026, 0.642], sounds: { close: 'lid' },
+      name: `office_${kind}_lid`, parent: base, at: CART_LID, degrees, axis: 'x',
+      handle: [0, 0.026, 0.642], sounds: { open: 'lid', close: 'lid' },
+      swing: { ...leaf, massAt: [0, 0, 0.339], inertia: 0.145, drag: 1.35 },
     });
-    area.block({ parent: hinge.part, box: [0.62, 0.047, 0.66], at: [0, 0.029, 0.338] });
+    area.block({ parent: hinge.part, ...leaf });
     const first = covers.corners;
     covers.join(drawCartLid(kind, true), [0, -CART_LID[1], -CART_LID[2]]);
     return { base, hinge, first, last: covers.corners, angle: NaN };
