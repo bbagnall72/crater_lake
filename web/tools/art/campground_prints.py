@@ -38,14 +38,14 @@ def map_():
     full = crisp(full, (w, round(full.height * w / full.width)))
     if not better:
         d = ImageDraw.Draw(full)
-        for (x0, y0, x1, y1), (px, py), lines in (((4, 256, 97, 294), (112, 598), ['CRATER LAKE', 'COVE']), ((272, 548, 348, 570), (190, 548), ['CRATER LAKE'])):
+        for (x0, y0, x1, y1), (px, py), lines in (((1, 252, 98, 299), (124, 590), ['CRATER LAKE', 'COVE']), ((272, 548, 348, 570), (190, 548), ['CRATER LAKE'])):
             box = [round(n * s) for n in (x0, y0, x1, y1)]
             # Paper of the water covers the old words.
             [bw, bh] = [box[2] - box[0], box[3] - box[1]]
             patch = full.crop((round(px * s), round(py * s), round(px * s) + bw, round(py * s) + bh))
             soft = Image.new('L', (bw, bh))
-            ImageDraw.Draw(soft).rounded_rectangle([8, 8, bw - 9, bh - 9], 10, fill=255)
-            full.paste(patch, box[:2], soft.filter(ImageFilter.GaussianBlur(4)))
+            ImageDraw.Draw(soft).rounded_rectangle([4, 4, bw - 5, bh - 5], 10, fill=255)
+            full.paste(patch, box[:2], soft.filter(ImageFilter.GaussianBlur(2)))
             f = font(round(11.4 * s), MAP)
             for i, line in enumerate(lines):
                 d.text(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2 + (i - (len(lines) - 1) / 2) * 13.5 * s), line, font=f, fill=(16, 16, 16), anchor='mm')

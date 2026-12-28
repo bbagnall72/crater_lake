@@ -67,6 +67,8 @@ export function addTentDoors(area: Area, { places }: Placed, daylight: Daylight)
   THINGS.tent_canvas.forEach((_, i) => {
     const tent = places[`tent_canvas ${i}`];
     const { door, move } = tentDoor();
+    // Canvas keeps out only a little of what sounds outside.
+    area.shelter({ parent: tent, at: [0, 1.45, -0.4], box: [3.2, 2.4, 3.1], closed: () => 0.35 });
     const mesh = new Mesh(door, paint);
     mesh.frustumCulled = false;
     tent.add(mesh);

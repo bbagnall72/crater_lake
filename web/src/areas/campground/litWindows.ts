@@ -6,8 +6,8 @@ import { panesOf } from './models/buildings';
 
 /** Metres that the light of a window reaches over the wall around it. */
 const SPILL = 0.55;
-/** The cottages where somebody lives, by the number on their key. */
-export const OCCUPIED: Record<number, string> = { 2: 'cottage_white', 5: 'cottage_blue' };
+/** The cottages where a light is on, in a window or on the porch, by the number on their key: somebody lives there. */
+export const OCCUPIED: Record<number, string> = { 1: 'cottage_red', 2: 'cottage_white', 3: 'cottage_yellow', 5: 'cottage_blue', 7: 'cottage_orange' };
 /** Who is still up. */
 const AWAKE: [name: string, number: number, /** Which of its windows, and how they are: 0 dark, 1 open curtains, 2 drawn curtains, 3 somebody inside. */ looks: number[]][] = [
   ['cottage_white', 0, [1, 3, 2, 1, 2, 2, 1, 0]], ['cottage_blue', 0, [2, 1, 1, 0, 1, 3, 2, 2]],
