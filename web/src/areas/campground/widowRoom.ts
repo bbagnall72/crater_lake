@@ -100,9 +100,9 @@ export function addWidowRoom(area: Area, middle: Vector3, turn: number, w: numbe
   const interior = new Mesh(b.build(), new MeshBasicMaterial({ map, vertexColors: true }));
   throughPane(interior.material, middle, turn, w, h, true);
   room.add(interior);
-  const figure = widowFigure(map);
-  throughPane(figure.mesh.material, middle, turn, w, h, false);
-  figure.mesh.position.set(-.065, FLOOR, -1.03);
+  const figure = widowFigure();
+  throughPane(figure.material, middle, turn, w, h, false);
+  figure.mesh.position.set(-.235, FLOOR, -1.03);
   room.add(figure.mesh);
   figure.dance(0);
   let time = 0;
