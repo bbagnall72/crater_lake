@@ -14,6 +14,10 @@ const MAGNET = 0.14;
 /** Metres the hand has to go up, or in and out, to take the tool off again. */
 const LIFT_OFF = 0.12;
 const DRAW_OFF = 0.2;
+/** A bar that sits under something only comes out when the hand is this many metres from where it holds the bar. */
+const TORN_OFF = 0.45;
+/** Metres that a pole which was let go of has to be pulled before it comes out of its place. */
+const WEDGED = 0.3;
 /** After coming off, the tool has to be this far away before it fits again. */
 const AWAY = 0.17;
 /** How quickly a loose thread that was flicked stops spinning. */
@@ -112,7 +116,7 @@ export class Screw implements WorkSpot, Handle {
   private bolt: Object3D;
   private tracker: TurnTracker | null = null;
   private seat = { up: 0, out: 0 };
-  private refused = false;
+  protected refused = false;
   /** Busy by itself after a click on a normal screen. */
   private auto: 'tool' | 'fingers' | null = null;
   private feel: Feel;
@@ -302,7 +306,7 @@ export class Screw implements WorkSpot, Handle {
     const { physics } = this.area;
     if (this.tool) {
       const hand = this.tool.held && physics.handOf(this.tool);
-      if (!hand) return this.takeOff();
+      if (!hand) return this.letGo();
       if (this.pulledAway(hand)) return this.takeOff();
       this.angle += this.follow(this.tracker!.update(), hand);
       if (this.tool) physics.fit(this.tool, this.poseInHand(this.tool));
@@ -348,6 +352,9 @@ export class Screw implements WorkSpot, Handle {
     this.refused = true;
     this.area.sound.play('tick', this.bolt);
   }
+
+  /** The hand opened while the tool sat in its place. */
+  protected letGo() { this.takeOff(); }
 
   protected pulledAway(hand: Object3D) {
     const { up, out } = this.reachOf(hand);
@@ -445,9 +452,29 @@ export class Pry extends Screw {
   /** From the tip to the hand. */
   private arm(hand: Object3D) { return hand.getWorldPosition(new Vector3()).sub(this.position()); }
 
+  /**
+   * Nobody moves a hand along a perfect arc. So the hand may slide along the bar and stray from it, and what it does along
+   * the way of the bar counts. Only a hand that is clearly somewhere else takes the bar out.
+   */
   protected pulledAway(hand: Object3D) {
     this.from ??= this.arm(hand);
-    return Math.abs(this.arm(hand).length() - this.from.length()) > DRAW_OFF;
+    const arm = this.arm(hand);
+    const bar = this.from.clone().applyQuaternion(this.lean);
+    const along = Math.max(0.3, Math.min(1.6, arm.dot(bar) / bar.lengthSq()));
+    return arm.distanceTo(bar.multiplyScalar(along)) > TORN_OFF;
+  }
+
+  /** A pole stays where it has been wedged in, so that one can let go, step aside and take hold of it again. */
+  protected letGo() {
+    const { tool } = this;
+    this.takeOff();
+    if (!this.pry.pole || !this.pry.rest || this.done || !tool) return;
+    this.refused = false;
+    this.lean.identity();
+    const { at, turn } = this.poseInHand(tool);
+    const { physics } = this.area;
+    physics.moveTo(tool, at, turn);
+    physics.fix(tool, WEDGED);
   }
 
   /** The way the hand has gone counts, whichever way that is, or else how far the wrist has turned the bar. */
@@ -456,7 +483,10 @@ export class Pry extends Screw {
     if (this.pry.fulcrum) {
       const axis = this.axis();
       const [a, b] = [this.from!.clone().projectOnPlane(axis), this.arm(hand).projectOnPlane(axis)];
-      const down = Math.max(0, Math.min(this.goal(), Math.max(Math.atan2(a.clone().cross(b).dot(axis), a.dot(b)), this.turned)));
+      // The way of the hand along the arc, so that pulling the end toward oneself works as well as leaning on it.
+      const way = axis.clone().cross(a).normalize();
+      const pulled = b.sub(a).dot(way) / a.length();
+      const down = Math.max(0, Math.min(this.goal(), Math.max(pulled, this.turned)));
       this.lean.setFromAxisAngle(axis, down);
       this.push(down, hand);
       return 0;
@@ -481,7 +511,9 @@ export class Pry extends Screw {
   }
 
   protected takeOff() {
+    const { tool } = this;
     super.takeOff();
+    if (tool) this.area.physics.free(tool); // it may have been left in there before
     this.from = null;
     this.turned = 0;
     this.lean.identity();

@@ -10,7 +10,7 @@ const ON_THE_ROAD = 240;
 
 /** Everything the player does in area 2: drive, get out, lever the tree off with a rock and a branch, drive on. */
 export default async function play(t: Tester) {
-  const drive = () => t.area.find<{ stopped: boolean; speed: number }>('drive');
+  const drive = () => t.area.find<{ stopped: boolean; speed: number; engine: boolean }>('drive');
   const screen = t.area.find<TruckScreen>('truck_screen');
   const radio = t.area.find<Radio>('truck_radio');
   const truck = t.area.find<Pickup>('pickup');
@@ -52,7 +52,7 @@ export default async function play(t: Tester) {
   await t.crank('radio_knob', 1);
 
   // The key, the pulse over the sky, then the present-day broadcast.
-  await t.crank('ignition_key');
+  await t.crank('ignition_key', 1);
   await t.flag('pulse.seen', 60);
   await t.until('the engine to run', () => !drive().stopped, 60);
   await waitForLine('twenty twenty-six');
@@ -71,6 +71,13 @@ export default async function play(t: Tester) {
   await t.until('the truck to stop', () => drive().speed < 0.01, 10);
   await t.move('gas', 1);
   await t.until('the truck to move again', () => drive().speed > 6, 10);
+  // Off with the key while it rolls: the engine and the radio stop, and nothing else happens. Then it goes on.
+  await t.crank('ignition_key', 0);
+  await t.until('the truck to roll to a stop', () => drive().speed === 0, 12);
+  if (drive().engine || radio.powered) throw new Error('The engine runs without the key');
+  await t.crank('ignition_key', 1);
+  await t.until('the engine to run again', () => drive().engine, 5);
+  await t.until('the truck to drive on', () => drive().speed > 6, 10);
   // The wheel turns the truck a little to both sides, and never off the road.
   const across = () => truck.group.position.x;
   await t.until('the truck to drive up onto the road', () => Math.abs(across()) < 0.2, 20);
@@ -104,6 +111,7 @@ export default async function play(t: Tester) {
   await t.move('gas', 0);
   await t.until('the truck to stand still outside the approach', () => drive().speed === 0, 10);
   await t.run(1.2);
+  if (!truck.parked) throw new Error('The lever is back and the truck is not in park');
   if (drive().stopped || z() <= TREE_APPROACH || !truck.driver.locked) throw new Error('The truck arrived outside the tree approach');
   await t.pullOpen('inner_handle_front_left', 'truck_door_front_left'); // locked
   await t.move('gas', 1);
@@ -113,11 +121,16 @@ export default async function play(t: Tester) {
   const parked = z();
   const dice = t.area.find<{ swing: number }>('fuzzy_dice');
   if (dice.swing < 0.06) throw new Error(`The dice hang still while the truck brakes: ${dice.swing}`);
-  await t.run(0.6);
-  if (drive().stopped) throw new Error('The truck arrived too soon after braking');
-  await t.until('arrival after a short stop', () => drive().stopped, 2);
+  await t.run(3.5);
   if (z() !== parked || parked > TREE_APPROACH || parked < AT_TREE + 20) throw new Error(`The truck did not park early: z = ${z()}`);
-  const door = truck.group.localToWorld(new Vector3(-1.95, 0, -0.35));
+  if (drive().stopped || truck.driver.locked) throw new Error('Standing here one can neither drive on nor get out');
+  // Wally has spoken of getting out. One can still drive on, and stop again.
+  await t.move('gas', 1);
+  await t.until('driving on after a stop far back', () => z() < parked - 4, 8);
+  if (!truck.driver.locked) throw new Error('The door opens while the truck drives');
+  await t.move('gas', 0);
+  await t.until('the second stop', () => drive().speed === 0 && !truck.driver.locked, 10);
+  let door = truck.group.localToWorld(new Vector3(-1.95, 0, -0.35));
   await t.quiet();
   if (!radio.powered) throw new Error('The radio went off at the tree');
   checkVolume(-1);
@@ -127,6 +140,18 @@ export default async function play(t: Tester) {
   // The inner handle lets the door go.
   await t.pullOpen('inner_handle_front_left', 'truck_door_front_left');
   await t.until('standing beside the truck', () => !truck.riding && t.game.player.feet().distanceTo(door) < 0.15, 10);
+  await t.run(1);
+  // In again and closer, with the tree still there.
+  const further = z();
+  await t.move('truck_door_front_left', 1);
+  await t.until('in the truck again', () => truck.riding && !drive().stopped, 10);
+  await t.move('gas', 1);
+  await t.until('the truck to drive up closer', () => z() < further - 5, 10);
+  await t.move('gas', 0);
+  await t.until('the third stop', () => drive().speed === 0 && !truck.driver.locked, 10);
+  await t.pullOpen('inner_handle_front_left', 'truck_door_front_left');
+  await t.until('out again', () => !truck.riding, 10);
+  door = truck.group.localToWorld(new Vector3(-1.95, 0, -0.35));
   await t.run(1);
   await t.walkTo(-2, -15.8);
 
@@ -181,7 +206,7 @@ export default async function play(t: Tester) {
   await t.walkTo(-2, door.z);
   await t.walkTo(door.x, door.z);
   await t.move('truck_door_front_left', 1);
-  await t.until('back at the wheel with the AM song', () => !drive().stopped && radio.powered && radio.program === 'am', 30);
+  await t.until('back at the wheel, with the engine and the AM song still on', () => !drive().stopped && drive().engine && radio.powered && radio.program === 'am', 30);
   await t.move('gas', 1);
   // Stopping in sight of the lake is arriving.
   await t.until('the lake', () => z() < AT_LAKE + 40, ON_THE_ROAD);

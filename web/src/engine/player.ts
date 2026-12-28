@@ -11,6 +11,8 @@ const WALK_SPEED = 2;
 const SNAP_TURN = Math.PI / 6;
 const DEAD_ZONE = 0.15;
 /** From the middle of the hand to the object's surface. */
+/** A button that is pressed less than this lets go. */
+const LETS_GO = 0.15;
 const GRAB_REACH = 0.15;
 /** Metres that can be seen, unless an area asks for more. */
 const SIGHT = 260;
@@ -398,7 +400,9 @@ export class Player {
       return;
     }
     const triggerGrabs = !hand.left && !prop?.use;
-    const gripping = now[1] || (triggerGrabs && now[0]);
+    // It takes a firm squeeze to take hold, and a clear opening to let go: fingers tire while they pull.
+    const still = (i: number) => now[i] || (hand.gripping && (pad.buttons[i]?.value ?? 0) > LETS_GO);
+    const gripping = still(1) || (triggerGrabs && still(0));
     if (gripping && !hand.gripping) this.close(hand);
     else if (!gripping && hand.gripping) this.open(hand);
     hand.gripping = gripping;

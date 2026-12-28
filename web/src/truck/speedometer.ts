@@ -31,7 +31,7 @@ const NUMBER_AT = [-0.314, 0.093, 0.0245] as const;
 export class Speedometer extends Group {
   private needle: Mesh;
   private number: Mesh;
-  private shown = -1;
+  private shown = NaN;
 
   constructor() {
     super();
@@ -47,17 +47,17 @@ export class Speedometer extends Group {
     this.show(0);
   }
 
-  /** `speed` in metres a second. */
-  show(speed: number) {
+  /** `speed` in metres a second. Parked it shows a P. */
+  show(speed: number, parked = false) {
     const mph = Math.min(DIAL, speed * 2.23694);
     this.needle.rotation.z = -dialAngle(mph);
-    const whole = Math.round(mph);
+    const whole = parked ? -1 : Math.round(mph);
     if (whole === this.shown) return;
     this.shown = whole;
     const lit: number[] = [];
-    [Math.floor(whole / 10), whole % 10].forEach((figure, column) => {
-      if (!figure && !column) return;
-      for (const name of FIGURES[figure]) {
+    const strokes = parked ? [null, 'abefg'] : [whole < 10 ? null : FIGURES[Math.floor(whole / 10)], FIGURES[whole % 10]];
+    strokes.forEach((figure, column) => {
+      for (const name of figure ?? '') {
         const first = (column * NAMES.length + NAMES.indexOf(name as keyof typeof STROKES)) * 4;
         lit.push(first, first + 1, first + 3, first, first + 3, first + 2);
       }

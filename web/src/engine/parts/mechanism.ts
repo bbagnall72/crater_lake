@@ -109,6 +109,7 @@ export abstract class Mechanism implements Handle {
     this.wish = null;
     const from = this.value - this.measure(hand);
     return {
+      on: this.part,
       update: (dt) => {
         const most = FOLLOW * (1 - 0.85 * (this.options.heavy ?? 0)) * dt;
         const step = Math.max(-most, Math.min(most, this.wrap(from + this.measure(hand) - this.value)));

@@ -4,6 +4,8 @@ import type { Player } from './player';
 
 /** What a hand does while it holds on to a door, a lever or a ladder. */
 export interface Grip {
+  /** The hand is drawn on this from the moment it takes hold, wherever the real hand goes. */
+  on?: Object3D;
   update(dt: number): void;
   release(): void;
 }

@@ -5,8 +5,8 @@ import { drawBoulder, ROADBLOCK } from '../../objects/roadblock';
 import { dice, groundAt } from './layout';
 import type { Paints } from './paints';
 
-/** Three boulders wait among the trees on the left. `roll` sends them over the road and off the other side, always the same way. */
-export function addRockfall(area: Area, paints: Paints, z: number, over: number) {
+/** Three boulders wait among the trees on the left. `roll` sends them over the road, and they come to rest among the trees on the other side, always the same way. */
+export function addRockfall(area: Area, paints: Paints, z: number) {
   const roll = dice(9);
   const geometry = drawBoulder(4).shade((_, n) => 0.75 + 0.4 * Math.max(0, n.y)).build();
   geometry.center();
@@ -18,7 +18,7 @@ export function addRockfall(area: Area, paints: Paints, z: number, over: number)
     mesh.position.set(...at);
     mesh.scale.setScalar(size);
     area.scene.add(mesh);
-    return { mesh, late, high: size * 0.1, spin: new Vector3(0.4 * roll(), 0.3, -1).normalize(), speed: 5.2 + roll(), fall: 0, bounce: 0, gone: false };
+    return { mesh, late, high: size * 0.1, spin: new Vector3(0.4 * roll(), 0.3, -1).normalize(), speed: 5.2 + roll(), fall: 0, rest: [6.4, 5.3, 7.6][i] };
   });
   let since = -1;
   area.onUpdate((dt) => {
@@ -26,20 +26,22 @@ export function addRockfall(area: Area, paints: Paints, z: number, over: number)
     since += dt;
     for (const stone of stones) {
       const { mesh, high } = stone;
-      if (since < stone.late || stone.gone) continue;
+      if (since < stone.late || !stone.speed) continue;
+      // Across the road the rising ground takes its speed.
+      const before = stone.rest - mesh.position.x;
+      if (before < 3) stone.speed = before < 0.05 ? 0 : Math.min(stone.speed, 0.4 + 2.2 * before);
       mesh.position.x += stone.speed * dt;
       mesh.position.z += 0.5 * dt;
       mesh.rotateOnWorldAxis(stone.spin, (stone.speed / (high * 2.2)) * dt * 0.8);
       stone.fall -= 9.8 * dt;
       mesh.position.y += stone.fall * dt;
-      const { x } = mesh.position;
-      const floor = x > over ? -40 : groundAt(x, z) + high;
+      const floor = groundAt(mesh.position.x, z) + high;
       if (mesh.position.y < floor) {
         mesh.position.y = floor;
         if (stone.fall < -1.6) area.sound.play('log_hit', mesh, 1.25 + 0.2 * high, Math.min(0.9, -stone.fall / 6), 9);
         stone.fall = Math.max(0, -stone.fall * 0.42);
       }
-      if (mesh.position.y < -30) { stone.gone = true; mesh.visible = false; }
+      if (!stone.speed) mesh.position.y = floor;
     }
   });
   return {

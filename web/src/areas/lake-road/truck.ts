@@ -20,6 +20,10 @@ const ROOMY = 1.15;
 export const HEAD: V3 = [-0.433, 1.675, -0.61];
 /** Next to the driver's door, for getting out. */
 const BESIDE: V3 = [-1.95, 0, -0.35];
+/** The key: off at 0, on at half a turn of the hand, and all the way round it starts the engine. Below this it is off. */
+export const KEY_OFF = 0.25;
+/** How far the lever goes before it gives gas. Pulled back below half of this it drops into park. */
+const GIVES_GAS = 0.12;
 const DOORS = ['front_left', 'front_right', 'rear_left', 'rear_right'];
 /** Metres that the head can be off before the player is put on the seat again: when somebody else puts the headset on, or stands up. */
 const [TOO_HIGH, TOO_FAR] = [0.24, 0.65];
@@ -48,7 +52,7 @@ export class Pickup {
   private seating = false;
   private nudge = { side: -1, left: 0 };
 
-  constructor(private area: Area, at: V3, place: Outdoors, onKey: () => void, onRadio: (volume: number) => void) {
+  constructor(private area: Area, at: V3, place: Outdoors, onStart: () => void, onOff: () => void, onRadio: (volume: number) => void) {
     this.group = area.group(at);
     this.group.rotation.order = 'YXZ';
     this.seat = area.group(HEAD, 0, this.group);
@@ -66,11 +70,11 @@ export class Pickup {
     this.doors = DOORS.map((name) => area.find<Hinge>(`truck_door_${name}`));
     this.lock(true);
 
-    // The key, right of the wheel. Turn it clockwise; it springs back.
+    // The key, right of the wheel. Turn it clockwise as far as it goes; it springs back to where the engine stays on.
     const lock = new Mesh(drawLock().build(), objectPaint());
     lock.position.set(...LOCK);
     cab.add(lock);
-    this.key = area.crank({ name: 'ignition_key', parent: cab, at: [LOCK[0], LOCK[1], LOCK[2] + 0.01], axis: 'z', turns: -0.25, returns: true, onOpen: onKey });
+    this.key = area.crank({ name: 'ignition_key', parent: cab, at: [LOCK[0], LOCK[1], LOCK[2] + 0.01], axis: 'z', turns: -0.25, stops: [0, 0.5], onOpen: onStart, onTurn: (value) => { if (value < KEY_OFF) onOff(); } });
     this.key.part.add(new Mesh(drawKey().build(), objectPaint()));
     area.block({ parent: this.key.part, box: [0.022, 0.048, 0.09], at: [0, 0, 0.042] });
     phoneOnDash(area, [0, 0, 0], cab);
@@ -86,7 +90,7 @@ export class Pickup {
     const boot = part().lathe([[0.041, 0], [0.038, 0.009], [0.031, 0.012], [0.033, 0.019], [0.025, 0.023], [0.027, 0.03], [0.021, 0.035], [0.019, 0.045]], [-0.049, DECK + 0.008, -0.42], { color: 0x1d1e20, sides: 14 });
     boot.lathe([[0.043, 0], [0.047, 0.004], [0.044, 0.009], [0.04, 0.009]], [-0.049, DECK + 0.004, -0.42], { color: 0x424446, gloss: 0.42, sides: 14 });
     cab.add(new Mesh(boot.build(), steel));
-    area.sign({ parent: cab, at: [0, DECK + 0.065, -0.27], width: 0.1, height: 0.05, paper: '#1d1e20', ink: '#e8e4d4', line: 0.034, centred: true }, 'GAS').rotation.x = -Math.PI / 3;
+    area.sign({ parent: cab, at: [0, DECK + 0.065, -0.27], width: 0.1, height: 0.06, paper: '#1d1e20', ink: '#e8e4d4', line: 0.024, centred: true }, '▲ GAS\n▼ PARK').rotation.x = -Math.PI / 3;
 
     // The steering wheel. In the middle it is at a half. Let go, it comes back by itself.
     const column = area.group(STEERING.at, 0, cab);
@@ -124,6 +128,23 @@ export class Pickup {
     shadow.renderOrder = 6;
     this.group.add(shadow);
     cab.scale.setScalar(ROOMY);
+  }
+
+  /** From 0 to 1: what the lever asks of the engine. */
+  get power() { return Math.max(0, this.gas.value - GIVES_GAS) / (1 - GIVES_GAS); }
+
+  /** The lever is all the way back. */
+  parked = true;
+  private pulled = false;
+
+  /** Near its end the lever falls into park with a clunk. */
+  private park() {
+    const { gas } = this;
+    if (this.pulled && !gas.held && gas.value < GIVES_GAS / 2) gas.moveTo(0);
+    this.pulled = gas.held;
+    const parked = gas.value < (this.parked ? GIVES_GAS / 2 : 0.01);
+    if (parked !== this.parked) this.area.sound.play('latch', gas.part, parked ? 0.7 : 0.95, 0.6);
+    this.parked = parked;
   }
 
   /** The cab trembles while the engine tries to start. */
@@ -203,6 +224,7 @@ export class Pickup {
 
   /** Puts the player back on the seat after they stand up or move too far away. */
   carry(dt: number) {
+    this.park();
     const { player } = this.area.game;
     if (!this.riding) return;
     const away = player.head().sub(this.seat.getWorldPosition(new Vector3()));

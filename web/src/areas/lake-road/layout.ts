@@ -2,8 +2,8 @@ import { Color } from 'three';
 import type { Weather } from '../../engine/bake';
 import type { V3 } from '../../engine/shapes';
 
-/** One more LOOP of plain road, so that the announcer on the radio is done and the music plays before the next sign speaks. */
-const LONGER = 288;
+/** LOOPs of plain road that came later: one before the fire sign, so that the music plays before the next sign speaks, and one for the falling rocks. */
+const LONGER = 2 * 288;
 /** The road runs straight to the north, along z. Straight and level, so that nobody gets sick. */
 /** Area 1, as it is seen at the start: where its middle lies. */
 export const SHACK = { x: 2.4, z: 1174 + LONGER };

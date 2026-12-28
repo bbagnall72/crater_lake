@@ -83,6 +83,9 @@
   "rock_set": [
     { "who": "wally", "text": "Rock's in place. Now rest the tip of the branch on it, under the trunk, and push down." }
   ],
+  "key": [
+    { "who": "wally", "text": "Engine's off. Turn the key all the way and she'll start." }
+  ],
   "rolled": [
     { "who": "wally", "text": "And down she goes, all the way to the river. Archimedes, eat your heart out." }
   ],

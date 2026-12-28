@@ -16,6 +16,8 @@ export interface CrankOptions extends MechanismOptions {
   turns: number;
   /** Called while it turns, with the value from 0 to 1. For lifting a gate or filling a bucket along with it. */
   onTurn?(value: number): void;
+  /** Let go, it springs to the nearest of these. A key: off at 0, on at 0.5, and 1 only for as long as it is held there. */
+  stops?: number[];
 }
 
 /** A winch, valve, well handle or dial. Take hold and go round, or twist the wrist. Let go and take hold again at any time. */
@@ -46,6 +48,7 @@ export class Crank extends Mechanism {
     const { turns, heavy = 0 } = this.crank;
     const tracker = new TurnTracker(hand, () => this.base.getWorldPosition(new Vector3()), this.line());
     return {
+      on: this.part,
       update: (dt) => {
         const most = (LIGHT + (HEAVY - LIGHT) * heavy) * dt;
         const before = this.value;
@@ -56,8 +59,24 @@ export class Crank extends Mechanism {
       release: () => {
         this.held = false;
         if (this.options.returns) this.moveTo(0);
+        this.settle();
       },
     };
+  }
+
+  click() {
+    const { stops } = this.crank;
+    if (!stops) return super.click();
+    if (this.refuse()) return;
+    // From where it rests all the way round, and back to the first stop from anywhere else.
+    if (this.value > stops[0] + 0.1) return this.moveTo(stops[0]);
+    this.moveTo(1);
+    void this.area.wait(1).then(() => this.settle());
+  }
+
+  private settle() {
+    const { stops } = this.crank;
+    if (stops) this.moveTo(stops.reduce((best, stop) => (Math.abs(stop - this.value) < Math.abs(best - this.value) ? stop : best)));
   }
 
   protected measure() { return 0; }

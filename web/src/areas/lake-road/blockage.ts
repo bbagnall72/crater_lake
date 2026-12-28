@@ -202,6 +202,7 @@ export function buildBlockage(area: Area, paints: Paints, grove: Grove, cleared:
     if (falling) return;
     falling = true;
     for (const lever of levers) lever.done = true;
+    for (const branch of branches) area.physics.free(branch);
     area.check('tree');
     const fall = new Tumble(area, trunk);
     await area.animate(3.5, (part) => { shadow.material.opacity = 0.7 * (1 - part); });
