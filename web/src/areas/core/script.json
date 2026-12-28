@@ -47,5 +47,26 @@
     { "who": "machine", "text": "Please tell Mrs. Peabody her marshmallows are done." },
     { "who": "machine", "text": "Thank you for visiting. Lovely eve..." },
     { "who": "wally", "text": "...Yeah. It was." }
+  ],
+  "look_bench": [
+    { "who": "wally", "text": "No cushions. They really want you to move along." }
+  ],
+  "look_door": [
+    { "who": "wally", "text": "A warm welcome, followed by a very firm goodbye." }
+  ],
+  "look_painting": [
+    { "who": "wally", "text": "Everyone looks so calm. That makes one of us." }
+  ],
+  "look_heading": [
+    { "who": "wally", "text": "Nice, comforting words. My dentist has the same ones on his ceiling." }
+  ],
+  "look_left_column": [
+    { "who": "wally", "text": "It's humming. Same note as the lake." }
+  ],
+  "look_lights": [
+    { "who": "wally", "text": "They blink in a pattern. I think it's thinking." }
+  ],
+  "look_floor_panel": [
+    { "who": "wally", "text": "A panel in the floor. Nobody ever hides a sandwich under one." }
   ]
 }

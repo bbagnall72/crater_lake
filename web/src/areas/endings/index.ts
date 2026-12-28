@@ -1,4 +1,5 @@
 import type { Area, V3 } from '../../engine/area';
+import { addExaminedShip, addExaminedStudio } from './examine';
 import { buildShip } from './ship';
 import { buildStudio } from './studio';
 
@@ -28,6 +29,11 @@ export default function build(area: Area) {
     await offer();
   }
 
-  if (expose) buildStudio(area, state, close);
-  else buildShip(area, state, close);
+  if (expose) {
+    buildStudio(area, state, close);
+    addExaminedStudio(area);
+  } else {
+    buildShip(area, state, close);
+    addExaminedShip(area);
+  }
 }

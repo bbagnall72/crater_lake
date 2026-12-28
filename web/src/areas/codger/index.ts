@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { CLOTH, WOOD } from '../../engine/physics';
 import { parkTruck } from '../../truck';
+import { addExamined } from './examine';
 
 const PLANK = 0x9a7a52;
 const CRATE_AT: V3 = [2, 0, 0.95]; // the hinge line, at the far side from the path
@@ -42,6 +43,7 @@ export default function build(area: Area) {
     area.item('glyph_sheet', [-2.2, 0.756, -2.2], [-90, 0, 0]);
     deputy.onTalk = () => area.say('deputy_after');
     amos.onTalk = () => area.say('after');
+    addExamined(area);
     return;
   }
 
@@ -197,6 +199,7 @@ export default function build(area: Area) {
     onEnter: () => { area.note('amos', 'Get the old man to talk.'); area.remark('greet'); },
   });
   void patrol();
+  addExamined(area);
 }
 
 /** A slatted crate, open underneath, that tips up about its far bottom edge. */

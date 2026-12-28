@@ -99,5 +99,32 @@
   "a_inside": [
     { "who": "wally", "text": "I'm in it. I never sent anything. I've been asleep the whole time." },
     { "who": "host", "text": "Welcome back to True-ish Tales Live! Viewers: one!" }
+  ],
+  "look_studio_sign": [
+    { "who": "wally", "text": "My show, in letters taller than me. I always asked for this. Funny how that works." }
+  ],
+  "look_viewer_counter": [
+    { "who": "wally", "text": "Look at that number. Dot would've framed it." }
+  ],
+  "look_front_row": [
+    { "who": "wally", "text": "Ed, Bea and Lou. Front row, smiling. I don't think they've blinked." }
+  ],
+  "look_awards_table": [
+    { "who": "wally", "text": "A whole table for my awards. I own one award. It's for attendance." }
+  ],
+  "look_studio_stool": [
+    { "who": "wally", "text": "A stool, just for a handkerchief. So somebody knew there'd be crying." }
+  ],
+  "look_snack_table": [
+    { "who": "wally", "text": "A whole table for one marshmallow. I could eat the table." }
+  ],
+  "look_stone_deck": [
+    { "who": "wally", "text": "One piece of stone. I've stood on worse stages. I've paid for worse stages." }
+  ],
+  "look_deck_ring": [
+    { "who": "wally", "text": "A ring, cut in the stone. No seam, no scratch. Somebody took their time." }
+  ],
+  "look_camera_pedestal": [
+    { "who": "wally", "text": "A stone stand for one little camera. It's never been treated this well." }
   ]
 }

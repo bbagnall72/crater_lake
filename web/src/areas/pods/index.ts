@@ -3,6 +3,7 @@ import type { Area, V3 } from '../../engine/area';
 import { glyphWall } from '../../engine/glyphs';
 import type { Panel } from '../../engine/text';
 import { makeFuses } from './fuses';
+import { addExamined } from './examine';
 
 const FLOOR = 0x3b4148;
 const WALL = 0x565e66;
@@ -130,6 +131,8 @@ export default function build(area: Area) {
     area.sound.play('creak', door.part);
     await area.say('go_on');
   }
+
+  addExamined(area);
 }
 
 /** A long low hall with a doorway at each end and a short passage behind each. */

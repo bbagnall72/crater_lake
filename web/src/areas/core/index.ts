@@ -1,6 +1,7 @@
 import type { Area, V3 } from '../../engine/area';
 import type { Prop } from '../../engine/physics';
 import { TwoHandLever } from './lever';
+import { addExamined } from './examine';
 
 /** In the order they were replaced. Amos never was, so he is last. */
 const FOLK = [
@@ -120,6 +121,7 @@ export default function build(area: Area) {
       void area.say('arrive');
     },
   });
+  addExamined(area);
 }
 
 /** The machine: a drum against the north wall with one big screen. */

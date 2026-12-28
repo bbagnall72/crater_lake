@@ -34,5 +34,35 @@
   "straight": [
     { "who": "wally", "text": "I rolled a big rock at a wall, and the wall fell down." },
     { "who": "dot", "text": "That's so boring I actually believe you. Are you all right?" }
+  ],
+  "look_danger_sign": [
+    { "who": "wally", "text": "Danger. Keep out. In my business, that's a welcome mat." }
+  ],
+  "look_pit_steps": [
+    { "who": "wally", "text": "Steps out. Somebody planned for an audience." }
+  ],
+  "look_ramp": [
+    { "who": "wally", "text": "A ramp down into the dark. They made it nice and easy. That's what worries me." }
+  ],
+  "look_rail": [
+    { "who": "wally", "text": "A rail for the rock. I get to walk." }
+  ],
+  "look_mine_sign": [
+    { "who": "wally", "text": "Number two. I hope number one had better reviews." }
+  ],
+  "look_mine_support": [
+    { "who": "wally", "text": "Old timber, holding up a mountain. Nobody sneeze." }
+  ],
+  "look_powder_shed": [
+    { "who": "wally", "text": "A shed for blasting powder. It's a long way from everything. That's just good planning." }
+  ],
+  "look_corridor_lights": [
+    { "who": "wally", "text": "Those lights are a little too calm for this place." }
+  ],
+  "look_corridor_floor": [
+    { "who": "wally", "text": "Not a speck of dust. Somebody mops down here. Who mops a mine?" }
+  ],
+  "look_ledge_steps": [
+    { "who": "wally", "text": "Steps up. At least somebody expected visitors." }
   ]
 }

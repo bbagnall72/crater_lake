@@ -80,5 +80,32 @@
     { "who": "codger", "text": "Look at the water." },
     { "who": "wally", "text": "The whole lake's lit up. Something is opening at the end of the dock." },
     { "who": "codger", "text": "Whoever asked them to look after us, son, I think they're asking for you." }
+  ],
+  "look_diner_sign": [
+    { "who": "wally", "text": "Pie all day. I could use a little of that confidence." }
+  ],
+  "look_grocery_sign": [
+    { "who": "wally", "text": "The lights are on, and nobody's ringing anything up. I left the money on the counter." }
+  ],
+  "look_sheriff_sign": [
+    { "who": "wally", "text": "The sheriff's office. I'd like to report everybody." }
+  ],
+  "look_barber_sign": [
+    { "who": "wally", "text": "He told me about his fishing trip. Twice. Word for word. I thought he was just old." }
+  ],
+  "look_hardware_sign": [
+    { "who": "wally", "text": "A hardware store. In a town like this. That was right there the whole time." }
+  ],
+  "look_diner_table": [
+    { "who": "wally", "text": "A table for a quiet morning. This is quieter than I had in mind." }
+  ],
+  "look_cup": [
+    { "who": "wally", "text": "One cup. I keep expecting somebody to reach for it." }
+  ],
+  "look_dock_post": [
+    { "who": "wally", "text": "A good solid post. I need something here to be real. I'll take the post." }
+  ],
+  "look_lake": [
+    { "who": "wally", "text": "The lake is very still. I wish I could manage that." }
   ]
 }

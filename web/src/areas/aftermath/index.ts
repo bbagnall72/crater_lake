@@ -1,6 +1,7 @@
 import { Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Character, Who } from '../../engine/parts/character';
+import { addExamined } from './examine';
 
 /** Area 15. Dawn on main street, after the switch: find out who was a person, and lay Peggy to rest. */
 export default function build(area: Area) {
@@ -55,6 +56,7 @@ export default function build(area: Area) {
     area.note('count', 'Walk the street. Who was a robot, and who is a person?');
     void area.wait(2).then(() => area.say('arrive'));
   }
+  addExamined(area);
 }
 
 const EVERYBODY = ['amos', 'peggy', 'grocer', 'sheriff', 'clerk', 'peabodys', 'deputy', 'okafor', 'theo'];

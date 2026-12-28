@@ -89,5 +89,32 @@
   ],
   "scout_not_yet": [
     { "who": "wally", "text": "It's too late to go hiking. I've got a room paid for." }
+  ],
+  "look_motel_sign": [
+    { "who": "wally", "text": "Vacancy. Finally, a place with room for my problems." }
+  ],
+  "look_room_five_door": [
+    { "who": "wally", "text": "Room five. No light, no sound, no snoring. Nobody sleeps that well." }
+  ],
+  "look_room_seven_door": [
+    { "who": "wally", "text": "Room seven. The lucky one. So they gave me six." }
+  ],
+  "look_room_number": [
+    { "who": "wally", "text": "Six. That's me. My name's never been on a door, but I've had a lot of sixes." }
+  ],
+  "look_office_sign": [
+    { "who": "wally", "text": "Office. Good to know where the questions go to die." }
+  ],
+  "look_office_counter": [
+    { "who": "wally", "text": "A counter between me and a horizontal position. Cruel." }
+  ],
+  "look_side_table": [
+    { "who": "wally", "text": "A table just big enough for a laptop or a sandwich. That's my whole career." }
+  ],
+  "look_nightstand": [
+    { "who": "wally", "text": "A nightstand. This is where the phone goes, to not ring." }
+  ],
+  "look_pillow": [
+    { "who": "wally", "text": "A pillow. I could interview it with my eyes closed." }
   ]
 }

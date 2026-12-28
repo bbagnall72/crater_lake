@@ -37,5 +37,32 @@
   ],
   "totems_in": [
     { "who": "wally", "text": "Fish, frog, deer. Out of the lake, one at a time." }
+  ],
+  "look_hatch": [
+    { "who": "wally", "text": "That looks reassuringly shut. From this side, anyway." }
+  ],
+  "look_hatch_light": [
+    { "who": "wally", "text": "A red light. In my experience, that's never the good one." }
+  ],
+  "look_sleepers_sign": [
+    { "who": "wally", "text": "Sleepers. Finally, a room with my kind of schedule." }
+  ],
+  "look_control_sign": [
+    { "who": "wally", "text": "Control. I could use some of that." }
+  ],
+  "look_cage": [
+    { "who": "wally", "text": "Somebody built a very serious cage for one little ball." }
+  ],
+  "look_trough": [
+    { "who": "wally", "text": "A narrow track. I know a few careers like that." }
+  ],
+  "look_staff_rack": [
+    { "who": "wally", "text": "A whole rack for one stick. I respect the commitment." }
+  ],
+  "look_wall_lights": [
+    { "who": "wally", "text": "No bulbs, no wires. The wall's just doing that." }
+  ],
+  "look_pedestal": [
+    { "who": "wally", "text": "A pedestal with nothing on it. I'm not climbing up there. I thought about it." }
   ]
 }

@@ -3,6 +3,7 @@ import type { Area } from '../../engine/area';
 import type { AreaId, StoryFlag } from '../../story';
 import { WOOD } from '../../engine/physics';
 import { parkTruck } from '../../truck';
+import { addExamined } from './examine';
 
 /** Area 4. A spotless 1950s street where everybody has an answer, and a town clock that has stopped. */
 export default function build(area: Area) {
@@ -21,6 +22,7 @@ export default function build(area: Area) {
   area.item('picnic_photo', [-3.4, 0.497, 4], [-90, 0, 0]);
 
   if (!area.has('town.explored')) void arrive(area);
+  addExamined(area);
 }
 
 const done = (area: Area, id: string) => area.progress.notes.some((n) => n.id === `main-street.${id}` && n.done);

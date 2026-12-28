@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { CLOTH, METAL, type Prop } from '../../engine/physics';
+import { addExamined } from './examine';
 
 const STONE_COLOR = 0x6d6558;
 const PAN: V3 = [-0.55, 0.86, -1.3];
@@ -107,6 +108,8 @@ export default function build(area: Area) {
     });
     area.go('endings');
   }
+
+  addExamined(area);
 }
 
 /** Snout, eyes, robe and tail on the engine's stand-in person. */

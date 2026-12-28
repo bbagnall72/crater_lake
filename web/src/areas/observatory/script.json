@@ -72,5 +72,32 @@
   ],
   "after": [
     { "who": "scientist", "text": "Mine trail, past the sign. Mind the moths on your way out." }
+  ],
+  "look_balloon": [
+    { "who": "wally", "text": "Still up there. Nice to know one of us has energy." }
+  ],
+  "look_basket": [
+    { "who": "wally", "text": "A lovely little room, if you ignore the floor moving." }
+  ],
+  "look_observatory_sign": [
+    { "who": "wally", "text": "Please knock loudly. Finally, instructions I can follow." }
+  ],
+  "look_telescope": [
+    { "who": "wally", "text": "All that glass, and it still cannot find my lunch." }
+  ],
+  "look_balance_sign": [
+    { "who": "wally", "text": "They weigh the whole universe up here. I just want to know what breakfast weighs." }
+  ],
+  "look_weight_table": [
+    { "who": "wally", "text": "That table's holding more than I ever have. Physically, I mean. Mostly." }
+  ],
+  "look_sheet_table": [
+    { "who": "wally", "text": "Every astronomer has a table nobody's allowed to touch. This is that table." }
+  ],
+  "look_map": [
+    { "who": "wally", "text": "A whole lake on one wall. Much easier on the feet." }
+  ],
+  "look_trail_sign": [
+    { "who": "wally", "text": "A sign pointing downhill. My knees have filed an objection." }
   ]
 }

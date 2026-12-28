@@ -132,5 +132,23 @@
    "who": "wally",
    "text": "It won't budge. There's a little brake wheel underneath. Lefty loosey."
   }
- ]
+ ],
+  "look_ridge_fence": [
+    { "who": "wally", "text": "A little fence, and then a whole lot of nothing. It's more of a suggestion." }
+  ],
+  "look_tower_floor": [
+    { "who": "wally", "text": "I can see daylight between the boards. I'd rather not have known that." }
+  ],
+  "look_deck_railing": [
+    { "who": "wally", "text": "Sixty years old, and it's all that's between me and the trees. No leaning." }
+  ],
+  "look_roof": [
+    { "who": "wally", "text": "A tin roof on the highest point for miles. In a thunderstorm, that's called a lightning rod." }
+  ],
+  "look_main_street_sign": [
+    { "who": "wally", "text": "Main Street gets an arrow. I get a climb." }
+  ],
+  "look_amos_sign": [
+    { "who": "wally", "text": "Amos gets his own sign. My show could use one." }
+  ]
 }

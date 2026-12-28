@@ -1,6 +1,7 @@
 import { DirectionalLight, Vector3, type Mesh } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { parkTruck } from '../../truck';
+import { addExamined } from './examine';
 
 const WOODEN = 0x7a5a3c;
 const DARK = 0x4e3a28;
@@ -34,6 +35,7 @@ export default function build(area: Area) {
   if (!area.has('scout.bridge_down')) area.note('scout_bridge', 'Get the drawbridge down.');
   if (!area.has('scout.cache_open')) area.note('scout_cache', 'Get the boathouse lock open.');
   if (!area.has('scout.cache_open')) void area.wait(1.5).then(() => area.remark('arrive'));
+  addExamined(area);
 }
 
 /** Something that stops the player but cannot be seen. */

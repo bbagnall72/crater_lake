@@ -4,6 +4,7 @@ import type { Area, V3 } from '../../engine/area';
 import type { Prop } from '../../engine/physics';
 import { CEILING, Flight, groundAt, RAIL, ROPE, TOP, WINDS } from './flight';
 import { Scenery } from './scenery';
+import { addExamined } from './examine';
 
 const FLOOR = 0.1;
 const RIM = 1.15;
@@ -315,6 +316,7 @@ export default function build(area: Area) {
       void player.fadeTo(new Vector3(0, FLOOR, 0));
     }
   });
+  addExamined(area);
 }
 
 const GAUGE = 0.5;

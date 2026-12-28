@@ -1,6 +1,7 @@
 import { Object3D, Quaternion, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { WOOD, type Prop } from '../../engine/physics';
+import { addExamined } from './examine';
 
 const ROCK = 0x6f6a62;
 const DIRT = 0x7b7060;
@@ -17,6 +18,11 @@ const CART_END = 4.65;
 
 /** Area 11. Roll a boulder through a humming wall. The pit in front of it has to be bridged first. */
 export default function build(area: Area) {
+  buildPlace(area);
+  addExamined(area);
+}
+
+function buildPlace(area: Area) {
   const open = area.has('entrance.open');
   area.check('observatory.trail');
   area.indoors({ dark: 0x2a3142, fog: 55, light: 0.8, ambience: 'wind' });

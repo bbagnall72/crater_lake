@@ -3,6 +3,7 @@ import type { Area, V3 } from '../../engine/area';
 import type { Character, Slider } from '../../engine/parts';
 import { WOOD, type Prop } from '../../engine/physics';
 import { parkTruck } from '../../truck';
+import { addExamined } from './examine';
 
 /** Room 6, seen from the courtyard: the window the player looks out of, and the one across. */
 const WINDOW_X = -1.2;
@@ -30,6 +31,7 @@ export default function build(area: Area) {
   buildWindowPuzzle(area, state, lamp, marjorie, hand, hers, door);
   if (done) door.unlock();
   void opening(area, done);
+  addExamined(area);
 }
 
 async function opening(area: Area, done: boolean) {

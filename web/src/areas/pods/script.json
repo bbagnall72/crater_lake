@@ -52,5 +52,23 @@
   ],
   "go_on": [
     { "who": "wally", "text": "Sit tight, Theo. Don't cut that cake without me." }
+  ],
+  "look_flashlight_stand": [
+    { "who": "wally", "text": "A pedestal for a flashlight. Finally, some recognition." }
+  ],
+  "look_core_sign": [
+    { "who": "wally", "text": "The core. In every movie, that's the room where it goes wrong." }
+  ],
+  "look_fuse_instructions": [
+    { "who": "wally", "text": "Instructions. They almost make this place feel considerate." }
+  ],
+  "look_fuse_backplate": [
+    { "who": "wally", "text": "Fuses. A machine that runs a whole town, and it blows a fuse like my mom's toaster." }
+  ],
+  "look_pilot_cable": [
+    { "who": "wally", "text": "The cable goes from the wall to the pilot. He's not on the machine. He's part of it." }
+  ],
+  "look_empty_pod_cable": [
+    { "who": "wally", "text": "An empty pod, all plugged in. So who's late?" }
   ]
 }

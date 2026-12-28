@@ -89,5 +89,32 @@
   ],
   "deputy_after": [
     { "who": "local", "text": "No hurry at all. I've never had a crate of my own." }
+  ],
+  "look_cabin_door": [
+    { "who": "wally", "text": "More locks than door. He isn't keeping something in." }
+  ],
+  "look_boarded_window": [
+    { "who": "wally", "text": "A window with its eyes shut. Sensible, around here." }
+  ],
+  "look_garlic": [
+    { "who": "wally", "text": "Finally, a place that smells like dinner." }
+  ],
+  "look_house_sign": [
+    { "who": "wally", "text": "No deputies, no salesmen, no vampires. I made the guest list. That's a first." }
+  ],
+  "look_table": [
+    { "who": "wally", "text": "A table for one. He sits facing the door." }
+  ],
+  "look_chopping_block": [
+    { "who": "wally", "text": "I've had days that felt like this." }
+  ],
+  "look_woodpile": [
+    { "who": "wally", "text": "Enough firewood for a long conversation. Or a short winter." }
+  ],
+  "look_mailbox": [
+    { "who": "wally", "text": "Even the mailbox looks wary of visitors." }
+  ],
+  "look_balloon_sign": [
+    { "who": "wally", "text": "Two words, and my stomach already disagrees." }
   ]
 }

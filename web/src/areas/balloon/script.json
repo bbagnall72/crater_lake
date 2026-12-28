@@ -84,5 +84,26 @@
   "ticket": [
     { "who": "wally", "text": "That ticket says June, nineteen seventy-four." },
     { "who": "tourist", "text": "Yes! Any minute now." }
+  ],
+  "look_basket": [
+    { "who": "wally", "text": "A basket. I was hoping for something with a roof." }
+  ],
+  "look_support": [
+    { "who": "wally", "text": "That's what's holding us up. That, and hot air. So I should be fine." }
+  ],
+  "look_brace": [
+    { "who": "wally", "text": "It's a rope and a knot. I wish I hadn't looked." }
+  ],
+  "look_burner_housing": [
+    { "who": "wally", "text": "Fire, directly under a giant bag of cloth. Somebody looked at that and said, let's get in." }
+  ],
+  "look_funnel": [
+    { "who": "wally", "text": "That's where the hot air goes in. I could've saved them the fuel." }
+  ],
+  "look_balloon": [
+    { "who": "wally", "text": "It's enormous. I hope it feels the same way about us." }
+  ],
+  "look_gauge": [
+    { "who": "wally", "text": "Three colors. Finally, an instrument dressed for a party." }
   ]
 }

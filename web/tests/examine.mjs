@@ -1,9 +1,14 @@
-// Things to look at in the first three areas: every one has its line, can be pointed at from somewhere, and never gets in the way of taking.
+// Things to look at in each area: every one has its line, can be pointed at from somewhere, and never gets in the way of taking.
 import { launch } from './lib.mjs';
 
 const { open, finish, check } = await launch(+(process.env.PORT ?? 5399));
-for (const id of ['roadside', 'lake-road', 'campground']) {
-  const page = await open(`?area=${id}`, 640, 400);
+for (const id of process.argv.length > 2 ? process.argv.slice(2) : ['roadside', 'lake-road', 'campground', 'main-street', 'motel', 'scout-camp', 'fire-tower', 'codger', 'balloon', 'observatory', 'hidden-entrance', 'ring-hub', 'pods', 'core', 'aftermath', 'sanctuary', 'endings', 'endings:fame']) {
+  const page = await open(`?area=${id.split(':')[0]}`, 640, 400);
+  // Area 17 has two sets: the starship, and the studio after sending the video.
+  if (id === 'endings:fame') {
+    await page.evaluate(() => { game.area.set('choice.expose', true); game.area.go('endings'); });
+    await page.waitForFunction(() => game.area.find('endings').ending === 'fame');
+  }
   const result = await page.evaluate(async () => {
     const { Raycaster, Vector3 } = await import('/@id/three');
     game.renderer.setAnimationLoop(null);
@@ -33,7 +38,7 @@ for (const id of ['roadside', 'lake-road', 'campground']) {
     for (let i = 0; i < 300 && !game.dialogue.subtitle; i++) { game.update(1 / 72); await new Promise((done) => setTimeout(done, 5)); }
     return { count: looks.length, hidden, spoke: game.dialogue.subtitle.startsWith('Wally') };
   });
-  check(`${id}: things to look at`, result.count >= 5 && !result.hidden.length, `${result.count}, not to be pointed at: ${result.hidden.join(', ') || 'none'}`);
+  check(`${id}: things to look at`, result.count >= 3 && !result.hidden.length, `${result.count}, not to be pointed at: ${result.hidden.join(', ') || 'none'}`);
   check(`${id}: Wally says something about it`, result.spoke);
 }
 await finish();

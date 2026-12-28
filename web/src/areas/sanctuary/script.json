@@ -84,5 +84,29 @@
   "third_seat": [
     { "who": "wally", "text": "There's a third seat. It's enormous. And it's still warm." },
     { "who": "keeper", "text": "We do not talk about the third seat." }
+  ],
+  "look_entrance": [
+    { "who": "wally", "text": "No handle on this side. I'm choosing not to mention it." }
+  ],
+  "look_pillar": [
+    { "who": "wally", "text": "Something carved this in one piece, and it wasn't in a hurry." }
+  ],
+  "look_elder_seat": [
+    { "who": "wally", "text": "That seat has excellent posture. One of us should." }
+  ],
+  "look_keeper_seat": [
+    { "who": "wally", "text": "It's still warm. Or it was never cold." }
+  ],
+  "look_tall_stand": [
+    { "who": "wally", "text": "A whole stand for tall stories. I feel seen." }
+  ],
+  "look_straight_stand": [
+    { "who": "wally", "text": "A stand for the truth. No pressure." }
+  ],
+  "look_things_table": [
+    { "who": "wally", "text": "My things get a table. I don't even get a chair." }
+  ],
+  "look_lake": [
+    { "who": "wally", "text": "The lake's overhead. I'll try not to think about that." }
   ]
 }

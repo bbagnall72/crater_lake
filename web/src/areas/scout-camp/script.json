@@ -33,5 +33,35 @@
   "dot_straight": [
     { "who": "dot", "text": "They skipped lunch? Wally, that's not a story, that's my Tuesday." }
   ],
-  "not_yet": [ { "who": "wally", "text": "The tower can wait. This camp is hiding something, and I want it." } ]
+  "not_yet": [ { "who": "wally", "text": "The tower can wait. This camp is hiding something, and I want it." } ],
+  "look_archery_sign": [
+    { "who": "wally", "text": "Archery. Give a child a weapon and a badge. What could go wrong?" }
+  ],
+  "look_archery_roof": [
+    { "who": "wally", "text": "A roof over the archery stand. The arrows get better shelter than I do." }
+  ],
+  "look_archery_counter": [
+    { "who": "wally", "text": "A counter. I keep hoping one of these will have lunch behind it." }
+  ],
+  "look_straw_target": [
+    { "who": "wally", "text": "A straw target. I've had worse audiences." }
+  ],
+  "look_practice_target": [
+    { "who": "wally", "text": "Not one arrow in it. Either nobody practiced, or nobody missed." }
+  ],
+  "look_rope_fence": [
+    { "who": "wally", "text": "A rope fence. Polite enough to let me see what I'm missing." }
+  ],
+  "look_camp_sign": [
+    { "who": "wally", "text": "Closed in 1961. Somebody's still painting the sign, though." }
+  ],
+  "look_main_street_sign": [
+    { "who": "wally", "text": "Main Street's that way. So is pie. I'm a professional. I'm staying." }
+  ],
+  "look_fire_tower_sign": [
+    { "who": "wally", "text": "Fire tower, up the hill. It's always up the hill." }
+  ],
+  "look_boathouse_sign": [
+    { "who": "wally", "text": "Boathouse. I'd feel better if the sign said snack bar." }
+  ]
 }

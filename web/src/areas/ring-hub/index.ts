@@ -3,6 +3,7 @@ import type { Area, V3 } from '../../engine/area';
 import { glyphWall } from '../../engine/glyphs';
 import { Feel } from '../../engine/parts/motion';
 import { STONE, WOOD, type Prop } from '../../engine/physics';
+import { addExamined } from './examine';
 
 const WALL = 0x5d6a70;
 const FLOOR = 0x3f474c;
@@ -32,6 +33,7 @@ export default function build(area: Area) {
   buildBall(area, west.open);
   buildTotems(area, east.open);
   buildStory(area);
+  addExamined(area);
 }
 
 function buildHub(area: Area) {

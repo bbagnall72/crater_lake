@@ -2,6 +2,7 @@ import { BackSide, InstancedMesh, DirectionalLight, IcosahedronGeometry, Matrix4
 import type { Area, V3 } from '../../engine/area';
 import { glyphWall } from '../../engine/glyphs';
 import { METAL, type Prop } from '../../engine/physics';
+import { addExamined } from './examine';
 
 const STONE_WALL = 0x8f8a80;
 const BRASS = 0xc9a25a;
@@ -246,6 +247,7 @@ export default function build(area: Area) {
     return area.say(!state.dome ? 'open_it' : state.focused ? 'wrong' : 'dome_open');
   };
   area.zone({ name: 'arrive', at: [0, 1, 1], size: [10, 2, 3], once: true, onEnter: () => { if (!solved) area.remark('arrive'); } });
+  addExamined(area);
 }
 
 /** A wheel with a knob to take hold of, facing south. */

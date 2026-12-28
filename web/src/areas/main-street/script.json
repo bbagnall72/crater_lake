@@ -64,5 +64,29 @@
   ],
   "no_motel": [
     { "who": "wally", "text": "Not yet. I came here for a story. I should talk to the diner, the grocer and the sheriff first." }
+  ],
+  "look_diner_sign": [
+    { "who": "wally", "text": "Pie all day. Finally, a schedule I can respect." }
+  ],
+  "look_grocery_sign": [
+    { "who": "wally", "text": "A grocery store. Real food. I may actually cry in the cereal aisle." }
+  ],
+  "look_sheriff_sign": [
+    { "who": "wally", "text": "The sheriff. Every town has one. In my line of work, I meet all of them." }
+  ],
+  "look_barber_sign": [
+    { "who": "wally", "text": "I could use a haircut. I could also use a nap." }
+  ],
+  "look_hardware_sign": [
+    { "who": "wally", "text": "Hardware. If they sell zippers, I'm asking who's buying." }
+  ],
+  "look_fruit_stand": [
+    { "who": "wally", "text": "Those peaches look better rested than I do." }
+  ],
+  "look_town_sign": [
+    { "who": "wally", "text": "Population three hundred and twelve. I'd love to know who counted, and how close they got." }
+  ],
+  "look_bench": [
+    { "who": "wally", "text": "A place to sit. That puts it ahead of most interviews." }
   ]
 }

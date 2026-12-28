@@ -2,6 +2,7 @@ import type { Area, V3 } from '../../engine/area';
 import { above, crawlWall, floor, HALF, LEVEL, mark } from './tower';
 import { buildLake, searchBeam } from './view';
 import { parkTruck } from '../../truck';
+import { addExamined } from './examine';
 
 const DECK = LEVEL[3];
 const WOODEN = 0x6e5742;
@@ -41,6 +42,7 @@ export default function build(area: Area) {
     area.note('tower_top', 'Get to the top of the fire tower.');
     void area.wait(1.5).then(() => area.remark('arrive'));
   }
+  addExamined(area);
 }
 
 function buildRidge(area: Area) {
