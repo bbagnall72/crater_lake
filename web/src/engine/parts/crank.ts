@@ -49,6 +49,7 @@ export class Crank extends Mechanism {
     const tracker = new TurnTracker(hand, () => this.base.getWorldPosition(new Vector3()), this.line());
     return {
       on: this.part,
+      at: this.gripPoint(hand),
       update: (dt) => {
         const most = (LIGHT + (HEAVY - LIGHT) * heavy) * dt;
         const before = this.value;

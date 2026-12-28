@@ -113,7 +113,7 @@ export class HandLook extends Group {
   }
 
   /** The thing it closes around, as a line through its middle: `at` and `along` are measured in the hold. */
-  wrap(line: { at: Vector3; along: Vector3 } | null, rest: Quaternion) {
+  wrap(line: { at: Vector3; along: Vector3 } | null, rest: Quaternion, aligned = false) {
     const natural = rest.clone().multiply(new Quaternion().setFromEuler(new Euler(LIFT, 0, 0)));
     if (!line) {
       this.around.copy(natural);
@@ -123,16 +123,17 @@ export class HandLook extends Group {
     }
     const tube = new Vector3(0, 0, -1).applyQuaternion(natural);
     const along = line.along.clone().multiplyScalar(tube.dot(line.along) < 0 ? -1 : 1);
-    const turn = new Quaternion().rotateTowards(new Quaternion().setFromUnitVectors(tube, along), Math.max(0, tube.angleTo(along) - SLANT));
+    const turn = new Quaternion().rotateTowards(new Quaternion().setFromUnitVectors(tube, along), Math.max(0, tube.angleTo(along) - (aligned ? 0 : SLANT)));
     this.around.copy(turn).multiply(natural);
     this.shift.copy(line.at);
     this.elbow.identity().rotateTowards(this.around.clone().invert().multiply(natural), WRIST);
   }
 
-  update(dt: number, wish: Pose) {
+  update(dt: number, wish: Pose, onShaft = false) {
     const part = 1 - Math.exp(-QUICK * dt);
     this.quaternion.slerp(this.around, part);
-    this.position.lerp(this.shift, part);
+    if (onShaft) this.position.copy(this.shift);
+    else this.position.lerp(this.shift, part);
     this.arm.quaternion.slerp(this.elbow, part);
     for (const key of ['thumb', 'index', 'fingers'] as const) this.pose[key] += (wish[key] - this.pose[key]) * part;
     if (!this.fingers.length) return;

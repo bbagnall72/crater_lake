@@ -5,6 +5,8 @@ import type { Daylight } from '../../engine/paint';
 import { turnOf } from '../../engine/shapes';
 import type { Wind } from '../../nature/wind';
 import { addDesk } from './desk';
+import { addAppliances } from './appliances';
+import { addOfficeBins } from './officeBins';
 import { addFlags } from './flags';
 import { addGoods } from './goods';
 import { addPrints } from './prints';
@@ -14,6 +16,7 @@ import { SWING_BAR } from './models/camping';
 import { TAPS, TAP_TURNS, WOOD_SIGN } from './models/lakeside';
 import { FLOOR, OFFICE_BACK_DOOR, OFFICE_DOOR, OFFICE_ROOM } from './models/office';
 import type { Night } from './night';
+import { watchOffice } from './officeScore';
 import type { Placed } from './place';
 import { addWashroom } from './washroom';
 
@@ -29,10 +32,14 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
     for (const { thing, at } of small) thing.visible = at.distanceTo(eyes) < SEEN;
   });
   addOffice(area, places['office 0'], loose, night);
+  addAppliances(area, places['office 0'], night);
+  addOfficeBins(area, places['office 0'], daylight);
   addPrints(area, { places, loose }, daylight);
   addWashroom(area, places['washroom 0'], daylight, night);
-  addDesk(area, places['office 0'], loose, daylight, night);
+  const desk = addDesk(area, places['office 0'], loose, daylight, night);
+  const firstGood = area.physics.props.length;
   addGoods(area, places['office 0'], night);
+  const goods = area.physics.props.slice(firstGood);
   addTaps(area, places, loose, daylight, nearby);
   addSwings(area, places['swing_frame 0'], loose, wind);
   addHorseshoes(area, loose, daylight);
@@ -46,6 +53,7 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
   board(1, '← BOAT LAUNCH');
   board(2, '↑ TENT SITES\n1 to 10');
   board(3, 'BEACH\nand dock');
+  return watchOffice(area, desk, goods);
 }
 
 function addOffice(area: Area, office: Object3D, loose: Placed['loose'], night?: Night) {

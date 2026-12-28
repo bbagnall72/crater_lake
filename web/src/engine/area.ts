@@ -103,6 +103,8 @@ export class Area {
   /** The flashlight's beam. There is only one, because each light costs the headset time. */
   beam = new SpotLight(0xfff2d0, 0, 18, 0.42, 0.5, 1.2);
   handles: Handle[] = [];
+  /** Fraction of a tracked reach available before it meets a thin surface. */
+  handStops: ((from: Vector3, to: Vector3) => number)[] = [];
   selectables: Selectable[] = [];
   sockets: Socket[] = [];
   workSpots: WorkSpot[] = [];
@@ -167,9 +169,10 @@ export class Area {
   /**
    * A recording that goes on until the player leaves: wind, water, an engine. It is silent until `set(loud, pitch)`, which
    * can be called every frame. `reach` is how many metres from `from` it is still as loud as it gets.
+   * `fade` sets the gain envelope time constant in seconds.
    */
-  loop(effect: Effect, from?: Object3D, reach?: number): Loop {
-    const loop = this.sound.loop(effect, from, reach);
+  loop(effect: Effect, from?: Object3D, reach?: number, fade?: number): Loop {
+    const loop = this.sound.loop(effect, from, reach, fade);
     this.loops.push(loop);
     return loop;
   }

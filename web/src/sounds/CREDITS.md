@@ -10,6 +10,9 @@
 - `latch.mp3`: the first moment of `hood_open.mp3`, a little higher.
 - `door_open.mp3`: cut from ["car door opening5"](https://freesound.org/people/supersnd/sounds/260078/) by supersnd on Freesound. Public domain (CC0 1.0).
 - `door_shut.mp3`: cut from ["Car_Door_Closing_Dull_04"](https://freesound.org/people/BlondPanda/sounds/778421/) by BlondPanda on Freesound. Public domain (CC0 1.0).
+- `window_motor.mp3`, `window_stop.mp3`: cut from ["Car Window Open Close.wav"](https://freesound.org/people/wesleywestmusic/sounds/644426/) by wesleywestmusic on Freesound. Public domain (CC0 1.0).
+- `mirror_motor.mp3`: cut from ["ServoMotor.wav"](https://freesound.org/people/derjuli/sounds/824121/) by derjuli on Freesound. Public domain (CC0 1.0).
+- `central_lock.mp3`: cut from ["Car doors locking/unlocking"](https://freesound.org/people/realgtro/sounds/581226/) by realgtro on Freesound. Public domain (CC0 1.0).
 - `pry.mp3`, `pry_off.mp3`: cut from ["Wood Creak Single V10"](https://freesound.org/people/Rudmer_Rotteveel/sounds/506665/) by Rudmer_Rotteveel on Freesound. Public domain (CC0 1.0).
 - `clang.mp3`: mixed from ["Car_Door_Hit"](https://freesound.org/people/mickyman5000/sounds/340539/) by mickyman5000 and ["Basic Metal Clang Free"](https://freesound.org/people/AardsReal/sounds/842171/) by AardsReal on Freesound. Both public domain (CC0 1.0).
 - `chime_medium_1.mp3`: cut from ["Foley_Object_Chimes_Loop_Mono_01.wav"](https://freesound.org/people/Nox_Sound/sounds/558427/) by Nox_Sound on Freesound. Public domain (CC0 1.0).

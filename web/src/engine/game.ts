@@ -201,6 +201,7 @@ export class Game {
     this.player.update(dt);
     this.sack.update();
     this.area.update(dt);
+    this.player.drawHands(dt);
     if (!this.changing) this.things.update(dt);
     this.menu?.highlight(this.player.hands.find((h) => h.target)?.target ?? null);
 

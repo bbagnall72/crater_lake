@@ -36,7 +36,7 @@ export function addDesk(area: Area, office: Object3D, loose: Placed['loose'], da
   const [[, , turn]] = THINGS.office;
   const at = (x: number, y: number, z: number): V3 => office.localToWorld(new Vector3(x, COUNTER_TOP[1] + y, z)).toArray();
   office.updateWorldMatrix(true, false);
-  addKeys(area, office, daylight);
+  const keys = addKeys(area, office, daylight);
   const penPaint = night ? litPaint(PICTURES.office, 0.1) : daylight.paint({ map: PICTURES.office, gloss: true });
   if (penPaint instanceof MeshLambertMaterial) night?.lightOffice(penPaint);
   const pen = new Mesh(penModel().build(), penPaint);
@@ -53,18 +53,20 @@ export function addDesk(area: Area, office: Object3D, loose: Placed['loose'], da
   }
   addGuestBook(area, at(0.60, BOOK[1] / 2 + 0.001, -0.83), turn + 6, night);
   addTill(area, at(-1.62, TILL[1] / 2 + 0.001, -0.9), turn + 180, night);
-  addPenJar(area, at, loose);
+  const { jar, pens } = addPenJar(area, at, loose);
   addMaps(area, office, at, turn, night);
   addBell(area, office, at, night);
-  if (!night) return;
-  const note = area.page({ name: 'office_note', at: at(-0.24, 0.004, -0.74), turn: [-90, turn - 9, 0], size: [0.16, 0.2] }, 'GONE TO FIX THE LIGHT.\nBack in 5 min.\n   - Bev\n\n(Longer? Ask at the fire, site 9.)');
-  let known = false;
-  note.onGrab = () => {
-    if (known) return;
-    known = true;
-    area.note('ask_fire', 'Bev owns the campground. Ask about her at the campfire, site 9.');
-    void area.say('office_note');
-  };
+  if (night) {
+    const note = area.page({ name: 'office_note', at: at(-0.24, 0.004, -0.74), turn: [-90, turn - 9, 0], size: [0.16, 0.2] }, 'GONE TO FIX THE LIGHT.\nBack in 5 min.\n   - Bev\n\n(Longer? Ask at the fire, site 9.)');
+    let known = false;
+    note.onGrab = () => {
+      if (known) return;
+      known = true;
+      area.note('ask_fire', 'Bev owns the campground. Ask about her at the campfire, site 9.');
+      void area.say('office_note');
+    };
+  }
+  return { keys, jar, pens };
 }
 
 /** The cup for the pens. One that is let go above it slides in, and it can be carried about with the pens in it. */
@@ -90,6 +92,7 @@ function addPenJar(area: Area, at: (x: number, y: number, z: number) => V3, loos
       area.physics.moveTo(pen, stand, turnOf([90, a * 57, 0]));
     };
   });
+  return { jar, pens };
 }
 
 /** Maps to take along, in a wooden rack of three pockets that stand one behind the other. One that is let go by its pocket slips back in. */

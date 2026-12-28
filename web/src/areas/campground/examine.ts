@@ -2,7 +2,7 @@ import { Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { THINGS, WATER } from './layout';
 import { SUN } from './models/light';
-import { FLOOR, HANGS } from './models/office';
+import { FLOOR, HANGS, OFFICE_BINS } from './models/office';
 import { MUSIC } from './widowRoom';
 
 /** Things that Wally has an opinion on, for whoever points at them. */
@@ -29,6 +29,10 @@ export function addExamined(area: Area, office: Object3D, dark: boolean) {
   outside('life_ring_post', 0, [0.7, 1.7, 0.4], { label: 'Look at the life ring', lines: ['look_life_ring'] });
   outside('line_pole', 0, [0.4, 2.2, 0.4], { label: 'Look at the socks', lines: ['look_socks'], range: 6 });
   THINGS.trash_bins.forEach((_, i) => outside('trash_bins', i, [1.6, 1.1, 0.9], { lines: ['look_trash'] }));
+  for (const { kind, at: [x, y, z], turn: way } of OFFICE_BINS) {
+    area.examine({ name: `office_${kind}`, at: inside([x, y + 0.53, z]), box: [0.64, 1.06, 0.7],
+      turn: [0, turn + way, 0], range: 5, lines: ['look_trash'] });
+  }
   // Out on the water, away from the boats.
   area.examine({ name: 'lake', at: [0, WATER - 0.05, 130], box: [240, 0.1, 180], range: 60, lines: two(dark ? 'lake_night' : 'lake_day') });
   if (!dark) return;

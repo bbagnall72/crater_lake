@@ -14,10 +14,6 @@ const MAGNET = 0.14;
 /** Metres the hand has to go up, or in and out, to take the tool off again. */
 const LIFT_OFF = 0.12;
 const DRAW_OFF = 0.2;
-/** A bar that sits under something only comes out when the hand is this many metres from where it holds the bar. */
-const TORN_OFF = 0.45;
-/** Metres that a pole which was let go of has to be pulled before it comes out of its place. */
-const WEDGED = 0.3;
 /** After coming off, the tool has to be this far away before it fits again. */
 const AWAY = 0.17;
 /** How quickly a loose thread that was flicked stops spinning. */
@@ -120,7 +116,7 @@ export class Screw implements WorkSpot, Handle {
   /** Busy by itself after a click on a normal screen. */
   private auto: 'tool' | 'fingers' | null = null;
   private feel: Feel;
-  private marker = new Mesh(new TorusGeometry(0.05, 0.006, 8, 24), new MeshBasicMaterial({ color: 0xffd27a }));
+  protected marker = new Mesh(new TorusGeometry(0.05, 0.006, 8, 24), new MeshBasicMaterial({ color: 0xffd27a }));
 
   constructor(protected area: Area, readonly options: ScrewOptions) {
     const { socket } = options;
@@ -297,12 +293,12 @@ export class Screw implements WorkSpot, Handle {
       this.spin -= this.spin * Math.min(1, DRAG * dt);
       if (Math.abs(this.spin) < 0.4 || this.stiff || !this.turnBy(this.spin * dt, null)) this.coasting = false;
     }
-    if (!this.auto) this.followTool();
+    if (!this.auto) this.followTool(dt);
     else this.marker.visible = false;
     this.show();
   }
 
-  private followTool() {
+  protected followTool(_dt: number) {
     const { physics } = this.area;
     if (this.tool) {
       const hand = this.tool.held && physics.handOf(this.tool);
@@ -389,157 +385,4 @@ export class Screw implements WorkSpot, Handle {
     this.area.decor({ parent: bolt, box: [0.05, 0.025, 0.05], at: [0, 0, 0], color: 0xb9c2c9 });
     this.area.decor({ parent: bolt, box: [0.012, 0.004, 0.05], at: [0, 0.014, 0], color: 0x55585a });
   }
-}
-
-export interface PryOptions {
-  name: string;
-  /** Where the tip of the tool goes. */
-  at: V3;
-  /** The line the tool turns about, in the world: [1, 0, 0] for pushing down a bar that points north or south. */
-  axis: V3;
-  parent?: Object3D;
-  tool: string;
-  /** How far it has to be pushed. */
-  degrees?: number;
-  /** The way the bar points when it has been put in, from its tip to the hand. Without this it stays as it came. */
-  rest?: V3;
-  /** Metres that the tip goes in past `at`, where the bar rests on something. Then it is a lever: only pushing its end down counts, and that lifts its tip. */
-  fulcrum?: number;
-  /** For a pole that is the same at both ends: either end goes in, and it does not have to be put in exactly. */
-  pole?: boolean;
-  onDone(): void;
-  /** 0 to 1, for showing how the thing gives way. */
-  onPush?(part: number): void;
-}
-
-/** Put the tip of a bar in, then push or pull its other end. Every way works: up, down or sideways. It springs back when let go too early. */
-export class Pry extends Screw {
-  done = false;
-  private pushed = 0;
-  private turned = 0;
-  private from: Vector3 | null = null;
-  private lean = new Quaternion();
-  private creak = new Feel(this.area, this.head, 'pry', 0.12);
-
-  constructor(area: Area, readonly pry: PryOptions) {
-    const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...pry.axis).normalize());
-    super(area, { name: pry.name, at: pry.at, parent: pry.parent, tool: pry.tool, turns: 1, rise: 0 });
-    this.baseTurn.copy(turn);
-    area.handles.splice(area.handles.indexOf(this), 1); // only the tool works here
-    this.meshes = [];
-    if (pry.pole) this.magnet = 0.26;
-  }
-
-  /** Any place on the outer part of a pole counts, since its end goes in past the head. */
-  protected gap(tool: Prop) {
-    if (!this.pry.pole || !tool.tip) return super.gap(tool);
-    const at = tool.mesh.worldToLocal(this.position());
-    const long = tool.tip.length();
-    const along = tool.tip.clone().divideScalar(long);
-    if (at.dot(along) < 0) { tool.tip.negate(); along.negate(); }
-    const nearest = Math.max(long - (this.pry.fulcrum ?? 0) - 0.1, Math.min(long, at.dot(along)));
-    return at.distanceTo(along.multiplyScalar(nearest));
-  }
-
-  takes(prop: Prop) { return !this.done && super.takes(prop); }
-
-  /** Ready to be used again. */
-  reset() {
-    this.done = false;
-    this.pushed = 0;
-  }
-
-  /** From the tip to the hand. */
-  private arm(hand: Object3D) { return hand.getWorldPosition(new Vector3()).sub(this.position()); }
-
-  /**
-   * Nobody moves a hand along a perfect arc. So the hand may slide along the bar and stray from it, and what it does along
-   * the way of the bar counts. Only a hand that is clearly somewhere else takes the bar out.
-   */
-  protected pulledAway(hand: Object3D) {
-    this.from ??= this.arm(hand);
-    const arm = this.arm(hand);
-    const bar = this.from.clone().applyQuaternion(this.lean);
-    const along = Math.max(0.3, Math.min(1.6, arm.dot(bar) / bar.lengthSq()));
-    return arm.distanceTo(bar.multiplyScalar(along)) > TORN_OFF;
-  }
-
-  /** A pole stays where it has been wedged in, so that one can let go, step aside and take hold of it again. */
-  protected letGo() {
-    const { tool } = this;
-    this.takeOff();
-    if (!this.pry.pole || !this.pry.rest || this.done || !tool) return;
-    this.refused = false;
-    this.lean.identity();
-    const { at, turn } = this.poseInHand(tool);
-    const { physics } = this.area;
-    physics.moveTo(tool, at, turn);
-    physics.fix(tool, WEDGED);
-  }
-
-  /** The way the hand has gone counts, whichever way that is, or else how far the wrist has turned the bar. */
-  protected follow(radians: number, hand: Object3D) {
-    this.turned += radians;
-    if (this.pry.fulcrum) {
-      const axis = this.axis();
-      const [a, b] = [this.from!.clone().projectOnPlane(axis), this.arm(hand).projectOnPlane(axis)];
-      // The way of the hand along the arc, so that pulling the end toward oneself works as well as leaning on it.
-      const way = axis.clone().cross(a).normalize();
-      const pulled = b.sub(a).dot(way) / a.length();
-      const down = Math.max(0, Math.min(this.goal(), Math.max(pulled, this.turned)));
-      this.lean.setFromAxisAngle(axis, down);
-      this.push(down, hand);
-      return 0;
-    }
-    this.lean.setFromUnitVectors(this.from!.clone().normalize(), this.arm(hand).normalize());
-    const leaning = 2 * Math.acos(Math.min(1, Math.abs(this.lean.w)));
-    if (leaning < Math.abs(this.turned)) this.lean.setFromAxisAngle(this.axis(), this.turned);
-    this.push(Math.max(leaning, Math.abs(this.turned)), hand);
-    return 0; // `lean` turns the bar, not the angle about the axis
-  }
-
-  protected toolPose(tool: Prop, side: Vector3, lifted = 0) {
-    return super.toolPose(tool, this.pry.rest ? new Vector3(...this.pry.rest).normalize() : side, lifted);
-  }
-
-  protected poseInHand(tool: Prop) {
-    const { turn } = this.toolPose(tool, this.side);
-    turn.premultiply(this.lean);
-    const tip = this.position();
-    if (this.pry.fulcrum && this.pry.rest) tip.sub(new Vector3(...this.pry.rest).setLength(this.pry.fulcrum).applyQuaternion(this.lean));
-    return { turn, at: tip.sub((tool.tip ?? new Vector3()).clone().applyQuaternion(turn)) };
-  }
-
-  protected takeOff() {
-    const { tool } = this;
-    super.takeOff();
-    if (tool) this.area.physics.free(tool); // it may have been left in there before
-    this.from = null;
-    this.turned = 0;
-    this.lean.identity();
-    if (!this.done) this.push(0, null);
-  }
-
-  click(by: Prop | Player): void {
-    if (!('mesh' in by) || this.done) return;
-    void this.area.animate(1, (part) => this.push(part * this.goal(), null));
-  }
-
-  private goal() { return ((this.pry.degrees ?? 25) * Math.PI) / 180; }
-
-  private push(to: number, hand: Object3D | null) {
-    if (this.done) return;
-    this.creak.moved(to - this.pushed, hand);
-    this.pushed = to;
-    const part = Math.min(1, Math.abs(to) / this.goal());
-    this.pry.onPush?.(part);
-    if (part < 0.999) return;
-    this.done = true;
-    this.area.sound.play('pry_off', this.head);
-    this.area.game.player.pulse(hand, 1, 100);
-    this.takeOff();
-    this.pry.onDone();
-  }
-
-  protected draw() {}
 }

@@ -241,28 +241,34 @@ export class Tester {
   }
 
   /** Fits the tool, swings it a third of a turn, pulls it off, and goes back for the next stroke. */
-  private async strokes(thread: Screw, way: number, tool: string, done: () => boolean) {
+  private async strokes(thread: Screw, way: number, tool: string, done: () => boolean, pry?: Pry) {
     const prop = this.take(tool);
+    const rest = pry?.pry.rest;
+    const tipAt = () => pry?.tipOf(prop) ?? prop.tip ?? new Vector3();
     const axis = thread.axis();
     const start = new Vector3();
     // Hold it level with the head, clear of the furniture.
     await this.reach(this.hand.position.clone().setY(Math.max(this.hand.position.y, thread.position().y) + 0.25));
-    const flat = new Vector3(0, 1, 0).applyQuaternion(prop.mesh.quaternion);
-    this.hand.quaternion.premultiply(new Quaternion().setFromUnitVectors(flat, axis));
+    const along = rest ? tipAt().clone().normalize() : new Vector3(0, 1, 0);
+    along.applyQuaternion(prop.mesh.quaternion);
+    const aim = rest ? new Vector3(...rest).normalize().negate() : axis;
+    this.hand.quaternion.premultiply(new Quaternion().setFromUnitVectors(along, aim));
     await this.run(0.3);
     const upright = new Quaternion();
     for (let i = 0; i < 40 && !done(); i++) {
-      const tip = prop.mesh.localToWorld((prop.tip ?? new Vector3()).clone()).sub(this.hand.position);
+      const tip = prop.mesh.localToWorld(tipAt().clone()).sub(this.hand.position);
       if (!i) {
         start.copy(thread.position()).sub(tip);
         upright.copy(this.hand.quaternion);
-        await this.reach(start.clone().addScaledVector(axis, 0.2), () => thread.tool === prop); // it may click on along the way
+        await this.reach(start.clone().addScaledVector(rest ? aim.clone().negate() : axis, 0.2), () => thread.tool === prop); // it may click on along the way
       }
       await this.reach(start, () => thread.tool === prop);
-      if (thread.tool !== prop) throw new Error(`${tool} does not fit on ${thread.options.name}: its tip is ${prop.mesh.localToWorld((prop.tip ?? new Vector3()).clone()).distanceTo(thread.position()).toFixed(2)} m away, held: ${prop.held}, stroke ${i + 1}, ${thread.in.toFixed(2)} turns in`);
+      if (thread.tool !== prop) throw new Error(`${tool} does not fit on ${thread.options.name}: its tip is ${prop.mesh.localToWorld(tipAt().clone()).distanceTo(thread.position()).toFixed(2)} m away, held: ${prop.held}, stroke ${i + 1}, ${thread.in.toFixed(2)} turns in`);
+      if (pry) await this.run(0.5);
       const arm = this.hand.position.clone().sub(thread.position());
-      for (let turned = 0; turned < 2 && !done(); turned += 0.05) {
-        const step = new Quaternion().setFromAxisAngle(axis, way * 0.05);
+      const radians = pry ? Math.min(0.05, 1.25 * FRAME / Math.max(0.3, 2 * tipAt().length())) : 0.05;
+      for (let turned = 0; turned < 2 && !done(); turned += radians) {
+        const step = new Quaternion().setFromAxisAngle(axis, way * radians);
         arm.applyQuaternion(step);
         this.hand.quaternion.premultiply(step);
         this.hand.position.copy(thread.position()).add(arm);
@@ -308,7 +314,7 @@ export class Tester {
   async pry(tool: string, spot: string) {
     const place = this.area.find<Pry>(spot);
     this.reachable(spot, place.head);
-    await this.strokes(place, 1, tool, () => place.done);
+    await this.strokes(place, 1, tool, () => place.done, place);
     if (!place.done) throw new Error(`${tool} did not move ${spot}`);
   }
 

@@ -22,7 +22,7 @@ export const panelSize = (name: DoorName): DoorSize => {
 };
 const DOOR_INNER = 0.8;
 
-/** A door on the right-hand side, where it is when it is shut. The front window is rolled down; the rear one is dark. */
+/** A door on the right-hand side, where it is when it is shut. The glass is drawn separately so it can slide. */
 export function door(b: Builder, front: boolean) {
   const [z0, z1] = front ? [DOORS[0] + GAP, DOORS[1] - GAP] : [DOORS[1] + GAP, DOORS[2] - GAP];
   const [bottom, inner, middle] = [SILL + GAP, DOOR_INNER, (z0 + z1) / 2];
@@ -43,12 +43,9 @@ export function door(b: Builder, front: boolean) {
   const pane = cabPane(b);
   pane([[z1, BELT], [z0, BELT], [z0 - (front ? 0.02 : 0), LOW], [z1, LOW]], TRIM);
   // The frame of the window.
-  const [low, high] = front ? [[-1.22, -0.12], [-0.67, -0.12]] : [[0.03, 0.65], [0.03, 0.61]];
+  const [low, high] = windowEnds(front);
   const post = (y: number, z: number): V3 => [cabX(y) - 0.004, y, z];
   b.pipe([post(LOW - 0.02, low[0]), post(1.42, (low[0] + high[0]) / 2), post(1.625, high[0]), post(1.632, high[0] + 0.03), post(1.632, high[1] - 0.03), post(1.625, high[1]), post(1.42, (low[1] + high[1]) / 2), post(LOW - 0.02, low[1])], 0.013, { sides: 6, color: 0x101112, gloss: 0.15 });
-  if (!front) for (const way of [1, -1]) {
-    b.surface(1, 3, (u, v) => { const y = LOW - 0.005 + v * (1.632 - LOW); const t = way > 0 ? 1 - u : u; return [cabX(y) - 0.01 - (way < 0 ? 0.004 : 0), y, low[0] + (low[1] + (high[1] - low[1]) * v - low[0]) * t]; }, { color: 0x0b0f12, gloss: 0.4 });
-  }
   const at = front ? -0.27 : 0.7;
   const x = sideAt(1.04, at);
   b.box([0.012, 0.075, 0.19], [x + 0.002, 1.04, at], { color: 0x1b1b1c }).box([0.028, 0.03, 0.17], [x + 0.022, 1.045, at], { color: 0x2c2d2f, gloss: 0.25 });
@@ -64,6 +61,9 @@ export function door(b: Builder, front: boolean) {
   // The lamp that blinks, along the outer front edge.
   b.surface(6, 3, (u, v) => mirrorSkin(0.13 - u * 0.24, 0.32 + v * 0.2, 0.02), { color: 0xd0701c, gloss: 0.45 });
 }
+
+/** Front and rear ends of the two window channels, at the sill and at the roof. */
+export const windowEnds = (front: boolean) => front ? [[-1.22, -0.12], [-0.67, -0.12]] : [[0.03, 0.65], [0.03, 0.61]];
 
 /** The middle of the glass of the right-hand mirror, on the truck, and half of its width and height. */
 export const MIRROR: V3 = [1.045, 1.335, -1.02];

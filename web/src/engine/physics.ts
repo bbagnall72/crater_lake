@@ -104,6 +104,8 @@ export interface Prop {
   slip?: number;
   /** Where the business end of a tool is, measured from its middle. */
   tip?: Vector3;
+  /** A lever can be held by more than one hand while it is wedged. */
+  lever?: 'seated' | 'returning';
   /** While set, a held tool sits here, on whatever it has been fitted to, instead of in the hand. */
   fitted?: { at: Vector3; turn: Quaternion };
   /** Called when someone tries to take it while it cannot come off. */
@@ -439,7 +441,7 @@ export class Physics {
   nearest(at: Vector3, reach: number): Prop | null {
     let best: Prop | null = null;
     for (const prop of this.props) {
-      if (prop.held || prop.heavy) continue;
+      if ((prop.held && prop.lever !== 'seated') || prop.heavy) continue;
       const distance = Math.min(...[prop.collider, ...(prop.walls ?? [])].map((c) => at.distanceTo(c.projectPoint(at, true)!.point as Vector3)));
       if (distance < reach) [best, reach] = [prop, distance];
     }
@@ -479,6 +481,8 @@ export class Physics {
     return this.carries.find((c) => c.prop === prop)?.hand ?? null;
   }
 
+  carriesOf(prop: Prop) { return this.carries.filter((carry) => carry.prop === prop); }
+
   /** Sets a held tool on something. It leaves the hand's movement and touches nothing until `fit(tool, null)`. */
   fit(tool: Prop, pose: { at: Vector3; turn: Quaternion } | null) {
     if (!tool.fitted !== !pose) for (const collider of [tool.collider, tool.head]) collider?.setSensor(!!pose);
@@ -489,7 +493,7 @@ export class Physics {
   /** 0 to 1: how close a stuck thing that is being pulled is to coming off. */
   strain(prop: Prop): number {
     const carry = this.carries.find((c) => c.prop === prop);
-    if (!carry || !prop.stuck || prop.stuck === Infinity) return 0;
+    if (!carry || prop.lever || !prop.stuck || prop.stuck === Infinity) return 0;
     const pulled = this.target(carry).at.sub(carry.from);
     return Math.max(0, Math.min(1, (prop.pullWay ? pulled.dot(prop.pullWay) : pulled.length()) / prop.stuck));
   }
@@ -503,7 +507,15 @@ export class Physics {
   release(carry: Carry) {
     if (!this.carries.includes(carry)) return; // it already slipped out
     this.carries.splice(this.carries.indexOf(carry), 1);
+    if (carry.prop.lever === 'seated' && this.handOf(carry.prop)) return;
     carry.prop.held = false;
+    if (carry.prop.lever) {
+      this.fit(carry.prop, null);
+      if (carry.prop.lever === 'returning') this.free(carry.prop);
+      carry.prop.body.setGravityScale(1, true);
+      carry.prop.onRelease?.();
+      return;
+    }
     this.fit(carry.prop, null);
     if (carry.prop.stuck >= LEAST_GIVE && carry.prop.stuck !== Infinity) carry.prop.body.setTranslation(carry.from, true);
     carry.prop.body.setGravityScale(1, true);
@@ -592,7 +604,7 @@ export class Physics {
     const { body } = carry.prop;
     const { at, turn } = this.target(carry);
     const gap = at.sub(body.translation() as Vector3);
-    if (carry.prop.fitted) return;
+    if (carry.prop.fitted || carry.prop.lever) return;
     if (carry.prop.stuck) {
       const pulled = this.target(carry).at.sub(carry.from);
       // A hand that follows through goes deeper, and that does not count.

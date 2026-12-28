@@ -6,6 +6,7 @@ import type { Area, V3 } from '../../engine/area';
 import { CLOTH, METAL, type Prop } from '../../engine/physics';
 import { THINGS } from './layout';
 import type { Night } from './night';
+import { greetOffice, type OfficeScore } from './officeScore';
 import type { Placed } from './place';
 
 const [[DX, DZ, DTURN]] = THINGS.dock;
@@ -24,9 +25,9 @@ const [[TX, TZ]] = THINGS.tent_canvas;
 export const TENT = { at: [TX, 0.28, TZ + 0.35] as V3, turn: 180 };
 
 /** Everybody else has gone to bed. The owner has to be found, the book signed, and then there is a bed. */
-export function addCheckIn(area: Area, loose: Placed['loose'], night: Night, ring: IUniform<Vector4>) {
+export function addCheckIn(area: Area, loose: Placed['loose'], night: Night, ring: IUniform<Vector4>, score: () => OfficeScore) {
   addRadio(area, night);
-  addOwner(area, loose, night, ring);
+  addOwner(area, loose, night, ring, score);
 }
 
 /** Her radio lies in front of the washroom, below the lamp that she did not get round to. */
@@ -72,7 +73,7 @@ function addRadio(area: Area, night: Night) {
   };
 }
 
-function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUniform<Vector4>) {
+function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUniform<Vector4>, score: () => OfficeScore) {
   // Her crate, with a lantern on it, and room for a book.
   const crate = area.group(dock(-0.36, DECK, 10.55), DTURN);
   crate.add(loose('crate', DTURN));
@@ -87,22 +88,33 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
 
   let signed = area.marked('checked_in');
   let met = false;
+  let greeting: Promise<void> | undefined;
+  const greet = () => greeting ??= greetOffice(area, score());
   const page = area.socket({
     name: 'crate_top', parent: crate, at: [0.14, CRATE + BOOK[1] / 4 + 0.001, 0], accepts: 'guest_book', reach: 0.3, outline: [BOOK[0], BOOK[2]],
-    onFill: () => { if (!signed) { met = true; area.remark('bev_book'); } },
+    onFill: () => {
+      if (signed) return;
+      if (met) area.remark('bev_book');
+      else void bev.talk();
+    },
   });
   const bev = area.character({
     who: 'owner', at: dock(0.42, DECK, 11.05), turn: DTURN - 58, notices: false, pose: 'hold',
     onTalk: async () => {
       if (signed) return area.say('bev_after');
-      if (page.prop) return area.say('bev_book');
+      if (!met) await greet();
+      if (signed) return;
+      if (page.prop) {
+        met = true;
+        return area.say('bev_book');
+      }
       await area.say(met ? 'bev_waiting' : 'bev_hello');
       if (!met) area.note('bring_book', 'Bev is at the end of the dock. Bring her the guest book and a pen from the front desk.');
       met = true;
     },
   });
   // She speaks first when somebody walks up.
-  area.zone({ name: 'bev_near', at: dock(0, 1, 9.2), size: [2.6, 2.4, 2.6], once: true, onEnter: () => { if (!met && !signed && !area.game.dialogue.busy) void bev.talk(); } });
+  area.zone({ name: 'bev_near', at: dock(0, 1, 9.2), size: [2.6, 2.4, 2.6], once: true, onEnter: () => { if (!met && !signed) void bev.talk(); } });
   // Her rod, its line, and a red float.
   const rod = new Group();
   bev.group.add(rod);
@@ -124,6 +136,7 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
     area.mark('checked_in');
     for (const id of ['checkin', 'no_clerk', 'ask_fire', 'washroom', 'bring_book']) area.check(id);
     await area.wait(0.4);
+    await greet();
     await area.say('bev_signed');
     area.note('bed', 'Checked in. The bed is in the canvas tent on site 1, on the north loop.');
     await glow(area, ring);

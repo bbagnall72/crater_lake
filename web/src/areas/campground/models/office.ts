@@ -6,7 +6,7 @@ import {
   beam, bounced, cover, disc, footing, gaps, GREEN, LOG_TINT, newSheet, onStrip, part, plants, plate, pole, railing, ridgeCap, roofBlock, slope, stick, stone, wallOf, type Hole, type Wall,
 } from './buildings';
 import { drawStove, STOVE as STOVE_LOOK } from '../../../objects/furniture';
-import { CART, drawCart, newStore, onStore } from '../../../objects/store';
+import { drawCart, newStore, onStore } from '../../../objects/store';
 import type { Block, Model, Models } from './model';
 
 /** Half the cabin, which is square; the thickness of its walls; and the height of its floor and that of the porch. */
@@ -56,7 +56,7 @@ const inner = (w: Wall): Wall => ({ ...w, long: 2 * INSIDE, at: (a, y, o) => w.a
 const [IN_FRONT, IN_RIGHT, IN_BACK, IN_LEFT] = WALLS.map(inner);
 /** What hangs there: metres along the wall and up to its middle, and its size. */
 const WALL_MAP = { at: [2.56, 1.76] as const, wide: 1.2, high: 1.2 / SHAPE.map };
-const POSTER = { at: [2.05, 1.82] as const, wide: 0.84, high: 0.84 / SHAPE.poster };
+const POSTER = { at: [2.50, 1.79] as const, wide: 0.84, high: 0.84 / SHAPE.poster };
 const RUG = { x: 0.1, z: 1.75, wide: 2.3 };
 const turned = (h: Hole): Hole => ({ ...h, from: 2 * HALF - THICK - h.to, to: 2 * HALF - THICK - h.from });
 
@@ -68,6 +68,10 @@ export const SHELVES = [
   { wall: IN_RIGHT, from: 4.95, to: 6.45, boards: [0.12, 0.5, 0.9], deep: 0.34 },
 ];
 const BOARD = 0.03;
+export const OFFICE_BINS = [
+  { kind: 'garbage', at: [4.23, 0.02, 4.52], turn: 92 },
+  { kind: 'bin', at: [4.24, 0.02, 5.29], turn: 84 },
+] as const;
 /** The place of something that stands on a board: metres along the wall and out from it. `turn` is where its front looks. */
 export function onShelf(shelf: number, board: number, along: number, out: number): { at: V3; turn: number } {
   const { wall, from, boards } = SHELVES[shelf];
@@ -91,7 +95,7 @@ function office(): Model {
   outside(b);
   room(b);
   const store = newStore();
-  for (const [kind, x] of [['garbage', -3.32], ['bin', -2.62]] as const) store.join(drawCart(kind), [x, FLOOR, HALF + 0.42], [0, x * 2 + 5, 0]);
+  for (const { kind, at, turn } of OFFICE_BINS) store.join(drawCart(kind, false), [...at], [0, turn, 0]);
   POSTERS.forEach(([name, a, y, tilt]) => {
     const [w, h] = [0.135, 0.19];
     const [c, d] = [Math.cos(tilt), Math.sin(tilt)];
@@ -357,8 +361,14 @@ function outside(b: Builder) {
   const tones = [0xb0a698, 0x9b948a, 0xc0b4a2, 0x8c8882, 0xb8a894];
   for (const s of [-1, 1]) {
     const line: [number, number][] = [[2.0, 6.05], [2.4, 6.17], [2.83, 6.2], [3.27, 6.22], [3.7, 6.2], [4.14, 6.12], [4.5, 5.85], [4.66, 5.44], [4.7, 5.0], [4.7, 4.55], [4.68, 4.1], [4.68, 3.66], [4.66, 3.22], [4.6, 2.8]];
-    line.forEach(([x, z], i) => stone(b, [0.42 + (i % 3) * 0.05, 0.27 + (i % 4) * 0.03, 0.36 + (i % 2) * 0.05], [s * x, 0.08, z], i * 67 + s * 20, tones[(i * 3 + (s > 0 ? 1 : 0)) % 5]));
-    for (const [x, z, w, t] of [[2.6, 5.94, 0.8, 5], [3.35, 5.95, 0.85, 170], [4.22, 5.5, 0.85, 80], [4.25, 4.75, 0.95, 100], [4.27, 3.35, 0.75, 85]]) plants(b, 'flowers', [s * x, -0.02, z], w, 0.5 + (w - 0.8), t, 2);
+    line.forEach(([x, z], i) => {
+      if (s > 0 && x > 4.6 && z > 3.9) return;
+      stone(b, [0.42 + (i % 3) * 0.05, 0.27 + (i % 4) * 0.03, 0.36 + (i % 2) * 0.05], [s * x, 0.08, z], i * 67 + s * 20, tones[(i * 3 + (s > 0 ? 1 : 0)) % 5]);
+    });
+    for (const [x, z, w, t] of [[2.6, 5.94, 0.8, 5], [3.35, 5.95, 0.85, 170], [4.22, 5.5, 0.85, 80], [4.25, 4.75, 0.95, 100], [4.27, 3.35, 0.75, 85]]) {
+      if (s > 0 && x > 4 && z > 4) continue;
+      plants(b, 'flowers', [s * x, -0.02, z], w, 0.5 + (w - 0.8), t, 2);
+    }
     // Earth, from the front of the porch and along its side.
     for (const [x0, x1, z0, z1] of [[1.95, 4.3, 5.72, 6.12], [3.82, 4.62, 2.75, 5.72]]) {
       const [l, r] = s > 0 ? [x0, x1] : [-x1, -x0];
@@ -513,7 +523,7 @@ function blocks(): Block[] {
   out.push(
     { box: [to - from - 0.02, top - FLOOR - 0.01, front - back - 0.02], at: [(from + to) / 2, (top + FLOOR) / 2 - 0.005, (front + back) / 2] },
     { box: [to - from + 0.06, 0.05, front - back + 0.12], at: [(from + to) / 2 - 0.03, top - 0.025, (front + back) / 2], unseen: true },
-    { box: [1.4, 0.42, 0.42], at: [2.15, FLOOR + 0.21, HALF + 0.36], unseen: true }, ...[-3.32, -2.62].map((x): Block => ({ box: CART, at: [x, FLOOR + CART[1] / 2, HALF + 0.42], unseen: true })),
+    { box: [1.4, 0.42, 0.42], at: [2.15, FLOOR + 0.21, HALF + 0.36], unseen: true },
     { box: [0.42, 0.68, 0.68], at: [STOVE.at[0], FLOOR + 0.35, STOVE.at[1]], unseen: true }, { box: [0.13, 1.8, 0.13], at: [STOVE.pipe[0], FLOOR + 1.6, STOVE.pipe[1]], unseen: true }, ...shelfBlocks(),
     { box: [0.8, 0.56, 0.28], at: [HALF - 2.75, 0.86, -HALF - 0.24] }, ...BACK_STEPS.map(([top, z, long]): Block => ({ box: [1.08, top - 0.01, long], at: [HALF - 4.27, top / 2, z] })),
   );

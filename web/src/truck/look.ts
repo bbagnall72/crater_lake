@@ -12,12 +12,12 @@ import { plain } from '../objects/truckInside';
 import { frontSeat, rearBench } from './seats';
 import { gearLever, truckConsole } from './console';
 import { mirrorHousing } from './rearMirror';
-import { doorHandle, doorPanel, handlePlace } from './doorPanel';
+import { doorHandle, doorPanel, handlePlace, type MovingKeys } from './doorPanel';
 import { hood } from './hood';
 import { steering } from './dashboard';
 
 /** `housings` are the insides of the lamps, front and rear, and `covers` the clear and coloured glass over them. */
-interface TruckLook { body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; tailgate: Builder; tailgateHandle: Builder; steering: Builder; doors: Record<DoorName, Builder>; cabin: Builder; gear: Builder; panels: Record<DoorName, Builder>; handles: Record<DoorName, Builder> }
+interface TruckLook { keys: MovingKeys; body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; tailgate: Builder; tailgateHandle: Builder; steering: Builder; doors: Record<DoorName, Builder>; cabin: Builder; gear: Builder; panels: Record<DoorName, Builder>; handles: Record<DoorName, Builder> }
 
 /**
  * Wally's red pickup, after docs/art_reference/00.red truck orthogonal.jpeg but without its maker's name. The hood is on
@@ -57,6 +57,7 @@ export function drawTruck(): TruckLook {
   const gear = new Builder(plain);
   gearLever(gear);
   const [doors, panels, handles] = [{}, {}, {}] as [TruckLook['doors'], TruckLook['panels'], TruckLook['handles']];
+  const keys: MovingKeys = { look: new Builder(plain), spans: new Map() };
   for (const place of ['front', 'rear'] as const) {
     const right = new Builder(onSheet(PLAIN));
     door(right, place === 'front');
@@ -69,5 +70,9 @@ export function drawTruck(): TruckLook {
     [panels[`${place}_right`], handles[`${place}_right`]] = [panel, handle];
     [panels[`${place}_left`], handles[`${place}_left`]] = [panel, handle].map((b) => new Builder(plain).join(b, undefined, undefined, true));
   }
-  return { body, glass, housings, covers, signals: drawSignals(), hood: hood(), tailgate: gate, tailgateHandle: flap, steering: steering(onSheet(PLAIN), STEERING), doors, cabin, gear, panels, handles };
+  const driver = new Builder(plain);
+  doorPanel(driver, panelSize('front_left'), true, keys);
+  keys.look = new Builder(plain).join(keys.look, undefined, undefined, true);
+  panels.front_left = new Builder(plain).join(driver, undefined, undefined, true);
+  return { keys, body, glass, housings, covers, signals: drawSignals(), hood: hood(), tailgate: gate, tailgateHandle: flap, steering: steering(onSheet(PLAIN), STEERING), doors, cabin, gear, panels, handles };
 }

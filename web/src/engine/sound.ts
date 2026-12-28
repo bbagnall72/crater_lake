@@ -35,6 +35,10 @@ const EFFECTS = {
   /** The handle on the inside of a door lets the lock go. */
   latch: { noise: 0.5, tone: 900, end: 300, seconds: 0.08 },
   door_open: { noise: 0.4, tone: 400, end: 200, seconds: 0.12 },
+  window_motor: { noise: 0.25, tone: 190, end: 220, seconds: 1.0 },
+  mirror_motor: { noise: 0.18, tone: 450, end: 490, seconds: 0.5 },
+  window_stop: { noise: 0.34, tone: 220, end: 110, seconds: 0.09 },
+  central_lock: { noise: 0.48, tone: 390, end: 115, seconds: 0.13 },
   door_shut: { noise: 0.7, tone: 110, end: 50, seconds: 0.25 },
   /** What small things sound like when they fall: a full tin, a plate, a steel tool, and a pillow. */
   can: { noise: 0.3, tone: 900, end: 600, seconds: 0.2 },
@@ -327,7 +331,7 @@ export class Sound {
   }
 
   /** Use `Area.loop`, which stops it when the player leaves. Without a recording there is nothing to hear. */
-  loop(effect: Effect, from?: Object3D, reach = REACH): Loop {
+  loop(effect: Effect, from?: Object3D, reach = REACH, fade?: number): Loop {
     let playing: { gain: GainNode; source: AudioBufferSourceNode; place?: PositionalAudio } | null = null;
     let stopped = false;
     const start = () => {
@@ -357,15 +361,15 @@ export class Sound {
       if (!playing) return;
       const { gain, source, place } = playing;
       playing = null;
-      gain.gain.setTargetAtTime(0, this.context.currentTime, 0.15);
-      source.stop(this.context.currentTime + 1);
+      gain.gain.setTargetAtTime(0, this.context.currentTime, fade ?? 0.15);
+      source.stop(this.context.currentTime + (fade ? fade * 6 : 1));
       source.onended = () => { place?.disconnect(); place?.removeFromParent(); gain.disconnect(); };
     };
     return {
       set: (loud, pitch = 1) => {
         if (!stopped && lost(loud)) return end();
         if (stopped || !(playing ??= loud > 0 ? start() : null)) return;
-        playing.gain.gain.setTargetAtTime(loud, this.context.currentTime, 0.1);
+        playing.gain.gain.setTargetAtTime(loud, this.context.currentTime, fade ?? 0.1);
         playing.source.playbackRate.setTargetAtTime(pitch, this.context.currentTime, 0.1);
       },
       stop: () => {

@@ -15,6 +15,42 @@ const place = ({ front, rear, inner, bottom, top }: DoorSize) => (x: number, y: 
   return [inner - out, bottom + ((667 - y) / 549) * (top - bottom), front + ((857 - x) / 761) * (rear - front)];
 };
 
+const shelfDepth = (_: number, y: number) => 0.015 + (y - 179) * 0.00112;
+const wellDepth = (x: number, y: number) => shelfDepth(x, y) - 0.007;
+const dialDepth = (x: number, y: number) => shelfDepth(x, y) + 0.008;
+const ROCKERS = [
+  ['front_left', 648, 205], ['front_right', 648, 191],
+  ['rear_left', 611, 205], ['rear_right', 611, 191],
+] as const;
+const SMALL_KEYS = [['mirror_select', 737, 195, 15, 19], ['unlock', 669, 278, 13, 23], ['lock', 686, 278, 12, 23]] as const;
+const [DIAL_X, DIAL_Y] = [704, 205];
+const ARROWS = [['mirror_forward', 11, 0], ['mirror_down', 0, 7], ['mirror_back', -11, 0], ['mirror_up', 0, -7]] as const;
+
+export type DoorKey = { name: string; part: string; at: V3; way: number };
+export type MovingKeys = { look: Builder; spans: Map<string, [number, number]> };
+
+/** The fingertip lands on the moving face, from inside the driver's door. */
+export function doorKeys(size: DoorSize): DoorKey[] {
+  const at = (x: number, y: number, depth: number): V3 => {
+    const [right, up, along] = place(size)(x, y, depth);
+    return [-right, up, along];
+  };
+  return [
+    ...ROCKERS.flatMap(([part, x, y]) => [1, -1].map((way) => {
+      const px = x + 9.5 + way * 4.9, py = y + 6.5;
+      return { name: part + (way > 0 ? '_open' : '_close'), part, way, at: at(px, py, wellDepth(px, py) + 0.012) };
+    })),
+    ...ARROWS.map(([name, dx, dy]) => {
+      const x = DIAL_X + dx, y = DIAL_Y + dy;
+      return { name, part: 'dial', way: 0, at: at(x, y, dialDepth(x, y)) };
+    }),
+    ...SMALL_KEYS.map(([name, x, y, w, h]) => {
+      const px = x + w / 2, py = y + h / 2;
+      return { name, part: name, way: 0, at: at(px, py, name === 'mirror_select' ? wellDepth(px, py) + 0.009 : 0.080) };
+    }),
+  ];
+}
+
 const SHELL: Point[] = [[96, 118], [305, 118], [355, 123], [395, 136], [480, 169], [525, 179], [758, 179], [781, 185], [857, 185], [857, 560], [854, 593], [842, 627],
   [822, 648], [792, 661], [756, 667], [302, 667], [258, 662], [218, 649], [180, 627],
   [151, 597], [131, 560], [121, 520], [111, 420], [101, 267]];
@@ -57,8 +93,16 @@ const inset = (edge: Point[], x: number, y: number, u: number, v = u): Point[] =
   edge.map(([a, b]) => [x + (a - x) * u, y + (b - y) * v]);
 
 /** All profiles are clockwise in picture coordinates. Their depths run toward the cabin. */
-export function doorPanel(b: Builder, size: DoorSize, front: boolean) {
+export function doorPanel(b: Builder, size: DoorSize, front: boolean, moving?: MovingKeys) {
   const at = place(size);
+  const fixed = b;
+  const control = (name: string, draw: () => void) => {
+    if (moving) b = moving.look;
+    const first = b.corners;
+    draw();
+    moving?.spans.set(name, [first, b.corners]);
+    b = fixed;
+  };
   const point = ([x, y]: Point, depth: Depth) => at(x, y, typeof depth === 'number' ? depth : depth(x, y));
   const face = ({ edge, depth }: Face, { color = 0xffffff, gloss = 0, tone = 1, picture }: Finish, holes: Point[][] = []) => {
     const first = b.corners;
@@ -159,15 +203,15 @@ export function doorPanel(b: Builder, size: DoorSize, front: boolean) {
   face({ edge: veneer, depth: 0.035 }, { gloss: 0.32, picture: (x, y) => grain(485 + (x - 480) * 0.88, 191 + (y - 174) * 0.75) });
 
   // Front moulding and angled control shelf. The bezel surrounds an actual well.
-  const slope = (y: number) => 0.015 + (y - 179) * 0.00112;
+  const slope = (y: number) => shelfDepth(0, y);
   const surround: Point[] = [[580, 179], [753, 179], [771, 185], [845, 185], [857, 196],
     [857, 228], [583, 228]];
   const apron: Point[] = [[583, 228], [857, 228], [852, 487], [842, 510], [647, 517], [647, 319], [619, 278]];
-  const shelf = (_: number, y: number) => slope(y);
+  const shelf = shelfDepth;
   const apronDepth = (_: number, y: number) => slope(228) - (y - 228) * 0.000107;
   const well = rect(front ? 598 : 694, 187, front ? 168 : 65, 37, 8);
   const opening = inset(well, front ? 682 : 726, 205, 0.94, 0.77);
-  const floor = { edge: opening, depth: (x: number, y: number) => shelf(x, y) - 0.007 };
+  const floor = { edge: opening, depth: wellDepth };
   face({ edge: surround, depth: shelf }, { color: 0x38393b, gloss: 0.15 }, [well]);
   rings([{ edge: apron, depth: 0.011 }, { edge: apron, depth: apronDepth }], { color: 0x353638, gloss: 0.13 });
   const crease: Point[] = [[743, 230], [768, 230], [825, 337], [853, 388],
@@ -213,36 +257,55 @@ export function doorPanel(b: Builder, size: DoorSize, front: boolean) {
       { edge: rect(x + 2, y + 2, 580 - x, 8, 3), depth: 0.030 }], { color: 0x424345, gloss: 0.13 });
   }
 
-  const key = (x: number, y: number, w: number, h: number, base: Depth, rocker: boolean) => {
+  const key = (x: number, y: number, w: number, h: number, base: Depth, rocker: boolean, label?: string) => {
     const depth = (px: number, py: number) => typeof base === 'number' ? base : base(px, py);
     const edge = rect(x, y, w, h, 3);
     const top = inset(edge, x + w / 2, y + h / 2, 0.83, 0.81);
     const crown = (px: number, py: number) => depth(px, py) + 0.009 + (rocker ? 0.006 * (py - y) / h : 0);
     rings([{ edge, depth }, { edge, depth: (px, py) => crown(px, py) - 0.004 },
       { edge: top, depth: crown }], { color: 0x454749, gloss: 0.24 });
-    face({ edge: rect(x + w * 0.28, y + h * 0.66, w * 0.44, 2.2, 0.65),
-      depth: (px, py) => crown(px, py) + 0.0005 }, { color: 0x9d9f9d });
+    const legend = (edge: Point[]) => face({ edge, depth: (px, py) => crown(px, py) + 0.0005 }, { color: 0xb1b2ae });
+    if (label === 'lock' || label === 'unlock') {
+      const [cx, cy] = [x + w / 2, y + h * 0.57];
+      legend(rect(cx - 3.3, cy - 0.6, 6.6, 4.6, 0.6));
+      const lift = label === 'unlock' ? 2.0 : 0;
+      legend([[cx - 2.5, cy - 0.7 - lift], [cx - 2.5, cy - 3.6 - lift],
+        [cx - 1.3, cy - 4.8 - lift], [cx + 1.3, cy - 4.8 - lift], [cx + 2.5, cy - 3.6 - lift],
+        [cx + 2.5, cy], [cx + 1.3, cy], [cx + 1.3, cy - 3.4 - lift],
+        [cx - 1.3, cy - 3.4 - lift], [cx - 1.3, cy - 0.7 - lift]]);
+    } else if (label === 'mirror_select') {
+      const [cx, cy] = [x + w / 2, y + h * 0.48];
+      legend([[cx - 4.8, cy - 2.5], [cx - 3.6, cy - 2.5], [cx - 3.6, cy + 1.4],
+        [cx - 1.2, cy + 1.4], [cx - 1.2, cy + 2.5], [cx - 4.8, cy + 2.5]]);
+      legend([[cx + 1.2, cy - 2.5], [cx + 4.4, cy - 2.5], [cx + 5.0, cy - 1.7],
+        [cx + 5.0, cy], [cx + 3.8, cy + 0.4], [cx + 5.0, cy + 2.5], [cx + 3.6, cy + 2.5],
+        [cx + 2.4, cy + 0.4], [cx + 2.4, cy + 2.5], [cx + 1.2, cy + 2.5]]);
+      face({ edge: rect(cx + 2.4, cy - 1.5, 1.5, 1.0, 0.1),
+        depth: (px, py) => crown(px, py) + 0.0008 }, { color: 0x454749 });
+    } else {
+      legend(rect(x + w * 0.28, y + h * 0.66, w * 0.44, 2.2, 0.65));
+    }
   };
   if (front) {
-    for (const x of [611, 648]) for (const y of [191, 205]) key(x, y, 19, 13, floor.depth, true);
-    const [cx, cy] = [704, 205];
-    const dial: Point[] = Array.from({ length: 16 }, (_, i) => [cx + 18 * Math.cos(i * Math.PI / 8), cy + 12 * Math.sin(i * Math.PI / 8)]);
-    const turn = (x: number, y: number) => shelf(x, y) + 0.008;
-    rings([{ edge: dial, depth: floor.depth }, { edge: dial, depth: shelf },
-      { edge: inset(dial, cx, cy, 0.86), depth: turn }], { color: 0x8c9090, gloss: 0.4 }, false);
-    face({ edge: inset(dial, cx, cy, 0.86), depth: turn }, { color: 0x343638, gloss: 0.23 });
-    for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2;
-      const arrow = [[0.77, 0], [0.49, 0.14], [0.49, -0.14]].map(([r, t]): Point =>
-        [cx + 18 * (r * Math.cos(a) - t * Math.sin(a)), cy + 12 * (r * Math.sin(a) + t * Math.cos(a))]);
-      face({ edge: arrow, depth: (x, y) => turn(x, y) + 0.0005 }, { color: 0xbfc2c0 });
-    }
-    key(737, 195, 15, 19, floor.depth, false);
+    for (const [name, x, y] of ROCKERS) control(name, () => key(x, y, 19, 13, floor.depth, true));
+    control('dial', () => {
+      const [cx, cy] = [DIAL_X, DIAL_Y];
+      const dial: Point[] = Array.from({ length: 16 }, (_, i) => [cx + 18 * Math.cos(i * Math.PI / 8), cy + 12 * Math.sin(i * Math.PI / 8)]);
+      rings([{ edge: dial, depth: floor.depth }, { edge: dial, depth: shelf },
+        { edge: inset(dial, cx, cy, 0.86), depth: dialDepth }], { color: 0x8c9090, gloss: 0.4 }, false);
+      face({ edge: inset(dial, cx, cy, 0.86), depth: dialDepth }, { color: 0x343638, gloss: 0.23 });
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2;
+        const arrow = [[0.77, 0], [0.49, 0.14], [0.49, -0.14]].map(([r, t]): Point =>
+          [cx + 18 * (r * Math.cos(a) - t * Math.sin(a)), cy + 12 * (r * Math.sin(a) + t * Math.cos(a))]);
+        face({ edge: arrow, depth: (x, y) => dialDepth(x, y) + 0.0005 }, { color: 0xbfc2c0 });
+      }
+    });
     const lock = rect(663, 273, 41, 33, 6);
     rings([{ edge: lock, depth: apronDepth }, { edge: inset(lock, 684, 289, 0.92), depth: 0.068 }],
       { color: 0x777873, gloss: 0.33 });
-    key(669, 278, 13, 23, 0.068, true);
-    key(686, 278, 12, 23, 0.068, true);
+    for (const [name, x, y, w, h] of SMALL_KEYS) control(name, () =>
+      key(x, y, w, h, name === 'mirror_select' ? floor.depth : 0.068, name !== 'mirror_select', moving ? name : undefined));
   } else key(714, 193, 25, 24, floor.depth, true);
 
   const rim = inset(speaker, 731, 407, 0.96);

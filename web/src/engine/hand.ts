@@ -1,6 +1,6 @@
 import { BufferGeometry, Euler, Group, Line, LineBasicMaterial, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { HandLook, PINCH } from './handLook';
-import type { Grip, Handle, Selectable } from './hands';
+import { leverGrip, type Grip, type Handle, type Selectable } from './hands';
 import type { Carry, Prop } from './physics';
 import { pinchOf } from './pinch';
 import { Panel } from './text';
@@ -25,7 +25,8 @@ export class Hand {
   near: Prop | Handle | null = null;
   look: HandLook | null = null;
   /** The door, drawer or lever that it is drawn on, and how it lies there. */
-  private kept: { on: Object3D; pose: Matrix4 } | null = null;
+  private kept: { on: Object3D; pose: Matrix4; elapsed: number } | null = null;
+  private onBar: Vector3 | null = null;
   /** How the controller lies in the hand, measured in the `hold`. */
   rest = new Quaternion().setFromEuler(new Euler(Math.PI / 4, 0, 0));
   label = new Panel({ width: 0.3, height: 0.05, paper: '#16242b', centred: true, onTop: true, line: 0.03 });
@@ -57,25 +58,43 @@ export class Hand {
       look.wrap(null, this.rest);
       return look.update(dt, PINCH);
     }
+    const bar = carrying?.prop.lever && carrying.prop;
     const thing = carrying ? thingIn(this.hold, carrying.prop, look.side) : null;
-    look.wrap(thing, this.rest);
+    if (bar && thing) {
+      const real = this.hold.getWorldPosition(new Vector3());
+      const target = leverGrip(bar, real);
+      const from = this.onBar && leverGrip(bar, this.onBar);
+      if (from && this.onBar) {
+        const step = Math.sqrt(Math.max(0, (2.13 * dt) ** 2 - from.distanceToSquared(this.onBar)));
+        target.sub(from).clampLength(0, step).add(from);
+      }
+      this.onBar = target.clone();
+      thing.at.copy(this.hold.worldToLocal(target));
+    } else this.onBar = null;
+    look.wrap(thing, this.rest, !!bar);
     if (carrying) {
-      const closed = thing?.closed ?? 0.45;
+      this.kept = null;
+      const closed = thing ? Math.min(0.95, thing.closed + (bar ? 0.1 : 0)) : 0.45;
       // The trigger finger stays free when the thing has something to press.
-      return look.update(dt, { thumb: closed, fingers: closed, index: carrying.prop.use ? 0.15 + 0.6 * value(0) : closed });
+      return look.update(dt, { thumb: closed, fingers: closed, index: carrying.prop.use ? 0.15 + 0.6 * value(0) : closed }, !!bar);
     }
     const onButtons = [3, 4, 5].some((i) => touched(i) || value(i));
     look.update(dt, { index: touched(0) || value(0) ? 0.22 + 0.7 * value(0) : 0.04, fingers: 0.12 + 0.88 * value(1), thumb: onButtons ? 0.6 : 0.15 + 0.75 * value(1) });
-    this.stayOn(look, this.grip?.on);
+    this.stayOn(look, dt);
   }
 
   /** A hand that moves a door or a lever stays where it took hold, as a real one does. Its own way may be a little different. */
-  private stayOn(look: HandLook, on?: Object3D) {
+  private stayOn(look: HandLook, dt: number) {
+    const on = this.grip?.on;
     if (!on) { this.kept = null; return; }
     on.updateWorldMatrix(true, false);
     look.updateWorldMatrix(true, false);
-    if (this.kept?.on !== on) this.kept = { on, pose: on.matrixWorld.clone().invert().multiply(look.matrixWorld) };
-    this.hold.matrixWorld.clone().invert().multiply(on.matrixWorld).multiply(this.kept.pose).decompose(look.position, look.quaternion, new Vector3());
+    if (this.kept?.on !== on) this.kept = { on, pose: on.matrixWorld.clone().invert().multiply(look.matrixWorld), elapsed: 0 };
+    this.kept.elapsed += dt;
+    const pose = this.kept.pose.clone();
+    const at = this.grip?.at;
+    if (at) pose.setPosition(new Vector3().setFromMatrixPosition(pose).lerp(at, Math.min(1, this.kept.elapsed / 0.2)));
+    this.hold.matrixWorld.clone().invert().multiply(on.matrixWorld).multiply(pose).decompose(look.position, look.quaternion, new Vector3());
   }
 
   /** How a thing is held that is taken between thumb and finger. */
@@ -105,7 +124,7 @@ export class Hand {
 }
 
 /** The line through a long thing, or the edge of a flat one, and how far fingers close around it. Null for things without a handle. */
-function thingIn(hold: Object3D, { mesh, made, fitted }: Prop, side: 'left' | 'right'): { at: Vector3; along: Vector3; closed: number } | null {
+function thingIn(hold: Object3D, { mesh, made, fitted, lever }: Prop, side: 'left' | 'right'): { at: Vector3; along: Vector3; closed: number } | null {
   const { box, cylinder } = made?.look ?? {};
   const size = box ?? (cylinder && [cylinder[0] * 2, cylinder[1], cylinder[0] * 2]);
   if (!size) return null;
@@ -125,5 +144,5 @@ function thingIn(hold: Object3D, { mesh, made, fitted }: Prop, side: 'left' | 'r
   const along = new Vector3().setComponent(longest, 1).applyQuaternion(turn);
   const half = Math.max(0, size[longest] / 2 - 0.03);
   at.addScaledVector(along, Math.max(-half, Math.min(half, -at.dot(along))));
-  return at.length() > (fitted ? SEATED : NEAR) ? null : { at, along, closed: Math.max(0.45, Math.min(0.95, 1 - (thick / 2 - 0.006) * 14)) };
+  return !lever && at.length() > (fitted ? SEATED : NEAR) ? null : { at, along, closed: Math.max(0.45, Math.min(0.95, 1 - (thick / 2 - 0.006) * 14)) };
 }

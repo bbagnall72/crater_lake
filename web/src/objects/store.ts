@@ -173,9 +173,12 @@ export const drawBellKnob = () => bellPiece([[0.24, 0.022], [0.12, 0.022], [0.11
 
 /** A cart of 64 gallons for bottles, or the same in green for garbage. It stands on 0 and its front looks along z. */
 export const CART: [number, number, number] = [0.62, 1.06, 0.7];
-export function drawCart(kind: 'bin' | 'garbage') {
+const CART_WIDTH = 0.665;
+const CART_DEPTH = 0.716;
+export const CART_LID: [number, number, number] = [0, CART[1] * 0.905, -0.45 * CART_DEPTH];
+export function drawCart(kind: 'bin' | 'garbage', lid = true) {
   const b = newStore();
-  const [wide, high, deep] = [0.665, CART[1], 0.716];
+  const [wide, high, deep] = [CART_WIDTH, CART[1], CART_DEPTH];
   const y = (v: number) => (1 - v) * high;
   // Heights on the pictures, and there: half the width from the front, and from the side how far the front and the back are from the left edge of `right`.
   const rows: [number, number, number, number][] = [[0.985, 0.325, 0.16, 0.9], [0.55, 0.355, 0.125, 0.925], [0.5, 0.36, 0.12, 0.925], [0.44, 0.4, 0.1, 0.935], [0.155, 0.42, 0.085, 0.95], [0.15, 0.47, 0.03, 0.965], [0.095, 0.475, 0.02, 0.97]];
@@ -203,12 +206,24 @@ export function drawCart(kind: 'bin' | 'garbage') {
       });
     }
   }
-  // The lid: it rises to the middle and has the picture from above.
-  const [front, back, reach] = [z(0.02), z(0.97), 0.475 * wide];
-  b.surface(6, 6, (u, t) => {
-    const round = Math.min(1, 6 * Math.min(u, 1 - u)) ** 0.6 * Math.min(1, 5 * Math.min(t, 1 - t)) ** 0.6;
-    return [(u * 2 - 1) * reach, y(0.095) + 0.062 * round + 0.018 * t * round, front + (back - front) * t];
-  }, { ...look, uvAt: (u, t) => onStore(`${kind}_top`, 0.03 + 0.94 * u, 0.975 - 0.86 * t) });
+  const [back, reach] = [z(0.97), 0.475 * wide];
+  if (lid) b.join(drawCartLid(kind));
+  else {
+    const front = z(0.02);
+    const rim = kind === 'bin' ? 0x263e59 : 0x203b2b;
+    for (const end of [front, back]) b.box([reach * 2, 0.028, 0.028], [0, CART_LID[1] - 0.014, end], { color: rim });
+    for (const side of [-1, 1]) b.box([0.028, 0.028, front - back], [side * reach, CART_LID[1] - 0.014, (front + back) / 2], { color: rim });
+    const [top, low] = [
+      [[-reach, CART_LID[1] - 0.02, front], [reach, CART_LID[1] - 0.02, front],
+        [reach, CART_LID[1] - 0.02, back], [-reach, CART_LID[1] - 0.02, back]],
+      [[-0.19, 0.13, 0.22], [0.19, 0.13, 0.22], [0.19, 0.13, -0.23], [-0.19, 0.13, -0.23]],
+    ] as [number, number, number][][];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      b.quad([top[i], top[j], low[j], low[i]], { color: rim, tintAt: (_, v) => 0.75 - v * 0.4 });
+    }
+    b.quad([low[0], low[1], low[2], low[3]], { color: 0x131715 });
+  }
   // The bar behind it, wheels and their axle.
   b.rod(0.016, 0.44, [0, y(0.06), back - 0.035], { turn: [0, 0, 90], sides: 7, color: 0x26282b, gloss: 0.2 });
   for (const s of [-1, 1]) b.box([0.035, 0.035, 0.09], [s * 0.2, y(0.075), back], { uv: () => onStore(`${kind}_front`, 0.4, 0.62), ...look });
@@ -222,5 +237,21 @@ export function drawCart(kind: 'bin' | 'garbage') {
     b.project((p) => onStore(`${kind}_right`, 0.815 - ((p.z - wz) / r) * 0.19, 0.868 - ((p.y - r) / r) * 0.127), from);
   }
   b.box([0.4, 0.02, 0.4], [0, 0.03, 0.02], { color: 0x111316 });
+  return b;
+}
+
+/** The lid in its closed position, at the same origin as the cart. */
+export function drawCartLid(kind: 'bin' | 'garbage', inside = false) {
+  const b = newStore();
+  const [front, back, reach] = [0.5 * CART_DEPTH, CART_LID[2], 0.475 * CART_WIDTH];
+  const top = (u: number, t: number): [number, number, number] => {
+    const round = Math.min(1, 6 * Math.min(u, 1 - u)) ** 0.6 * Math.min(1, 5 * Math.min(t, 1 - t)) ** 0.6;
+    return [(u * 2 - 1) * reach, CART_LID[1] + 0.062 * round + 0.018 * t * round, front + (back - front) * t];
+  };
+  b.surface(6, 6, top, { gloss: 0.22, uvAt: (u, t) => onStore(`${kind}_top`, 0.03 + 0.94 * u, 0.975 - 0.86 * t) });
+  if (inside) b.surface(6, 6, (u, t) => {
+    const [x, y, z] = top(1 - u, t);
+    return [x, y - 0.003, z];
+  }, { color: kind === 'bin' ? 0x294669 : 0x23452f, gloss: 0.16 });
   return b;
 }

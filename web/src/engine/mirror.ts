@@ -23,6 +23,7 @@ interface RoadView {
 }
 
 const roads = new WeakMap<Area, RoadView>();
+const mirrorRest = new WeakMap<Mesh, Quaternion>();
 
 /** Uses the road behind the cab for any mirrors subsequently made in this area. */
 export function roadMirrors(area: Area, view: RoadView) { roads.set(area, view); }
@@ -33,9 +34,10 @@ function roadGlass(geometry: BufferGeometry, view: RoadView, turned: number) {
       road: { value: view.road }, trees: { value: view.trees }, wheat: { value: view.wheat },
       forestAt: { value: view.forestAt }, eye: { value: view.eye }, level: view.level,
       haze: { value: view.haze }, light: view.light, turned: { value: turned },
+      neutral: { value: new Vector3(Math.sin(turned), 0, Math.cos(turned)) },
     },
     vertexShader: `
-      uniform vec3 eye; uniform float turned; varying vec3 origin; varying vec2 ray;
+      uniform vec3 eye, neutral; uniform float turned; varying vec3 origin; varying vec2 ray;
       vec3 facing(vec3 n) {
         float c = cos(turned), s = sin(turned);
         return normalize(mat3(modelMatrix) * vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s));
@@ -43,7 +45,7 @@ function roadGlass(geometry: BufferGeometry, view: RoadView, turned: number) {
       void main() {
         vec4 world = modelMatrix * vec4(position, 1.0);
         vec3 middle = modelMatrix[3].xyz;
-        vec3 center = reflect(normalize(middle - eye), facing(vec3(0.0, 0.0, 1.0)));
+        vec3 center = reflect(normalize(middle - eye), normalize(mat3(modelMatrix) * neutral));
         vec3 way = reflect(normalize(world.xyz - cameraPosition), facing(normal));
         float along = dot(way.xz, center.xz);
         float side = dot(way.xz, vec2(center.z, -center.x));
@@ -125,6 +127,14 @@ function roadGlass(geometry: BufferGeometry, view: RoadView, turned: number) {
   }));
 }
 
+/** Twist the glass while keeping the moving road reflection aimed relative to its original housing. */
+export function aimMirror(glass: Mesh<BufferGeometry, ShaderMaterial>, pitch: number, yaw: number) {
+  if (!mirrorRest.has(glass)) mirrorRest.set(glass, glass.quaternion.clone());
+  glass.rotation.set(pitch, yaw, 0, 'YXZ');
+  const { neutral, turned } = glass.material.uniforms;
+  if (neutral) neutral.value.set(Math.sin(turned.value), 0, Math.cos(turned.value)).applyQuaternion(glass.quaternion.clone().invert());
+}
+
 /**
  * A mirror that costs almost nothing. One picture is taken of what is behind it, once, and each point of the glass shows the
  * part of that picture that lies in the direction it reflects. So the view shifts as the player's head moves, but nothing in
@@ -132,7 +142,7 @@ function roadGlass(geometry: BufferGeometry, view: RoadView, turned: number) {
  * `aside` pushes it over, so that the road and not the inside of the truck is seen from nearly everywhere.
  * On a road registered with `roadMirrors` the glass draws the moving view itself.
  */
-export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside = 0): Mesh {
+export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside = 0): Mesh<BufferGeometry, ShaderMaterial> {
   const road = roads.get(area);
   if (road) return roadGlass(geometry, road, turned);
   const target = new WebGLRenderTarget(SIZE[0], SIZE[1], { colorSpace: SRGBColorSpace });
@@ -171,7 +181,10 @@ export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside =
     const camera = new PerspectiveCamera(HIGH, slope(WIDE) / slope(HIGH), 0.06, 700);
     glass.getWorldPosition(camera.position);
     // A camera looks along its -z, and the glass faces along z.
-    glass.getWorldQuaternion(camera.quaternion).multiply(new Quaternion(0, 1, 0, 0));
+    glass.getWorldQuaternion(camera.quaternion);
+    const rest = mirrorRest.get(glass);
+    if (rest) camera.quaternion.multiply(glass.quaternion.clone().invert()).multiply(rest);
+    camera.quaternion.multiply(new Quaternion(0, 1, 0, 0));
     camera.updateMatrixWorld();
     const { right, up, away, ready } = material.uniforms;
     camera.matrixWorld.extractBasis(right.value, up.value, away.value);

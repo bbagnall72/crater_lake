@@ -15,7 +15,7 @@ const GOES_OUT = 14;
 const PYRES = 3;
 /** Heavier than this for its size it is no wood, cloth or plastic: it only gets black. */
 const WONT_BURN = 800;
-const TINS = /^(beans|soup|peaches|wine|whiskey|jar|radio|lantern|till|pen_jar)/;
+const TINS = /^(beans|corn|tuna|ham|oats|soup|peaches|wine|whiskey|jar|radio|lantern|till|pen_jar)/;
 const CHAR = new Color(0.02, 0.016, 0.015);
 /** How long a hand has been out of the fire before Wally has something to say about it. */
 const AFTER = 1.2;
@@ -28,6 +28,7 @@ interface Burning { prop: Prop; heat: number; burnt: number; flame: number; own:
 export class Fires {
   private all: Fire[] = [];
   private burning = new Map<Prop, Burning>();
+  private consumed = new WeakSet<Prop>();
   private pyres: { flames: ReturnType<typeof flames>; smoke: ReturnType<typeof smoke>; on?: Burning; power: number }[];
   /** How often a hand was burnt. For the tests. */
   ouches = 0;
@@ -84,6 +85,9 @@ export class Fires {
 
   /** 0 to 1: how much something burns with flames of its own. */
   flameOf(prop: Prop) { return this.burning.get(prop)?.flame ?? 0; }
+
+  /** A replacement appears at home after a prop burns up. The office still counts the loss. */
+  burnt(prop: Prop) { return this.consumed.has(prop) || (this.burning.get(prop)?.burnt ?? 0) >= 0.02; }
 
   /** The fire that something lies or is held in. */
   private under(prop: Prop): Fire | undefined {
@@ -146,6 +150,7 @@ export class Fires {
 
   private vanish(one: Burning) {
     one.gone = 0.001;
+    this.consumed.add(one.prop);
     one.prop.mesh.visible = false;
     one.prop.heavy = true; // no hand finds it
     one.prop.body.setEnabled(false);

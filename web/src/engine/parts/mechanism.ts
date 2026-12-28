@@ -110,6 +110,7 @@ export abstract class Mechanism implements Handle {
     const from = this.value - this.measure(hand);
     return {
       on: this.part,
+      at: this.gripPoint(hand),
       update: (dt) => {
         const most = FOLLOW * (1 - 0.85 * (this.options.heavy ?? 0)) * dt;
         const step = Math.max(-most, Math.min(most, this.wrap(from + this.measure(hand) - this.value)));
@@ -122,6 +123,20 @@ export abstract class Mechanism implements Handle {
         if (this.options.returns || (this.options.handle && this.value < CLOSED_AT)) this.moveTo(0);
       },
     };
+  }
+
+  protected gripPoint(hand: Object3D) {
+    const { handle } = this.options;
+    if (handle && !this.ajar) return new Vector3(...handle);
+    const at = hand.getWorldPosition(new Vector3());
+    let nearest = at;
+    let distance = Infinity;
+    for (const collider of this.mover.colliders) {
+      const point = new Vector3().copy(collider.projectPoint(at, true)!.point as Vector3);
+      const gap = point.distanceToSquared(at);
+      if (gap < distance) [nearest, distance] = [point, gap];
+    }
+    return this.part.worldToLocal(nearest);
   }
 
   /** How far along the movement a hand is. */

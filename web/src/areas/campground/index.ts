@@ -65,7 +65,7 @@ export default function build(area: Area) {
   addForest(area, daylight, groundReader(), time, gust);
   const placed = placeThings(area, daylight, dark);
   const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER }, !dark && !back);
-  addWorkingThings(area, placed, daylight, wind, night);
+  const officeScore = addWorkingThings(area, placed, daylight, wind, night);
   const fires = new Fires(area, wind, night);
   fires.add(THINGS.fire_stones[0].slice(0, 2) as Point);
   fires.add(THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false);
@@ -80,7 +80,9 @@ export default function build(area: Area) {
   if (night) {
     addLitWindows(area);
     addArrival(area, truck, night);
-    addCheckIn(area, placed.loose, night, ring);
+    const score = () => officeScore(fires);
+    area.register('office_score', score);
+    addCheckIn(area, placed.loose, night, ring, score);
   }
   // The truck and the people have many corners. From across the campground, behind all the trees, nobody can see them.
   const far = [truck, ...area.characters.map(({ group }) => group)].map((thing) => ({ thing, at: thing.position.clone() }));

@@ -26,20 +26,16 @@ const KINDS: Record<Kind, { box?: V3; cylinder?: [number, number]; high: number;
 /** A row on a board: shelf 0 is behind the counter, 1 in the lobby. Metres from the left end, between two, and out from the wall. */
 interface Row { kind: Kind; shelf: number; board: number; from: number; step: number; count: number; out: number; /** So many on top of each other. */ high?: number }
 const ROWS: Row[] = [
-  { kind: 'cereal', shelf: 0, board: 0, from: 0.14, step: 0.215, count: 3, out: 0.2 },
-  { kind: 'oats', shelf: 0, board: 0, from: 0.79, step: 0.125, count: 5, out: 0.2 },
-  { kind: 'corn', shelf: 0, board: 1, from: 0.09, step: 0.092, count: 5, out: 0.2, high: 2 },
-  { kind: 'beans', shelf: 0, board: 1, from: 0.6, step: 0.092, count: 4, out: 0.2, high: 2 },
-  { kind: 'ham', shelf: 0, board: 1, from: 1.01, step: 0.14, count: 3, out: 0.2 },
-  { kind: 'wine', shelf: 0, board: 2, from: 0.09, step: 0.105, count: 6, out: 0.2 },
-  { kind: 'whiskey', shelf: 0, board: 2, from: 0.78, step: 0.13, count: 5, out: 0.2 },
+  { kind: 'wine', shelf: 0, board: 1, from: 0.17, step: 0.27, count: 5, out: 0.19 },
+  { kind: 'whiskey', shelf: 0, board: 2, from: 0.19, step: 0.27, count: 5, out: 0.19 },
+  { kind: 'whiskey', shelf: 0, board: 0, from: 0.23, step: 0.31, count: 4, out: 0.19 },
+  { kind: 'wine', shelf: 0, board: 3, from: 0.22, step: 0.31, count: 4, out: 0.19 },
   { kind: 'cereal', shelf: 1, board: 0, from: 0.16, step: 0.23, count: 6, out: 0.25 },
   { kind: 'ham', shelf: 1, board: 1, from: 0.12, step: 0.15, count: 4, out: 0.26 },
   { kind: 'tuna', shelf: 1, board: 1, from: 0.72, step: 0.105, count: 3, out: 0.26, high: 3 },
   { kind: 'corn', shelf: 1, board: 1, from: 1.05, step: 0.1, count: 4, out: 0.26, high: 2 },
   { kind: 'oats', shelf: 1, board: 2, from: 0.12, step: 0.13, count: 5, out: 0.2 },
-  { kind: 'whiskey', shelf: 1, board: 2, from: 0.83, step: 0.14, count: 2, out: 0.2 },
-  { kind: 'wine', shelf: 1, board: 2, from: 1.12, step: 0.11, count: 3, out: 0.2 },
+  { kind: 'beans', shelf: 1, board: 2, from: 0.83, step: 0.107, count: 6, out: 0.22, high: 2 },
 ];
 /** Metres that something has to move to be drawn on its own. */
 const MOVED = 0.004;

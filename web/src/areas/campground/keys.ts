@@ -1,6 +1,7 @@
 import { InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import type { Area } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
+import type { Prop } from '../../engine/physics';
 import { Builder } from '../../engine/build';
 import { keyModel } from './models/keys';
 import { COUNTER_TOP, RACK } from './models/office';
@@ -74,6 +75,7 @@ export function addKeys(area: Area, office: Object3D, daylight: Daylight) {
   const upright = office.getWorldQuaternion(new Quaternion());
   const matrix = new Matrix4();
   const hidden = new MeshBasicMaterial({ visible: false });
+  const officeKeys: { prop: Prop; readonly wasOff: boolean }[] = [];
   const update = hooks.map((home, i) => {
     const prop = area.prop({ name: `cabin_key_${i + 1}`, tag: 'cabin_key', box: [0.049, 0.101, 0.012], at: home.toArray(), color: 0xd9b571, knocks: 'small', pinch: 'top' });
     (prop.mesh as Mesh).material = hidden;
@@ -93,7 +95,10 @@ export function addKeys(area: Area, office: Object3D, daylight: Daylight) {
       area.physics.fix(prop, Infinity);
       prop.home.copy(prop.mesh.position);
     } else hang(home);
+    let wasOff = false;
+    if (!cottage) officeKeys.push({ prop, get wasOff() { return wasOff; } });
     prop.onFree = () => {
+      wasOff = true;
       occupied.delete(hook);
     };
     prop.onRelease = () => {
@@ -151,4 +156,5 @@ export function addKeys(area: Area, office: Object3D, daylight: Daylight) {
   };
   sync(0);
   area.onUpdate(sync);
+  return officeKeys;
 }

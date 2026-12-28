@@ -43,6 +43,102 @@
   "book": [
     { "who": "wally", "text": "The guest book. The last guest wrote, nice lake, too round." }
   ],
+  "bev_office_tidy_1": [
+    { "who": "owner", "text": "Saw you through the window. Welcome, hon." }
+  ],
+  "bev_office_tidy_2": [
+    { "who": "owner", "text": "I watched you through the window. Just how I left it. Glad you're here." }
+  ],
+  "bev_office_pens_tidy_1": [
+    { "who": "owner", "text": "I saw you through the window. You put the pens in the holder!" },
+    { "who": "owner", "text": "Oh, thank you, hon. I'm glad you're staying." }
+  ],
+  "bev_office_pens_tidy_2": [
+    { "who": "owner", "text": "I watched through the window. Thanks for putting the pens in the holder." },
+    { "who": "owner", "text": "You just made my night. Welcome, hon." }
+  ],
+  "bev_office_few_1": [
+    { "who": "owner", "text": "I saw you through the office window. Pick up after yourself, hon." }
+  ],
+  "bev_office_few_2": [
+    { "who": "owner", "text": "I watched through the window. I had those things where I wanted them." }
+  ],
+  "bev_office_many_1": [
+    { "who": "owner", "text": "I watched through the office window. You left me quite a mess." }
+  ],
+  "bev_office_many_2": [
+    { "who": "owner", "text": "I saw you through the window. Who do you think puts all that back?" }
+  ],
+  "bev_office_pens_few_1": [
+    { "who": "owner", "text": "I saw you through the window. Thanks for putting the pens in the holder." },
+    { "who": "owner", "text": "Now if you'd only left the rest where it was." }
+  ],
+  "bev_office_pens_few_2": [
+    { "who": "owner", "text": "I watched through the window. The pens in their holder. Thank you!" },
+    { "who": "owner", "text": "I could've done without the other rearranging." }
+  ],
+  "bev_office_pens_many_1": [
+    { "who": "owner", "text": "I saw you through the window. Thanks for putting the pens in the holder." },
+    { "who": "owner", "text": "The rest of the office is a mess, hon." }
+  ],
+  "bev_office_pens_many_2": [
+    { "who": "owner", "text": "I watched through the window. Thanks for getting the pens into the holder." },
+    { "who": "owner", "text": "You've left me a fair bit to put back." }
+  ],
+  "bev_count_4": [
+    { "who": "owner", "text": "I counted four." }
+  ],
+  "bev_count_5": [
+    { "who": "owner", "text": "I counted five." }
+  ],
+  "bev_count_6": [
+    { "who": "owner", "text": "I counted six." }
+  ],
+  "bev_count_7": [
+    { "who": "owner", "text": "I counted seven." }
+  ],
+  "bev_count_8": [
+    { "who": "owner", "text": "I counted eight." }
+  ],
+  "bev_count_9": [
+    { "who": "owner", "text": "I counted nine." }
+  ],
+  "bev_count_10": [
+    { "who": "owner", "text": "I counted ten." }
+  ],
+  "bev_count_11": [
+    { "who": "owner", "text": "I counted eleven." }
+  ],
+  "bev_count_12": [
+    { "who": "owner", "text": "I counted twelve." }
+  ],
+  "bev_count_13": [
+    { "who": "owner", "text": "I counted thirteen." }
+  ],
+  "bev_count_14": [
+    { "who": "owner", "text": "I counted fourteen." }
+  ],
+  "bev_count_15": [
+    { "who": "owner", "text": "I counted fifteen." }
+  ],
+  "bev_count_16": [
+    { "who": "owner", "text": "I counted sixteen." }
+  ],
+  "bev_count_17": [
+    { "who": "owner", "text": "I counted seventeen." }
+  ],
+  "bev_count_18": [
+    { "who": "owner", "text": "I counted eighteen." }
+  ],
+  "bev_count_19": [
+    { "who": "owner", "text": "I counted nineteen." }
+  ],
+  "bev_count_20": [
+    { "who": "owner", "text": "I counted twenty." }
+  ],
+  "bev_count_21": [
+    { "who": "owner", "text": "I stopped counting at twenty." }
+  ],
   "bev_hello": [
     { "who": "owner", "text": "Shh. You'll scare the fish. ... Too late. That was the fish." },
     { "who": "wally", "text": "Are you Bev? I'd like to check in. I've been travelling since before it was today." },

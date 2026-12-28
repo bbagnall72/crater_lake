@@ -203,6 +203,11 @@ export class Player {
     for (const hand of this.all) if (hand.carrying?.prop === prop) this.open(hand);
   }
 
+  letGoFrom(hold: Object3D, prop: Prop) {
+    const hand = this.all.find((h) => h.hold === hold && h.carrying?.prop === prop);
+    if (hand) hand.carrying = null;
+  }
+
   /** From working something in place to holding it, or the other way round, without opening the hand. */
   swapGrip(hold: Object3D, to: Prop | Handle) {
     const hand = this.all.find((h) => h.hold === hold);
@@ -246,8 +251,10 @@ export class Player {
     }
     this.followVehicle();
     this.physics.keepHeld = this.climbing > 0 || !!this.vehicle;
+    const stopAtGlass = inVr && this.game.area.handStops.length > 0;
     if (inVr) {
       for (const hand of this.hands) this.updateSticks(hand, dt);
+      if (stopAtGlass) this.stopHands(false);
       for (const hand of this.hands) this.updateButtons(hand);
     } else if (this.flat) {
       const key = (code: string) => (this.keys.has(code) ? 1 : 0);
@@ -257,9 +264,13 @@ export class Player {
     }
     for (const hand of this.all) hand.grip?.update(dt);
     for (const hand of this.all) this.feelStrain(hand);
-    for (const hand of this.all) if (hand.hold.visible) hand.bend(dt);
     this.sink(dt);
     this.fall(dt);
+  }
+
+  drawHands(dt: number) {
+    for (const hand of this.all) if (hand.hold.visible) hand.bend(dt);
+    if (this.renderer.xr.isPresenting && this.game.area.handStops.length) this.stopHands(true);
   }
 
   /** Pulling at something stuck creaks and buzzes, more as it comes loose. */
@@ -374,6 +385,23 @@ export class Player {
   }
 
   // --- Hands in VR --------------------------------------------------------------------------------------------------
+
+  /** Stop the palm before it can grab, then stop the bent fingertip before it can press. */
+  private stopHands(fingertips: boolean) {
+    const head = this.head();
+    const palm = new Vector3();
+    const point = new Vector3();
+    for (const hand of this.hands) {
+      if (!hand.source || !hand.hold.visible || hand.grip) continue;
+      const end = fingertips ? hand.fingertip() : hand.hold.getWorldPosition(palm);
+      if (!end) continue;
+      let part = 1;
+      for (const surface of this.game.area.handStops) part = Math.min(part, surface(head, end));
+      if (part === 1) continue;
+      point.subVectors(head, end).multiplyScalar(1 - part).add(hand.hold.getWorldPosition(palm));
+      hand.hold.position.copy(hand.hold.parent!.worldToLocal(point));
+    }
+  }
 
   /**
    * Buttons: 0 trigger, 1 grip, 3 stick, 4 A or X, 5 B or Y.
@@ -581,7 +609,7 @@ export class Player {
     const prop = thing && loose.find((p) => under([p.mesh], thing.object));
     if (prop) offers.push({ distance: thing.distance, label: prop.worked ? 'Work it' : 'Take', act: () => (prop.worked ? prop.worked.click(this) : this.give(prop)) });
     const handle: Handle | undefined = part && area.handles.find((h) => under(h.meshes, part.object));
-    if (handle) offers.push({ distance: part!.distance, label: 'Use', act: () => handle.click(this) });
+    if (handle) offers.push({ distance: part!.distance, label: 'Use', act: () => handle.click(this, part!.point) });
     const offered = offers.filter((o) => o.distance < CLICK_REACH || o.distance === chosen?.distance).sort((a, b) => a.distance - b.distance);
     const best = (chosen?.selectable.look && offered.find((o) => o.distance !== chosen.distance)) || offered[0];
     if (!best || best.distance === chosen?.distance) return best ?? null;
