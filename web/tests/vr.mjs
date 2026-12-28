@@ -196,7 +196,7 @@ check('left stick walks forward', result.walked > 0.3);
 check('right stick turns 30 degrees, once', Math.abs(result.turned + Math.PI / 6) < 0.02);
 check('reset on foot keeps the same place and heading', result.keptPlace < 0.01 && result.keptFacing < 0.01, JSON.stringify([result.keptPlace, result.keptFacing]));
 check('the FPS checkbox draws the view-fixed number in VR', result.fpsOption && result.fpsVisible);
-check('Y opens the menu, and pointing at a line and pressing the trigger chooses it', result.menu === 24 && result.fpsOption && result.pointed === 'restart' && result.restarted);
+check('Y opens the menu, and pointing at a line and pressing the trigger chooses it', result.menu === 25 && result.fpsOption && result.pointed === 'restart' && result.restarted);
 const pack = await page.evaluate('window.packPicture');
 fs.writeFileSync('tests/out/vr-pack.png', Buffer.from(pack.split(',')[1], 'base64'));
 const picture = await page.evaluate('game.renderer.xr.getSession().__proj.picture()');

@@ -19,6 +19,11 @@ function across(x: number) {
 
 /** The dirt road, the ground under the trees, and what the player stands on. */
 export function addGround(area: Area, paints: Paints, loop: RoadLoop) {
+  area.ground('dirt');
+  area.ground('gravel', { at: [0, -1, (SOUTH + NORTH) / 2], box: [2 * ROAD, 8, SOUTH - NORTH] });
+  const rim: [number, number][] = [];
+  for (let z = GORGE[0]; z >= GORGE[1]; z -= 0.5) rim.push([lipAt(z), z]);
+  area.ground('stone', [...rim.map(([x, z]) => [Math.max(ROAD, x - 0.65), z] as const), ...rim.reverse()]);
   const columns = [-13.8, -12.2, -10.6, -9, -7.4, -5.8, -4.7, -3.6, -ROAD, -1.2, -0.85, -0.5, 0, 0.5, 0.85, 1.2, ROAD, 3.4, 4.3];
   const last = columns.length - 1;
   // To the right of the last column the ground goes on until the edge of the cliff.

@@ -7,6 +7,7 @@ import { addExamined } from './examine';
 
 /** Area 4. A spotless 1950s street where everybody has an answer, and a town clock that has stopped. */
 export default function build(area: Area) {
+  area.ground('grass');
   area.outdoors({ sky: 0x8fc4e0, ground: 0x6f8a5a, fog: 110, light: 1 });
   area.start = { at: [0, 0, 7.5], turn: 0 };
   parkTruck(area, [-1.9, 0, 8.3]);
@@ -83,6 +84,7 @@ function buildPeople(area: Area) {
 const BEAT: [number, number][] = [[4.2, -9], [4.2, 2]];
 
 function buildStreet(area: Area) {
+  area.ground('stone', { at: [0, 0, -5], box: [11.6, 0.4, 40] });
   area.decor({ box: [6, 0.02, 40], at: [0, 0, -5], color: 0x55585c });
   for (let z = 10; z > -12; z -= 2.5) area.decor({ box: [0.12, 0.01, 1.2], at: [0, 0.012, z], color: 0xe8d98a });
   for (const x of [-4.4, 4.4]) area.decor({ box: [2.8, 0.02, 40], at: [x, 0.004, -5], color: 0xb9b4a8 });

@@ -29,6 +29,7 @@ const MOST_STARS = 400;
 
 /** Area 10. Dr. Okafor's observatory: weigh the Drake equation, wind the dome open, read the writing on the lake. */
 export default function build(area: Area) {
+  area.ground('stone');
   const solved = area.has('entrance.located');
   area.check('codger.road');
   const state = { evidence: solved, dome: solved, focused: solved };
@@ -272,6 +273,7 @@ function buildMountain(area: Area) {
   area.start = { at: [0, 0, 6], turn: 0 };
 
   area.solid({ box: [24, 4, 28], at: [0, -2, -2], color: 0x7d7a72 });
+  area.ground('dirt', { at: [13.5, 0, 4], box: [3, 0.4, 3] });
   area.solid({ box: [3, 0.4, 3], at: [13.5, -0.2, 4], color: 0x8a7a62 });
   const rail = (x: number, y: number, z: number, width: number, depth: number) => area.solid({ box: [width, 1.1, depth], at: [x, y + 0.55, z], color: 0x6a5a45 });
   rail(0, 0, -16, 24, 0.1); rail(0, 0, 12, 24, 0.1); rail(-12, 0, -2, 0.1, 28);

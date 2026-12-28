@@ -20,6 +20,7 @@ const PLAYER_ONLY = (1 << 16) | 8;
 
 /** Area 9. Borrow a tourist balloon, steer it by choosing the height with the right wind, and hook the mountain top. */
 export default function build(area: Area) {
+  area.ground('grass');
   area.indoors({ dark: 0xb4cbd8, fog: 290, light: 0.85, ambience: 'wind' });
   area.start = { at: [6.5, 0, 6], turn: 48 };
   area.physics.outOfWorld = -45;
@@ -336,6 +337,8 @@ function gauge(area: Area) {
 }
 
 function basket(area: Area) {
+  area.ground('wood', { at: [0, FLOOR, 0], box: [HALF * 2, 0.28, HALF * 2] });
+  area.ground('stone', { at: [13, 0, -20], box: [3.4, 0.4, 50] });
   const wall = (box: V3, at: V3) => area.solid({ box, at, color: WICKER });
   const height = RIM - FLOOR;
   const y = FLOOR + height / 2;

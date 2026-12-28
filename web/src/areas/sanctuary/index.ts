@@ -9,6 +9,7 @@ const PAN_RADIUS = 0.3;
 
 /** Area 16. The old beings count what Wally told them, hear him once he gives up his proof, and leave the choice to him. */
 export default function build(area: Area) {
+  area.ground('stone');
   area.indoors({ dark: 0x0c1210, fog: 45, light: 0.62, ambience: 'cave' });
   area.start = { at: [0, 0, 5.6], turn: 0 };
   area.room({ at: [0, 0, 0], size: [11, 4.6, 14], color: 0x514c40, floor: 0x3f3b33, gaps: [] });

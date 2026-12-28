@@ -15,7 +15,7 @@ const THICK = 0.2;
 const INSIDE = HALF - THICK;
 export const FLOOR = 0.35;
 /** The outer edge of the porch. */
-const PORCH = HALF + 1.9;
+export const PORCH = HALF + 1.9;
 const CEILING = 2.85;
 const [RIDGE, PITCH] = [5.25, 0.5];
 /** The logs start at this height. */
@@ -57,7 +57,7 @@ const [IN_FRONT, IN_RIGHT, IN_BACK, IN_LEFT] = WALLS.map(inner);
 /** What hangs there: metres along the wall and up to its middle, and its size. */
 const WALL_MAP = { at: [2.56, 1.76] as const, wide: 1.2, high: 1.2 / SHAPE.map };
 const POSTER = { at: [2.50, 1.79] as const, wide: 0.84, high: 0.84 / SHAPE.poster };
-const RUG = { x: 0.1, z: 1.75, wide: 2.3 };
+export const RUG = { x: 0.1, z: 1.75, wide: 2.3, deep: 2.3 / SHAPE.rug };
 const turned = (h: Hole): Hole => ({ ...h, from: 2 * HALF - THICK - h.to, to: 2 * HALF - THICK - h.from });
 
 /** Left of the door and right of it: what is missing, metres from the middle, height, and how askew it hangs. */
@@ -435,7 +435,7 @@ export function officePrints(): Builder {
   hang('poster', IN_FRONT, POSTER.at, POSTER.wide, POSTER.high, 0.0235);
   // Over the map of the notice board, which is small on the sheet of the buildings.
   hang('map', FRONT, [HALF + 1.42 + 1.47 * 0.398, 1.4 + 0.9 * 0.5], 1.47 * 0.722, 0.9 * 0.88, 0.078);
-  const [w, d] = [RUG.wide / 2, RUG.wide / SHAPE.rug / 2];
+  const [w, d] = [RUG.wide / 2, RUG.deep / 2];
   for (const y of [0.006, 0.012]) b.quad([[RUG.x - w, FLOOR + y, RUG.z + d], [RUG.x + w, FLOOR + y, RUG.z + d], [RUG.x + w, FLOOR + y, RUG.z - d], [RUG.x - w, FLOOR + y, RUG.z - d]], { uvAt: onPrint('rug'), color: y < 0.01 ? 0x4a4038 : 0xd8d0c4 });
   return b;
 }

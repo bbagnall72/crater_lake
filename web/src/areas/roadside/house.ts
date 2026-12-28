@@ -25,6 +25,7 @@ import { woodLitter } from './woodLitter';
 import { bulbSwing } from './bulbSwing';
 
 const { house } = LAYOUT;
+const BOARD_TAKES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 const DOOR_X = WEST + (DOOR.from + DOOR.to) / 2;
 /** How loud the generator is, and from how many metres on it gets quieter. */
 const [ENGINE_LOUD, ENGINE_REACH] = [0.55, 0.9];
@@ -42,6 +43,13 @@ export function buildHouse(area: Area) {
   area.surface = 'wood';
   shackSolids((box, place, turn) => area.block({ box, at: place, turn }));
   addInterior(area, wood, sheet);
+  area.ground('wood', { at: [house.x, FLOOR, house.z], box: [house.width, 0.34, house.depth] });
+  area.ground('wood', { at: [house.x, FLOOR, SOUTH + house.porch / 2], box: [house.width, 0.34, house.porch] });
+  area.ground('wood', { at: [DOOR_X, 0.17, PORCH + 0.16], box: [1.5, 0.22, 0.3] });
+  const roomBoards = [[-1.82, -0.4], [-0.95, 0.82], [-2.65, 1.5], [-1.1, 1.96], [-0.12, 2.29], [0.88, 1.29], [1.85, 0.53], [1.15, -1.05]];
+  const porchBoards = [[-2.66, 1.34], [-1.74, 0.76], [-0.92, 1.34], [-0.2, 1.51], [0.05, 0.46], [0.81, 0.98], [1.68, 1.38], [2.58, 0.75]];
+  roomBoards.forEach(([x, z], i) => area.footsteps.board([house.x + x, FLOOR, house.z + z], BOARD_TAKES[i], 0.86 + 0.039 * i));
+  porchBoards.forEach(([x, z], i) => area.footsteps.board([house.x + x, FLOOR, SOUTH + z], BOARD_TAKES[(i + 3) % 8], 0.91 + 0.037 * i));
   const [north, south] = [-house.depth / 2, house.depth / 2];
   // The boards have gaps, so a good part of the wind and the birds is still heard inside.
   area.shelter({ at: at(0, HEIGHT / 2, 0), box: [7, HEIGHT, 5.2], closed: () => 0.6 });

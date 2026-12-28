@@ -3,6 +3,7 @@ import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import { turnOf } from '../../engine/shapes';
+import { addPlatformSounds } from './footing';
 import { inland, THINGS, throughTrees, treesNear } from './layout';
 import { MODELS as BAGS } from './models/bags';
 import { MODELS as BUILDINGS } from './models/buildings';
@@ -80,6 +81,7 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
         // The shade of the trees. Indoors it makes no difference.
         if (sheet !== 'glass' && trees.length && inland(x, z) > 0) piece.shade((q) => throughTrees(trees, q.x, q.y, q.z), first);
       }
+      addPlatformSounds(area, name, place, model.blocks);
       area.surface = WOODEN.test(name) ? 'wood' : METAL.test(name) ? 'metal' : 'earth';
       for (const { box, at: where, turn: tilt, shade } of model.blocks) if (!shade) area.block({ parent: place, box, at: where, turn: tilt });
       area.surface = 'earth';

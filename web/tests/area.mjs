@@ -70,5 +70,6 @@ async function checkArea(id) {
 
 // A few at a time: the areas do not depend on each other, but the machine has only a few cores.
 const queue = [...ids];
-await Promise.all([1, 2, 3].map(async () => { while (queue.length) await checkArea(queue.shift()); }));
+const jobs = Math.min(queue.length, Math.max(1, Number(process.env.TEST_JOBS) || 3));
+await Promise.all(Array.from({ length: jobs }, async () => { while (queue.length) await checkArea(queue.shift()); }));
 await finish();

@@ -28,6 +28,7 @@ const fuseX = (i: number) => RACK_X - 0.875 + i * 0.35;
 
 /** Area 13. Dreaming sleepers in glass. Follow Theo's cable with the flashlight to the right fuse, unscrew it and pull. */
 export default function build(area: Area) {
+  area.ground('metal');
   const seen = area.has('pods.seen');
   area.indoors({ dark: 0x070a0e, fog: 40, light: 0.14, ambience: 'hum' });
   area.start = { at: [0, 0, 5.6], turn: 0 };

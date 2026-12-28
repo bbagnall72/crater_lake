@@ -20,6 +20,7 @@ const LADDERS = {
  * show only in the flashlight's beam, then turn the searchlight on the lake.
  */
 export default function build(area: Area) {
+  area.ground('dirt');
   // Own sky and ground instead of `outdoors`: the tower stands on a ridge, with the lake far below.
   area.indoors({ dark: 0x596079, fog: 160, light: 0.55, ambience: 'wind' });
   area.start = { at: [0, 0, 9], turn: 0 };
@@ -64,6 +65,7 @@ function buildRidge(area: Area) {
 }
 
 function buildTower(area: Area) {
+  for (const y of LEVEL) area.ground('wood', { at: [0, y, 0], box: [HALF * 2, 0.5, HALF * 2] });
   area.decor({ box: [HALF * 2, 0.02, HALF * 2], at: [0, 0.006, 0], color: 0x4b4036 });
   area.room({ at: [0, 0, 0], size: [HALF * 2 + 0.15, DECK - 0.1, HALF * 2 + 0.15], color: WOODEN, roof: false, gaps: [{ side: 'south', from: 2.62, width: 0.9 }] });
   area.sign({ at: [-1.5, 1.6, HALF + 0.17], width: 1.1, height: 0.4, paper: '#d8cdb0', ink: '#3a2a18', line: 0.1, centred: true }, 'STAIRS: MISSING\nUse ladders.');

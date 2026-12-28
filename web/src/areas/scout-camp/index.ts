@@ -18,6 +18,7 @@ const DARK_FOR = 1;
  * and a stack of crates shades the panel that keeps the logbook's cache locked.
  */
 export default function build(area: Area) {
+  area.ground('grass');
   area.indoors({ dark: 0x93a9b5, fog: 70, light: 0.75, ambience: 'water' });
   const sun = new DirectionalLight(0xffe2b8, 1.3);
   sun.position.set(2, 9, 8);
@@ -81,6 +82,7 @@ function buildLand(area: Area) {
   barrier(area, 20, 0.2, -2, -15);
 
   // The dock, with Theo's hat at the far end.
+  area.ground('wood', { at: [9.8, 0.01, -9], box: [3.6, 0.4, 1.6] });
   area.solid({ box: [3.6, 0.12, 1.6], at: [9.8, -0.05, -9], color: WOODEN });
   fence(area, [8, -8.2], [11.5, -8.2]);
   fence(area, [8, -9.8], [11.5, -9.8]);
@@ -112,6 +114,7 @@ function buildLand(area: Area) {
 
 function buildArchery(area: Area) {
   for (const [x, z] of [[-5.6, 3.2], [-3.4, 3.2], [-5.6, 5.2], [-3.4, 5.2]]) area.solid({ box: [0.1, 2.2, 0.1], at: [x, 1.1, z], color: DARK });
+  area.ground('wood', { at: [-4.5, 2.3, 4.2], box: [2.6, 0.3, 2.4] });
   area.solid({ box: [2.6, 0.1, 2.4], at: [-4.5, 2.25, 4.2], color: 0x5e4a36 });
   area.solid({ box: [1.3, 0.75, 0.6], at: [-4.5, 0.375, 4], color: WOODEN });
   area.sign({ at: [-4.5, 1.95, 5.43], width: 1.4, height: 0.35, paper: '#d8cdb0', ink: '#3a2a18', line: 0.14, centred: true }, 'ARCHERY');
@@ -128,6 +131,7 @@ function buildArchery(area: Area) {
 function buildBridge(area: Area) {
   const down = area.has('scout.bridge_down');
   const bridge = area.hinge({ name: 'bridge', at: [0, 0, -3], axis: 'x', degrees: -84, start: down ? 0 : 1, locked: true, onLocked: () => area.remark('bridge_up') });
+  area.ground('wood', { parent: bridge.part, at: [0, 0.01, 1.55], box: [1.5, 0.3, 3.1] });
   area.solid({ parent: bridge.part, box: [1.5, 0.1, 3.1], at: [0, -0.04, 1.55], color: WOODEN });
   for (const x of [-0.75, 0.75]) area.solid({ parent: bridge.part, box: [0.06, 0.55, 3.1], at: [x, 0.28, 1.55], color: DARK });
   const gate = down ? null : barrier(area, 1.7, 0.1, 0, 0.12);

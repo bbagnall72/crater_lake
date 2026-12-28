@@ -41,6 +41,10 @@ const [BY_DOOR, NEAR, DOOR] = [new Vector3(-1.2, 0, -0.3), 1.7, 0.6];
 /** Area 1. The truck dies on the way to Crater Lake, and the only spare spark plug is in a boarded-up house. */
 export default function build(area: Area) {
   area.recordings('roadside');
+  area.ground('grass');
+  const { x, half } = LAYOUT.road;
+  area.ground('gravel', { at: [x, 0, 0], box: [2 * half, 2, 512] });
+  area.ground('dirt', [[1.45, -2.15], [11.8, -3.52], [11.8, -2.25], [1.45, -1.1]]);
   const daylight = buildSurroundings(area);
   area.start = { at: [3.1, 0, 5.2], turn: -6 };
   // The truck's own plugs. The third one is cracked.

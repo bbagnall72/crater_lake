@@ -31,8 +31,8 @@ export function addWorkingThings(area: Area, { places, loose }: Placed, daylight
     const eyes = area.game.player.head();
     for (const { thing, at } of small) thing.visible = at.distanceTo(eyes) < SEEN;
   });
-  addOffice(area, places['office 0'], loose, night);
-  addAppliances(area, places['office 0'], night);
+  const opening = addOffice(area, places['office 0'], loose, night);
+  addAppliances(area, places['office 0'], opening, night);
   addOfficeBins(area, places['office 0'], daylight);
   addPrints(area, { places, loose }, daylight);
   addWashroom(area, places['washroom 0'], daylight, night);
@@ -85,6 +85,7 @@ function addOffice(area: Area, office: Object3D, loose: Placed['loose'], night?:
     else if (kept && !door.held) door.moveTo(0);
     kept = inWay;
   });
+  return () => Math.max(door.value, back.value);
 }
 
 /** Each hookup has a tap that runs. */

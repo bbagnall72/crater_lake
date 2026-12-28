@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Area, V3 } from '../../engine/area';
 import { litPaint } from '../../engine/paint';
 import { swingLimit, type SwingBox } from '../../engine/parts/swing';
-import { FLOOR } from './models/office';
+import { FLOOR, OFFICE_ROOM } from './models/office';
 import type { Night } from './night';
 import model from './art/appliances.glb?url';
 
@@ -14,7 +14,7 @@ const models = Object.fromEntries(['freezer', 'cabinet', 'door', 'left_lid', 'ri
   return [name, mesh];
 }));
 
-export function addAppliances(area: Area, office: Object3D, night?: Night) {
+export function addAppliances(area: Area, office: Object3D, doorOpening: () => number, night?: Night) {
   const atlas = (models.freezer.material as MeshStandardMaterial).map!;
   const freezerPaint = litPaint(atlas, night ? 0.21 : 0.85);
   const fridgePaint = litPaint(atlas, night ? 0.31 : 0.79);
@@ -115,14 +115,54 @@ export function addAppliances(area: Area, office: Object3D, night?: Night) {
 
   const light = area.lamp([0, 1.451, -0.095], { parent: cabinet, color: 0xffedd3, reach: 1.17, strength: 0 });
   light.decay = 1.05;
-  const freezerHum = area.loop('lamp_buzz', freezer, 1.25);
-  const fridgeHum = area.loop('lamp_buzz', cabinet, 1.1);
+  const air = new Vector3();
+  const wall = (head: Vector3, onDeck = false) => {
+    office.worldToLocal(air.copy(head));
+    const { outside, floor, ceiling } = OFFICE_ROOM;
+    const margin = Math.min(outside - Math.abs(air.x), outside - Math.abs(air.z), air.y - floor, ceiling - air.y);
+    // The chest freezer sits outside under the porch roof. Its back is just beyond the front wall.
+    const across = onDeck ? outside - air.z : -margin;
+    return Math.max(0, Math.min(1, 0.5 + across / 0.35)) * (1 - 0.35 * doorOpening());
+  };
+  compressor(area, 'freezer', area.group([0, 0.23, -0.35], 0, freezer), (head) => wall(head, true), 17, [78, 64, 86], [32, 26, 39], 0.97);
+  compressor(area, 'fridge', area.group([0, 0.21, -0.57], 0, cabinet), wall, 2, [57, 71, 48], [25, 37, 29], 1);
   const near = cabinet.getWorldPosition(new Vector3());
   area.onUpdate(() => {
     const inRange = area.game.player.head().distanceToSquared(near) < 26 ** 2;
     freezer.visible = cabinet.visible = inRange;
     light.intensity = inRange && door.value > 0.009 ? 0.59 : 0;
-    freezerHum.set(0.075, 0.68);
-    fridgeHum.set(0.065, 0.61);
+  });
+}
+
+/** The cycle runs even when the listener is across the campground. */
+function compressor(area: Area, name: 'freezer' | 'fridge', from: Object3D, wall: (head: Vector3) => number,
+  first: number, runs: number[], rests: number[], pitch: number) {
+  const [reach, rolloff, loud] = [3, 5, 0.57];
+  const hum = area.loop(`${name}_run`, from, reach, 0.14, rolloff);
+  const at = from.getWorldPosition(new Vector3());
+  let change = first;
+  let cycle = 0;
+  let on = false;
+  let warmed = 0;
+  let stopTransient = () => {};
+  area.onLeave(() => stopTransient());
+  area.onUpdate(() => {
+    const head = area.game.player.head();
+    const part = wall(head);
+    if (area.time >= change) {
+      on = !on;
+      if (head.distanceToSquared(at) < 15 ** 2) {
+        stopTransient();
+        stopTransient = area.sound.play(on ? `${name}_start` : `${name}_stop`, from, pitch, loud, reach, undefined, rolloff, part);
+      }
+      if (on) {
+        warmed = area.time + 0.34;
+        change += runs[cycle];
+      } else {
+        change += rests[cycle];
+        cycle = (cycle + 1) % runs.length;
+      }
+    }
+    hum.set(on && area.time >= warmed ? loud : 0, pitch, part);
   });
 }

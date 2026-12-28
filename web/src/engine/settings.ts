@@ -5,12 +5,13 @@ class Settings {
   /** The words of whoever speaks, also on the radio, are written out. */
   captions = true;
   fps = false;
+  footsteps = true;
 
   constructor() {
     try { Object.assign(this, JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { /* private window */ }
   }
 
-  set(change: Partial<Pick<Settings, 'captions' | 'fps'>>) {
+  set(change: Partial<Pick<Settings, 'captions' | 'fps' | 'footsteps'>>) {
     Object.assign(this, change);
     try { localStorage.setItem(KEY, JSON.stringify(this)); } catch { /* private window */ }
   }

@@ -17,6 +17,7 @@ interface State { checkedIn: boolean; night: boolean; seen: boolean; }
 
 /** Area 5. Marjorie checks Wally in. At night he sees her take off her hand, and nobody believes him. */
 export default function build(area: Area) {
+  area.ground('grass');
   const done = area.has('motel.window_seen');
   const state: State = { checkedIn: done, night: false, seen: done };
   area.outdoors({ sky: DAY_SKY, ground: 0x55594c, fog: 70, light: 0.62 });
@@ -42,6 +43,11 @@ async function opening(area: Area, done: boolean) {
 }
 
 function buildSurroundings(area: Area, state: State) {
+  area.ground('stone', { at: [-2, 0, -2], box: [22, 0.4, 12] });
+  area.ground('stone', { at: [8, 0, 0], box: [6, 0.4, 60] });
+  area.ground('carpet', { at: [0, 0, 4], box: [4.6, 0.4, 4] });
+  area.ground('carpet', { at: [WINDOW_X, 0, -5], box: [3.4, 0.4, 2.6] });
+  area.ground('wood', { at: [-8, 0, -1], box: [3.4, 0.4, 3] });
   area.decor({ box: [22, 0.02, 12], at: [-2, 0, -2], color: 0x6f6a62 }); // courtyard
   area.decor({ box: [6, 0.02, 60], at: [8, 0.002, 0], color: 0x45464a }); // road
   // The other rooms are only fronts.

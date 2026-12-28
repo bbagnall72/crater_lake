@@ -5,6 +5,7 @@ import { addExamined } from './examine';
 
 /** Area 15. Dawn on main street, after the switch: find out who was a person, and lay Peggy to rest. */
 export default function build(area: Area) {
+  area.ground('grass');
   area.outdoors({ sky: 0xd9a48c, ground: 0x6f7a5c, fog: 100, light: 0.75, ambience: 'none' });
   area.start = { at: [0, 0, 7], turn: 0 };
   buildStreet(area);
@@ -203,6 +204,7 @@ function buildPeggy(area: Area, count: Count, onRested: () => void) {
 }
 
 function buildStreet(area: Area) {
+  area.ground('stone', { at: [0, 0, -2], box: [11.6, 0.4, 24] });
   area.decor({ box: [6, 0.02, 24], at: [0, 0, -2], color: 0x55585c });
   for (let z = 9; z > -12; z -= 2.5) area.decor({ box: [0.12, 0.01, 1.2], at: [0, 0.012, z], color: 0xe8d98a });
   for (const x of [-4.4, 4.4]) area.decor({ box: [2.8, 0.02, 24], at: [x, 0.004, -2], color: 0xb9b4a8 });
@@ -238,6 +240,7 @@ function shop(area: Area, side: -1 | 1, z: number, color: number, name: string) 
 
 /** The lake at the end of the street. At the end it lights up and a stair opens in the dock. */
 function buildLake(area: Area, open: boolean) {
+  area.ground('wood', { at: [0, 0.02, -18], box: [2.4, 0.4, 8] });
   area.decor({ box: [80, 0.02, 40], at: [0, 0.008, -34], color: 0x4d6673 });
   area.decor({ box: [2.4, 0.03, 8], at: [0, 0.02, -18], color: 0x8a6a45 });
   // Nobody walks on the water.

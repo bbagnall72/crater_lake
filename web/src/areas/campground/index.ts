@@ -1,3 +1,4 @@
+import { addGroundSounds } from './footing';
 import { addExamined } from './examine';
 import { Color, DirectionalLight, Fog, Mesh, Vector3, Vector4, type IUniform } from 'three';
 import type { Area } from '../../engine/area';
@@ -11,6 +12,7 @@ import { addBags } from './bags';
 import { addSocks, addTentDoors } from './camper';
 import { addCampLamps, addPostLights } from './lamps';
 import { addBed, addCheckIn, TENT } from './checkin';
+import { addDumpster } from './dumpster';
 import { Fires } from './fire';
 import { addForest } from './forest';
 import { addGround, addLake, groundReader } from './ground';
@@ -63,6 +65,7 @@ export default function build(area: Area) {
   addGround(area, daylight);
   addLake(area, daylight, time, ring, dark);
   addForest(area, daylight, groundReader(), time, gust);
+  addGroundSounds(area);
   const placed = placeThings(area, daylight, dark);
   const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER }, !dark && !back);
   const officeScore = addWorkingThings(area, placed, daylight, wind, night);
@@ -71,6 +74,7 @@ export default function build(area: Area) {
   fires.add(THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false);
   addCamp(area, placed.loose, dark);
   addBikes(area, dark);
+  addDumpster(area);
   addBags(area, placed);
   addSocks(area, placed, daylight, wind);
   addPostLights(area, dark);

@@ -20,6 +20,7 @@ type Animal = (typeof ORDER)[number];
 
 /** Area 12. A ball poked into a bucket lifts the west gate; three totems twisted home in the right order lift the east one. */
 export default function build(area: Area) {
+  area.ground('metal');
   area.indoors({ dark: 0x0d1215, fog: 45, light: 0.6, ambience: 'hum' });
   area.start = { at: [0, 0, 1.6], turn: 0 };
   buildHub(area);

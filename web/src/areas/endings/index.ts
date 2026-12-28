@@ -6,6 +6,7 @@ import { buildStudio } from './studio';
 /** Area 17. Which ending is played depends on the lever pulled in area 16: false fame, or the starship. */
 export default function build(area: Area) {
   const expose = area.has('choice.expose');
+  area.ground(expose ? 'wood' : 'metal');
   const state = { ending: expose ? 'fame' : 'ship', step: '' };
   area.register('endings', state);
 

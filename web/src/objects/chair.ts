@@ -82,26 +82,28 @@ export function addChair(area: Area, [x, y, z]: V3, turn: number) {
     box: [0.41, 0.044, 0.4],
     color: 0x4e2f26,
     material: WOOD,
+    knocks: 'chair',
+  }, undefined, (prop) => {
+    prop.collider.setMass(2.2);
+    function part(size: V3, at: V3, angles: V3, mass: number) {
+      const shape = box(...size)
+        .setTranslation(...at)
+        .setRotation(turnOf(angles));
+      const collider = area.physics.addPart(prop, shape, WOOD);
+      collider.setMass(mass);
+      area.physics.setSurface(collider, 'wood');
+    }
+    for (const s of [-1, 1]) {
+      for (const t of [-1, 1]) part([0.035, 0.408, 0.035], [s * 0.184, -0.222, t * 0.162], [-t * 9.4, 0, s * 4.5], 0.4);
+      part([0.032, 0.35, 0.032], [s * 0.161, 0.185, -0.19], [-13, 0, -s * 6], 0.15);
+    }
+    part([0.055, 0.35, 0.022], [0, 0.185, -0.19], [-13, 0, 0], 0.3);
+    part([0.44, 0.079, 0.044], [0, 0.389, -0.227], [-12, 0, 0], 0.6);
   });
   const seat = prop.mesh as Mesh,
     model = chair();
   model.position.y = -0.425;
   seat.material = Object.assign(furniturePaint(), { visible: false });
   seat.add(model);
-  prop.collider.setMass(2.2);
-  function part(size: V3, at: V3, angles: V3, mass: number) {
-    const shape = box(...size)
-      .setTranslation(...at)
-      .setRotation(turnOf(angles));
-    const collider = area.physics.addPart(prop, shape, WOOD);
-    collider.setMass(mass);
-    area.physics.setSurface(collider, 'wood');
-  }
-  for (const s of [-1, 1]) {
-    for (const t of [-1, 1]) part([0.035, 0.408, 0.035], [s * 0.184, -0.222, t * 0.162], [-t * 9.4, 0, s * 4.5], 0.4);
-    part([0.032, 0.35, 0.032], [s * 0.161, 0.185, -0.19], [-13, 0, -s * 6], 0.15);
-  }
-  part([0.055, 0.35, 0.022], [0, 0.185, -0.19], [-13, 0, 0], 0.3);
-  part([0.44, 0.079, 0.044], [0, 0.389, -0.227], [-12, 0, 0], 0.6);
   return model;
 }

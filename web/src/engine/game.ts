@@ -131,6 +131,8 @@ export class Game {
     await this.startAfresh(id, () => this.progress.forget(id));
   }
 
+  get fading() { return this.darknessWish > 0 || this.darkness > 0; }
+
   /** Darkens the view, does something, and brings the view back. */
   async fade(during: () => void | Promise<void>) {
     this.darknessWish = 1;
@@ -195,6 +197,7 @@ export class Game {
       { name: 'new_story', text: 'Start the story again', action: () => void this.startAfresh('roadside', () => this.progress.startOver()) },
       { name: 'captions', text: `Captions when people speak: ${settings.captions ? 'on' : 'off'}`, action: () => { settings.set({ captions: !settings.captions }); this.toggleMenu(); this.toggleMenu(); } },
       { name: 'fps', text: `${settings.fps ? '✓' : '□'} Show FPS`, action: () => { settings.set({ fps: !settings.fps }); this.toggleMenu(); this.toggleMenu(); } },
+      { name: 'footsteps', text: `Footsteps: ${settings.footsteps ? 'on' : 'off'}`, action: () => { settings.set({ footsteps: !settings.footsteps }); this.toggleMenu(); this.toggleMenu(); } },
       { name: 'close', text: 'Close this menu', action: () => this.closeMenu() },
       { name: 'quit', text: 'Quit the game', paper: '#8a3428', action: () => { this.closeMenu(); this.quit(); } },
     ], `${titleOf(this.area.id)}  ${this.rate}`);

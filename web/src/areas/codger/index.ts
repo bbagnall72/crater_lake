@@ -17,6 +17,7 @@ const CRATE_FALLS = 12;
 
 /** Area 8. Amos will not talk while the deputy walks by, so Wally catches the deputy in a crate. */
 export default function build(area: Area) {
+  area.ground('grass');
   const trusted = area.has('codger.trusts');
   area.outdoors({ sky: 0x87a5b8, ground: 0x6d7359, fog: 70, light: 0.85 });
   area.start = { at: [0, 0, 6.5], turn: 0 };
@@ -228,6 +229,7 @@ function cord(area: Area, parent: ReturnType<Area['group']>, from: V3, to: V3) {
 }
 
 function buildYard(area: Area) {
+  area.ground('dirt', { at: [0, 0, PATH_Z], box: [22, 0.4, 1] });
   const fence = (x: number, z: number, width: number, depth: number) => area.solid({ box: [width, 1.1, depth], at: [x, 0.55, z], color: 0x6a5a45 });
   // South: a gap for the way back to town.
   fence(-4.75, 8, 6.5, 0.1); fence(4.75, 8, 6.5, 0.1);

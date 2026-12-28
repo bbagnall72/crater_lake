@@ -19,6 +19,7 @@ const LAMP = { off: 0x3a3f45, on: 0xf1ead2, wrong: 0xe09a2b, right: 0x55d67a };
 
 /** Area 14. Put the five townspeople back in the order they were taken, then pull the plug on the town with both hands. */
 export default function build(area: Area) {
+  area.ground('metal');
   area.indoors({ dark: 0x0e1416, fog: 40, light: 0.75, ambience: 'hum' });
   area.start = { at: [0, 0, 3.4], turn: 0 };
   area.room({ at: [0, 0, 0], size: [10, 3.4, 9], color: 0x56636a, floor: 0x444b50, gaps: [] });

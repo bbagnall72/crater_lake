@@ -19,7 +19,7 @@ export const HAZE = 0xc3d3dc;
 export const WATER = -0.22;
 
 /** Rounds the corners of a line, as the Python script does. */
-function smooth(line: number[][], times: number): Point[] {
+export function smooth(line: number[][], times: number): Point[] {
   let points = line as Point[];
   for (let i = 0; i < times; i++) {
     points = [points[0], ...points.slice(1).flatMap((b, j): Point[] => {

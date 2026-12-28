@@ -1,3 +1,4 @@
+import type { GroundKind } from './footsteps';
 import { AudioListener, PositionalAudio, Vector3, type Object3D } from 'three';
 
 /** Stand-in sound effects made from tones and noise, so that the prototype needs no recordings. */
@@ -130,6 +131,7 @@ const LOCAL = [
   'owl_3', 'owl_4', 'owl_5', 'owl_6', 'pileated', 'pine_warbler', 'plank_break_1', 'plank_break_2', 'radio_off', 'radio_on', 'screen_door_open',
   'screen_door_shut_1', 'screen_door_shut_2', 'song_sparrow_1', 'song_sparrow_2', 'splash_1', 'splash_2', 'squirrel_4',
   'squirrel_5', 'squirrel_6', 'squirrel_7', 'squirrel_8', 'swing_1', 'swing_2', 'swing_3', 'tap_water', 'vireo_1',
+  'fridge_start', 'fridge_run', 'fridge_stop', 'freezer_start', 'freezer_run', 'freezer_stop',
   'pickup_idle', 'pickup_low', 'pickup_mid', 'pickup_start',
   'vireo_2', 'vireo_3', 'warbler_1', 'warbler_2', 'white_throat_1',
   'bottle_1', 'bottle_2', 'bottle_3', 'generator',
@@ -137,7 +139,9 @@ const LOCAL = [
   'wind_wheat_1', 'wind_wheat_2', 'wind_wheat_3',
   'white_throat_2', 'white_throat_3', 'white_throat_4', 'wind_leaves_1', 'wind_leaves_2',
 ] as const;
-export type Effect = keyof typeof EFFECTS | (typeof LOCAL)[number];
+export type StepTake = `step_${GroundKind}_${1 | 2 | 3 | 4}`;
+export type CreakTake = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type Effect = keyof typeof EFFECTS | (typeof LOCAL)[number] | StepTake | `board_${'load' | 'release'}_${CreakTake}` | 'chair_drop';
 
 /** Recordings that take the place of a stand-in: src/sounds/<effect>.mp3. Where they come from is in src/sounds/CREDITS.md. */
 const FILES = import.meta.glob<string>('../sounds/*.mp3', { eager: true, query: '?url', import: 'default' });
@@ -156,7 +160,7 @@ const AMBIENCES: Record<Exclude<Ambience, 'none'>, { filter: number; wobble: num
 
 /** A recording that goes on and on. Set it as often as you like; at 0 it is silent. It starts once it has been downloaded. */
 export interface Loop {
-  set(loud: number, pitch?: number): void;
+  set(loud: number, pitch?: number, wall?: number): void;
   stop(): void;
 }
 /** Seconds at most in which the end of a loop runs into its beginning. */
@@ -204,11 +208,11 @@ export class Sound {
    * `pitch` 2 is an octave up and `loud` 1 is as loud as it gets. `reach` is how many metres away it is still as loud as that;
    * twice as far away it is half as loud. Returns a function that stops it, which only recordings need.
    */
-  play(effect: Effect, from?: Object3D, pitch = 1, loud = 1, reach = REACH, control?: (gain: AudioParam) => void): () => void {
+  play(effect: Effect, from?: Object3D, pitch = 1, loud = 1, reach = REACH, control?: (gain: AudioParam) => void, rolloff = 1, wall = 0): () => void {
     this.played.push(effect);
     if (this.context.state !== 'running') return () => {};
     const recording = this.clips.get(RECORDED[effect] ?? '');
-    if (recording) return this.speak(recording, from, pitch, loud, reach, OUTDOORS.test(effect), control);
+    if (recording) return this.speak(recording, from, pitch, loud, reach, OUTDOORS.test(effect), control, rolloff, wall);
     if (!(effect in EFFECTS)) return () => {};
     const { noise, tone, end, seconds } = EFFECTS[effect as keyof typeof EFFECTS];
     const now = this.context.currentTime;
@@ -252,9 +256,10 @@ export class Sound {
   }
 
   /** A sound with a place in the world. */
-  private placed(from: Object3D, reach: number, outdoors: boolean) {
+  private placed(from: Object3D, reach: number, outdoors: boolean, rolloff = 1) {
     const place = new PositionalAudio(this.listener);
     place.setRefDistance(reach);
+    place.setRolloffFactor(rolloff);
     if (outdoors) {
       place.gain.disconnect();
       place.gain.connect(this.outside.filter);
@@ -290,16 +295,16 @@ export class Sound {
   }
 
   /** Plays a voice clip, from a character when one is given. Returns a function that stops it. */
-  speak(clip: AudioBuffer, from?: Object3D, pitch = 1, loud = 1, reach = REACH, outdoors = false, control?: (gain: AudioParam) => void): () => void {
+  speak(clip: AudioBuffer, from?: Object3D, pitch = 1, loud = 1, reach = REACH, outdoors = false, control?: (gain: AudioParam) => void, rolloff = 1, wall = 0): () => void {
     if (this.context.state !== 'running') return () => {};
     const source = this.context.createBufferSource();
     source.buffer = clip;
     source.playbackRate.value = pitch;
     const gain = this.context.createGain();
-    gain.gain.value = loud;
+    gain.gain.value = loud * (1 - 0.76 * wall);
     control?.(gain.gain);
     source.connect(gain);
-    this.output(gain, from, clip.duration / pitch, reach, outdoors);
+    this.output(gain, from, clip.duration / pitch, reach, outdoors, rolloff, wall);
     source.start();
     return () => { try { source.stop(); } catch { /* already over */ } };
   }
@@ -382,10 +387,10 @@ export class Sound {
   }
 
   /** Use `Area.loop`, which stops it when the player leaves. Without a recording there is nothing to hear. */
-  loop(effect: Effect, from?: Object3D, reach = REACH, fade?: number): Loop {
-    let playing: { gain: GainNode; source: AudioBufferSourceNode; place?: PositionalAudio } | null = null;
+  loop(effect: Effect, from?: Object3D, reach = REACH, fade?: number, rolloff = 1): Loop {
+    let playing: { gain: GainNode; source: AudioBufferSourceNode; place?: PositionalAudio; filter?: BiquadFilterNode } | null = null;
     let stopped = false;
-    const start = () => {
+    const start = (wall: number) => {
       const clip = this.context.state === 'running' && this.seamless(effect);
       if (!clip) return null;
       const [gain, source] = [this.context.createGain(), this.context.createBufferSource()];
@@ -393,20 +398,27 @@ export class Sound {
       Object.assign(source, { buffer: clip, loop: true });
       source.connect(gain);
       let place: PositionalAudio | undefined;
+      let filter: BiquadFilterNode | undefined;
       if (from) {
-        place = this.placed(from, reach, OUTDOORS.test(effect));
+        place = this.placed(from, reach, OUTDOORS.test(effect), rolloff);
+        if (rolloff !== 1) {
+          filter = this.context.createBiquadFilter();
+          filter.frequency.value = this.throughWall(wall);
+          place.setFilter(filter);
+        }
         place.setNodeSource(gain as unknown as AudioBufferSourceNode);
       } else gain.connect(OUTDOORS.test(effect) ? this.outside.filter : this.listener.getInput());
       source.start();
-      return { gain, source, place };
+      return { gain, source, place, filter };
     };
     const [here, ears] = [new Vector3(), new Vector3()];
     /** Whether it is so far away that nobody hears it. Then it is not played at all: each one that plays costs processor time. */
     const lost = (loud: number) => {
-      if (!from) return loud <= 0;
+      if (loud <= 0) return true;
+      if (!from) return false;
       from.getWorldPosition(here);
       this.listener.getWorldPosition(ears);
-      return (loud * reach) / Math.max(reach, here.distanceTo(ears)) < (playing ? FAINT : FAINT * 1.3);
+      return (loud * reach) / (reach + rolloff * Math.max(0, here.distanceTo(ears) - reach)) < (playing ? FAINT : FAINT * 1.3);
     };
     const end = () => {
       if (!playing) return;
@@ -417,10 +429,11 @@ export class Sound {
       source.onended = () => { place?.disconnect(); place?.removeFromParent(); gain.disconnect(); };
     };
     return {
-      set: (loud, pitch = 1) => {
+      set: (loud, pitch = 1, wall = 0) => {
         if (!stopped && lost(loud)) return end();
-        if (stopped || !(playing ??= loud > 0 ? start() : null)) return;
-        playing.gain.gain.setTargetAtTime(loud, this.context.currentTime, fade ?? 0.1);
+        if (stopped || !(playing ??= start(wall))) return;
+        playing.gain.gain.setTargetAtTime(loud * (1 - 0.76 * wall), this.context.currentTime, fade ?? 0.1);
+        playing.filter?.frequency.setTargetAtTime(this.throughWall(wall), this.context.currentTime, 0.09);
         playing.source.playbackRate.setTargetAtTime(pitch, this.context.currentTime, 0.1);
       },
       stop: () => {
@@ -452,13 +465,20 @@ export class Sound {
     return loop;
   }
 
+  private throughWall(wall: number) { return 20000 * (165 / 20000) ** wall; }
+
   /** Sends a sound to the ears directly or, with `from`, from a place in the world. */
-  private output(gain: GainNode, from: Object3D | undefined, seconds: number, reach = 2, outdoors = false) {
+  private output(gain: GainNode, from: Object3D | undefined, seconds: number, reach = 2, outdoors = false, rolloff = 1, wall = 0) {
     if (!from) {
       gain.connect(outdoors ? this.outside.filter : this.listener.getInput());
       return;
     }
-    const place = this.placed(from, reach, outdoors);
+    const place = this.placed(from, reach, outdoors, rolloff);
+    if (wall) {
+      const filter = this.context.createBiquadFilter();
+      filter.frequency.value = this.throughWall(wall);
+      place.setFilter(filter);
+    }
     place.setNodeSource(gain as unknown as AudioBufferSourceNode);
     setTimeout(() => {
       place.disconnect();

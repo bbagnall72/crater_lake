@@ -192,3 +192,25 @@
 
 - `wind/wind_wheat_1.mp3`, `wind/wind_wheat_2.mp3`, `wind/wind_wheat_3.mp3`: cuts at 3–12 s, 44–53 s and 107–116 s from [Dry grass rustling in the wind, in the desert of Chile](https://freesound.org/people/felix.blume/sounds/146436/) by felix.blume (CC0 1.0). The source describes wind in dry grass and lists no voices, traffic or birds. Spectrogram review of the cuts found no clear tonal calls, speech patterns or traffic sweeps. Mono, filtered at 1.9 and 7.6 kHz. Decoded RMS/peak levels (dBFS) are −32.6/−16.7, −32.9/−17.4 and −33.3/−17.1. Energy shares below 500 Hz, 500 Hz–2 kHz, 2–8 kHz and above 8 kHz are 0/20.5/74.7/4.8%, 0/16.3/78.5/5.2% and 0/30.5/65.6/3.8%.
 - `truck_horn.wav`: attack, phase-matched sustain loop and release edited from ["truck pickup horn honk aggressive annoyed various1.wav"](https://freesound.org/s/450821/) by kyles on Freesound. Public domain (CC0 1.0).
+
+### Footsteps, boards, chairs and refrigeration
+
+All sources below are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) Freesound recordings. Clips are mono MP3 at 24 kHz. Loudness, timing, leading and trailing silence, and energy below 250 Hz, 250 Hz–1 kHz, 1–4 kHz and 4–12 kHz were measured after decoding. The steps are 0.15–0.49 s and −25.1 to −24.4 dBFS RMS. At a −45 dBFS silence threshold they have at most 20 ms of lead-in and 40 ms of tail. Wood is mostly below 250 Hz. Gravel and sand have stronger 1–4 kHz energy. The freezer's bed is almost entirely below 250 Hz, while the fridge has substantial 250 Hz–1 kHz energy. Each loop uses a phase-matched cut and the game's one-second crossfade.
+
+- `step_wood_1.mp3` through `step_wood_4.mp3` from [Footsteps on hollow wood](https://freesound.org/people/florianreichelt/sounds/459970/) by florianreichelt.
+- `step_grass_1.mp3` through `step_grass_2.mp3` from [Hiking Boot Footsteps on Grass](https://freesound.org/people/Fission9/sounds/521587/) by Fission9.
+- `step_grass_3.mp3` through `step_grass_4.mp3` from [steps_dry_grass.wav](https://freesound.org/people/Mystikuum/sounds/377323/) by Mystikuum.
+- `step_gravel_1.mp3` through `step_gravel_4.mp3` from [Footsteps Mountain Boots Gravel Mono.wav](https://freesound.org/people/Nox_Sound/sounds/556002/) by Nox_Sound.
+- `step_dirt_1.mp3` through `step_dirt_4.mp3` from [Footsteps - Dirt, Grass, Ground, Nature](https://freesound.org/people/SecureSubset/sounds/813621/) by SecureSubset.
+- `step_sand_1.mp3` through `step_sand_4.mp3` from [Footsteps Mountain Boots Wet Sand Sequence Mono.wav](https://freesound.org/people/Nox_Sound/sounds/564893/) by Nox_Sound.
+- `step_stone_1.mp3` through `step_stone_4.mp3` from [Footsteps - Stone, Rock, Concrete, Cement](https://freesound.org/people/SecureSubset/sounds/813622/) by SecureSubset.
+- `step_metal_1.mp3` through `step_metal_4.mp3` from [snd_footsteps_metal_floor_inside.wav](https://freesound.org/people/gristi/sounds/562195/) by gristi.
+- `step_carpet_1.mp3` through `step_carpet_4.mp3` from [footsteps boots carpet.wav](https://freesound.org/people/alec_mackay/sounds/463644/) by alec_mackay.
+- `step_water_1.mp3` through `step_water_4.mp3` from [Splashing Footsteps Shallow Water](https://freesound.org/people/ChristopherJngs/sounds/861369/) by ChristopherJngs.
+- `board_load_1.mp3` through `board_load_8.mp3` and `board_release_1.mp3` through `board_release_8.mp3` from [Foley Creak Wood Floor Sequence Stereo](https://freesound.org/people/Nox_Sound/sounds/822745/) by Nox_Sound.
+- `chair_drop.mp3` from [Wooden chair falls on the ground](https://freesound.org/people/Janijs/sounds/686712/) by Janijs.
+- `campground/fridge_start.mp3` through `campground/fridge_stop.mp3` from [sovietKitchenRefrigerator.wav](https://freesound.org/people/Zabuhailo/sounds/144267/) by Zabuhailo.
+- `campground/freezer_start.mp3` and `campground/freezer_stop.mp3` from [Refreg Start&stop 3 times.wav](https://freesound.org/people/temawas/sounds/131372/) by temawas.
+- `campground/freezer_run.mp3` from [freezer hum](https://freesound.org/people/metrostock99/sounds/141626/) by metrostock99.
+
+The freezer motor is a real freezer recording. Its start and stop come from a separate old refrigerator recording. The fridge uses one recording of an old refrigerator for all three phases. The source descriptions do not give a verified 1950s manufacture date.

@@ -18,6 +18,7 @@ const CART_END = 4.65;
 
 /** Area 11. Roll a boulder through a humming wall. The pit in front of it has to be bridged first. */
 export default function build(area: Area) {
+  area.ground('stone');
   buildPlace(area);
   addExamined(area);
 }
@@ -175,6 +176,7 @@ function buildPlace(area: Area) {
     // Loose things do not hold the player up, so a laid plank gets a solid twin until it is pulled out again.
     const twin = new Object3D();
     twin.position.set(x, -0.041, -3.7);
+    area.ground('wood', { at: [x, 0, -3.7], box: [PLANK[0], 0.23, PLANK[2]] });
     let floor: ReturnType<Area['makeSolid']> | null = null;
     area.socket({
       name, at: [x, -0.041, -3.7], accepts: 'plank', reach: 0.4,
@@ -238,6 +240,7 @@ function buildCutting(area: Area) {
 
 /** The clean passage behind the wall, with soft light. */
 function buildCorridor(area: Area) {
+  area.ground('metal', { at: [0, 0, -9.2], box: [2.8, 0.36, 5.6] });
   const clean = 0xcfd8d6;
   for (const x of [-1.5, 1.5]) area.solid({ box: [0.2, 2.6, 5.6], at: [x, 1.3, -9.2], color: clean });
   area.solid({ box: [3.2, 0.2, 5.6], at: [0, 2.7, -9.2], color: clean });

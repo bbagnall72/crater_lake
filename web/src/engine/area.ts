@@ -8,6 +8,7 @@ import { dress, type LookName } from '../looks';
 import { storyArea, type AreaId, type ItemId, type StoryFlag } from '../story';
 import type { Script } from './dialogue';
 import type { Pinch } from './pinch';
+import { Footsteps, type GroundKind, type GroundShape } from './footsteps';
 import type { Game } from './game';
 import type { Handle, Selectable, WorkSpot } from './hands';
 import { makeItem } from './items';
@@ -42,7 +43,7 @@ export interface PropLook extends Look {
   heavy?: boolean;
   /** A drawing from src/looks.ts instead of the plain shape. */
   dress?: LookName;
-  /** What it sounds like when it hits something. Without this its material decides. */
+  /** What it sounds like on impact. Without this its material decides. */
   knocks?: Knocks;
   /** A second solid part, for a tool with a head. */
   head?: { box: V3; at: V3 };
@@ -93,6 +94,7 @@ export interface Examined extends Partial<Pick<Selectable, 'enabled' | 'range' |
 export class Area {
   scene = new Scene();
   physics = new Physics();
+  readonly footsteps = new Footsteps(this);
   script: Script = {};
   /** Seconds since the player arrived. */
   time = 0;
@@ -141,6 +143,9 @@ export class Area {
   get progress() { return this.game.progress; }
   get sound() { return this.game.sound; }
 
+  /** A default surface, or a patch overriding the default. Later patches take precedence. */
+  ground(kind: GroundKind, shape?: GroundShape) { this.footsteps.ground(kind, shape); }
+
   // --- Looks and solid things ---------------------------------------------------------------------------------------
 
   /** Sky, light, fog and a large flat ground. */
@@ -173,8 +178,8 @@ export class Area {
    * can be called every frame. `reach` is how many metres from `from` it is still as loud as it gets.
    * `fade` sets the gain envelope time constant in seconds.
    */
-  loop(effect: Effect, from?: Object3D, reach?: number, fade?: number): Loop {
-    const loop = this.sound.loop(effect, from, reach, fade);
+  loop(effect: Effect, from?: Object3D, reach?: number, fade?: number, rolloff?: number): Loop {
+    const loop = this.sound.loop(effect, from, reach, fade, rolloff);
     this.loops.push(loop);
     return loop;
   }
@@ -354,7 +359,7 @@ export class Area {
   // --- Loose things -------------------------------------------------------------------------------------------------
 
   /** A loose object that falls, collides and can be picked up. An optional geometry belongs to this prop alone. */
-  prop(look: PropLook, geometry?: BufferGeometry): Prop {
+  prop(look: PropLook, geometry?: BufferGeometry, addParts?: (prop: Prop) => void): Prop {
     const prop = this.physics.addProp(this.decor({ ...look, parent: this.scene }, geometry), look.hollow ? cupFloor(look) : solidShape(look), look.material ?? WOOD);
     if (geometry) {
       const mesh = prop.mesh as Mesh;
@@ -372,6 +377,7 @@ export class Area {
     if (look.head) this.physics.addHead(prop, box(...look.head.box), new Vector3(...look.head.at), METAL);
     const surface = SURFACES.get(look.material ?? WOOD);
     if (surface) for (const collider of [prop.collider, prop.head]) if (collider) this.physics.setSurface(collider, surface);
+    addParts?.(prop);
     listen(this, prop, look.knocks ?? knocksOf(look.material ?? WOOD));
     const { parent: _, ...bare } = look;
     prop.made = { look: bare, parts: [] };

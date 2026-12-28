@@ -5,6 +5,7 @@ import {
 import type { Game } from './game';
 import { Hand } from './hand';
 import type { Handle, Selectable } from './hands';
+import { settings } from './settings';
 import type { Prop } from './physics';
 
 const WALK_SPEED = 2;
@@ -61,6 +62,11 @@ export class Player {
   private labelsBack = 0;
   private triggerWasDown = false;
   private hideLabels = false;
+  private walked = 0;
+  private footRight = new Vector3();
+  private trackedFeet = new Vector3();
+  private trackedHead = new Vector3();
+  private trackedTurn = new Quaternion();
 
   constructor(readonly renderer: WebGLRenderer, private game: Game) {
     this.rig.add(this.camera, ...this.hands.map((h) => h.hold));
@@ -166,6 +172,8 @@ export class Player {
     this.face(turn, pose ? new Quaternion().copy(pose.orientation) : this.camera.quaternion);
     this.crouched = false;
     this.drop = this.falling = 0;
+    this.game.area.footsteps.reset();
+    this.walked = 0;
     this.rig.position.copy(at).sub(head.applyQuaternion(this.rig.quaternion));
     this.settle();
     this.physics.jumpToHands();
@@ -173,6 +181,8 @@ export class Player {
 
   placeFeet(at: Vector3) {
     this.falling = 0;
+    this.game.area.footsteps.reset();
+    this.walked = 0;
     const head = this.head();
     this.rig.position.add(new Vector3(at.x - head.x, at.y - this.drop - this.rig.position.y, at.z - head.z));
     this.lastSafe.copy(at);
@@ -190,8 +200,10 @@ export class Player {
 
   /** Moves the body as far as the walls allow. Used by ladders. */
   shift(by: Vector3) {
-    this.rig.position.add(this.physics.walk(this.feet(), this.bodyHeight(), by));
+    const moved = this.physics.walk(this.feet(), this.bodyHeight(), by);
+    this.rig.position.add(moved);
     this.settle();
+    return moved;
   }
 
   /** The seat in a truck: from here words are written outside, beyond the windshield. */
@@ -202,6 +214,8 @@ export class Player {
 
   /** Takes the player along with something that moves, until `ride(null)`. Recenter can put them back in their seat. */
   ride(vehicle: Object3D | null, recenter?: () => void) {
+    this.game.area.footsteps.reset();
+    this.walked = 0;
     this.vehicle = vehicle && { object: vehicle, at: vehicle.getWorldPosition(new Vector3()), yaw: this.yawOf(vehicle), recenter };
   }
 
@@ -273,6 +287,21 @@ export class Player {
     for (const hand of this.all) this.feelStrain(hand);
     this.sink(dt);
     this.fall(dt);
+    const { footsteps } = this.game.area;
+    if (settings.footsteps && !this.game.fading && !this.locked && !this.vehicle && !this.climbing && !this.falling) {
+      const pose = inVr ? this.viewerPose()?.transform : null;
+      const room = pose ? this.trackedHead.copy(pose.position) : null;
+      if (room || this.walked) {
+        const at = room ? this.rig.localToWorld(this.trackedFeet.copy(room)) : this.camera.getWorldPosition(this.trackedFeet);
+        at.y = this.rig.position.y + this.drop;
+        const forward = this.footRight;
+        if (pose) forward.set(0, 0, -1).applyQuaternion(this.trackedTurn.copy(pose.orientation)).transformDirection(this.rig.matrixWorld);
+        else this.camera.getWorldDirection(forward);
+        forward.set(-forward.z, 0, forward.x).normalize();
+        footsteps.update(at, this.footRight, this.walked, room);
+      }
+    } else footsteps.reset();
+    this.walked = 0;
   }
 
   drawHands(dt: number) {
@@ -299,7 +328,8 @@ export class Player {
     this.push.set(push < DEAD_ZONE ? 0 : x, 0, push < DEAD_ZONE ? 0 : y).applyQuaternion(this.headTurn());
     if (push < DEAD_ZONE || this.locked || this.climbing || this.vehicle) return;
     const wish = new Vector3(x, 0, y).applyQuaternion(this.headTurn()).multiplyScalar(((this.crouched ? 0.6 : 1) * WALK_SPEED * dt) / Math.max(1, push));
-    this.shift(wish);
+    const moved = this.shift(wish);
+    this.walked += Math.hypot(moved.x, moved.z);
   }
 
   private bodyHeight() { return this.head().y - this.feet().y + 0.08; }

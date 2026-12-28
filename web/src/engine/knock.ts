@@ -17,6 +17,7 @@ const SOUNDS = {
   /** A wrench, a spark plug, a flashlight. */
   tool: { wood: ['tool', 0.8, 0.6], metal: ['clang', 1.7, 0.6], tin: ['can', 1.3, 0.7], earth: ['tool', 1, 0.8] },
   board: { wood: ['boards', 1, 1], metal: ['boards', 1.1, 0.9], tin: ['boards', 1.1, 0.9], earth: ['boards', 0.85, 0.7] },
+  chair: { wood: ['chair_drop', 0.96, 0.88], metal: ['chair_drop', 1.04, 0.82], tin: ['chair_drop', 1.06, 0.82], earth: ['chair_drop', 0.91, 0.76] },
   log: { wood: ['boards', 0.72, 0.9], metal: ['boards', 0.8, 0.9], tin: ['boards', 0.8, 0.9], earth: ['boards', 0.65, 0.6] },
   /** A small thing of wood or plastic. */
   small: { wood: ['hit_wood', 1.35, 0.6], metal: ['hit_wood', 1.5, 0.6], tin: ['hit_wood', 1.6, 0.6], earth: ['hit_wood', 1.1, 0.4] },
@@ -56,7 +57,7 @@ export function listen(area: Area, prop: Prop, kind: Knocks) {
     speeds.push(at && last && dt ? Math.min(12, at.distanceTo(last) / dt) : 0);
     last = at;
   }));
-  for (const collider of [prop.collider, prop.head]) {
+  for (const collider of [prop.collider, prop.head, ...(kind === 'chair' ? prop.walls ?? [] : [])]) {
     if (!collider) continue;
     area.physics.onTouch(collider, ({ other, surface, speed: loose }) => {
       if (prop.fitted || prop.stuck) return;

@@ -195,35 +195,6 @@ function addWater(area: Area, wind: Wind, dark: boolean) {
     area.sound.play(`water_lap_${last + (dock ? 1 : 9)}` as Effect, water, range(0.98, 1.06), loud * duck, dock ? 2.2 : 3,
       (parameter) => { gain = parameter; });
   });
-  addDock(area, dark, out);
-}
-
-/** Boards creak more often under somebody's feet. */
-function addDock(area: Area, dark: boolean, out: (far: number, y?: number) => V3) {
-  const [[x, z, turn]] = THINGS.dock;
-  const a = turn * Math.PI / 180;
-  const LONG = 12;
-  const creaks: Effect[] = some('dock_creak', 1, 2, 3, 4, 5);
-  const board = area.group();
-  const before = new Vector3();
-  let [next, walked, last] = [3, 0, -1];
-  const creak = (far: number, loud: number) => {
-    last = (last + 1 + Math.floor(Math.random() * (creaks.length - 1))) % creaks.length;
-    board.position.set(...out(far, 0));
-    area.sound.play(creaks[last], board, 0.9 + 0.2 * Math.random(), loud, 2.2);
-  };
-  area.onUpdate((dt) => {
-    const feet = area.game.player.feet();
-    const [dx, dz] = [feet.x - x, feet.z - z];
-    const far = dx * Math.sin(a) + dz * Math.cos(a);
-    const on = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < 0.95 && far > 0 && far < LONG;
-    if (on) walked += Math.min(0.2, before.distanceTo(feet));
-    before.copy(feet);
-    if (on && walked > (dark ? 3 : 1.5)) { walked = -0.9 * Math.random(); creak(far, 0.28 + 0.2 * Math.random()); next = Math.max(next, area.time + 2.5); }
-    if (area.time < next) return;
-    next = area.time + range(3.5, 9.5) * (dark ? 2 : 1);
-    if (Math.hypot(dx, dz) < 24) creak(1 + Math.random() * (LONG - 2), 0.3 + 0.25 * Math.random());
-  });
 }
 
 /** Trees that stand together: the middle of each group, up among its branches, and how many they are. */
