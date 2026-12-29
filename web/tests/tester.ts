@@ -56,6 +56,14 @@ export class Tester {
 
   async flag(flag: StoryFlag, seconds = 30) { await this.until(`flag ${flag}`, () => this.game.progress.has(flag), seconds); }
 
+  /** Holds the walking stick where the headset is facing, until the next stick input. */
+  async stick(x: number, y: number, seconds: number) {
+    for (let i = 0; i < seconds / FRAME; i++) {
+      this.game.player.walk(x, y, FRAME);
+      await this.run(FRAME / 2);
+    }
+  }
+
   /** Walks in a straight line. Fails when something is in the way. */
   async walkTo(x: number, z: number, near = 0.15) {
     const left = () => new Vector3(x, 0, z).sub(this.game.player.feet().setY(0));

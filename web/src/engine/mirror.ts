@@ -1,3 +1,4 @@
+import { settings } from './settings';
 import { Color, Mesh, PerspectiveCamera, Quaternion, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderTarget, type BufferGeometry, type IUniform, type Texture } from 'three';
 import type { Area } from './area';
 
@@ -7,6 +8,7 @@ const SIZE = [512, 288];
 /** Seconds after the player arrives: then everything stands in its place. A second mirror waits, so that no frame has to draw two pictures. */
 const [WHEN, LATER] = [0.4, 0.35];
 const waiting = new WeakMap<Area, number>();
+const lastShot = new WeakMap<Area, number>();
 const SHIFTS = 0.4;
 
 const slope = (degrees: number) => Math.tan((degrees * Math.PI) / 360);
@@ -136,7 +138,7 @@ export function aimMirror(glass: Mesh<BufferGeometry, ShaderMaterial>, pitch: nu
 }
 
 /**
- * A mirror that costs almost nothing. One picture is taken of what is behind it, once, and each point of the glass shows the
+ * A mirror takes a picture when seen and moved. Each point of the glass shows the
  * part of that picture that lies in the direction it reflects. So the view shifts as the player's head moves, but nothing in
  * it moves by itself. `turned` aims the glass to one side, in radians. Sideways the view shifts less than in a real mirror, and
  * `aside` pushes it over, so that the road and not the inside of the truck is seen from nearly everywhere.
@@ -177,32 +179,55 @@ export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside =
   const { renderer, rig } = area.game.player;
   const before = waiting.get(area) ?? 0;
   waiting.set(area, before + 1);
-  const take = () => {
-    const camera = new PerspectiveCamera(HIGH, slope(WIDE) / slope(HIGH), 0.06, 700);
+  const camera = new PerspectiveCamera(HIGH, slope(WIDE) / slope(HIGH), 0.06, 700);
+  const beforePose = new Vector3(Infinity, 0, 0);
+  const beforeTurn = new Quaternion();
+  const turn = new Quaternion();
+  const reverse = new Quaternion(0, 1, 0, 0);
+  let seen = -Infinity, last = -Infinity;
+  const first = WHEN + before * LATER;
+  const full = area.scene.userData.daylight || 1;
+  const toward = new Vector3(), normal = new Vector3();
+  glass.onBeforeRender = (_renderer, _scene, eye) => {
+    toward.setFromMatrixPosition(eye.matrixWorld).sub(normal.setFromMatrixPosition(glass.matrixWorld));
+    normal.setFromMatrixColumn(glass.matrixWorld, 2);
+    if (!area.rooms.auxiliary && toward.dot(normal) > 0) seen = area.time;
+    material.uniforms.dim.value = (area.scene.userData.daylight ?? 1) / full;
+  };
+  area.onUpdate((dt) => {
+    const now = area.time;
+    if (now < first || now - seen > dt + 0.001 || now - last < LATER * (settings.batterySaver ? 3 : 1)) return;
     glass.getWorldPosition(camera.position);
-    // A camera looks along its -z, and the glass faces along z.
     glass.getWorldQuaternion(camera.quaternion);
     const rest = mirrorRest.get(glass);
-    if (rest) camera.quaternion.multiply(glass.quaternion.clone().invert()).multiply(rest);
-    camera.quaternion.multiply(new Quaternion(0, 1, 0, 0));
+    if (rest) camera.quaternion.multiply(turn.copy(glass.quaternion).invert()).multiply(rest);
+    if (camera.position.distanceToSquared(beforePose) < 0.0004 && camera.quaternion.angleTo(beforeTurn) < 0.015) return;
+    if (now - (lastShot.get(area) ?? -Infinity) < LATER) return;
+    lastShot.set(area, now);
+    beforePose.copy(camera.position);
+    beforeTurn.copy(camera.quaternion);
+    last = now;
+    camera.quaternion.multiply(reverse);
     camera.updateMatrixWorld();
     const { right, up, away, ready } = material.uniforms;
     camera.matrixWorld.extractBasis(right.value, up.value, away.value);
     away.value.negate();
-    const [shown, headset, shownOn] = [rig.visible, renderer.xr.enabled, renderer.getRenderTarget()];
+    const shown = rig.visible, visible = glass.visible, headset = renderer.xr.enabled, shownOn = renderer.getRenderTarget();
+    area.rooms.auxiliary = true;
     rig.visible = glass.visible = renderer.xr.enabled = false;
-    renderer.setRenderTarget(target);
-    renderer.clear();
-    renderer.render(area.scene, camera);
-    renderer.setRenderTarget(shownOn);
-    renderer.xr.enabled = headset;
-    rig.visible = shown;
-    glass.visible = true;
-    ready.value = 1;
-  };
-  void area.wait(WHEN + before * LATER).then(take);
-  const full = area.scene.userData.daylight || 1;
-  area.onUpdate(() => { material.uniforms.dim.value = (area.scene.userData.daylight ?? 1) / full; });
+    try {
+      renderer.setRenderTarget(target);
+      renderer.clear();
+      renderer.render(area.scene, camera);
+      ready.value = 1;
+    } finally {
+      renderer.setRenderTarget(shownOn);
+      renderer.xr.enabled = headset;
+      rig.visible = shown;
+      glass.visible = visible;
+      area.rooms.auxiliary = false;
+    }
+  });
   material.addEventListener('dispose', () => target.dispose());
   return glass;
 }

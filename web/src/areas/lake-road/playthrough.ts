@@ -14,6 +14,8 @@ export default async function play(t: Tester) {
   const screen = t.area.find<TruckScreen>('truck_screen');
   const radio = t.area.find<Radio>('truck_radio');
   const truck = t.area.find<Pickup>('pickup');
+  const { player } = t.game;
+  const faceDoor = (outside = false) => { player.camera.rotation.y = truck.heading + (outside ? -1 : 1) * Math.PI / 2; };
   await t.run(0.5);
   const eye = truck.group.worldToLocal(t.game.player.head());
   const rightShoulder = eye.clone().add(new Vector3(0.2, -0.25, 0.15));
@@ -135,21 +137,36 @@ export default async function play(t: Tester) {
   if (!radio.powered) throw new Error('The radio went off at the tree');
   checkVolume(-1);
 
-  // Opening the driver's door puts the player beside the truck.
+  // An open door waits for a forward step. A sidestep at the same opening stays seated.
   await t.until('the dice to hang still', () => dice.swing < 0.03, 12);
   // The inner handle lets the door go.
   await t.pullOpen('inner_handle_front_left', 'truck_door_front_left');
+  await t.run(0.7);
+  player.camera.rotation.y = truck.heading;
+  await t.stick(-1, 0, 0.6);
+  if (!truck.riding) throw new Error('Opening the door or strafing out unseated the player');
+  await t.stick(0, 0, 0.1);
+  faceDoor();
+  await t.stick(0, -1, 0.5);
   await t.until('standing beside the truck', () => !truck.riding && t.game.player.feet().distanceTo(door) < 0.15, 10);
   await t.run(1);
   // In again and closer, with the tree still there.
   const further = z();
-  await t.move('truck_door_front_left', 1);
+  faceDoor(true);
+  await t.stick(0, -1, 0.65);
+  if (truck.riding) throw new Error('One forward push stepped out and boarded again');
+  await t.stick(0, 0, 0.1);
+  await t.stick(0, -1, 0.8);
+  await t.stick(0, 0, 0.1);
   await t.until('in the truck again', () => truck.riding && !drive().stopped, 10);
   await t.move('gas', 1);
   await t.until('the truck to drive up closer', () => z() < further - 5, 10);
   await t.move('gas', 0);
   await t.until('the third stop', () => drive().speed === 0 && !truck.driver.locked, 10);
   await t.pullOpen('inner_handle_front_left', 'truck_door_front_left');
+  faceDoor();
+  await t.stick(0, -1, 0.5);
+  await t.stick(0, 0, 0.1);
   await t.until('out again', () => !truck.riding, 10);
   door = truck.group.localToWorld(new Vector3(-1.95, 0, -0.35));
   await t.run(1);
@@ -164,7 +181,6 @@ export default async function play(t: Tester) {
 
   // Leaning over the edge in one's own room is no fall, and a step too far leads back.
   await t.walkTo(4.2, -16.2);
-  const { player } = t.game;
   for (const step of [0.7, 0.9]) {
     player.rig.position.x += step;
     await t.run(1);
@@ -205,7 +221,10 @@ export default async function play(t: Tester) {
   await t.walkTo(-2, -15.9);
   await t.walkTo(-2, door.z);
   await t.walkTo(door.x, door.z);
-  await t.move('truck_door_front_left', 1);
+  if (truck.driver.value <= 0.5) await t.move('truck_door_front_left', 1);
+  faceDoor(true);
+  await t.stick(0, -1, 0.9);
+  await t.stick(0, 0, 0.1);
   await t.until('back at the wheel, with the engine and the AM song still on', () => !drive().stopped && drive().engine && radio.powered && radio.program === 'am', 30);
   await t.move('gas', 1);
   // Stopping in sight of the lake is arriving.

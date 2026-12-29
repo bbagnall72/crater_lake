@@ -36,7 +36,20 @@ const results = await page.evaluate(async () => {
   const before = props.map(p => ({ at: p.mesh.position.clone(), turn: p.mesh.quaternion.clone().normalize() }));
   await t.run(60);
   const still = props.every((p, i) => p.mesh.position.distanceTo(before[i].at) < 0.002 && p.mesh.quaternion.clone().normalize().angleTo(before[i].turn) < 0.01);
-  return { fell, swapped, removed, returned, still };
+  const stock = area.physics.props.filter(p => p.name.startsWith('store_'));
+  const food = stock.filter(p => p.tag !== 'wine' && p.tag !== 'whiskey');
+  const counts = Object.fromEntries([...new Set(stock.map(p => p.tag))].map(tag => [tag, stock.filter(p => p.tag === tag).length]));
+  const batched = Object.entries(counts).every(([tag, count]) => {
+    const batch = area.scene.getObjectByName(`stock_${tag}`);
+    return batch?.isInstancedMesh && batch.count === count;
+  });
+  const can = area.find('store_tuna_1');
+  const batch = area.scene.getObjectByName('stock_tuna');
+  const [initial, triangles] = [batch.count, batch.geometry.index.count];
+  player.placeAt(can.mesh.position.clone().add(can.mesh.position.clone().set(-0.8, 0, 0)).setY(0.35), -90);
+  await t.hold(can.name);
+  const unbatched = batch.count === initial - 1 && batch.geometry.index.count === triangles && can.mesh.material.visible;
+  return { fell, swapped, removed, returned, still, '22 foods and four bottles, with all eight kinds': food.length === 22 && stock.length === 26 && Object.keys(counts).length === 8, batched, unbatched };
 });
 for (const [name, passed] of Object.entries(results)) check(name, passed);
 await finish();

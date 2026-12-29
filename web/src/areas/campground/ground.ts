@@ -122,9 +122,12 @@ export function addLake(area: Area, daylight: Daylight, time: IUniform<number>, 
     after: 'vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz; vOut = gloss;', paintHead: 'uniform float time; uniform vec4 ring;',
     // `ring`: something under the water that gives light. Its middle, how wide it is, and how bright.
     last: `
-      float off = abs(distance(vPlace.xz, ring.xy) - ring.z);
-      float below = exp(-off * off * 0.16) + 0.35 * smoothstep(ring.z + 1.0, 0.0, distance(vPlace.xz, ring.xy));
-      outgoingLight += vec3(0.25, 0.95, 0.75) * below * ring.w * (0.75 + 0.5 * texture2D(map, vPlace.xz * 0.05 + time * 0.02).b);`,
+      if (ring.w > 0.0) {
+        float away = distance(vPlace.xz, ring.xy);
+        float off = abs(away - ring.z);
+        float below = exp(-off * off * 0.16) + 0.35 * smoothstep(ring.z + 1.0, 0.0, away);
+        outgoingLight += vec3(0.25, 0.95, 0.75) * below * ring.w * (0.75 + 0.5 * texture2D(map, vPlace.xz * 0.05 + time * 0.02).b);
+      }`,
     paint: `
       vec2 at = vPlace.xz;
       vec3 a = texture2D(map, at * vec2(0.052, 0.097) + vec2(time * 0.011, time * 0.017)).rgb;

@@ -16,6 +16,10 @@ export interface SwingOptions extends SwingBox {
   massAt: V3;
   inertia: number;
   drag: number;
+  /** Only a grip can move the leaf. Letting go starts its fall from rest. */
+  push?: false;
+  /** Radians per second, while driven by a hand or falling. */
+  maxSpeed?: number;
   /** A large handle or rack that can be pushed as well as the leaf itself. */
   attachments?: SwingBox[];
   /** A tilted pin, in the door frame. Its sign still follows degrees. */
@@ -187,7 +191,8 @@ export class Swing {
   }
 
   step(angle: number, goal: number | null, dt: number, grip: Object3D | null) {
-    if (dt <= 0) return angle;
+    if (dt <= 0 || (this.options.push === false && goal === null && angle === 0 && this.velocity === 0)) return angle;
+    const maxSpeed = this.options.maxSpeed ?? MAX_SPEED;
     this.base.getWorldPosition(this.origin);
     this.base.getWorldQuaternion(this.frame);
     this.axisWorld.copy(this.axis).applyQuaternion(this.frame);
@@ -195,7 +200,7 @@ export class Swing {
     const near = this.nearby;
     near.length = 0;
     let pusherTravel = 0;
-    for (const [hand, shapes] of pushers(this.area)) {
+    for (const [hand, shapes] of this.options.push === false ? [] : pushers(this.area)) {
       if (hand.hold === grip) continue;
       for (const shape of shapes.values()) {
         const moved = shape.from.at.distanceTo(shape.to.at);
@@ -204,12 +209,12 @@ export class Swing {
         pusherTravel = Math.max(pusherTravel, moved + shape.from.turn.angleTo(shape.to.turn) * shape.radius);
       }
     }
-    const rotationTravel = (goal === null ? Math.abs(this.velocity) * dt : Math.min(MAX_SPEED * dt, Math.abs(goal - angle)));
+    const rotationTravel = (goal === null ? Math.abs(this.velocity) * dt : Math.min(maxSpeed * dt, Math.abs(goal - angle)));
     const travel = rotationTravel * this.sweptRadius + pusherTravel;
     const count = Math.max(1, Math.ceil(dt * 144), Math.min(48, Math.ceil(travel / 0.009)));
     const step = dt / count;
     for (let i = 1; i <= count; i++) {
-      if (goal !== null) this.velocity = clamp((goal - angle) / step, -MAX_SPEED, MAX_SPEED);
+      if (goal !== null) this.velocity = clamp((goal - angle) / step, -maxSpeed, maxSpeed);
       else {
         this.pose(angle);
         this.point.copy(this.mass).applyQuaternion(this.rotation).cross(this.axisWorld);
@@ -218,7 +223,7 @@ export class Swing {
         this.velocity += (9.81 * this.point.y / this.options.inertia - pull) * step;
         this.velocity *= Math.exp(-this.options.drag * step);
       }
-      this.velocity = clamp(this.velocity, -MAX_SPEED, MAX_SPEED);
+      this.velocity = clamp(this.velocity, -maxSpeed, maxSpeed);
       const before = angle;
       const next = angle + this.velocity * step;
       angle = clamp(next, 0, this.limit);
@@ -247,7 +252,7 @@ export class Swing {
         if (effect && before !== angle && speed > 0.20) {
           this.area.sound.play(effect, this.part, 0.86 + Math.min(0.3, speed * 0.035), clamp(speed * 0.22, 0.13, 1));
         }
-        this.velocity = goal === null && speed > 0.55 ? -impact * 0.11 : 0;
+        this.velocity = this.options.push !== false && goal === null && speed > 0.55 ? -impact * 0.11 : 0;
       }
     }
     return angle;
@@ -272,8 +277,10 @@ export class Swing {
     this.moving.copy(this.correction).applyQuaternion(to.turn).add(to.at);
     this.moving.sub(this.correction.applyQuaternion(from.turn).add(from.at)).divideScalar(dt);
     const across = this.moving.dot(normal);
-    const speed = clamp((drive ? Math.min(across, drive.dot(normal)) : across) / room, -MAX_SPEED, MAX_SPEED);
+    const maxSpeed = this.options.maxSpeed ?? MAX_SPEED;
+    const speed = clamp((drive ? Math.min(across, drive.dot(normal)) : across) / room, -maxSpeed, maxSpeed);
     if ((this.velocity - speed) * room > 0) this.velocity = speed;
+    // Depenetrate the leaf from contact. This positional correction does not add to its release speed.
     return clamp(angle + clamp((hit.distance - SKIN) / room, -0.2, 0.2), 0, this.limit);
   }
 }

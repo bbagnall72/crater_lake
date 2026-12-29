@@ -52,6 +52,18 @@ export function addWashroom(area: Area, house: Object3D, daylight: Daylight, nig
     mesh.frustumCulled = false;
     room.add(mesh);
     area.shelter({ parent: house, at: [x, FLOOR + 1.15, 0], box: [2, 2.3, 3.1], closed: () => 0.8 - 0.35 * door.value });
+    const rooms = area.rooms;
+    const section = rooms.add([women ? -2.25 : 0, FLOOR, -FRONT], [women ? 0 : 2.25, 2.45, FRONT], house);
+    rooms.portal(section, rooms.outside, [x - 0.465, FLOOR, FRONT], [x + 0.465, 2.16, FRONT], house, () => door.value > 0);
+    rooms.portal(section, rooms.outside, [x - 0.465, FLOOR + 0.7, FRONT], [x + 0.465, 2.16, FRONT], house);
+    const wall = women ? -2.25 : 2.25;
+    const window = women ? -0.75 : 0.75;
+    rooms.portal(section, rooms.outside, [wall, 1.89, window - 0.31], [wall, 2.31, window + 0.31], house);
+    rooms.track(room, section);
+    let drawn = -1;
+    rooms.onDraw(room, () => {
+      if (drawn !== area.time) { drawn = area.time; batch.update(); }
+    });
     room.name = `washroom interior ${name}`;
     house.name = 'washroom';
 
@@ -68,7 +80,7 @@ export function addWashroom(area: Area, house: Object3D, daylight: Daylight, nig
       else if (kept && !door.held) door.moveTo(0);
       kept = inWay;
       room.visible = near <= 14;
-      if (room.visible) batch.update();
+
       if (bulb) bulb.power = near <= 6 ? (women ? 3.3 : 2.9) : 0;
     });
   }

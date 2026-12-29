@@ -20,7 +20,7 @@ import { plug } from './plug';
 import { addPorchBoards } from './porchBoards';
 import { PICTURES } from './pictures';
 import { BULB, drawSocket, drawString, KNOB } from './workshop';
-import { DOOR, FLOOR, NORTH, PORCH, shackSolids, SOUTH, WEST } from './shack';
+import { DOOR, EAST, FLOOR, FRONT_WINDOW, NORTH, PORCH, shackSolids, SIDE_WINDOW, SOUTH, WEST } from './shack';
 import { board } from './wood';
 import { woodLitter } from './woodLitter';
 import { bulbSwing } from './bulbSwing';
@@ -43,7 +43,16 @@ export function buildHouse(area: Area) {
   const sheet = litPaint(SHEET);
   area.surface = 'wood';
   shackSolids((box, place, turn) => area.block({ box, at: place, turn }));
-  addInterior(area, wood, sheet);
+  const rooms = area.rooms;
+  const middle = house.x + WALL_X;
+  const living = rooms.add([WEST, FLOOR, NORTH], [middle, house.eave, SOUTH]);
+  const shop = rooms.add([middle, FLOOR, NORTH], [EAST, house.eave, SOUTH]);
+  rooms.portal(living, shop, [middle, FLOOR, house.z + WAY[0]], [middle, FLOOR + 2.05, house.z + WAY[1]]);
+  rooms.portal(living, rooms.outside, [WEST, SIDE_WINDOW.low, NORTH + SIDE_WINDOW.from], [WEST, SIDE_WINDOW.high, NORTH + SIDE_WINDOW.to]);
+  rooms.portal(shop, rooms.outside, [WEST + FRONT_WINDOW.from, FRONT_WINDOW.low, SOUTH], [WEST + FRONT_WINDOW.to, FRONT_WINDOW.high, SOUTH]);
+  rooms.occluder([WEST + 0.15, 0.33, NORTH + 0.01], [EAST - 0.15, house.eave - 0.05, NORTH + 0.11]);
+  rooms.occluder([EAST - 0.11, 0.33, NORTH + 0.15], [EAST - 0.01, house.eave - 0.05, SOUTH - 0.15]);
+  addInterior(area, wood, sheet, living, shop);
   area.ground('wood', { at: [house.x, FLOOR, house.z], box: [house.width, 0.34, house.depth] });
   area.ground('wood', { at: [house.x, FLOOR, SOUTH + house.porch / 2], box: [house.width, 0.34, house.porch] });
   area.ground('wood', { at: [DOOR_X, 0.17, PORCH + 0.16], box: [1.5, 0.22, 0.3] });
@@ -57,14 +66,24 @@ export function buildHouse(area: Area) {
   area.block({ box: [0.12, HEIGHT, WAY[0] - north], at: at(WALL_X, HEIGHT / 2, (north + WAY[0]) / 2) });
   area.block({ box: [0.12, HEIGHT, south - WAY[1]], at: at(WALL_X, HEIGHT / 2, (south + WAY[1]) / 2) });
   area.block({ box: [0.12, HEIGHT - 2.05, 1], at: at(WALL_X, (HEIGHT + 2.05) / 2, (WAY[0] + WAY[1]) / 2) });
-  addDoor(area, wood, sheet);
+  const door = addDoor(area, wood, sheet);
+  // The wood leaf is smaller than the rough opening. Light and the interior show through its gaps.
+  for (const [left, right] of [[DOOR.from, DOOR.from + 0.04], [DOOR.to - 0.04, DOOR.to]]) {
+    rooms.portal(living, rooms.outside, [WEST + left, DOOR.low, SOUTH], [WEST + right, DOOR.high, SOUTH]);
+  }
+  rooms.portal(living, rooms.outside, [WEST + DOOR.from, DOOR.low, SOUTH], [WEST + DOOR.to, DOOR.high, SOUTH], null, () => door.value > 0);
   addPorchBoards(area, (prop, size, row) => {
     cover(area, prop, wood, size, row, 0xcdb9a4);
     breaks(area, prop, { size, row, tint: 0xcdb9a4, paint: wood });
   });
   addWoodpile(area, wood);
+  const first = area.scene.children.length;
   addLivingRoom(area);
   addGenerator(area);
+  for (let i = first; i < area.scene.children.length; i++) {
+    const object = area.scene.children[i];
+    if (!area.physics.props.some(({ mesh }) => mesh === object)) rooms.sort(object);
+  }
   area.surface = 'earth';
   addChime(area, [13.43, 2.4, PORCH - 0.8]);
 }
@@ -136,6 +155,7 @@ function addDoor(area: Area, paint: Material, metal: Material) {
   }
   area.zone({ name: 'porch', at: [DOOR_X, FLOOR + 1, PORCH - 0.9], size: [2.6, 2, 2], once: true, onEnter: () => area.remark('porch') });
   area.zone({ name: 'inside', at: at(-1.5, 1, 0), size: [4, 2, 5.2], once: true, onEnter: () => area.remark('inside') });
+  return door;
 }
 
 /** Covers a loose object that is a plain box for the physics with a board from the picture. */

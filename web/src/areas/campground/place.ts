@@ -13,6 +13,7 @@ import { DOCK_HEIGHT, MODELS as LAKESIDE } from './models/lakeside';
 import { lightModel } from './models/light';
 import type { Model, Models, Sheet } from './models/model';
 import { MODELS as OFFICE } from './models/office';
+import { buildingRooms } from './rooms';
 import { SHEETS } from './pictures';
 import { OBJECTS } from '../../objects/sheet';
 import { MUSIC } from './widowRoom';
@@ -54,8 +55,9 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
     store: daylight.paint({ map: STORE, gloss: true }), objects: daylight.paint({ map: OBJECTS, gloss: true }),
     glass: daylight.paint({ map: SHEETS.buildings, gloss: true, transparent: true, opacity: 0.5, depthWrite: false }),
   };
-  const pieces = new Map<string, Builder>();
+  const pieces = new Map<string, { sheet: Sheet; drawing: Builder; small: boolean }>();
   const places: Record<string, Group> = {};
+  const rooms = buildingRooms(area);
   const [p, n] = [new Vector3(), new Vector3()];
   for (const [name, spots] of Object.entries(THINGS)) {
     spots.forEach(([x, z, turn], i) => {
@@ -63,12 +65,24 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
       const model = modelOf(name === 'tent_canvas' && i === 0 ? 'tent_site_one' : variant, turn);
       const at: V3 = [x, HEIGHT[name] ?? 0, z];
       const place = places[`${name} ${i}`] = area.group(at, turn);
+      const interior = rooms(name, i, place);
+      if (interior && model.interior) {
+        // Store the lining separately from the exterior chunk.
+        const mesh = new Mesh(model.interior.build(), paints.buildings);
+        place.add(mesh);
+        area.rooms.track(mesh, interior.room, false, interior.back);
+      }
       const trees = treesNear(x, z);
       const way = turnOf([0, turn, 0]);
       for (const [sheet, look] of Object.entries(model.looks) as [Sheet, Builder][]) {
-        const key = `${sheet} ${Math.floor(x / PIECE)} ${Math.floor(z / PIECE)}${SMALL.test(name) ? ' small' : ''}`;
-        let piece = pieces.get(key);
-        if (!piece) pieces.set(key, piece = new Builder());
+        const small = SMALL.test(name);
+        // Keep large, self-contained buildings and boats out of other objects' bounding spheres.
+        const location = /^(office|pontoon|motorboat)/.test(name)
+          ? `${name} ${i}` : `${Math.floor(x / PIECE)} ${Math.floor(z / PIECE)} ${small}`;
+        const key = `${sheet} ${location}`;
+        let group = pieces.get(key);
+        if (!group) pieces.set(key, group = { sheet, drawing: new Builder(), small });
+        const piece = group.drawing;
         const first = piece.corners;
         for (let c = 0; c < look.corners; c++) {
           p.fromArray(look.positions, c * 3).applyQuaternion(way);
@@ -88,17 +102,20 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
     });
   }
   const small: Mesh[] = [];
-  for (const [key, piece] of pieces) {
-    const [sheet, , , size] = key.split(' ') as [Sheet, ...string[]];
-    const mesh = new Mesh(piece.build(), paints[sheet]);
-    mesh.renderOrder = sheet === 'glass' ? 13 : 0;
+  for (const { sheet, drawing, small: nearby } of pieces.values()) {
+    const geometry = drawing.build();
+    geometry.computeBoundingSphere();
+    const mesh = new Mesh(geometry, paints[sheet]);
+    if (sheet === 'glass') mesh.renderOrder = 13;
     area.scene.add(mesh);
-    mesh.geometry.computeBoundingSphere();
-    if (size) small.push(mesh);
+    if (nearby) {
+      small.push(mesh);
+      area.rooms.occludable(mesh);
+    }
   }
   area.onUpdate(() => {
     const eyes = area.game.player.head();
-    for (const mesh of small) mesh.visible = mesh.geometry.boundingSphere!.center.distanceTo(eyes) < SEEN;
+    for (const mesh of small) mesh.visible = mesh.geometry.boundingSphere!.center.distanceToSquared(eyes) < SEEN ** 2;
   });
   /** Something that moves: a door, a swing. */
   const shared = new Map<Builder, ReturnType<Builder['build']>>();

@@ -35,8 +35,8 @@ export function addOfficeBins(area: Area, office: Object3D, daylight: Daylight) 
     const degrees = swingLimit(pin, turn, hang, leaf, rail);
     const hinge = area.hinge({
       name: `office_${kind}_lid`, parent: base, at: CART_LID, degrees, axis: 'x',
-      handle: [0, 0.026, 0.642], sounds: { open: 'lid', close: 'lid' },
-      swing: { ...leaf, massAt: [0, 0, 0.339], inertia: 0.145, drag: 1.35 },
+      grips: [[-0.265, 0.026, 0.657], [0.265, 0.026, 0.657]], sounds: { open: 'lid', close: 'lid' },
+      swing: { ...leaf, massAt: [0, 0, 0.339], inertia: 0.145, drag: 3, push: false, maxSpeed: 2.35 },
     });
     area.block({ parent: hinge.part, ...leaf });
     const first = covers.corners;

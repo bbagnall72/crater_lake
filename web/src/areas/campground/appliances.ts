@@ -2,13 +2,13 @@ import { Mesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Area, V3 } from '../../engine/area';
 import { litPaint } from '../../engine/paint';
-import { swingLimit, type SwingBox } from '../../engine/parts/swing';
+import { type SwingBox } from '../../engine/parts/swing';
 import { FLOOR, OFFICE_ROOM } from './models/office';
 import type { Night } from './night';
 import model from './art/appliances.glb?url';
 
 const { scene } = await new GLTFLoader().loadAsync(model);
-const models = Object.fromEntries(['freezer', 'cabinet', 'door', 'left_lid', 'right_lid', 'ice_door'].map((name) => {
+const models = Object.fromEntries(['freezer', 'cabinet', 'cabinet_inside', 'door', 'door_inside', 'left_lid', 'right_lid', 'ice_door'].map((name) => {
   const mesh = scene.getObjectByName(name) as Mesh;
   mesh.geometry.setAttribute('gloss', mesh.geometry.getAttribute('_gloss'));
   return [name, mesh];
@@ -58,7 +58,7 @@ export function addAppliances(area: Area, office: Object3D, doorOpening: () => n
     handle: [-0.548, 0.992, 0.118], outward: [0, 0, 1], heavy: 0.21,
     sounds: { start: 'pull', close: 'door_shut', open: 'thud' },
     swing: { ...doorLeaf, attachments: doorAttachments,
-      massAt: [-0.35, 0.789, 0.030], pin: [-0.032, 1, -0.005], inertia: 0.15, drag: 0.48,
+      massAt: [-0.35, 0.789, 0.030], pin: [-0.032, 1, -0.005], inertia: 0.15, drag: 0.62, maxSpeed: 2.8,
       seal: { degrees: 9, pull: 2.7 } },
   });
   const mount = (name: string, parent: Object3D, paint: typeof freezerPaint, offset?: V3) => {
@@ -66,10 +66,12 @@ export function addAppliances(area: Area, office: Object3D, doorOpening: () => n
     draw.name = name;
     if (offset) draw.position.set(...offset).negate();
     parent.add(draw);
+    return draw;
   };
   mount('freezer', freezer, freezerPaint);
   mount('cabinet', cabinet, fridgePaint);
   mount('door', door.part, fridgePaint, doorPin);
+  const inside = [mount('cabinet_inside', cabinet, fridgePaint), mount('door_inside', door.part, fridgePaint, doorPin)];
   const icePin: V3 = [0, 1.219, -0.049];
   const iceLeaf: SwingBox = { box: [0.508, 0.214, 0.053], at: [0, 0.107, -0.009] };
   const iceDoor = area.hinge({
@@ -77,19 +79,17 @@ export function addAppliances(area: Area, office: Object3D, doorOpening: () => n
     handle: [0.162, 0.174, 0.039], outward: [0, 0, 1], sounds: { close: 'latch', open: 'lid' },
     swing: { ...iceLeaf, massAt: [0, 0.107, 0], inertia: 0.028, drag: 2.6, seal: { degrees: 9, pull: 12 } },
   });
-  mount('ice_door', iceDoor.part, fridgePaint, icePin);
+  inside.push(mount('ice_door', iceDoor.part, fridgePaint, icePin));
   door.meets(iceDoor);
 
   const freezerBlock = (box: V3, at: V3) => area.block({ parent: freezer, box, at });
   for (const [side, name] of [[-1, 'left_lid'], [1, 'right_lid']] as const) {
-    const pin: V3 = [side * 0.203, 0.946, -0.199];
-    const leaf: SwingBox = { box: [0.397, 0.044, 0.399], at: [0, -0.002, 0.203] };
-    const degrees = swingLimit([pin[0], pin[1], pin[2]], 0, -118, leaf,
-      [{ box: [1.3, 1, 0.2], at: [0, 1.2, -0.576] }]);
+    const pin: V3 = [side * 0.01, 0.946, 0.004];
+    const leaf: SwingBox = { box: [0.38, 0.044, 0.399], at: [side * 0.196, -0.002, 0] };
     const lid = area.hinge({
-      name: `freezer_${side < 0 ? 'left' : 'right'}_lid`, parent: freezer, at: pin, axis: 'x', degrees,
-      handle: [side * 0.134, 0.048, 0.216], outward: [0, 1, 0], sounds: { open: 'thud', close: 'lid' },
-      swing: { ...leaf, massAt: [0, 0, 0.203], inertia: 0.077, drag: 1.7, seal: { degrees: 5, pull: 2.6 } },
+      name: `freezer_${side < 0 ? 'left' : 'right'}_lid`, parent: freezer, at: pin, axis: 'z', degrees: side * 85,
+      grips: [[side * 0.327, 0.048, 0.013]], sounds: { open: 'thud', close: 'lid' },
+      swing: { ...leaf, massAt: [side * 0.193, 0, 0], inertia: 0.053, drag: 4, push: false, maxSpeed: 2.25 },
     });
     mount(name, lid.part, freezerPaint, pin);
     area.block({ parent: lid.part, ...leaf });
@@ -130,7 +130,10 @@ export function addAppliances(area: Area, office: Object3D, doorOpening: () => n
   area.onUpdate(() => {
     const inRange = area.game.player.head().distanceToSquared(near) < 26 ** 2;
     freezer.visible = cabinet.visible = inRange;
-    light.intensity = inRange && door.value > 0.009 ? 0.59 : 0;
+    const open = door.value > 0.009;
+    for (const draw of inside) draw.visible = open;
+    light.visible = inRange && open;
+    light.intensity = light.visible ? 0.59 : 0;
   });
 }
 

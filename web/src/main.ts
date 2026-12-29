@@ -56,7 +56,6 @@ async function boot() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.xr.enabled = true;
   renderer.xr.setReferenceSpaceType('local-floor');
-  renderer.xr.setFoveation(0.6);
   document.body.prepend(renderer.domElement);
 
   await loadPhysics();
@@ -122,7 +121,8 @@ async function boot() {
     game.frameRate.update(seconds, playing, renderer.xr.isPresenting);
     const work = () => {
       game.update(playing ? dt : 0.001); // the story waits behind the start page
-      renderer.render(game.area.scene, player.camera);
+      try { renderer.render(game.area.scene, player.camera); }
+      finally { game.area.rooms.restore(); }
     };
     if (!renderer.xr.isPresenting) {
       if (!vr.starting) work();

@@ -161,6 +161,7 @@ function addBoats(area: Area, shown: IUniform<number>) {
     if (b.x < a.x) boat.scale.x = -1;
     area.scene.add(boat);
     area.onUpdate(() => {
+      if (!boat.visible) return;
       boat.position.lerpVectors(a, b, Math.min(1, start + area.time / seconds % 1 * (1 - start)));
       boat.children.forEach((part) => { part.visible = shown.value > 0.7; });
     });
@@ -179,6 +180,7 @@ function addLedge(area: Area, grove: Grove, daylight: Daylight, paints: Paints) 
   }, { uvAt: (u, v) => [u * 9, v * 1.6], color: 0xb8a48e });
   area.scene.add(new Mesh(skirt.build(), daylight.paint({ map: PICTURES.rock })));
   const stones = new Builder();
+  const rockCenters: V3[] = [];
   for (let i = 0; i < 46; i++) {
     const x = (roll() - 0.5) * 34;
     const z = edge + 0.5 - roll() * 1.6;
@@ -192,10 +194,17 @@ function addLedge(area: Area, grove: Grove, daylight: Daylight, paints: Paints) 
       p[k * 3 + 1] *= size * (3.8 + (i % 4) * 0.7) * slant;
       p[k * 3 + 2] *= size * (6 + (i % 5));
     }
-    stones.join(stone, [x, slope(x, z) + size * 0.1, z], [(roll() - 0.5) * 30, roll() * 360, (roll() - 0.5) * 30]);
+    const at: V3 = [x, slope(x, z) + size * 0.1, z];
+    stones.join(stone, at, [(roll() - 0.5) * 30, roll() * 360, (roll() - 0.5) * 30]);
+    if (size > 0.9) rockCenters.push(at);
   }
   stones.shade((_, n) => 0.72 + 0.42 * Math.max(0, n.y));
-  area.scene.add(new Mesh(stones.build(), paints.road({ map: ROADBLOCK, color: 0xe8d2bc })));
+  const rocks = new Mesh(stones.build(), paints.road({ map: ROADBLOCK, color: 0xe8d2bc }));
+  area.scene.add(rocks);
+  // A small core fits inside the rounded ledge boulders, regardless of how they turned.
+  for (const [x, y, z] of rockCenters) {
+    area.rooms.occluder([x - 0.16, y - 0.16, z - 0.16], [x + 0.16, y + 0.16, z + 0.16], null, () => rocks.visible);
+  }
   // Seen from the truck the picture ends 28 degrees to each side. There the forest comes down to the edge.
   for (let i = 0; i < 30; i++) {
     const side = i % 2 ? 1 : -1;

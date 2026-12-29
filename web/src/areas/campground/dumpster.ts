@@ -3,10 +3,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Area, V3 } from '../../engine/area';
 import { litPaint } from '../../engine/paint';
+import { LAYOUT } from './layout';
 import model from './art/dumpster.glb?url';
 
 export const DUMPSTER_FLOOR = 0.207;
-export const DUMPSTER_AT: V3 = [29, 0, -19.08];
+const [x, z, turn] = LAYOUT.dumpster;
 
 const { scene } = await new GLTFLoader().loadAsync(model);
 const body = scene.getObjectByName('body') as Mesh;
@@ -15,7 +16,7 @@ const slope = Math.atan2(0.20, 1.21);
 const pin: V3 = [0, 1.574, -0.616];
 
 export function addDumpster(area: Area) {
-  const base = area.group(DUMPSTER_AT, 0);
+  const base = area.group([x, 0, z], turn);
   const paint = litPaint((body.material as MeshStandardMaterial).map!);
   paint.vertexColors = false;
   const shell = new Mesh(body.geometry, paint);
@@ -45,9 +46,9 @@ export function addDumpster(area: Area) {
     frame.rotation.x = slope;
     const panel = { box: [0.944, 0.056, 1.25] as V3, at: [x, -0.002, 0.622] as V3 };
     const hinge = area.hinge({
-      name: `dumpster_${leaf.name}`, parent: frame, at: [0, 0, 0], axis: 'x', degrees: -93,
-      handle: [x, 0, 1.25], outward: [0, 0, 1], sounds: { open: 'lid', close: 'lid' },
-      swing: { ...panel, massAt: [x, 0, 0.622], inertia: 0.50, drag: 1.45 },
+      name: `dumpster_${leaf.name}`, parent: frame, at: [0, 0, 0], axis: 'x', degrees: -112,
+      grips: [[x, 0, 1.25]], sounds: { open: 'lid', close: 'lid' },
+      swing: { ...panel, massAt: [x, 0, 0.622], inertia: 0.50, drag: 3.2, push: false, maxSpeed: 1.6 },
     });
     area.block({ parent: hinge.part, ...panel });
     const start = first;
@@ -79,4 +80,5 @@ export function addDumpster(area: Area) {
   geometry.computeBoundingSphere();
   geometry.boundingSphere!.radius += 1.25;
   area.onUpdate(update);
+  return base;
 }

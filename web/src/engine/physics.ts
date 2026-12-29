@@ -24,16 +24,16 @@ const SOFT_TOUCH = 0.6;
 
 /** Who collides with whom. The first half of the number is what something is, the second half what it touches. */
 const groups = (is: number, touches: number) => (is << 16) | touches;
-const [SOLID, LOOSE, MOVING, PLAYER, PALM] = [1, 2, 4, 8, 16];
+const [SOLID, LOOSE, MOVING, PLAYER, PALM, HELD, GRIPPED_LID] = [1, 2, 4, 8, 16, 32, 64];
 const SOLID_GROUP = groups(SOLID, 0xffff);
 const LOOSE_GROUP = groups(LOOSE, 0xffff);
-const MOVING_GROUP = groups(MOVING, 0xffff);
+const HELD_GROUP = groups(HELD, 0xffff);
+const movingGroup = (ignoreHeld = false, ghost = false) =>
+  groups(ignoreHeld ? GRIPPED_LID : MOVING, 0xffff & ~(ignoreHeld ? HELD : 0) & ~(ghost ? PLAYER : 0));
 /** The player is stopped by walls, floors and doors, but walks through loose objects. */
-const PLAYER_GROUP = groups(PLAYER, SOLID | MOVING);
-/** A door that stands open, and things as thin as a cord: only loose things bump into them. */
-const GHOST_GROUP = groups(MOVING, 0xffff & ~PLAYER);
+const PLAYER_GROUP = groups(PLAYER, SOLID | MOVING | GRIPPED_LID);
 /** Open hands push loose things and nothing else. */
-const PALM_GROUP = groups(PALM, LOOSE);
+const PALM_GROUP = groups(PALM, LOOSE | HELD);
 const PLAYER_RADIUS = 0.2;
 /** Steps and kerbs up to this height are walked over without jumping. */
 const STEP_HEIGHT = 0.35;
@@ -117,6 +117,7 @@ export interface Mover {
   object: Object3D;
   body: RigidBody;
   colliders: Collider[];
+  ignoreHeld?: boolean;
 }
 
 /** An open hand of the player. */
@@ -157,6 +158,7 @@ export class Physics {
   private asleep = new Set<Prop>();
   private events = new RAPIER.EventQueue(true);
   private listeners = new Map<number, Touched[]>();
+  private beforeImpact = new Map<Prop, Vector3>();
   /** Unseen walls where the playable part ends. */
   private edges = new Set<number>();
   private surfaces = new Map<number, Surface>();
@@ -196,7 +198,7 @@ export class Physics {
 
   /** Whether the player walks through the parts of a mover. */
   setGhost(mover: Mover, ghost: boolean) {
-    for (const collider of mover.colliders) collider.setCollisionGroups(ghost ? GHOST_GROUP : MOVING_GROUP);
+    for (const collider of mover.colliders) collider.setCollisionGroups(movingGroup(mover.ignoreHeld, ghost));
   }
 
   /** From now on the physics follows this object wherever the game moves it. */
@@ -217,7 +219,7 @@ export class Physics {
     const at = new Vector3();
     const turn = new Quaternion();
     new Matrix4().copy(mover.object.matrixWorld).invert().multiply(part.matrixWorld).decompose(at, turn, new Vector3());
-    shape.setTranslation(at.x, at.y, at.z).setRotation(turn).setFriction(0.8).setCollisionGroups(MOVING_GROUP);
+    shape.setTranslation(at.x, at.y, at.z).setRotation(turn).setFriction(0.8).setCollisionGroups(movingGroup(mover.ignoreHeld));
     const collider = this.world.createCollider(shape, mover.body);
     mover.colliders.push(collider);
     return collider;
@@ -463,6 +465,7 @@ export class Physics {
       from: prop.mesh.position.clone(),
     };
     prop.held = prop.taken = true;
+    for (let i = 0; i < prop.body.numColliders(); i++) prop.body.collider(i).setCollisionGroups(HELD_GROUP);
     prop.body.setGravityScale(0, true);
     if (centred && prop.stuck !== Infinity) this.free(prop);
     if (centred && !prop.stuck) {
@@ -509,6 +512,8 @@ export class Physics {
     this.carries.splice(this.carries.indexOf(carry), 1);
     if (carry.prop.lever === 'seated' && this.handOf(carry.prop)) return;
     carry.prop.held = false;
+    const { body } = carry.prop;
+    for (let i = 0; i < body.numColliders(); i++) body.collider(i).setCollisionGroups(LOOSE_GROUP);
     if (carry.prop.lever) {
       this.fit(carry.prop, null);
       if (carry.prop.lever === 'returning') this.free(carry.prop);
@@ -552,7 +557,11 @@ export class Physics {
         body.setNextKinematicTranslation(at);
         body.setNextKinematicRotation(turn);
       }
-      const speeds = new Map(this.listeners.size ? this.props.filter((p) => !p.body.isSleeping()).map((p) => [p, new Vector3().copy(p.body.linvel() as Vector3)]) : []);
+      const speeds = this.beforeImpact;
+      speeds.clear();
+      if (this.listeners.size) for (const prop of this.props) {
+        if (!prop.body.isSleeping()) speeds.set(prop, prop.body.linvel() as Vector3);
+      }
       this.world.step(this.events);
       this.reportTouches(speeds);
     }
@@ -566,8 +575,11 @@ export class Physics {
       if (asleep && this.asleep.has(prop)) continue;
       if (asleep) this.asleep.add(prop);
       else this.asleep.delete(prop);
-      if (prop.body.translation().y < this.outOfWorld) this.sendHome(prop);
-      prop.mesh.position.copy(prop.body.translation());
+      const at = prop.body.translation();
+      if (at.y < this.outOfWorld) {
+        this.sendHome(prop);
+        prop.mesh.position.copy(prop.body.translation());
+      } else prop.mesh.position.copy(at);
       prop.mesh.quaternion.copy(prop.body.rotation());
     }
   }

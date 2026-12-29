@@ -40,13 +40,13 @@ export const COUNTER_TOP: V3 = [0, COUNTER.top, -0.82];
 
 const DOOR: Hole = { from: HALF - 0.505, to: HALF + 0.505, low: FLOOR, high: row(11) };
 /** The windows of each side, in metres from its left end: front, right, back, left. */
-const WINDOWS: Hole[][] = [
+export const WINDOWS: Hole[][] = [
   [{ from: 1.15, to: 2.3, low: row(5), high: row(11) }],
   [{ from: 1.2, to: 2.2, low: row(5), high: row(10) }, { from: 3.5, to: 4, low: row(8), high: row(10) }, { from: 5.7, to: 6.35, low: row(5), high: row(10) }],
   [{ from: 1.28, to: 1.93, low: row(5), high: row(10) }, { from: 5.68, to: 6.33, low: row(5), high: row(10) }],
   [{ from: 1.25, to: 1.9, low: row(5), high: row(10) }, { from: 3.6, to: 4.1, low: row(8), high: row(10) }, { from: 5.4, to: 6.4, low: row(5), high: row(10) }],
 ];
-const BACK_DOOR: Hole = { from: 3.85, to: 4.69, low: FLOOR, high: row(11) };
+export const BACK_DOOR: Hole = { from: 3.85, to: 4.69, low: FLOOR, high: row(11) };
 /** The hinge line of the back door at the floor. The door swings into the room; it is measured from there toward its knob. */
 export const OFFICE_BACK_DOOR: V3 = [HALF - BACK_DOOR.from - 0.035, FLOOR + 0.012, -HALF + THICK / 2];
 const BACK_LEAF = { wide: 0.765, high: BACK_DOOR.high - FLOOR - 0.05, deep: 0.042 };
@@ -98,7 +98,8 @@ function office(): Model {
   roof(b);
   porch(b);
   outside(b);
-  room(b);
+  const interior = newSheet();
+  room(b, interior);
   const store = newStore();
   for (const { kind, at, turn } of OFFICE_BINS) store.join(drawCart(kind, false), [...at], [0, turn, 0]);
   POSTERS.forEach(([name, a, y, tilt]) => {
@@ -112,7 +113,7 @@ function office(): Model {
   // The rooms own light: a lamp, and what the walls throw back. Under the porch it comes from the floor.
   const lamp = new Vector3(...LAMP);
   const way = new Vector3();
-  for (const look of [b, store, stove]) bounced(look, (p, n, light) => {
+  for (const look of [b, interior, store, stove]) bounced(look, (p, n, light) => {
     if (Math.abs(p.x) < HALF - 0.08 && Math.abs(p.z) < HALF - 0.08 && p.y > FLOOR - 0.05 && p.y < CEILING + 0.05) {
       way.copy(lamp).sub(p);
       const far = way.length();
@@ -123,7 +124,7 @@ function office(): Model {
     if (p.z > HALF - 0.05 && p.z < PORCH && p.y < 3) return light.add(new Color(0.17, 0.155, 0.13));
     return light.add(new Color(0.05, 0.045, 0.04));
   });
-  return { looks: { buildings: b, glass, store, objects: stove }, blocks: blocks() };
+  return { looks: { buildings: b, glass, store, objects: stove }, interior, blocks: blocks() };
 }
 
 /** Real logs: each is three narrow faces that bulge out of the wall. */
@@ -396,13 +397,13 @@ function outside(b: Builder) {
 }
 
 /** The room: a counter across it, behind it shelves and keys, in front a stove, a chair and the map. */
-function room(b: Builder) {
+function room(shell: Builder, b: Builder) {
   const holes = WINDOWS.map((h, i) => [...h, ...(i === 0 ? [DOOR] : i === 2 ? [BACK_DOOR] : [])].map(turned));
-  WALLS.map(inner).forEach((w, i) => cover(b, 'logs', w.long, FLOOR, CEILING, (a, y) => w.at(a, y, 0), { color: 0xeadfcf, holes: holes[i], shift: i * 3, cell: 1.2 }));
-  cover(b, 'plank', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, FLOOR, INSIDE - up], { color: 0xa88a6c, cell: 1.2 });
-  cover(b, 'clap', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, CEILING, up - INSIDE], { color: 0xf0e8d6, cell: 2.4 });
-  for (const z of [-1.8, 0.1, 2]) beam(b, [2 * INSIDE, 0.12, 0.12], [0, CEILING - 0.055, z], { color: DARK_WOOD });
-  for (const w of [IN_RIGHT, IN_BACK, IN_LEFT]) beam(b, w.size(w.long, 0.1, 0.02), w.at(w.long / 2, FLOOR + 0.05, 0.01), { color: DARK_WOOD });
+  WALLS.map(inner).forEach((w, i) => cover(shell, 'logs', w.long, FLOOR, CEILING, (a, y) => w.at(a, y, 0), { color: 0xeadfcf, holes: holes[i], shift: i * 3, cell: 1.2 }));
+  cover(shell, 'plank', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, FLOOR, INSIDE - up], { color: 0xa88a6c, cell: 1.2 });
+  cover(shell, 'clap', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, CEILING, up - INSIDE], { color: 0xf0e8d6, cell: 2.4 });
+  for (const z of [-1.8, 0.1, 2]) beam(shell, [2 * INSIDE, 0.12, 0.12], [0, CEILING - 0.055, z], { color: DARK_WOOD });
+  for (const w of [IN_RIGHT, IN_BACK, IN_LEFT]) beam(shell, w.size(w.long, 0.1, 0.02), w.at(w.long / 2, FLOOR + 0.05, 0.01), { color: DARK_WOOD });
 
   // The counter: boards, a dark foot, and a thick top that reaches over.
   const { from, to, front, back, top } = COUNTER;

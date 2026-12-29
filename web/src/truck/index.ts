@@ -24,19 +24,19 @@ import { BED, HOOD, REAR_WHEEL, truckBlocks } from './shape';
 import { BED_WELL, GATE, GATE_HANDLE } from './bed';
 import { type DoorName, doorPlace, drawMirror, MIRROR, panelSize } from './doors';
 import { drawGloveDoor, PANEL_TILT } from './cab';
-import { drawTruck } from './look';
+import { drawTruck, drawTruckShell } from './look';
 import { addHorn } from './horn';
 import { addLockNub } from './doorLocks';
 
 export const RED = 0x9f1a1f;
 
 /** Light that was worked out for one place. Without it the lights of the area do the work. */
-export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather }
+export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather; detailsWithin?: number }
 
 type LogoPlace = keyof ReturnType<typeof drawLogos>;
 type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'tailgate' | 'tailgate_handle' | 'steering' | 'horn' | 'cabin' | 'gear' | 'cabin_contents' | 'console_lid' | 'glove_box' | DoorName | `logo_${LogoPlace}` | `${'panel' | 'handle'}_${DoorName}`, BufferGeometry>;
 const DOORS: DoorName[] = ['front_left', 'front_right', 'rear_left', 'rear_right'];
-type TruckParts = Parts & { nubs: Record<DoorName, number>; switches: BufferGeometry; switchSpans: Map<string, [number, number]> };
+type TruckParts = Parts & { nubs: Record<DoorName, number>; switches: BufferGeometry; switchSpans: Map<string, [number, number]>; distantBody?: BufferGeometry };
 const drawn = new Map<string, TruckParts>(); // drawing takes a moment, so it is done once
 
 /** The line that the inner handle of a door turns about, on the truck. */
@@ -46,7 +46,7 @@ function pivotOf(name: DoorName): V3 {
 }
 
 function parts(place: Outdoors | undefined, movingRelease: boolean): TruckParts {
-  const key = (place ? place.sun.join() : 'lit') + (movingRelease ? '/release' : '');
+  const key = (place ? place.sun.join() : 'lit') + (movingRelease ? '/release' : '') + (place?.detailsWithin ? '/distance' : '');
   let made = drawn.get(key);
   if (!made) {
     const look = drawTruck(movingRelease);
@@ -85,6 +85,11 @@ function parts(place: Outdoors | undefined, movingRelease: boolean): TruckParts 
       corners: look.signals.corners.build(), signal_right: look.signals.front_right.build(), signal_left: look.signals.front_left.build(),
       switches: move(look.keys.look.shade(light), doorPlace('front_left').hinge, -1).build(), switchSpans: look.keys.spans,
     } as TruckParts;
+    if (place?.detailsWithin) {
+      const { body, housings } = drawTruckShell(true);
+      housings.shade((_, normal) => 0.75 + 0.35 * Math.max(0, normal.y) + 0.2 * Math.abs(normal.z));
+      made.distantBody = body.shade(light).join(housings).build();
+    }
     for (const name of DOORS) {
       made[name] = look.doors[name].build();
       made[`panel_${name}`] = move(look.panels[name].shade(light), doorPlace(name).hinge, -1).build();
@@ -119,13 +124,32 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   Object.assign(print, { alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const lit = signalPaint();
   const signals = [new Mesh(made.corners, lit)];
+  const rooms = area.rooms;
+  const cab = rooms.add([-0.87, 0.55, -1.43], [0.87, 1.8, 0.92], truck, 15);
+  // The windshield rakes back. A rectangle with both ends included is conservative at grazing angles.
+  rooms.portal(cab, rooms.outside, [-0.88, 1.2, -1.1], [0.88, 1.73, -1.1], truck);
+  rooms.portal(cab, rooms.outside, [-0.81, 1.2, 0.87], [0.81, 1.71, 0.87], truck);
   const steering = new Mesh(made.steering, paint);
   steering.name = 'steering'; // an area where the player drives hangs it on something that turns
-  truck.add(steering, new Mesh(made.body, paint), new Mesh(made.glass, pane), new Mesh(made.covers, tinted), signals[0], new Mesh(made.cabin, leather));
+  const body = new Mesh(made.body, paint);
+  const cabin = new Mesh(made.cabin, leather);
+  truck.add(steering, body, new Mesh(made.glass, pane), new Mesh(made.covers, tinted), signals[0], cabin);
+  if (made.distantBody && place?.detailsWithin) {
+    const distant = made.distantBody;
+    const reach = place.detailsWithin ** 2;
+    const near = truck.getWorldPosition(steering.position.clone());
+    area.onUpdate(() => {
+      const close = area.game.player.head().distanceToSquared(near) < reach;
+      body.geometry = close ? made.body : distant;
+      cabin.visible = close;
+    });
+  }
   addHorn(area, truck, steering, new Mesh(made.horn, paint));
   const gear = new Mesh(made.gear, leather);
   gear.name = 'gear_lever'; // not where the player drives
   truck.add(gear);
+  rooms.track(steering, cab, true);
+  rooms.track(gear, cab, true);
   area.surface = 'metal';
   const block = (box: V3, at: V3) => area.block({ parent: truck, box, at });
   // Engine bay: a tub, open at the top. Then the cab.
@@ -134,8 +158,12 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   block([1.5, 0.45, 0.12], [0, 0.88, -2.52]);
   // Floor, console, dashboard, back wall and seats.
   block([1.72, 0.2, 2.32], [0, 0.54, -0.25]);
-  addCabinStorage(area, truck, made, leather, paint);
-  if (area.id === 'lake-road') truck.add(new Mesh(made.cabin_contents, place ? place.daylight.paint() : litPaint()));
+  for (const part of addCabinStorage(area, truck, made, leather, paint)) rooms.track(part, cab, true);
+  if (area.id === 'lake-road') {
+    const contents = new Mesh(made.cabin_contents, place ? place.daylight.paint() : litPaint());
+    truck.add(contents);
+    rooms.track(contents, cab, true);
+  }
   else addCabinContents(area, truck);
   block([1.7, 0.56, 0.06], [0, 0.92, 0.91]);
   for (const x of [-0.42, 0.42]) for (const [z, wide] of [[-0.3, 0.52], [0.58, 0.66]]) {
@@ -159,6 +187,10 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
       sounds: { start: 'door_open', close: 'door_shut' },
     });
     doors.set(name, door);
+    const x = side * 0.8;
+    const front = name.startsWith('front');
+    rooms.portal(cab, rooms.outside, [x, 1.17, front ? -1.26 : -0.04], [x, 1.69, front ? -0.04 : 0.91], truck);
+    rooms.portal(cab, rooms.outside, [x, 0.58, hinge[2]], [x, 1.69, hinge[2] + long], truck, () => door.value > 0);
     const panel = new Mesh(made[`panel_${name}`].clone(), leather);
     panel.name = `door_panel_${name}`;
     door.part.add(new Mesh(made[name], paint), panel);
@@ -198,6 +230,7 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
   index.name = 'volume_face';
   index.position.set(-0.03, -0.103, 0.01);
   panel.add(index);
+  rooms.track(panel, cab, true);
   rearMirror(area, truck, place?.daylight);
   addHazards(area, truck, signals, hazards);
   area.surface = 'earth';
@@ -246,6 +279,7 @@ function addCabinStorage(area: Area, truck: Object3D, made: Parts, leather: Mesh
   door.part.add(new Mesh(made.glove_box, paint));
   area.block({ parent: door.part, box: [0.518, 0.149, 0.026], at: [0, 0.079, -0.029], turn: [PANEL_TILT, 0, 0] });
   area.block({ parent: door.part, box: [0.477, 0.008, 0.015], at: [0, 0.113, -0.056], turn: [PANEL_TILT, 0, 0] });
+  return [lid.part, door.part];
 }
 
 /** Where the toolbox stands in the bed, well behind the wheels. */

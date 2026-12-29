@@ -105,6 +105,7 @@ export class Game {
     this.player.placeAt(new Vector3(...area.start.at), area.start.turn);
     this.things.putBack();
     this.sack.unpack();
+    area.trackPropsForDrawing();
   }
 
   /** Fades to another area. When it has not been built yet, the story skips ahead to the next one that has. */
@@ -198,6 +199,13 @@ export class Game {
       { name: 'captions', text: `Captions when people speak: ${settings.captions ? 'on' : 'off'}`, action: () => { settings.set({ captions: !settings.captions }); this.toggleMenu(); this.toggleMenu(); } },
       { name: 'fps', text: `${settings.fps ? '✓' : '□'} Show FPS`, action: () => { settings.set({ fps: !settings.fps }); this.toggleMenu(); this.toggleMenu(); } },
       { name: 'footsteps', text: `Footsteps: ${settings.footsteps ? 'on' : 'off'}`, action: () => { settings.set({ footsteps: !settings.footsteps }); this.toggleMenu(); this.toggleMenu(); } },
+      { name: 'battery_saver', text: `Battery saver: ${settings.batterySaver ? 'on' : 'off'}`, action: () => {
+        settings.set({ batterySaver: !settings.batterySaver });
+        this.player.renderer.xr.setFoveation(settings.batterySaver ? 1 : 0.6);
+        this.toggleMenu();
+        this.toggleMenu();
+        if (this.player.renderer.xr.isPresenting) this.toast('Resolution changes next time you enter VR.');
+      } },
       { name: 'close', text: 'Close this menu', action: () => this.closeMenu() },
       { name: 'quit', text: 'Quit the game', paper: '#8a3428', action: () => { this.closeMenu(); this.quit(); } },
     ], `${titleOf(this.area.id)}  ${this.rate}`);

@@ -15,13 +15,13 @@ import { addPhone } from './phone';
 import { addSteam } from './steam';
 
 const ENGINE_TOP = 0.94;
-/** The end of the red lever that it swings about, from the hinge line of the hood. It lies sideways under the front edge. */
-const LEVER: V3 = [0.1, -0.19, -1.178];
+/** Pivot of the red lever, on the front crossmember above the grille. */
+const LEVER: V3 = [0.10, 1.091, -2.544];
 /** The release under the dashboard, by the driver's left knee. */
 const RELEASE = hoodReleasePivot(PANEL_TILT);
 const RELEASE_GRIP: V3 = [0, -0.114, 0.027];
 /** How far open the hood is once the release has let it go, and once the red lever has: a finger, and a hand. */
-const [AJAR, UP] = [0.036, 0.1];
+const [AJAR, UP] = [0.07, 0.1];
 /** Which of the four plug holes is the bad one. */
 const BAD = 1;
 /** Two pulls with the wrench, about two twists by hand, and it runs out by itself. Brian found the real 7.5 turns far too many. */
@@ -49,7 +49,7 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   rest([0.23, 0.22, 0.2], [-0.48, 0.98, -1.56]);
   rest([1.56, 0.6, 0.12], [0, 0.88, -1.4]); // the firewall
   const plugs = [0, 1, 2, 3].map((i): V3 => [0.18, ENGINE_TOP + 0.05, -2.26 + i * 0.2]);
-  const engine = drawEngine(truck, place.daylight, ENGINE_TOP, plugs);
+  const engine = drawEngine(truck, place.daylight, ENGINE_TOP, plugs, LEVER);
   pickupBed(area, truck);
   // In the toolbox: the wrench in front, the crowbar behind it.
   const inBox = (x: number, z: number): V3 => [at[0] + BED[0] + TOOLBOX_AT[0] + x, BED[1] + 0.013, at[2] + BED[2] + TOOLBOX_AT[2] + z];
@@ -102,7 +102,7 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   area.block({ parent: release.part, box: [0.049, 0.025, 0.028], at: RELEASE_GRIP });
   // The red lever under the edge of the hood. It is out of sight and out of reach until there is a gap.
   const red = area.hinge({
-    name: 'hood_latch', parent: hood.part, at: LEVER, axis: 'y', degrees: 32, returns: true, pull: [0, 0, -0.05], sounds: {},
+    name: 'hood_latch', parent: truck, at: LEVER, axis: 'y', degrees: 32, returns: true, pull: [0, 0, -0.05], sounds: {},
     onOpen: () => {
       if (held !== 'ajar') return;
       held = 'free';
@@ -114,7 +114,7 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   // It hangs down in its own terms: turned so that it lies to the right and faces the front.
   lever.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(-1, 0, 0), new Vector3(0, 0, -1)));
   red.part.add(lever);
-  area.block({ parent: red.part, box: [HOOD_LEVER, 0.05, 0.05], at: [HOOD_LEVER / 2, 0, -0.015] });
+  area.block({ parent: red.part, box: [HOOD_LEVER, 0.046, 0.04], at: [HOOD_LEVER / 2, 0, -0.024] });
   const reachable = red.distance.bind(red);
   red.distance = (at) => (held === 'shut' ? Infinity : reachable(at));
   // While the red lever still holds the hood, a hand at the edge of it means the lever.

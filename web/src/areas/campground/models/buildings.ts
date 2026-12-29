@@ -337,12 +337,13 @@ export function cottage(color: ColorRepresentation, { roof = 0x7d7a78 }: { roof?
   beam(b, [0.9, 0.02, 0.15], [0, floor + 0.01, front - 0.025], { color: 0x9a8c75 });
 
   // The inside faces are simple painted boards, with the same opening as the porch.
+  const interior = newSheet();
   for (const [i, w] of walls.entries()) {
     const inside = i === 0 ? { ...entry, from: w.long - entry.to, to: w.long - entry.from } : null;
-    cover(b, 'clap', w.long, floor, eave - 0.15, (a, y) => w.at(w.long - a, y, -0.13),
+    cover(interior, 'clap', w.long, floor, eave - 0.15, (a, y) => w.at(w.long - a, y, -0.13),
       { color: 0xbeb3a0, holes: inside ? [inside] : [], cell: 0.74 });
   }
-  cover(b, 'plank', hx * 2, 0, hz * 2, (a, d) => [a - hx, floor, front - d], { color: 0xa28b70, cell: 1.1 });
+  cover(interior, 'plank', hx * 2, 0, hz * 2, (a, d) => [a - hx, floor, front - d], { color: 0xa28b70, cell: 1.1 });
   b.box([hx * 2, 0.045, hz * 2], [0, eave - 0.128, z], { color: 0x9c9182 });
   for (const [i, a, w, low] of COTTAGE.windows) glaze(i, a, low, w);
   // The lamp beside the door: a plate on the wall, and a lantern with a cap. Its bulb is in LAYOUT.lamps.
@@ -355,12 +356,12 @@ export function cottage(color: ColorRepresentation, { roof = 0x7d7a78 }: { roof?
   pole(b, [1.3, at(z - 0.8) - 0.1, z - 0.8], [1.3, ridge + 0.35, z - 0.8], 0.07, { color: 0x9a9c9c, strip: null, gloss: 0.35, sides: 7 });
   disc(b, null, 0.11, [1.3, ridge + 0.36, z - 0.8], 'up', { color: 0x7c7e7e });
 
-  bounced(b, (p, _, light) => (p.z > front - 0.02 && p.z < end && p.y < 2.9 ? light.add(new Color(0.16, 0.15, 0.13)) : light.add(new Color(0.04, 0.04, 0.035))));
+  for (const look of [b, interior]) bounced(look, (p, _, light) => (p.z > front - 0.02 && p.z < end && p.y < 2.9 ? light.add(new Color(0.16, 0.15, 0.13)) : light.add(new Color(0.04, 0.04, 0.035))));
   const rail = (s: number, along: boolean): Block => (along
     ? { box: [0.07, 0.9, 1.35], at: [s * (hx - 0.07), floor + 0.47, 1.83], unseen: true }
     : { box: [1.45, 0.9, 0.07], at: [s * 1.37, floor + 0.47, end - 0.09], unseen: true });
   return {
-    looks: { buildings: b },
+    looks: { buildings: b }, interior,
     blocks: [
       { box: [hx * 2, floor, hz * 2], at: [0, floor / 2, z] },
       { box: [hx * 2, 0.14, hz * 2], at: [0, eave - 0.09, z] },

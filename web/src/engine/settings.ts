@@ -6,12 +6,13 @@ class Settings {
   captions = true;
   fps = false;
   footsteps = true;
+  batterySaver = false;
 
   constructor() {
     try { Object.assign(this, JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { /* private window */ }
   }
 
-  set(change: Partial<Pick<Settings, 'captions' | 'fps' | 'footsteps'>>) {
+  set(change: Partial<Pick<Settings, 'captions' | 'fps' | 'footsteps' | 'batterySaver'>>) {
     Object.assign(this, change);
     try { localStorage.setItem(KEY, JSON.stringify(this)); } catch { /* private window */ }
   }

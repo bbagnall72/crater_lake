@@ -10,5 +10,6 @@ export interface Block { box: V3; at: V3; turn?: V3; /** Only throws shade: nobo
 export interface Model {
   looks: Partial<Record<Sheet, Builder>>;
   blocks: Block[];
+  interior?: Builder;
 }
 export type Models = Record<string, () => Model>;

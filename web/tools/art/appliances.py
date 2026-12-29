@@ -170,6 +170,7 @@ chrome, wire, white = finish("chrome", .2, .028), finish("shelf"), finish("white
 
 freezer, cabinet, door = Part(), Part(), Part()
 left_lid, right_lid, ice_door = Part(), Part(), Part()
+cabinet_inside, door_inside = Part(), Part()
 
 # Rolled upper edge, gasket seat and pressed enamel well, all in one shell.
 freezer.loft((0, 0, 0), [
@@ -218,7 +219,7 @@ freezer.loft((vent_x, .194, .36), [
 ], [steel] * 4, (None, deep), cuts=4)
 
 # Ice compartment, drawer and two open wire racks.
-cabinet.loft((0, 1.302, 0), [
+cabinet_inside.loft((0, 1.302, 0), [
     (-.503, .485, .274, .038), (-.477, .526, .308, .047),
     (-.087, .526, .308, .047), (-.067, .518, .289, .027),
     (-.066, .469, .223, .025), (-.087, .451, .205, .022),
@@ -227,28 +228,28 @@ cabinet.loft((0, 1.302, 0), [
 ice_door.box((0, 1.326, -.064), (.507, .209, .026), .024, .006, rubber)
 ice_door.box((0, 1.326, -.043), (.507, .201, .027), .017, .006, white)
 ice_door.box((0, 1.325, -.079), (.452, .172, .019), .018, .005, liner)
-cabinet.box((0, .221, -.301), (.523, .226, .411), .038, .013, liner)
-cabinet.box((0, .226, -.09), (.504, .187, .031), .021, .009, white)
-cabinet.box((0, .247, -.071), (.460, .092, .012), .015, .004, wire)
+cabinet_inside.box((0, .221, -.301), (.523, .226, .411), .038, .013, liner)
+cabinet_inside.box((0, .226, -.09), (.504, .187, .031), .021, .009, white)
+cabinet_inside.box((0, .247, -.071), (.460, .092, .012), .015, .004, wire)
 for y in [.563, .733]:
     for z in [-.494, -.114]:
-        cabinet.rod((-.257, y, z), (.257, y, z), .006, wire)
+        cabinet_inside.rod((-.257, y, z), (.257, y, z), .006, wire)
     for i in range(24):
         x = -.25 + .5 * i / 23
-        cabinet.rod((x, y, -.494), (x, y, -.114), .0028, white)
+        cabinet_inside.rod((x, y, -.494), (x, y, -.114), .0028, white)
     for x in [-.26, .26]:
-        cabinet.rod((x, y - .005, -.49), (x, y - .005, -.12), .008, wire)
+        cabinet_inside.rod((x, y - .005, -.49), (x, y - .005, -.12), .008, wire)
 
 # Molded liner and five shallow door racks, seen from inside.
-door.box((0, .80, -.027), (.536, 1.335, .025), .050, .010, liner)
-door.box((-.01, 1.233, -.048), (.022, .37, .054), .010, .006, white)
+door_inside.box((0, .80, -.027), (.536, 1.335, .025), .050, .010, liner)
+door_inside.box((-.01, 1.233, -.048), (.022, .37, .054), .010, .006, white)
 for x, y, w in [(-.135, 1.311, .23), (.13, 1.311, .23), (.13, 1.139, .23),
                 (0, .938, .518), (0, .639, .518), (0, .277, .518)]:
-    door.box((x, y, -.063), (w, .062, .087), .023, .009, white)
+    door_inside.box((x, y, -.063), (w, .062, .087), .023, .009, white)
     if w > .3:
-        door.rod((x - .246, y + .026, -.095), (x - .246, y + .072, -.095), .003, chrome)
-        door.rod((x + .246, y + .026, -.095), (x + .246, y + .072, -.095), .003, chrome)
-        door.rod((x - .246, y + .072, -.095), (x + .246, y + .072, -.095), .003, chrome)
+        door_inside.rod((x - .246, y + .026, -.095), (x - .246, y + .072, -.095), .003, chrome)
+        door_inside.rod((x + .246, y + .026, -.095), (x + .246, y + .072, -.095), .003, chrome)
+        door_inside.rod((x - .246, y + .072, -.095), (x + .246, y + .072, -.095), .003, chrome)
 
 # Steel bars read against a dark opening. The center badge is plain stamped metal.
 for i in range(9):
@@ -267,8 +268,8 @@ for x, leaf in [(-.337, left_lid), (.337, right_lid)]:
     leaf.rod((x, .958, .017), (x, .981, .017), .011, black, sides=10)
     leaf.box((x, .987, .017), (.036, .061, .015), .012, .006, black, top=True)
     leaf.box((x, .996, .017), (.019, .042, .004), .009, .001, steel, top=True)
-for x in [-.32, -.09, .09, .32]:
-    freezer.rod((x - .026, .946, -.199), (x + .026, .946, -.199), .009, steel)
+for z in [-.146, .149]:
+    freezer.rod((0, .953, z - .022), (0, .953, z + .022), .009, steel)
 
 # Tapered, raised pull with the broad end at the latch side.
 door.loft((-.162, .992, .104), [
@@ -292,10 +293,10 @@ ice_door.rod((.176, 1.349, -.035), (.176, 1.349, -.024), .014, chrome, sides=12)
 ice_door.rod((.176, 1.349, -.024), (.176, 1.349, -.02), .009, finish("red"), sides=12)
 ice_door.box((.153, 1.286, -.027), (.188, .033, .011), .008, .004, blue)
 ice_door.box((.162, 1.393, -.021), (.117, .018, .022), .006, .004, chrome)
-cabinet.box((0, 1.472, -.104), (.199, .032, .092), .014, .006, liner)
-cabinet.box((0, 1.451, -.094), (.129, .023, .062), .010, .006, finish("lamp"))
-cabinet.rod((.153, 1.084, -.444), (.153, 1.084, -.42), .025, wire, sides=12)
-cabinet.rod((.153, 1.084, -.42), (.153, 1.084, -.415), .015, rubber, sides=12)
+cabinet_inside.box((0, 1.472, -.104), (.199, .032, .092), .014, .006, liner)
+cabinet_inside.box((0, 1.451, -.094), (.129, .023, .062), .010, .006, finish("lamp"))
+cabinet_inside.rod((.153, 1.084, -.444), (.153, 1.084, -.42), .025, wire, sides=12)
+cabinet_inside.rod((.153, 1.084, -.42), (.153, 1.084, -.415), .015, rubber, sides=12)
 
 
 def save():
@@ -313,6 +314,7 @@ def save():
         material.node_tree.links.new(image.outputs["Color"], shader.inputs["Base Color"])
         for name, part in [
             ("freezer", freezer), ("cabinet", cabinet), ("door", door),
+            ("cabinet_inside", cabinet_inside), ("door_inside", door_inside),
             ("left_lid", left_lid), ("right_lid", right_lid), ("ice_door", ice_door),
         ]:
             part.mesh(name, material)

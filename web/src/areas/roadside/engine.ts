@@ -17,7 +17,7 @@ const BATTERY: V3 = [0.56, 0.85, -1.66];
 export const WASHER: V3 = [-0.6, 0.87, -2.2];
 
 /** What is under the hood. `top` is the height of the valve cover that the four plugs stand in, at these places. */
-export function drawEngine(truck: Object3D, daylight: Daylight, top: number, plugs: V3[]): Mesh {
+export function drawEngine(truck: Object3D, daylight: Daylight, top: number, plugs: V3[], [lx, ly, lz]: V3): Mesh {
   const b = new Builder(onSheet(PLAIN));
   const steel = onSheet(STEEL, 0.6);
   const [front, back] = [-2.44, -1.46];
@@ -47,6 +47,13 @@ export function drawEngine(truck: Object3D, daylight: Daylight, top: number, plu
   b.box([0.18, WASHER[1] - 0.62, 0.09], [WASHER[0], (WASHER[1] + 0.62) / 2, WASHER[2]], { color: 0x232425 });
   b.lathe([[0, 0], [0.11, 0], [0.12, 0.03], [0.09, 0.1], [0, 0.11]], [-0.48, 0.98, -1.47], { turn: [-90, 0, 0], color: 0x3a3c3e });
   b.box([0.07, 0.07, 0.13], [-0.48, 0.98, -1.64], { color: 0xb8b39e });
+  // The secondary catch is pinned to a low bracket over the grille.
+  const bracket = { color: 0x383736, gloss: 0.17 };
+  b.box([0.19, 0.014, 0.055], [lx + 0.07, ly - 0.02, lz + 0.010], bracket);
+  b.rod(0.015, 0.025, [lx, ly - 0.01, lz], { ...bracket, sides: 10 });
+  for (const x of [lx - 0.012, lx + 0.144]) {
+    b.rod(0.006, 0.005, [x, ly - 0.012, lz + 0.025], { ...bracket, color: 0x686968, sides: 6 });
+  }
   // Rust, oil and shadow: darker further down.
   b.shade((at, normal) => (0.35 + 0.65 * Math.max(0, Math.min(1, (at.y - 0.6) / 0.42))) * (0.62 + 0.28 * normal.y));
   const bay = new Mesh(b.build(), daylight.paint({ map: SHEET, gloss: true }));

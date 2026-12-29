@@ -68,7 +68,11 @@ async function findTheOwner(t: Tester) {
   const inCup = t.area.find<Prop>('pen_red').mesh.position.clone().sub(cup);
   if (Math.hypot(inCup.x, inCup.z) > 0.045 || inCup.y > 0.07) throw new Error(`The pen is not in the cup but ${inCup.toArray().map((n) => n.toFixed(2))} from it`);
   // What stands on the shelves is loose too.
-  if (t.area.physics.props.filter((p) => p.name.startsWith('store_')).length < 40) throw new Error('The shelves are nearly empty');
+  const stock = t.area.physics.props.filter((p) => p.name.startsWith('store_'));
+  const bottles = stock.filter((p) => p.tag === 'wine' || p.tag === 'whiskey');
+  if (stock.length !== 26 || bottles.length !== 4 || new Set(stock.map((p) => p.tag)).size !== 8) {
+    throw new Error('The office needs 22 foods and four bottles, with at least one of every kind');
+  }
   await t.hold('office_note');
   await t.quiet();
   // Behind the counter: ring up a dollar, shut the drawer again, and look out of the back door.
@@ -122,9 +126,9 @@ async function findTheOwner(t: Tester) {
   if (book.value !== 1) throw new Error('The guest book starts shut on the desk');
   const leftEdge = guestBook.mesh.localToWorld(new Vector3(-0.33, 0, 0));
   if (t.area.physics.nearest(leftEdge, 0.025) !== guestBook) throw new Error('The left half cannot be picked up');
+  t.game.player.camera.rotation.y = (-119 * Math.PI) / 180; // out of the door with the book in front, as anybody would
   await t.hold('guest_book');
   await t.until('the guest book folding shut in hand', () => book.value === 0, 0.16);
-  t.game.player.camera.rotation.y = (-119 * Math.PI) / 180; // out of the door with the book in front, as anybody would
   await t.run(0.4);
   await outOfOffice(t);
   t.game.player.camera.rotation.y = 0;

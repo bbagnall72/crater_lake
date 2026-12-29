@@ -46,7 +46,13 @@ function mirrorSky(material: MeshBasicMaterial | MeshLambertMaterial, shine: IUn
     shader.uniforms.sunWay = { value: sun.clone().normalize() };
     shader.vertexShader = `attribute float gloss; varying float vGloss; varying vec3 vFacing; varying vec3 vPlace;\n${shader.vertexShader}`
       .replace('#include <project_vertex>', `#include <project_vertex>
-        vGloss = gloss; vFacing = mat3(modelMatrix) * normal; vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+        vec4 mirrorPlace = vec4(transformed, 1.0);
+        vec3 mirrorNormal = normal;
+        #ifdef USE_INSTANCING
+          mirrorPlace = instanceMatrix * mirrorPlace;
+          mirrorNormal = mat3(instanceMatrix) * mirrorNormal;
+        #endif
+        vGloss = gloss; vFacing = mat3(modelMatrix) * mirrorNormal; vPlace = (modelMatrix * mirrorPlace).xyz;`);
     shader.fragmentShader = `uniform float shine; uniform vec3 sunWay; varying float vGloss; varying vec3 vFacing; varying vec3 vPlace;\n${shader.fragmentShader}`
       .replace('#include <opaque_fragment>', `
         if (vGloss > 0.01) {

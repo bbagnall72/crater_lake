@@ -33,7 +33,7 @@ const OFFICE_LIGHT = `
 /** All the light that falls on a place: moon, lamps, the lights that change, and the flashlight. */
 const NIGHT_LIGHT = `
   uniform sampler2D lampLight; uniform sampler2D lampSide; uniform vec4 lampPlace; uniform vec3 moon;
-  uniform vec4 glowAt[4]; uniform vec3 glowShine[4]; uniform vec4 glowRoom[4]; uniform vec3 beamAt; uniform vec3 beamWay; uniform float beamPower;
+  uniform int glowCount; uniform vec4 glowAt[4]; uniform vec3 glowShine[4]; uniform vec4 glowRoom[4]; uniform vec3 beamAt; uniform vec3 beamWay; uniform float beamPower;
   vec3 nightLight(vec3 place, vec3 way) {
     vec3 facing = normalize(way);
     #ifdef DOUBLE_SIDED
@@ -43,12 +43,14 @@ const NIGHT_LIGHT = `
     vec2 spot = (place.xz + facing.xz * 0.3 - lampPlace.xy) * lampPlace.zw;
     if (place.y < 8.0 && spot.x > 0.0 && spot.y > 0.0 && spot.x < 1.0 && spot.y < 1.0) {
       vec3 lamp = texture2D(lampLight, spot).rgb;
-      vec2 side = texture2D(lampSide, spot).rg * 2.0 - 1.0;
-      float one = min(1.0, length(side));
-      float turned = mix(0.75, max(0.06, dot(facing, normalize(vec3(side.x, 0.55, side.y)))) * 1.5, one);
-      light += lamp * lamp * 1.4 * turned * smoothstep(8.0, 2.6, place.y);
+      if (max(lamp.r, max(lamp.g, lamp.b)) > 0.001) {
+        vec2 side = texture2D(lampSide, spot).rg * 2.0 - 1.0;
+        float one = min(1.0, length(side));
+        float turned = mix(0.75, max(0.06, dot(facing, normalize(vec3(side.x, 0.55, side.y)))) * 1.5, one);
+        light += lamp * lamp * 1.4 * turned * smoothstep(8.0, 2.6, place.y);
+      }
     }
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < glowCount; i++) {
       vec3 to = glowAt[i].xyz - place;
       float far = dot(to, to);
       float fade = 1.0 - far * glowAt[i].w * glowAt[i].w;
@@ -77,6 +79,7 @@ export class Night {
   private shine = Array.from({ length: 4 }, () => new Color(0, 0, 0));
   private rooms = Array.from({ length: 4 }, () => new Vector4());
   private glows: Glow[] = [];
+  private glowCount = { value: 0 };
   private uniforms: Record<string, IUniform>;
   private done = new Set<Material>();
   private beam = { at: { value: new Vector3() }, way: { value: new Vector3() }, power: { value: 0 } };
@@ -90,7 +93,7 @@ export class Night {
     const [x, z, wide, deep] = LAYOUT.near;
     this.uniforms = {
       lampLight: { value: PICTURES.lamps }, lampSide: { value: PICTURES.lampsides }, lampPlace: { value: new Vector4(x, z, 1 / wide, 1 / deep) },
-      moon: { value: MOON }, glowAt: { value: this.at }, glowShine: { value: this.shine }, glowRoom: { value: this.rooms }, beamAt: this.beam.at, beamWay: this.beam.way, beamPower: this.beam.power,
+      moon: { value: MOON }, glowCount: this.glowCount, glowAt: { value: this.at }, glowShine: { value: this.shine }, glowRoom: { value: this.rooms }, beamAt: this.beam.at, beamWay: this.beam.way, beamPower: this.beam.power,
     };
     const [[ox, oz, turn]] = THINGS.office;
     this.officeSpace.value.makeRotationY(turn * Math.PI / 180).setPosition(ox, 0, oz).invert();
@@ -119,7 +122,13 @@ export class Night {
       Object.assign(shader.uniforms, { officeSpace: this.officeSpace, officeBulb: this.officeBulb, officeFollow: this.officeFollow });
       shader.vertexShader = `varying float vOfficeLight;\n${OFFICE_LIGHT}\n${shader.vertexShader}`.replace(
         '#include <project_vertex>', `#include <project_vertex>
-          vOfficeLight = officeLight((modelMatrix * vec4(transformed, 1.0)).xyz, mat3(modelMatrix) * normal);`,
+          vec4 officePoint = vec4(transformed, 1.0);
+          vec3 officeNormal = normal;
+          #ifdef USE_INSTANCING
+            officePoint = instanceMatrix * officePoint;
+            officeNormal = mat3(instanceMatrix) * officeNormal;
+          #endif
+          vOfficeLight = officeLight((modelMatrix * officePoint).xyz, mat3(modelMatrix) * officeNormal);`,
       );
       shader.fragmentShader = `varying float vOfficeLight; uniform vec4 officeFollow;\n${shader.fragmentShader}`
         .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace(
@@ -181,15 +190,13 @@ export class Night {
     const eyes = this.area.game.player.head();
     // The four that matter most from here.
     const shown = this.glows.filter((g) => g.power > 0.001).sort((a, b) => a.at.distanceTo(eyes) - a.reach - b.at.distanceTo(eyes) + b.reach).slice(0, 4);
-    for (let i = 0; i < 4; i++) {
-      const g = shown[i];
-      if (g) {
-        this.at[i].set(g.at.x, g.at.y, g.at.z, 1 / g.reach);
-        this.shine[i].copy(g.color).multiplyScalar(g.power);
-        if (g.room) this.rooms[i].set(...g.room);
-        else this.rooms[i].setScalar(0);
-      } else this.shine[i].setScalar(0);
-    }
+    this.glowCount.value = shown.length;
+    shown.forEach((g, i) => {
+      this.at[i].set(g.at.x, g.at.y, g.at.z, 1 / g.reach);
+      this.shine[i].copy(g.color).multiplyScalar(g.power);
+      if (g.room) this.rooms[i].set(...g.room);
+      else this.rooms[i].setScalar(0);
+    });
     const { beam } = this.area;
     this.beam.power.value = beam.intensity > 0 ? 1.9 : 0;
     if (!beam.intensity) return;

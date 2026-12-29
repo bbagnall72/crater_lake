@@ -8,6 +8,7 @@ await page.click('#vr');
 await page.waitForFunction('game.renderer.xr.isPresenting', null, { timeout: 30000 });
 await page.waitForTimeout(1500);
 check('VR draws through the same kind of layer as the headset', await page.evaluate('window.questLayers > 0 && !window.questErrors'));
+check('Normal VR requests 72 Hz and native resolution', await page.evaluate('window.questRequestedRate === 72 && window.questScale === 1'));
 
 const result = await page.evaluate(async () => {
   const { player, area: room } = game;
@@ -149,6 +150,12 @@ const result = await page.evaluate(async () => {
   out.menu = game.menu?.selectables.length;
   const fps = game.menu?.selectables.find((s) => s.name === 'fps');
   out.fpsOption = !!fps;
+  const saver = game.menu?.selectables.find((s) => s.name === 'battery_saver');
+  const initial = game.renderer.xr.getFoveation();
+  saver?.action();
+  const on = game.renderer.xr.getFoveation();
+  game.menu?.selectables.find((s) => s.name === 'battery_saver')?.action();
+  out.saver = initial === 0.6 && on === 1 && game.renderer.xr.getFoveation() === 0.6;
   fps?.action();
   let fpsDraws = 0;
   const meter = player.camera.getObjectByName('frame_rate');
@@ -196,7 +203,8 @@ check('left stick walks forward', result.walked > 0.3);
 check('right stick turns 30 degrees, once', Math.abs(result.turned + Math.PI / 6) < 0.02);
 check('reset on foot keeps the same place and heading', result.keptPlace < 0.01 && result.keptFacing < 0.01, JSON.stringify([result.keptPlace, result.keptFacing]));
 check('the FPS checkbox draws the view-fixed number in VR', result.fpsOption && result.fpsVisible);
-check('Y opens the menu, and pointing at a line and pressing the trigger chooses it', result.menu === 25 && result.fpsOption && result.pointed === 'restart' && result.restarted);
+check('Battery saver starts off and switches headset foveation', result.saver);
+check('Y opens the menu, and pointing at a line and pressing the trigger chooses it', result.menu === 26 && result.fpsOption && result.pointed === 'restart' && result.restarted);
 const pack = await page.evaluate('window.packPicture');
 fs.writeFileSync('tests/out/vr-pack.png', Buffer.from(pack.split(',')[1], 'base64'));
 const picture = await page.evaluate('game.renderer.xr.getSession().__proj.picture()');
@@ -204,8 +212,10 @@ fs.writeFileSync('tests/out/vr.png', Buffer.from(picture.split(',')[1], 'base64'
 await page.evaluate('game.toggleMenu(); game.menu.selectables.find((s) => s.name === "quit").action()');
 await page.waitForTimeout(500);
 check('"Quit the game" in the menu leaves VR and brings the page back', (await page.textContent('#vr')) === 'Enter VR', await page.textContent('#note'));
+await page.evaluate(async () => { (await import('/src/engine/settings.ts')).settings.set({ batterySaver: true }); });
 await page.click('#vr');
 await page.waitForTimeout(1500);
+check('Battery saver starts the session at 85% XR scale', await page.evaluate('window.questScale === 0.85'));
 check('VR can be entered a second time', await page.evaluate('game.renderer.xr.isPresenting'));
 await page.evaluate(() => {
   const works = game.update;

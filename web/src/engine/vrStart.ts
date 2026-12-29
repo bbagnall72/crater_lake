@@ -1,3 +1,4 @@
+import { settings } from './settings';
 import type { WebGLRenderer } from 'three';
 
 /*
@@ -92,6 +93,8 @@ export class VrStart {
 
       await (this.renderer.getContext() as any).makeXRCompatible?.();
       this.mark('graphics ready');
+      this.renderer.xr.setFramebufferScaleFactor(settings.batterySaver ? 0.85 : 1);
+      this.renderer.xr.setFoveation(settings.batterySaver ? 1 : 0.6);
       await this.renderer.xr.setSession(session);
       if (this.session !== session) return;
       this.mark('drawing started');
@@ -100,7 +103,9 @@ export class VrStart {
 
       // Never await this: the Quest Browser only answers while frames are being drawn, so waiting here would hang.
       const s = session as any;
-      if (!this.simple && Array.from(s.supportedFrameRates ?? []).includes(72)) s.updateTargetFrameRate(72).catch(() => {});
+      const rates: number[] = Array.from(s.supportedFrameRates ?? []);
+      const rate = Math.max(0, ...rates.filter((hz) => hz <= 72));
+      if (rate) s.updateTargetFrameRate?.(rate).catch(() => {});
     } catch (e) {
       this.fault(this.stage, e);
       if (this.session) this.fail(`It stopped at "${this.stage}".`);

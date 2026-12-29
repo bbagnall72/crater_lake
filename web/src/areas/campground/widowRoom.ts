@@ -131,17 +131,22 @@ export function addWidowRoom(area: Area, middle: Vector3, turn: number, w: numbe
   const interior = new Mesh(b.build(), new MeshBasicMaterial({ map, vertexColors: true }));
   throughPane(interior.material, middle, turn, w, h, true);
   room.add(interior);
+  const rooms = area.rooms;
+  const section = rooms.add([l, f, BACK], [r, t, 0], room);
+  rooms.portal(section, rooms.outside, [-w, -h, 0], [w, h, 0], room);
+  rooms.track(interior, section);
   if (!dancing) return;
   const figure = widowFigure();
   throughPane(figure.material, middle, turn, w, h, false);
   figure.mesh.position.set(.13, FLOOR, -1.07);
   room.add(figure.mesh);
   figure.dance(0);
-  let time = 0;
-  area.onUpdate((dt) => {
-    time += dt;
-    const near = area.game.player.head().distanceToSquared(middle) < 25 * 25;
-    figure.mesh.visible = near;
-    if (near) figure.dance(time);
+  // The moving figure stays in the apparent room behind this pane.
+  rooms.track(figure.mesh, section, true);
+  const started = area.time;
+  area.onUpdate(() => { figure.mesh.visible = area.game.player.head().distanceToSquared(middle) < 25 * 25; });
+  let drawn = -1;
+  rooms.onDraw(figure.mesh, () => {
+    if (drawn !== area.time) { drawn = area.time; figure.dance(area.time - started); }
   });
 }

@@ -5,7 +5,7 @@ import { LAMP, lerp } from './front';
 import { onSheet, PLAIN } from '../objects/truckSheet';
 
 /** Fenders, doors and the side of the bed in one sheet, with holes for the wheels. */
-export function side(b: Builder) {
+export function side(b: Builder, distant = false) {
   const foot = (at: number) => Math.max(footAt(at), arch(at));
   const sheet = (places: number[], up: number, top: (at: number) => number) => {
     const z = along(places.slice().reverse());
@@ -16,8 +16,8 @@ export function side(b: Builder) {
     }, { color: PAINT, gloss: GLOSS });
   };
   const [front, , back] = DOORS;
-  sheet([FENDER, ...round(FRONT_WHEEL).filter((z) => z > FENDER + 0.004), -1.26, front], 22, topAt);
-  sheet([back, 0.93, 0.965, 1.05, ...round(REAR_WHEEL), 2.14, 2.3, CORNER], 22, topAt);
+  sheet([FENDER, ...round(FRONT_WHEEL).filter((z) => z > FENDER + 0.004), -1.26, front], distant ? 7 : 22, topAt);
+  sheet([back, 0.93, 0.965, 1.05, ...round(REAR_WHEEL), 2.14, 2.3, CORNER], distant ? 7 : 22, topAt);
   sheet([front, ...steps(front, back, 8), back], 3, () => SILL);
   // The rolled edge of the wheel arch, and the dark well behind it.
   for (const wheel of [FRONT_WHEEL, REAR_WHEEL]) {
@@ -68,11 +68,11 @@ export function side(b: Builder) {
 }
 
 /** Tyre with a rounded shoulder and tread, and a five-spoke wheel. */
-export function wheels(b: Builder) {
+export function wheels(b: Builder, distant = false) {
   const w = new Builder(onSheet(PLAIN));
   const outline: [number, number][] = [[0.24, -0.1], [0.3, -0.125], [0.35, -0.115], [0.378, -0.085], [0.385, -0.05], [0.385, 0.05], [0.378, 0.085], [0.35, 0.115], [0.3, 0.125], [0.242, 0.1]];
   w.lathe(outline, [0, 0, 0], { sides: 30, color: TYRE });
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; !distant && i < 30; i++) {
     const a = (i / 30) * Math.PI * 2;
     for (const s of [-1, 1]) w.box([0.045, 0.075, 0.016], [Math.sin(a + s * 0.03) * 0.378, s * 0.066, Math.cos(a + s * 0.03) * 0.378], { turn: [0, (a * 180) / Math.PI, 0], color: 0x363636 });
   }
@@ -82,7 +82,7 @@ export function wheels(b: Builder) {
   for (let i = 0; i < 10; i++) {
     const a = ((i >> 1) / 5) * Math.PI * 2;
     const s = i % 2 ? 1 : -1;
-    w.surface(3, 5, (u, v) => {
+    w.surface(distant ? 1 : 3, distant ? 2 : 5, (u, v) => {
       const r = 0.05 + v * 0.198;
       const wide = 0.017 + 0.02 * v ** 3 + 0.004 * (1 - v);
       const side = s * (0.026 + v * 0.018) + (0.5 - u) * 2 * wide;

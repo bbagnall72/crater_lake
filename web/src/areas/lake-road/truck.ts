@@ -13,6 +13,7 @@ import { phoneOnDash } from '../roadside/phone';
 import { dropAt, TREE } from './layout';
 import { HOOD } from '../../truck/shape';
 import { LOCK, STEERING } from '../../truck/cab';
+import { DOOR_OPEN, DriverDoorWalk } from '../../truck/doorWalk';
 
 /** During the ride everything but the bed is this much larger, so that there is room for the arms. Outside it is its real size again. */
 const ROOMY = 1.15;
@@ -51,10 +52,12 @@ export class Pickup {
   riding = true;
   private off = 0;
   private seating = false;
+  private doorWalk: DriverDoorWalk;
   private nudge = { side: -1, left: 0 };
 
   constructor(private area: Area, at: V3, place: Outdoors, onStart: () => void, onOff: () => void, onRadio: (volume: number) => void) {
     this.group = area.group(at);
+    this.doorWalk = new DriverDoorWalk(area.game.player, this.group);
     this.group.rotation.order = 'YXZ';
     this.seat = area.group(HEAD, 0, this.group);
     this.seat.userData.windshield = true;
@@ -152,6 +155,11 @@ export class Pickup {
   shake(time: number | null) { this.cab.rotation.z = time === null ? 0 : Math.sin(time * 60) * 0.004; }
 
   get driver() { return this.doors[0]; }
+
+  stepThroughDoor(dt: number, mayCross: boolean) {
+    const open = mayCross && !this.seating && this.driver.value > DOOR_OPEN;
+    return this.doorWalk.update(dt, open ? (this.riding ? -1 : this.doorWalk.beside() ? 1 : 0) : 0);
+  }
 
   /** The road can require the driver's door to stay shut until the truck reaches a place to get out. */
   setTravelLock(locked: boolean) {
@@ -256,12 +264,8 @@ export class Pickup {
       for (const hand of player.hands) { hand.grip?.release(); hand.grip = null; }
       this.cab.scale.setScalar(1);
       player.placeAt(this.group.localToWorld(new Vector3(...BESIDE)), MathUtils.radToDeg(this.heading));
-      this.driver.moveTo(0);
     });
   }
-
-  /** The player has opened the driver's door and stands beside it. */
-  get boarding() { return !this.riding && this.driver.value > 0.25 && this.area.game.player.feet().distanceTo(this.group.localToWorld(new Vector3(-1.2, 0, -0.3))) < 1.7; }
 
   /** `meanwhile` happens while it is dark. */
   async getIn(meanwhile: () => void) {

@@ -48,6 +48,12 @@ const results = await page.evaluate(async () => {
     heights().join() === '0,0,1,1' && doors.every((door) => !door.locked);
   const vertices = caps.geometry.getAttribute('position');
   const rest = vertices.array.slice();
+  const keyAt = (name) => truck.worldToLocal(controls.position(name));
+  const [fl, fr, rl, rr] = names.map((name) => keyAt(name + '_open'));
+  results['The window keys match the four windows from the driver’s seat'] =
+    fl.x < fr.x && rl.x < rr.x && fl.z < rl.z && fr.z < rr.z;
+  results['The lock legends sit in order below the window and mirror controls'] =
+    keyAt('lock').z < keyAt('unlock').z && keyAt('unlock').y < fl.y && keyAt('mirror_select').z < keyAt('mirror_forward').z;
   for (const [index, name] of names.entries()) {
     const start = heights();
     const first = index < 2 ? 'close' : 'open';
@@ -72,6 +78,27 @@ const results = await page.evaluate(async () => {
       near(returned[index], start[index]) && start.every((n, i) => i === index || halfway[i] === n && returned[i] === n);
   }
   const press = (key, frames = 6, trigger = false) => { setFinger(key, trigger); run(frames); const active = controls.active; release(); return active === key; };
+  const normals = caps.geometry.getAttribute('normal');
+  const normal = new Vector3(Math.SQRT1_2, Math.SQRT1_2, 0);
+  for (const way of ['up', 'down', 'forward', 'back']) {
+    const key = 'mirror_' + way;
+    const point = driver.part.worldToLocal(controls.position(key));
+    let sample = 0;
+    let nearest = Infinity;
+    for (let i = 0; i < vertices.count; i++) {
+      const distance = new Vector3().fromBufferAttribute(vertices, i).distanceToSquared(point);
+      if (distance < nearest) [sample, nearest] = [i, distance];
+    }
+    const position = new Vector3().fromBufferAttribute(vertices, sample);
+    const atRest = new Vector3().fromBufferAttribute(normals, sample);
+    setFinger(key, false);
+    run(1);
+    const depth = new Vector3().fromBufferAttribute(vertices, sample).sub(position).dot(normal);
+    const angle = atRest.angleTo(new Vector3().fromBufferAttribute(normals, sample));
+    release();
+    results[`The ${way} arrow dips 6 degrees and the knob springs back`] =
+      depth < -0.0006 && near(angle, Math.PI / 30, 0.002) && rest.every((n, i) => near(n, vertices.array[i], 1e-6));
+  }
   const limit = Math.PI / 15;
   const up = press('mirror_up', 100, true) && near(left.rotation.x, -limit);
   const down = press('mirror_down', 140) && near(left.rotation.x, limit);

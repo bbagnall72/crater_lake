@@ -67,15 +67,15 @@ export default function build(area: Area) {
   addForest(area, daylight, groundReader(), time, gust);
   addGroundSounds(area);
   const placed = placeThings(area, daylight, dark);
-  const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER }, !dark && !back);
+  const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER, detailsWithin: 22 }, !dark && !back);
   const officeScore = addWorkingThings(area, placed, daylight, wind, night);
   const fires = new Fires(area, wind, night);
   fires.add(THINGS.fire_stones[0].slice(0, 2) as Point);
   fires.add(THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false);
   addCamp(area, placed.loose, dark);
   addBikes(area, dark);
-  addDumpster(area);
-  addBags(area, placed);
+  const dumpster = addDumpster(area);
+  addBags(area, placed, dumpster);
   addSocks(area, placed, daylight, wind);
   addPostLights(area, dark);
   addCampLamps(area, placed, night);

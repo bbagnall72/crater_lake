@@ -45,6 +45,8 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
     const mesh = new Mesh(builder.build(), material);
     mesh.renderOrder = order;
     area.scene.add(mesh);
+    if (material === paints.rock || material === paints.farForest) area.rooms.occludable(mesh);
+    return mesh;
   };
   /** Stores the haze in the corners made since `from`. */
   const haze = (builder: Builder, from = 0) => {
@@ -109,8 +111,15 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
   const boulders = new Mesh(stones.build(), daylight.paint({ map: ROADBLOCK }));
   boulders.renderOrder = 3;
   area.scene.add(boulders);
+  area.rooms.occludable(boulders);
   haze(rock);
-  add(rock, paints.rock);
+  const cliff = add(rock, paints.rock);
+  // These boxes sit well inside the sandstone, behind the most recessed parts of the face.
+  for (let z = -70; z < 26; z += 20) {
+    let edge = Infinity;
+    for (let at = z; at <= z + 20; at++) edge = Math.min(edge, lipAt(at));
+    area.rooms.occluder([1.3, -12.5, z], [edge - 1.3, -1.1, z + 20], null, () => cliff.visible);
+  }
 
   // A spur of the west bank rises in front of the last bend.
   const spur = (z: number) => Math.exp(-(((z + 128) / 19) ** 2));

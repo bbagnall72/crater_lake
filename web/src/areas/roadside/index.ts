@@ -32,9 +32,8 @@ const [tx, tz] = LAYOUT.truck;
 const TO_LAKE = LAYOUT.sign[1] - 1.5;
 const TO_HOME = 21;
 const REASONS = 4;
-/** Seconds: how long the song at the beginning is, the silence after it, and when Wally begins to talk. */
-// Measured recording length for use if the browser cannot decode the clip.
-const [SONG, OVERLAP] = [29.814, 5];
+/** Seconds: the recording's length if audio is unavailable, and when Wally begins to talk. */
+const [SONG, INTRO] = [29.814, 10];
 /** Where the player stands to get in, from the middle of the truck, how close to it, and the seconds that the door takes. */
 const [BY_DOOR, NEAR, DOOR] = [new Vector3(-1.2, 0, -0.3), 1.7, 0.6];
 
@@ -59,7 +58,15 @@ export default function build(area: Area) {
     return truck.hood.open ? 'hood_open' : null;
   };
   // Once the truck is ready, the driver's door is the way out of here.
-  addSeats(area, truck.group, (side) => side > 0 || !!lacks());
+  let boarding = false;
+  addSeats(area, truck.group, () => {
+    if (lacks()) return false;
+    if (!boarding) {
+      boarding = true;
+      void driveOff(area);
+    }
+    return true;
+  });
   // The key, right of the steering wheel. As long as something is missing it does nothing; it starts the engine in area 2.
   const lock: V3 = [tx + LOCK[0], LOCK[1], tz + LOCK[2]];
   const slot = new Mesh(drawLock().build(), objectPaint());
@@ -79,7 +86,7 @@ export default function build(area: Area) {
   if (area.has('truck.fixed')) void area.wait(1).then(() => area.go('lake-road'));
   else {
     void opening(area);
-    void boarding(area, lacks);
+    hintAtDoor(area, lacks);
   }
   addLimits(area);
   addExamined(area);
@@ -117,11 +124,11 @@ function playSong(area: Area) {
     }
     const silentTime = area.time - (silentSince ?? start);
     // Give late audio a chance to start until the silent timeline reaches the intro.
-    if (silentSince === null && (song.elapsed !== null || silentTime < duration - OVERLAP)) {
-      song.set(state.intro || area.game.dialogue.busy ? 0.42 : 0.75);
+    if (silentSince === null && (song.elapsed !== null || silentTime < INTRO)) {
+      song.set((song.elapsed ?? 0) >= INTRO || area.game.dialogue.busy ? 0.22 : 0.75);
     }
     const elapsed = song.elapsed ?? silentTime;
-    state.intro ||= elapsed >= duration - OVERLAP;
+    state.intro ||= elapsed >= INTRO;
     state.over = elapsed >= duration;
   });
   area.onLeave(() => song.stop());
@@ -151,19 +158,22 @@ async function explainBackpack(area: Area) {
   if (!area.progress.marked('hint.stowed')) await area.say('backpack');
 }
 
-/** Once the truck is ready, opening the driver's door is getting in. The drive begins in area 2, on this same spot. */
-async function boarding(area: Area, lacks: () => string | null) {
+/** Remind the player about the raised hood when they come back to drive. */
+function hintAtDoor(area: Area, lacks: () => string | null) {
   const door = area.find<Hinge>('truck_door_front_left');
   const beside = BY_DOOR.clone().add(new Vector3(tx, 0, tz));
   let told = false;
-  await area.until(() => {
+  area.onUpdate(() => {
     const open = door.value > 0.25 && area.game.player.feet().distanceTo(beside) < NEAR;
-    if (!open) { told = false; return false; }
+    if (!open) { told = false; return; }
     const missing = lacks();
     // Whoever looks into the cab before that is not told each time what is still to be done.
     if (missing === 'hood_open' && !told) { told = true; area.remark(missing); }
-    return !missing;
   });
+}
+
+/** The drive begins in area 2, on this same spot. */
+async function driveOff(area: Area) {
   area.check('fix_truck');
   await area.wait(DOOR);
   area.set('truck.fixed');

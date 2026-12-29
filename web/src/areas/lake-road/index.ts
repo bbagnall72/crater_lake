@@ -159,6 +159,7 @@ export default function build(area: Area) {
   const tyres = area.loop('tyres_dirt');
   let idle = 0;
   let verge = 0;
+  let boarding = false;
   let [seated, trying, begun, seen, cleared] = [false, false, false, false, false];
   area.onUpdate((dt) => {
     // While the screen is still black, or it would go black once more for whoever is tall.
@@ -177,7 +178,10 @@ export default function build(area: Area) {
     paints.evening(state.evening, position.x, position.z - 2.6, truck.heading);
     sun.intensity = 1.1 * (1 - 0.8 * state.evening);
     speedometer.show(state.speed, truck.parked && state.speed === 0);
-    if (state.stopped) return;
+    if (state.stopped) {
+      if (truck.stepThroughDoor(dt, !truck.riding && !boarding)) boarding = true;
+      return;
+    }
     const left = position.z - state.stopAt;
     const wish = Math.min(state.engine ? truck.power * SPEED : 0, Math.sqrt(2 * ACCELERATION * Math.max(0, left)));
     state.speed += Math.max(-ACCELERATION * 1.5 * dt, Math.min(ACCELERATION * dt, wish - state.speed));
@@ -195,11 +199,11 @@ export default function build(area: Area) {
     }
     while (events.length && position.z < events[0][0]) events.shift()![1]();
     // Near the tree the driver's door opens whenever the truck stands still, and it can always be driven on.
-    const travelLock = !(atTree() && state.speed < 0.05);
+    const travelLock = !(atTree() && state.speed === 0);
     truck.setTravelLock(travelLock);
     if (travelLock) truck.driver.moveTo(0);
-    else if (truck.driver.value > 0.25) void getOut();
-    else if (!seen && idle >= (left < CLOSE ? 0.7 : 3)) lookAtTree();
+    if (truck.stepThroughDoor(dt, !travelLock && truck.power === 0)) void getOut();
+    else if (!travelLock && !seen && idle >= (left < CLOSE ? 0.7 : 3)) lookAtTree();
     // In sight of the lake the player stops wherever they like.
     const parkedByLake = state.stopAt === AT_LAKE && position.z <= LAKE_VIEW && idle >= 0.5;
     if (parkedByLake || (state.stopAt === AT_LAKE && left < 0.05)) void atTheLake();
@@ -277,11 +281,12 @@ export default function build(area: Area) {
   /** Out by the driver's door, and in again by it as often as one likes. The engine and the radio stay as they were left. */
   async function getOut() {
     halt();
+    boarding = false;
     if (!seen) lookAtTree();
     await area.wait(DOOR);
     await truck.getOut();
     truck.lock(false);
-    await area.until(() => truck.boarding);
+    await area.until(() => boarding);
     await area.wait(DOOR);
     const later = cleared && !state.evening;
     await truck.getIn(() => { if (later) state.evening = 0.3; });

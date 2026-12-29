@@ -1,3 +1,4 @@
+import type { Room } from '../../engine/rooms';
 import { AdditiveBlending, Mesh, MeshBasicMaterial, PlaneGeometry, type Material } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Baker } from '../../engine/bake';
@@ -26,7 +27,7 @@ const SHABBY = 0xcdb79d;
  * Both rooms with everything in them that does not move, in three drawings: wood, tools and the rest. Lamps, the flashlight and
  * `area.dim` light them; how closed-in each corner is, is in the colours.
  */
-export function addInterior(area: Area, woodPaint: Material, sheetPaint: Material) {
+export function addInterior(area: Area, woodPaint: Material, sheetPaint: Material, living: Room, shop: Room) {
   const [wood, rest, tools] = [new Builder(), new Builder(onSheet(PLAIN)), new Builder()];
   const { width, depth, x, z } = house;
   const [w, e, n, s] = [WEST + THICK, EAST - THICK, NORTH + THICK, SOUTH - THICK];
@@ -48,8 +49,10 @@ export function addInterior(area: Area, woodPaint: Material, sheetPaint: Materia
   // Boards nailed over the front window from within, and skirting.
   for (let i = 0; i < 6; i++) board(wood, [1.15, 0.19, 0.025], [WEST + 5.72 + (i % 2) * 0.05, 1.18 + i * 0.205, s - 0.02], { turn: [0, 0, (i % 3) - 1], color: 0xd6c2aa });
   for (const dz of [n + 0.012, s - 0.012]) board(wood, [e - w, 0.1, 0.02], [x, FLOOR + 0.05, dz], { color: 0x9b8874 });
-  livingRoom(wood, rest, tools);
-  generatorRoom(tools);
+  const furniture = new Builder();
+  const workshop = new Builder();
+  livingRoom(furniture, rest, tools);
+  generatorRoom(workshop);
 
   const baker = new Baker([0, 1, 0], {} as never);
   baker.block([width, 0.1, depth], [x, FLOOR - 0.05, z]).block([width, 0.1, depth], [x, top + 0.05, z]);
@@ -58,13 +61,21 @@ export function addInterior(area: Area, woodPaint: Material, sheetPaint: Materia
   baker.block([0.11, HEIGHT, depth / 2 + WAY[0]], inHouse(WALL_X, HEIGHT / 2, (WAY[0] - depth / 2) / 2)).block([0.11, HEIGHT, 1], inHouse(WALL_X, HEIGHT / 2, 2.3));
   for (const [size, at] of FURNITURE) baker.block(size, inHouse(...at));
   const shade = (at: Parameters<typeof baker.open>[0], normal: Parameters<typeof baker.open>[1]) => 0.12 + 0.62 * baker.open(at, normal, 1.1);
-  for (const [builder, paint] of [[wood, woodPaint], [rest, sheetPaint], [tools, objectPaint()]] as const) area.scene.add(new Mesh(builder.shade(shade).build(), paint));
+  for (const [builder, paint] of [[wood, woodPaint]] as const) area.scene.add(new Mesh(builder.shade(shade).build(), paint));
+
+  // The shell spans both rooms. Furniture can be drawn independently.
+  for (const [builder, paint, room] of [[furniture, woodPaint, living], [rest, sheetPaint, living], [tools, objectPaint(), living], [workshop, objectPaint(), shop]] as const) {
+    const mesh = new Mesh(builder.shade(shade).build(), paint);
+    area.scene.add(mesh);
+    area.rooms.track(mesh, room);
+  }
 
   // Daylight that falls in through the broken window.
   const patch = new Mesh(new PlaneGeometry(1, 0.62), new MeshBasicMaterial({ color: 0x4a3b26, transparent: true, blending: AdditiveBlending, depthWrite: false }));
   patch.rotation.set(-Math.PI / 2, 0, 0.12);
   patch.position.set(w + 1.25, FLOOR + 0.012, z + 0.75);
   area.scene.add(patch);
+  area.rooms.track(patch, living);
 }
 
 /** Large things that make corners dark. */

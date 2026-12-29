@@ -1,12 +1,12 @@
-import { Vector3 } from 'three';
+import { Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { CLOTH } from '../../engine/physics';
 import { wear } from './camp';
-import { DUMPSTER_AT, DUMPSTER_FLOOR } from './dumpster';
+import { DUMPSTER_FLOOR } from './dumpster';
 import { THINGS } from './layout';
 import type { Placed } from './place';
 
-export function addBags(area: Area, { loose }: Placed) {
+export function addBags(area: Area, { loose }: Placed, dumpster: Object3D) {
   const box: V3 = [0.44, 0.75, 0.37];
   const material = { ...CLOTH, density: 6 / (box[0] * box[1] * box[2]) };
   const put = (name: string, style: string, x: number, z: number, turn: number, lying = false, floor = 0) => {
@@ -30,7 +30,8 @@ export function addBags(area: Area, { loose }: Placed) {
   };
   // Along the logs, clear of the rear steps.
   put('bag_office_1', 'sack', 18.05, -3.81, 57);
-  put('bag_office_2', 'black', DUMPSTER_AT[0] - 0.38, DUMPSTER_AT[2] - 0.07, 76, false, DUMPSTER_FLOOR + 0.01);
+  const bag = dumpster.localToWorld(new Vector3(-0.38, DUMPSTER_FLOOR + 0.01, -0.07));
+  put('bag_office_2', 'black', bag.x, bag.z, 76 + dumpster.rotation.y * 180 / Math.PI, false, bag.y);
   const [bx, bz] = THINGS.trash_bins[1];
   put('bag_bins', 'slouch', bx - 1.1, bz + 0.12, 8);
   const [[ax, az], [cx, cz]] = THINGS.trailer_a;

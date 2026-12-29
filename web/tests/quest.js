@@ -3,13 +3,14 @@
 // 2. Pictures go through a projection layer with its own textures, not the older framebuffer layer.
 export function likeQuest() {
   const S = XRSession.prototype, raf = S.requestAnimationFrame, upd = S.updateRenderState; let waiting = [];
-  S.updateTargetFrameRate = function () { return new Promise((ok) => waiting.push(ok)); };
+  S.updateTargetFrameRate = function (hz) { window.questRequestedRate = hz; return new Promise((ok) => waiting.push(ok)); };
   S.requestAnimationFrame = function (f) { return raf.call(this, (t, fr) => { waiting.forEach((ok) => ok()); waiting = []; f(t, fr); const p = this.__proj; if (p) p.show(); }); };
   S.updateRenderState = function (s) { if (s.layers) { this.__proj = s.layers[0]; return upd.call(this, { baseLayer: s.layers[0].base }); } return upd.call(this, s); };
   window.XRWebGLBinding = class {
     constructor(session, gl) { this.session = session; this.gl = gl; }
     createProjectionLayer(o) {
-      const gl = this.gl, base = new XRWebGLLayer(this.session, gl, {}), w = base.framebufferWidth, h = base.framebufferHeight; const tex = (f) => { const t = gl.createTexture(), old = gl.getParameter(gl.TEXTURE_BINDING_2D); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, w, h); gl.bindTexture(gl.TEXTURE_2D, old); return t; };
+      window.questScale = o.scaleFactor;
+      const gl = this.gl, base = new XRWebGLLayer(this.session, gl, { framebufferScaleFactor: new URLSearchParams(location.search).has('culling-pixels') ? 0.25 : o.scaleFactor }), w = base.framebufferWidth, h = base.framebufferHeight; const tex = (f) => { const t = gl.createTexture(), old = gl.getParameter(gl.TEXTURE_BINDING_2D); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, w, h); gl.bindTexture(gl.TEXTURE_2D, old); return t; };
       const color = tex(o.colorFormat), depth = tex(o.depthFormat), fb = gl.createFramebuffer(); window.questLayers = (window.questLayers ?? 0) + 1;
       return { base, color, depth, textureWidth: w, textureHeight: h, ignoreDepthValues: false, fixedFoveation: 0, show() { let e; while ((e = gl.getError())) (window.questErrors ??= []).push(e); },
         /** The finished picture for both eyes, as a data URL. The canvas itself stays empty, as it does on the headset. */

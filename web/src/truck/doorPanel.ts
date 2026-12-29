@@ -22,8 +22,8 @@ const keyHeight = 0.007;
 const rockerWidth = 23;
 const rockerHeight = 13.5;
 const ROCKERS = [
-  ['front_left', 653, 205.5], ['front_right', 653, 190.5],
-  ['rear_left', 617, 205.5], ['rear_right', 617, 190.5],
+  ['front_left', 653, 190.5], ['front_right', 653, 205.5],
+  ['rear_left', 617, 190.5], ['rear_right', 617, 205.5],
 ] as const;
 const SELECT = [737, 194, 16, 20] as const;
 const LOCKS = [['unlock', 669, 278, 13, 23], ['lock', 686, 278, 12, 23]] as const;

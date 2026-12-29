@@ -1,3 +1,4 @@
+import { settings } from '../../engine/settings';
 import {
   Color, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, OrthographicCamera, PlaneGeometry, Quaternion, Scene, SRGBColorSpace, Vector3,
   WebGLRenderTarget, type BufferGeometry, type IUniform, type MeshBasicMaterial,
@@ -32,6 +33,7 @@ class View {
   private x = 0;
   private z = 0;
   private way = new Vector3();
+  private throughMirrors = true;
   constructor(private area: Area, private step: number) {}
 
   /** True when the player went or turned far enough. */
@@ -41,8 +43,10 @@ class View {
     player.camera.getWorldDirection(this.way);
     const long = Math.hypot(this.way.x, this.way.z);
     const [x, z] = long > 0.2 ? [this.way.x / long, this.way.z / long] : [this.x, this.z];
-    if (Math.hypot(eye.x - this.at.x, eye.z - this.at.z) < this.step && x * this.x + z * this.z > Math.cos(TURNED)) return false;
+    const throughMirrors = this.area.time < 3;
+    if (throughMirrors === this.throughMirrors && Math.hypot(eye.x - this.at.x, eye.z - this.at.z) < this.step && x * this.x + z * this.z > Math.cos(TURNED)) return false;
     this.at.copy(eye);
+    this.throughMirrors = throughMirrors;
     [this.x, this.z] = [x, z];
     return true;
   }
@@ -51,7 +55,7 @@ class View {
   sees(x: number, z: number, wide: number) {
     const [dx, dz] = [x - this.at.x, z - this.at.z];
     const away = Math.hypot(dx, dz);
-    if (this.area.time < 3 || away < wide * 1.4) return true;
+    if (this.throughMirrors || away < wide * 1.4) return true;
     return (dx * this.x + dz * this.z) / away > 0.24 - wide / away; // a headset sees 55 degrees to each side
   }
 }
@@ -219,6 +223,7 @@ function addTrees(area: Area, daylight: Daylight, leafPaint: MeshBasicMaterial, 
         }
         continue;
       }
+      if (!view.sees(s.at.x, s.at.z, s.tall * FRAME[0] / 2 + 1.3)) continue;
       placed.compose(s.at, NO_TURN, size.set(s.tall * FRAME[0], s.tall * FRAME[1], s.tall * FRAME[0]));
       far.setMatrixAt(count, placed);
       far.setColorAt(count, s.tint);
@@ -399,13 +404,16 @@ function addLawn(area: Area, daylight: Daylight, read: GroundReader, time: IUnif
     return made;
   };
   const view = new View(area, 0.5);
+  let saving = settings.batterySaver;
   area.onUpdate(() => {
-    if (!view.changed()) return;
+    const moved = view.changed();
+    if (!moved && saving === settings.batterySaver) return;
+    saving = settings.batterySaver;
     const eye = view.at;
     let count = 0;
     const [ci, cj, r] = [Math.round(eye.x / STEP), Math.round(eye.z / STEP), Math.ceil(REACH / STEP)];
     for (let i = -r; i <= r; i++) for (let j = -r; j <= r && count < MOST; j++) {
-      if (i * i + j * j > r * r) continue;
+      if (i * i + j * j > r * r || (saving && (i + j) % 2 !== 0)) continue;
       const made = tuftAt(ci + i, cj + j);
       if (!made || !view.sees((ci + i) * STEP, (cj + j) * STEP, 1)) continue;
       lawn.setMatrixAt(count, made.place);

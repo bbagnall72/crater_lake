@@ -36,6 +36,8 @@ export interface MechanismOptions {
   onLocked?(): void;
   /** While it is shut only this place on `part` can be taken hold of. */
   handle?: V3;
+  /** These grip points are the only places to take hold, at every angle. */
+  grips?: V3[];
   /** The centres of the two grips on opposite faces of a door. */
   knobs?: readonly [V3, V3];
   /** The way out from `part`. Then only a hand on that side reaches `handle`, and not one behind the door. */
@@ -66,6 +68,8 @@ export abstract class Mechanism implements Handle {
   private feel: Feel | null;
   protected impactSounds = false;
 
+  protected ignoreHeldObjects() { this.mover.ignoreHeld = true; }
+
   constructor(protected area: Area, protected options: MechanismOptions) {
     this.base.position.set(...options.at);
     this.base.rotation.y = ((options.turn ?? 0) * Math.PI) / 180;
@@ -92,7 +96,12 @@ export abstract class Mechanism implements Handle {
   }
 
   distance(at: Vector3) {
-    const { handle, knobs, outward } = this.options;
+    const { handle, grips, knobs, outward } = this.options;
+    if (grips) {
+      const local = this.part.worldToLocal(at.clone());
+      const gap = local.distanceTo(this.gripAt(local));
+      return gap < 0.115 ? gap : Infinity;
+    }
     if (knobs) return Math.max(0, at.distanceTo(this.part.localToWorld(this.knobAt(at))) - HANDLE_REACH);
     if (handle && !this.ajar) {
       const place = new Vector3(...handle);
@@ -109,6 +118,7 @@ export abstract class Mechanism implements Handle {
   }
 
   grab(hand: Object3D): Grip {
+    if (this.options.grips && !Number.isFinite(this.distance(hand.getWorldPosition(new Vector3())))) return { update() {}, release() {} };
     if (this.refuse()) return this.options.knobs
       ? { on: this.part, at: this.gripPoint(hand), fist: true, update() {}, release() {} }
       : { update() {}, release() {} };
@@ -145,7 +155,13 @@ export abstract class Mechanism implements Handle {
     return local.distanceToSquared(a) < local.distanceToSquared(b) ? a : b;
   }
 
+  private gripAt(local: Vector3) {
+    return this.options.grips!.map((at) => new Vector3(...at)).reduce((a, b) =>
+      local.distanceToSquared(a) < local.distanceToSquared(b) ? a : b);
+  }
+
   protected gripPoint(hand: Object3D) {
+    if (this.options.grips) return this.gripAt(this.part.worldToLocal(hand.getWorldPosition(new Vector3())));
     if (this.options.knobs) return this.knobAt(hand.getWorldPosition(new Vector3()));
     const { handle } = this.options;
     if (handle && !this.ajar) return new Vector3(...handle);
@@ -221,6 +237,7 @@ export class Hinge extends Mechanism {
   constructor(area: Area, private hinge: HingeOptions) {
     super(area, hinge);
     if (hinge.swing) {
+      if (hinge.swing.push === false) this.ignoreHeldObjects();
       const axis = new Vector3().setComponent('xyz'.indexOf(hinge.axis), 1);
       this.swing = new Swing(area, this.base, this.part, axis, hinge.degrees, hinge.swing, hinge.sounds ?? {});
       this.impactSounds = true;
@@ -261,6 +278,7 @@ export class Hinge extends Mechanism {
     if (!this.swing) return super.letGo();
     this.hand = null;
     this.goal = null;
+    if (this.hinge.swing?.push === false) this.swing.velocity = 0;
   }
 
   protected advance(dt: number) {

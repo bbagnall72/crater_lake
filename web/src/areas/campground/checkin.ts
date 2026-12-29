@@ -189,6 +189,7 @@ export function addBed(area: Area, loose: Placed['loose'], dark: boolean) {
   const blanket = loose('bed_cover');
   blanket.position.set(0.9, 0.418, 0);
   bed.add(blanket);
+  area.rooms.sort(bed);
   if (!dark) return;
   let asleep = false;
   const target = new Mesh(new BoxGeometry(2.05, 0.4, 0.95), new MeshBasicMaterial({ visible: false }));

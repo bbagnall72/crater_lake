@@ -11,6 +11,7 @@ import { addWindows } from './windows';
 const LIMIT = MathUtils.degToRad(12);
 const MIRROR_SPEED = MathUtils.degToRad(14);
 const SWITCH_TRAVEL = MathUtils.degToRad(14);
+const DIAL_TRAVEL = MathUtils.degToRad(6);
 const DRIVER = 'front_left';
 
 export function addDoorControls(
@@ -82,10 +83,13 @@ export function addDoorControls(
   const scratch = new Vector3();
   const axis = new Vector3(0, 0, 1);
   const selectorAxis = new Vector3(-Math.SQRT1_2, Math.SQRT1_2, 0);
+  const faceNormal = new Vector3(Math.SQRT1_2, Math.SQRT1_2, 0);
+  const dialCenter = keys.find((key) => key.name === 'mirror_up')!.point.clone()
+    .lerp(keys.find((key) => key.name === 'mirror_down')!.point, 0.5);
+  const dialAxis = new Vector3();
   const turn = new Quaternion();
   const pivot = new Vector3();
   const show = (key: Key, pressed: boolean) => {
-    if (key.part === 'dial') return;
     const [start, end] = spans.get(key.part)!;
     pivot.copy(key.point);
     if (key.way) {
@@ -93,8 +97,14 @@ export function addDoorControls(
       pivot.lerp(other.point, 0.5);
     }
     const selector = key.part === 'mirror_select';
-    const angle = selector ? (selected === DRIVER ? -0.13 : 0.13) : (pressed ? -key.way * SWITCH_TRAVEL : 0);
-    turn.setFromAxisAngle(selector ? selectorAxis : axis, angle);
+    if (key.part === 'dial') {
+      dialAxis.subVectors(key.point, dialCenter).crossVectors(faceNormal, dialAxis).normalize();
+      pivot.copy(dialCenter).addScaledVector(faceNormal, -0.002);
+      turn.setFromAxisAngle(dialAxis, pressed ? DIAL_TRAVEL : 0);
+    } else {
+      const angle = selector ? (selected === DRIVER ? -0.13 : 0.13) : (pressed ? -key.way * SWITCH_TRAVEL : 0);
+      turn.setFromAxisAngle(selector ? selectorAxis : axis, angle);
+    }
     for (let i = start; i < end; i++) {
       scratch.fromBufferAttribute(restPosition, i).sub(pivot).applyQuaternion(turn).add(pivot);
       if (pressed && !key.way && !selector) {

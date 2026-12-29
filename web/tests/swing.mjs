@@ -23,7 +23,7 @@ const results = await page.evaluate(async () => {
     for (let i = 0; i < 110 && (i === 0 || Math.abs(deg(part) - degrees) > .01); i++) tick(1);
   };
   const grip = new Group();
-  const lidPoint = (degrees) => new Vector3(0, Math.sin(degrees * rad) * .62, Math.cos(degrees * rad) * .62);
+  const lidPoint = (degrees) => new Vector3(.265, .026, .657).applyAxisAngle(new Vector3(1, 0, 0), -degrees * rad);
   const placeGrip = (degrees) => grip.position.copy(bin.part.parent.localToWorld(lidPoint(degrees)));
   const lift = (degrees, frames) => {
     placeGrip(0);
@@ -50,10 +50,11 @@ const results = await page.evaluate(async () => {
   set(bin, 0);
   const hold = lift(79, 20);
   hold.release();
-  const thrownSpeed = bin.angularSpeed;
-  tick(160);
-  results['a thrown lid keeps opening past upright'] =
-    [thrownSpeed > 1 && deg(bin) > 100, { thrownSpeed, ended: deg(bin) }];
+  const releaseSpeed = bin.angularSpeed;
+  let fastest = 0;
+  tick(220, () => { fastest = Math.max(fastest, Math.abs(bin.angularSpeed)); });
+  results['a quick lift releases into a bounded fall, without throwing the lid'] =
+    [releaseSpeed === 0 && fastest <= 2.35 + 1e-6 && deg(bin) < .5, { releaseSpeed, fastest, ended: deg(bin) }];
 
   const door = area.find('refrigerator_door');
   const hand = player.hands[0];
@@ -82,6 +83,11 @@ const results = await page.evaluate(async () => {
   results['open hand pushes the fridge door open'] = [opened.angle > 73 && opened.speed > .3, opened];
   const closed = push(76, 101, 18);
   results['open hand pushes the fridge door shut'] = [closed.angle < 21 && closed.speed < -.3, closed];
+  const rushed = push(32, 28, 85);
+  const withHand = deg(door);
+  tick(24);
+  results['a passing hand cannot throw the refrigerator door against its stop'] =
+    [Math.abs(rushed.speed) <= 2.8 && deg(door) < 99 && deg(door) - withHand < 17, { rushed, after: deg(door) }];
   const fist = push(28, 4, 70, true);
   results['a fist also pushes the door'] = [fist.angle > 68, fist];
 
@@ -115,9 +121,71 @@ const results = await page.evaluate(async () => {
 
   const left = area.find('freezer_left_lid');
   const right = area.find('freezer_right_lid');
-  set(left, 100);
-  tick(140);
-  results['the chest lids pivot independently'] = [left.value > .99 && right.value < .01, [deg(left), deg(right)]];
+  const dumpster = ['left', 'right'].map(side => area.find(`dumpster_${side}_lid`));
+  const recycling = area.find('office_bin_lid');
+  const gripTests = [
+    ['garbage', bin, [.265, .026, .657], [0, .04, .35], 'x', -1],
+    ['recycling', recycling, [-.265, .026, .657], [0, .04, .35], 'x', -1],
+    ['left dumpster lid', dumpster[0], [-.481, 0, 1.25], [-.481, 0, .53], 'x', -1],
+    ['right dumpster lid', dumpster[1], [.481, 0, 1.25], [.481, 0, .53], 'x', -1],
+    ['left freezer lid', left, [-.327, .048, .013], [-.17, .028, .13], 'z', -1],
+    ['right freezer lid', right, [.327, .048, .013], [.17, .028, .13], 'z', 1],
+  ];
+  for (const [name, lid, handle, middle, axis, sign] of gripTests) {
+    set(lid, 0);
+    const pin = new Vector3().setComponent('xyz'.indexOf(axis), 1);
+    const point = (p, angle = 0) => lid.part.parent.localToWorld(new Vector3(...p).applyAxisAngle(pin, angle * rad * sign));
+    grip.position.copy(point(middle));
+    const wrong = lid.grab(grip);
+    const missed = !wrong.on && !lid.held;
+    wrong.release();
+    enable();
+    tick(24, part => put(point(handle).add(new Vector3(0, -.18 + part * .52, 0))));
+    const untouched = deg(lid) < .01;
+    disable();
+    grip.position.copy(point(handle));
+    const grasp = lid.grab(grip);
+    tick(110, part => {
+      grip.position.copy(point(handle, hingeLimit(lid) * part));
+      grasp.update(frame);
+    });
+    const opened = deg(lid) > hingeLimit(lid) - 1;
+    grip.position.copy(point(middle, deg(lid)));
+    const onlyGrip = !Number.isFinite(lid.distance(grip.position));
+    grasp.release();
+    tick(210);
+    const ends = lid === left || lid === right ? 0 : hingeLimit(lid);
+    results[`${name} opens only by its grip and settles`] =
+      [missed && untouched && opened && onlyGrip && Math.abs(deg(lid) - ends) < .5,
+        { missed, untouched, opened, onlyGrip, settled: deg(lid) }];
+  }
+  set(left, 0);
+  const through = (height) => left.part.parent.localToWorld(new Vector3(-.20, height, 0));
+  put(through(.25));
+  area.physics.moveTo(tool, through(.25), new Quaternion());
+  enable();
+  hand.carrying = area.physics.carry(tool, hand.hold);
+  tick(54, part => put(through(.25 - .48 * part)));
+  const below = left.part.parent.worldToLocal(tool.mesh.position.clone()).y;
+  results['a held block passes through the closed freezer lid'] = [below < -.13 && deg(left) < .01, { below, angle: deg(left) }];
+  area.physics.release(hand.carrying);
+  hand.carrying = null;
+  disable();
+
+  const both = [left, right].map((lid, i) => {
+    const hand = new Group();
+    const edge = new Vector3(i === 0 ? -.327 : .327, .048, .013);
+    hand.position.copy(lid.part.localToWorld(edge.clone()));
+    return { hand, hold: lid.grab(hand), lid, edge, sign: i === 0 ? -1 : 1 };
+  });
+  tick(90, part => both.forEach(({ hand, hold, lid, edge, sign }) => {
+    hand.position.copy(lid.part.parent.localToWorld(edge.clone().applyAxisAngle(new Vector3(0, 0, 1), sign * 85 * rad * part)));
+    hold.update(frame);
+  }));
+  const hinges = both.map(({ lid }) => lid.part.parent.position.x);
+  results['both freezer lids open toward the middle seam and stop at 85°'] =
+    [hinges.every(x => Math.abs(x) <= .01) && both.every(({ lid }) => Math.abs(deg(lid) - 85) < .5), [deg(left), deg(right)]];
+  both.forEach(({hold}) => hold.release());
 
   set(door, 100);
   grip.position.copy(door.part.localToWorld(new Vector3(-.55, .99, .1)));

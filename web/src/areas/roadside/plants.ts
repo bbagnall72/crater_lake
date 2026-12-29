@@ -2,6 +2,7 @@ import { DoubleSide, Mesh, type IUniform } from 'three';
 import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
+import { settings } from '../../engine/settings';
 import { dice, edgeAt, LAYOUT, WHEAT_LEFT, WHEAT_RIGHT } from './layout';
 import { PICTURES } from './pictures';
 
@@ -14,6 +15,8 @@ export function drawClump(piece: Builder, roll: () => number, kind: Kind, x: num
   const [u0, v0] = CELL[kind];
   const start = roll() * Math.PI;
   const flip = roll() > 0.5;
+  // Keep wheat and the main outlines. A fixed subset of grass cards costs no fill in saver mode.
+  const thin = kind !== 'wheat' && Math.sin(x * 31.73 + z * 19.41) > 0.7;
   for (let i = 0; i < cards; i++) {
     const a = start + (i / cards) * Math.PI;
     const [dx, dz] = [(Math.cos(a) * wide) / 2, (Math.sin(a) * wide) / 2];
@@ -28,7 +31,7 @@ export function drawClump(piece: Builder, roll: () => number, kind: Kind, x: num
       piece.uvs.push(u0 + (((flip ? -s : s) + 1) / 2) * 0.5, v0 + (1 - t) * 0.496 + 0.002);
       const shade = tint * (0.74 + 0.26 * t);
       piece.colors.push(shade * warm, shade, shade / warm);
-      piece.gloss.push(0);
+      piece.gloss.push(thin || (kind !== 'wheat' && i > 0) ? 1 : 0);
     }
     piece.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
   }
@@ -37,12 +40,17 @@ export function drawClump(piece: Builder, roll: () => number, kind: Kind, x: num
 /** The material of grass and wheat. `wind` is a clock that makes them sway. */
 export function plantPaint(daylight: Daylight, wind: IUniform<number>, force: IUniform<number>) {
   const material = daylight.paint({ map: PICTURES.plants, alphaTest: 0.42, side: DoubleSide });
+  const lessGrass = { value: 0 };
+  material.onBeforeRender = () => { lessGrass.value = settings.batterySaver ? 1 : 0; };
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.lessGrass = lessGrass;
     shader.uniforms.wind = wind;
     shader.uniforms.windForce = force;
-    shader.vertexShader = `uniform float wind; uniform float windForce;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+    shader.vertexShader = `attribute float gloss; uniform float lessGrass; uniform float wind; uniform float windForce;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
       float tip = step(position.y, 0.0) < 0.5 ? 1.0 : 0.0;
-      transformed.x += tip * (0.012 + 0.05 * windForce) * sin(wind * 1.7 + position.x * 0.8 + position.z * 0.5);`);
+      transformed.x += tip * (0.012 + 0.05 * windForce) * sin(wind * 1.7 + position.x * 0.8 + position.z * 0.5);`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        if (lessGrass > 0.5 && gloss > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
   };
   material.customProgramCacheKey = () => 'plants';
   return material;
@@ -114,5 +122,6 @@ export function addPlants(area: Area, daylight: Daylight, strength: () => number
     const mesh = new Mesh(piece.build(), material);
     mesh.renderOrder = 4;
     area.scene.add(mesh);
+    area.rooms.occludable(mesh, 0.08);
   }
 }

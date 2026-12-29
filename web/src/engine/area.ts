@@ -1,3 +1,4 @@
+import { Rooms } from './rooms';
 import {
   BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Light, Line, Matrix4, Mesh, MeshBasicMaterial, Object3D,
   PointLight, Quaternion, Scene, SpotLight, Sprite, Vector3, type BufferGeometry, type ColorRepresentation,
@@ -93,6 +94,7 @@ export interface Examined extends Partial<Pick<Selectable, 'enabled' | 'range' |
  */
 export class Area {
   scene = new Scene();
+  readonly rooms = new Rooms();
   physics = new Physics();
   readonly footsteps = new Footsteps(this);
   script: Script = {};
@@ -121,6 +123,7 @@ export class Area {
   truck: Object3D | null = null;
 
   private named = new Map<string, unknown>();
+  private trackNewProps = false;
   private updaters: ((dt: number) => void)[] = [];
   private ownedLooks = new Set<Mesh>();
   private endings = new Map<Prop, (() => void)[]>();
@@ -137,6 +140,14 @@ export class Area {
 
   constructor(readonly game: Game, readonly id: AreaId) {
     this.scene.add(this.beam, this.beam.target);
+    this.scene.onBeforeRender = (renderer, _scene, camera) => {
+      // Offscreen views (including the truck mirrors) have their own camera and draw all rooms.
+      if (renderer.xr.isPresenting && !renderer.xr.enabled) return;
+      if (!renderer.xr.isPresenting && renderer.getRenderTarget()) return;
+      this.rooms.prepare(camera);
+      this.rooms.drawWork();
+    };
+    this.scene.onAfterRender = () => this.rooms.restore();
     this.palms = new Palms(this);
   }
 
@@ -383,7 +394,14 @@ export class Area {
     prop.made = { look: bare, parts: [] };
     this.madeOf.set(prop.mesh, prop.made);
     if (look.name) this.register(look.name, prop);
+    if (this.trackNewProps) this.rooms.trackLoose(prop.mesh);
     return prop;
+  }
+
+  /** Initial bounds include the detail added by the area once each prop is built. */
+  trackPropsForDrawing() {
+    for (const prop of this.physics.props) this.rooms.trackLoose(prop.mesh);
+    this.trackNewProps = true;
   }
 
   /** A sheet of paper with writing, to pick up and read. */
@@ -451,6 +469,7 @@ export class Area {
     if (!this.physics.props.includes(prop)) return;
     this.game.player.letGo(prop);
     this.physics.removeProp(prop);
+    this.rooms.forget(prop.mesh);
     prop.mesh.removeFromParent();
     for (const forget of this.endings.get(prop) ?? []) forget();
     this.endings.delete(prop);

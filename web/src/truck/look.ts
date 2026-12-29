@@ -24,12 +24,12 @@ interface TruckLook { keys: MovingKeys; nubs: Record<DoorName, number>; horn: Bu
  * Wally's red pickup, after docs/art_reference/00.red truck orthogonal.jpeg but without its maker's name. The hood is on
  * its own because it opens; it is measured from its hinge line. The doors open too; they are where they are when shut.
  */
-export function drawTruck(movingRelease = false): TruckLook {
+export function drawTruckShell(distant = false, movingRelease = false) {
   const body = new Builder(onSheet(PLAIN));
   const glass = new Builder(onSheet(PLAIN));
-  both(body, side);
+  both(body, (b) => side(b, distant));
   both(body, cabSide);
-  both(body, wheels);
+  both(body, (b) => wheels(b, distant));
   both(body, rearCorner);
   both(body, frontCorner);
   both(body, front);
@@ -42,11 +42,17 @@ export function drawTruck(movingRelease = false): TruckLook {
   cab(body, glass);
   bed(body);
   back(body);
-  inside(body, movingRelease);
+  if (!distant) inside(body, movingRelease);
+  else body.box([1.7, 0.18, 0.32], [0, 1.09, -1.13], { color: 0x302d2b });
   // Underneath: frame, axles, tank, exhaust.
   body.box([1.5, 0.22, 4.7], [0, 0.47, 0.05], { color: 0x141414 });
   for (const z of [FRONT_WHEEL, REAR_WHEEL]) body.rod(0.05, 1.5, [0, WHEEL, z], { turn: [0, 0, 90], color: 0x1c1c1c, sides: 6 });
   body.rod(0.035, 1.6, [0.5, 0.33, 1.8], { turn: [90, 0, 0], color: 0x4a4744, sides: 6 });
+  return { body, glass, housings, covers };
+}
+
+export function drawTruck(movingRelease = false): TruckLook {
+  const { body, glass, housings, covers } = drawTruckShell(false, movingRelease);
   const [gate, flap] = [new Builder(onSheet(PLAIN)), new Builder(onSheet(PLAIN))];
   tailgate(gate);
   tailgateHandle(flap);
