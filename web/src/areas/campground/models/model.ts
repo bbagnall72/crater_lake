@@ -11,5 +11,6 @@ export interface Model {
   looks: Partial<Record<Sheet, Builder>>;
   blocks: Block[];
   interior?: Builder;
+  outsideRoof?: Builder;
 }
 export type Models = Record<string, () => Model>;

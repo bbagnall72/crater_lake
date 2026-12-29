@@ -1,6 +1,7 @@
 import { CanvasTexture, SRGBColorSpace, DoubleSide, Mesh, MeshBasicMaterial } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
+import { tileSurface } from './batches';
 import { dice, WATER } from './layout';
 
 /** Looking south from the beach, east is on the left. */
@@ -113,9 +114,13 @@ export function addShore(area: Area, night: boolean) {
     area.scene.add(new Mesh(lights.build(), glow));
   }
   const paint = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, fog: false });
-  area.scene.add(new Mesh(land.build(), paint));
+  const hills = new Mesh(land.build(), paint);
+  area.scene.add(hills);
+  tileSurface(area, hills, 24);
   const needles = new MeshBasicMaterial({ map: pineSheet(), vertexColors: true, side: DoubleSide, alphaTest: 0.32, fog: false });
-  area.scene.add(new Mesh(trees.build(), needles));
+  const forestLine = new Mesh(trees.build(), needles);
+  area.scene.add(forestLine);
+  tileSurface(area, forestLine, 16);
 }
 // Four cutouts share one small sheet. Branches droop further down the trunk.
 function pineSheet() {

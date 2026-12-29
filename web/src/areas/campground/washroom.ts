@@ -54,6 +54,7 @@ export function addWashroom(area: Area, house: Object3D, daylight: Daylight, nig
     area.shelter({ parent: house, at: [x, FLOOR + 1.15, 0], box: [2, 2.3, 3.1], closed: () => 0.8 - 0.35 * door.value });
     const rooms = area.rooms;
     const section = rooms.add([women ? -2.25 : 0, FLOOR, -FRONT], [women ? 0 : 2.25, 2.45, FRONT], house);
+    section.openShell = true; // Keep the outside visible through the joints around the partitions.
     rooms.portal(section, rooms.outside, [x - 0.465, FLOOR, FRONT], [x + 0.465, 2.16, FRONT], house, () => door.value > 0);
     rooms.portal(section, rooms.outside, [x - 0.465, FLOOR + 0.7, FRONT], [x + 0.465, 2.16, FRONT], house);
     const wall = women ? -2.25 : 2.25;

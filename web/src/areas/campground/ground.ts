@@ -5,6 +5,7 @@ import type { Daylight } from '../../engine/paint';
 import type { V3 } from '../../engine/shapes';
 import { change } from '../../engine/shaders';
 import { dice, inland, LAYOUT, SHORE, WATER } from './layout';
+import { tileSurface } from './batches';
 import { PICTURES } from './pictures';
 
 const [X0, Z0, WIDE, DEEP] = LAYOUT.near;
@@ -52,7 +53,7 @@ export function addGround(area: Area, daylight: Daylight) {
   land.renderOrder = 3;
 
   const rest = new Builder();
-  const quad = (x0: number, z0: number, x1: number, z1: number, color = 0x3f3b28, y = -0.02) => rest.quad([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], { color, cells: [4, 4] });
+  const quad = (x0: number, z0: number, x1: number, z1: number, color = 0x3f3b28, y = -0.02) => rest.quad([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], { color });
   quad(-FAR, -FAR, FAR, Z0);
   // On both sides the land goes on up to the water.
   for (const [i, [x1, z1]] of SHORE.entries()) {
@@ -68,6 +69,8 @@ export function addGround(area: Area, daylight: Daylight) {
   const further = new Mesh(rest.build(), daylight.paint());
   further.renderOrder = 3;
   area.scene.add(land, further);
+  tileSurface(area, land, 8);
+  tileSurface(area, further, 16);
   // Rounded stones in the first metres of clear water.
   const stones = new Builder(), random = dice(382);
   for (let i = 0; i < 300; i++) {
@@ -81,7 +84,9 @@ export function addGround(area: Area, daylight: Daylight) {
       return [x + r * Math.cos(6.283 * u), y + size * (0.78 * v - 0.14), z + r * 0.74 * Math.sin(-6.283 * u)];
     }, { color: random() > 0.5 ? 0x746353 : 0x434345, tintAt: (u, v) => 0.45 + v + 0.3 * Math.sin(u * 6.283) });
   }
-  area.scene.add(new Mesh(stones.build(), daylight.paint()));
+  const gravel = new Mesh(stones.build(), daylight.paint());
+  area.scene.add(gravel);
+  tileSurface(area, gravel, 8);
 }
 
 /** Reads the colour of the ground from the picture: how light it is, and how green. */
@@ -169,6 +174,7 @@ export function addLake(area: Area, daylight: Daylight, time: IUniform<number>, 
   const lake = new Mesh(water.build(), material);
   lake.renderOrder = 12;
   area.scene.add(lake);
+  tileSurface(area, lake, 12);
   return lake;
 }
 

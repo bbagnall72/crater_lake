@@ -1,4 +1,4 @@
-import { Float32BufferAttribute, type BufferGeometry } from 'three';
+import { Float32BufferAttribute, Sphere, type BufferGeometry } from 'three';
 import type { V3 } from '../../../engine/shapes';
 import { cloth, FLAP, Gear, gear, mix, spot } from './camping';
 import type { Model, Models } from './model';
@@ -91,6 +91,10 @@ function flaps(open: 0 | 1): BufferGeometry {
 export function tentDoor() {
   const [shut, gathered] = [flaps(0), flaps(1)];
   const door = shut.clone();
+  shut.computeBoundingBox();
+  gathered.computeBoundingBox();
+  door.boundingBox = shut.boundingBox!.union(gathered.boundingBox!);
+  door.boundingSphere = door.boundingBox.getBoundingSphere(new Sphere());
   const half = door.attributes.position.count / 2;
   const move = (side: 0 | 1, open: number) => {
     for (const name of ['position', 'normal', 'color'] as const) {

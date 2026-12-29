@@ -35,6 +35,7 @@ const SEEN = 24;
  * has to be found to check in, and after a night in the tent of site 1 it is morning. Theo's map is in the bear-proof locker, which opens only while the plate in front of it is loaded.
  */
 export default function build(area: Area) {
+  area.rooms.cullOutdoorProps = true;
   area.recordings('campground');
   // Wally comes here late at night, and wakes up in daylight.
   const dark = !area.marked('slept') && !area.has('campers.odd') && !area.has('town.explored');
@@ -60,7 +61,7 @@ export default function build(area: Area) {
   const wind = new Wind(area, { trees: 4, house: 1, wires: 1 });
   area.onUpdate((dt) => { time.value += dt; gust.value = wind.force; });
 
-  const daylight = new Daylight(1, new Vector3(...SUN));
+  const daylight = new Daylight(1, new Vector3(...SUN), 6);
   const night = dark ? new Night(area) : undefined;
   addSky(area, daylight, dark);
   addGround(area, daylight);
@@ -68,7 +69,8 @@ export default function build(area: Area) {
   addForest(area, daylight, groundReader(), time, gust);
   addGroundSounds(area);
   const placed = placeThings(area, daylight, dark);
-  const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER, detailsWithin: 22 }, !dark && !back);
+  const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER, detailsWithin: 10 }, !dark && !back);
+  area.rooms.trackShell(truck);
   const officeScore = addWorkingThings(area, placed, daylight, wind, night);
   const fires = new Fires(area, wind, night);
   const firelight = fires.add(THINGS.fire_stones[0].slice(0, 2) as Point);

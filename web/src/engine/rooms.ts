@@ -12,6 +12,7 @@ const box = (min: V3, max: V3) => new Box3(new Vector3(...min), new Vector3(...m
 export class Room {
   readonly portals: Portal[] = [];
   readonly inverse = new Matrix4();
+  openShell = false;
   constructor(readonly bounds: Box3, readonly frame: Object3D | null, readonly range: number) {}
 }
 
@@ -96,13 +97,18 @@ export class Rooms {
   private readonly point = new Vector3();
   private readonly local = new Vector3();
   private readonly world = new Box3();
+  private readonly roomBounds = new Box3();
   private readonly aperture = new Box3();
   private readonly matrix = new Matrix4();
   private readonly pathPlane = new Plane();
-  private readonly work: { object: Object3D; run: () => void }[] = [];
+  private readonly work: { object: Object3D; run: () => void; reset?: () => void }[] = [];
   private readonly tracked = new WeakSet<Object3D>();
   private count = 0;
+  private throughPortals = false;
+  private prepared = false;
+  private drawing = false;
   private cursor = 0;
+  cullOutdoorProps = false;
 
   add(min: V3, max: V3, frame: Object3D | null = null, range = Infinity) {
     const room = new Room(box(min, max), frame, range);
@@ -137,6 +143,11 @@ export class Rooms {
     if (moves) bounds.applyMatrix4(this.matrix.copy(object.matrixWorld).invert());
     this.tracked.add(object);
     this.content.push({ object, room, adjoining, bounds, moves });
+  }
+
+  /** Shells and curtains can be seen from outside and from inside their own room. */
+  trackShell(object: Object3D, frame = object) {
+    this.track(object, this.outside, false, this.rooms.find((room) => room.frame === frame));
   }
 
   trackLoose(object: Object3D) { if (this.rooms.length) this.track(object, null, true); }
@@ -182,6 +193,10 @@ export class Rooms {
     return null;
   }
 
+  private touchesRoom(bounds: Box3) {
+    return this.rooms.some((room) => this.roomBounds.copy(bounds).applyMatrix4(room.inverse).intersectsBox(room.bounds));
+  }
+
   prepare(camera: Camera) {
     if (this.auxiliary || !this.enabled || (!this.rooms.length && !this.outdoor.length)) return;
     const stereo = (camera as Camera & { cameras?: Camera[] }).cameras;
@@ -201,6 +216,8 @@ export class Rooms {
         this.views[0].room = room;
       }
     }
+    // A shell with gaps needs the full exterior view, including objects beyond the declared openings.
+    if (this.views[0].room.openShell) return;
     for (let i = 0; i < this.count; i++) {
       const view = this.views[i];
       if (view.depth === MAX_DEPTH) return;
@@ -210,16 +227,34 @@ export class Rooms {
         if (!this.addView(i, room, portal)) return;
       }
     }
+    this.prepared = true;
+    const current = this.views[0].room;
+    this.throughPortals = current !== this.outside;
     for (const { object, room, adjoining, bounds, moves } of this.content) {
       if (!object.visible || !object.parent) continue;
       const world = moves ? this.world.copy(bounds).applyMatrix4(object.matrixWorld) : bounds;
-      const place = room ?? this.containing(world);
+      const place = room ?? this.containing(world) ?? (moves && this.throughPortals && this.cullOutdoorProps
+        && !this.touchesRoom(world) ? this.outside : null);
       if (place && !this.visible(place, world) && (!adjoining || !this.visible(adjoining, world))) this.hide(object);
     }
-    if (this.views[0].room === this.outside) this.occlude();
-    else for (const { object, bounds } of this.outdoor) {
+    if (current === this.outside) this.occlude();
+    else if (this.throughPortals) for (const { object, bounds } of this.outdoor) {
       if (object.visible && !this.visible(this.outside, this.world.copy(bounds).expandByScalar(MARGIN))) this.hide(object);
     }
+  }
+
+  get ready() { return this.prepared; }
+
+  inView(bounds: Box3) { return !this.prepared || this.intersects(0, bounds); }
+
+  /** Replace a visible object for this render only. */
+  suppress(object: Object3D) { if (object.visible) this.hide(object); }
+
+  get lookingThroughPortals() { return this.throughPortals; }
+
+  /** Test an outdoor batch against the openings when rendering from an enclosed room. */
+  seesOutside(bounds: Box3) {
+    return this.throughPortals ? this.visible(this.outside, bounds) : this.inView(bounds);
   }
 
   private alreadyOnPath(parent: number, room: Room) {
@@ -311,15 +346,20 @@ export class Rooms {
   }
 
   /** Buffer updates need to run before three.js uploads the geometry. */
-  onDraw(object: Object3D, run: () => void) { this.work.push({ object, run }); }
+  onDraw(object: Object3D, run: () => void, reset?: () => void) { this.work.push({ object, run, reset }); }
 
   drawWork() {
+    this.drawing = true;
     for (const { object, run } of this.work) {
       if (object.visible) run();
     }
   }
 
   restore() {
+    if (this.drawing) for (const { reset } of this.work) reset?.();
+    this.drawing = false;
+    this.prepared = false;
+    this.throughPortals = false;
     for (let i = 0; i < this.hiddenCount; i++) {
       this.hidden[i]!.visible = true;
       this.hidden[i] = null;

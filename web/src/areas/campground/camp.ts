@@ -73,7 +73,9 @@ function addLocker(area: Area, loose: Placed['loose'], night: boolean) {
     onLocked: shut,
     onOpen: () => { if (!area.has('campers.odd')) area.remark('opened'); },
   });
-  door.part.add(loose('locker_door'));
+  const panel = loose('locker_door');
+  door.part.add(panel);
+  area.rooms.track(panel, area.rooms.outside, true);
   area.block({ parent: door.part, box: [0.76, 0.45, 0.03], at: [0, 0, 0] });
   area.block({ parent: door.part, box: [0.3, 0.04, 0.05], at: [0, -0.16, 0.04] });
   const latch = area.crank({

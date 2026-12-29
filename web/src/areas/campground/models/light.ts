@@ -19,6 +19,7 @@ export function lightModel(model: Model, turn: number): Model {
   const { glass, ...solid } = model.looks;
   for (const look of Object.values(solid)) look.shade(baker.light);
   model.interior?.shade(baker.light);
+  model.outsideRoof?.shade(baker.light);
   glass?.shade((_, n) => 0.7 + 0.3 * Math.max(0, n.y));
   return model;
 }

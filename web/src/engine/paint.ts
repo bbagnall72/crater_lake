@@ -8,12 +8,12 @@ export class Daylight {
   private shine: IUniform<number> = { value: 1 };
 
   /** `sun` is where it stands, for its glint on whatever shines. */
-  constructor(readonly full = 1, private sun = new Vector3(0, 1, 0)) {}
+  constructor(readonly full = 1, private sun = new Vector3(0, 1, 0), private glossWithin = Infinity) {}
 
   /** A material whose light is already in its colours. `gloss` makes the parts with gloss mirror a hazy sky. */
   paint({ gloss, ...look }: MeshBasicMaterialParameters & { gloss?: boolean } = {}): MeshBasicMaterial {
     const material = new MeshBasicMaterial({ vertexColors: true, ...look });
-    if (gloss) mirrorSky(material, this.shine, this.sun);
+    if (gloss) mirrorSky(material, this.shine, this.sun, this.glossWithin);
     return this.follow(material);
   }
 
@@ -40,7 +40,8 @@ export function litPaint(map?: Texture, gloss = 0): MeshLambertMaterial {
 }
 
 /** Adds the reflection of a made-up landscape, by the `gloss` of each corner. No picture has to be read for it. */
-function mirrorSky(material: MeshBasicMaterial | MeshLambertMaterial, shine: IUniform<number>, sun: Vector3) {
+function mirrorSky(material: MeshBasicMaterial | MeshLambertMaterial, shine: IUniform<number>, sun: Vector3, reach = Infinity) {
+  const limited = Number.isFinite(reach);
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     shader.uniforms.shine = shine;
     shader.uniforms.sunWay = { value: sun.clone().normalize() };
@@ -56,6 +57,8 @@ function mirrorSky(material: MeshBasicMaterial | MeshLambertMaterial, shine: IUn
     shader.fragmentShader = `uniform float shine; uniform vec3 sunWay; varying float vGloss; varying vec3 vFacing; varying vec3 vPlace;\n${shader.fragmentShader}`
       .replace('#include <opaque_fragment>', `
         if (vGloss > 0.01) {
+          ${limited ? `float mirrorFade = 1.0 - smoothstep(${(reach * 0.75).toFixed(2)}, ${reach.toFixed(2)}, distance(vPlace, cameraPosition));
+          if (mirrorFade > 0.0) {` : ''}
           vec3 look = normalize(vPlace - cameraPosition);
           vec3 facing = normalize(vFacing);
           float slant = 1.0 - abs(dot(look, facing));
@@ -65,11 +68,12 @@ function mirrorSky(material: MeshBasicMaterial | MeshLambertMaterial, shine: IUn
           float soft = mix(0.3, 0.03, vGloss);
           vec3 seen = mix(land, above, smoothstep(-soft, soft, way.y)) * shine;
           float part = vGloss * vGloss * vGloss * 0.85 + vGloss * 0.42 * slant * slant * slant * slant;
-          outgoingLight = mix(outgoingLight, seen, min(part, 0.95));
+          outgoingLight = mix(outgoingLight, seen, min(part, 0.95)${limited ? ' * mirrorFade' : ''});
           float glint = max(0.0, dot(way, sunWay));
-          outgoingLight += vec3(1.0, 0.93, 0.8) * shine * vGloss * (pow(glint, 90.0) * 0.9 + pow(glint, 8.0) * 0.1);
+          outgoingLight += vec3(1.0, 0.93, 0.8) * shine * vGloss * (pow(glint, 90.0) * 0.9 + pow(glint, 8.0) * 0.1)${limited ? ' * mirrorFade' : ''};
+          ${limited ? '}' : ''}
         }
         #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => 'mirror';
+  material.customProgramCacheKey = () => limited ? `mirror within ${reach}` : 'mirror';
 }

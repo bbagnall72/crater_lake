@@ -47,6 +47,7 @@ export function addSocks(area: Area, { loose }: Placed, daylight: Daylight, wind
     peg.position.copy(at).y += 0.008;
     peg.quaternion.copy(face);
     area.scene.add(peg);
+    area.rooms.track(peg, area.rooms.outside);
     let pinned = true;
     prop.onFree = () => { pinned = false; drawn.position.set(0, 0, 0); drawn.quaternion.identity(); };
     // It swings about the line.
@@ -71,8 +72,8 @@ export function addTentDoors(area: Area, { places }: Placed, daylight: Daylight)
     // Canvas keeps out only a little of what sounds outside.
     area.shelter({ parent: tent, at: [0, 1.45, -0.4], box: [3.2, 2.4, 3.1], closed: () => 0.35 });
     const mesh = new Mesh(door, paint);
-    mesh.frustumCulled = false;
     tent.add(mesh);
+    area.rooms.trackShell(mesh, tent);
     const halves = ([-1, 1] as const).map((s, side) => {
       const { z, foot, top, half } = FLAP;
       const slide = half - 0.12;

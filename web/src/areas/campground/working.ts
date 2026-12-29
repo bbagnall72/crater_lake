@@ -102,8 +102,12 @@ function addTaps(area: Area, places: Placed['places'], loose: Placed['loose'], d
       const stem = area.group(at, 0, places[`hookup ${i}`]);
       stem.quaternion.copy(turnOf(TAP_TURNS[side]));
       const wheel = loose('tap_handle');
-      nearby(wheel);
-      if (!side) { stem.add(wheel); return; }
+      if (!side) {
+        stem.add(wheel);
+        nearby(wheel);
+        area.rooms.track(wheel, area.rooms.outside);
+        return;
+      }
       const falling = new Mesh(stream, water);
       falling.position.set(at[0] + 0.03, 0.675, at[2]);
       falling.scale.y = 0.6;
@@ -119,6 +123,8 @@ function addTaps(area: Area, places: Placed['places'], loose: Placed['loose'], d
         },
       });
       tap.part.add(wheel);
+      nearby(wheel);
+      area.rooms.track(wheel, area.rooms.outside, true);
       area.block({ parent: tap.part, box: [0.075, 0.075, 0.016], at: [0, 0, 0] });
     });
   });
@@ -132,6 +138,7 @@ function addSwings(area: Area, frame: Object3D, loose: Placed['loose'], wind: Wi
     const seat = loose('swing_seat');
     seat.position.set(x, SWING_BAR - 0.06, 0);
     frame.add(seat);
+    area.rooms.track(seat, area.rooms.outside, true);
     let [out, speed, side, count] = [0, 0, 1, 0];
     const seatAt = new Vector3();
     const before = area.game.player.hands.map(() => new Vector3());

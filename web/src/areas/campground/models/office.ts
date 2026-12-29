@@ -95,11 +95,12 @@ function office(): Model {
   const glass = newSheet();
   logWalls(b);
   WINDOWS.forEach((holes, i) => holes.forEach((h) => windowIn(b, glass, WALLS[i], h)));
-  roof(b);
+  const outsideRoof = newSheet();
+  roof(outsideRoof);
   porch(b);
   outside(b);
   const interior = newSheet();
-  room(b, interior);
+  room(interior);
   const store = newStore();
   for (const { kind, at, turn } of OFFICE_BINS) store.join(drawCart(kind, false), [...at], [0, turn, 0]);
   POSTERS.forEach(([name, a, y, tilt]) => {
@@ -113,7 +114,7 @@ function office(): Model {
   // The rooms own light: a lamp, and what the walls throw back. Under the porch it comes from the floor.
   const lamp = new Vector3(...LAMP);
   const way = new Vector3();
-  for (const look of [b, interior, store, stove]) bounced(look, (p, n, light) => {
+  for (const look of [b, outsideRoof, interior, store, stove]) bounced(look, (p, n, light) => {
     if (Math.abs(p.x) < HALF - 0.08 && Math.abs(p.z) < HALF - 0.08 && p.y > FLOOR - 0.05 && p.y < CEILING + 0.05) {
       way.copy(lamp).sub(p);
       const far = way.length();
@@ -124,7 +125,7 @@ function office(): Model {
     if (p.z > HALF - 0.05 && p.z < PORCH && p.y < 3) return light.add(new Color(0.17, 0.155, 0.13));
     return light.add(new Color(0.05, 0.045, 0.04));
   });
-  return { looks: { buildings: b, glass, store, objects: stove }, interior, blocks: blocks() };
+  return { looks: { buildings: b, glass, store, objects: stove }, interior, outsideRoof, blocks: blocks() };
 }
 
 /** Real logs: each is three narrow faces that bulge out of the wall. */
@@ -397,13 +398,13 @@ function outside(b: Builder) {
 }
 
 /** The room: a counter across it, behind it shelves and keys, in front a stove, a chair and the map. */
-function room(shell: Builder, b: Builder) {
+function room(b: Builder) {
   const holes = WINDOWS.map((h, i) => [...h, ...(i === 0 ? [DOOR] : i === 2 ? [BACK_DOOR] : [])].map(turned));
-  WALLS.map(inner).forEach((w, i) => cover(shell, 'logs', w.long, FLOOR, CEILING, (a, y) => w.at(a, y, 0), { color: 0xeadfcf, holes: holes[i], shift: i * 3, cell: 1.2 }));
-  cover(shell, 'plank', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, FLOOR, INSIDE - up], { color: 0xa88a6c, cell: 1.2 });
-  cover(shell, 'clap', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, CEILING, up - INSIDE], { color: 0xf0e8d6, cell: 2.4 });
-  for (const z of [-1.8, 0.1, 2]) beam(shell, [2 * INSIDE, 0.12, 0.12], [0, CEILING - 0.055, z], { color: DARK_WOOD });
-  for (const w of [IN_RIGHT, IN_BACK, IN_LEFT]) beam(shell, w.size(w.long, 0.1, 0.02), w.at(w.long / 2, FLOOR + 0.05, 0.01), { color: DARK_WOOD });
+  WALLS.map(inner).forEach((w, i) => cover(b, 'logs', w.long, FLOOR, CEILING, (a, y) => w.at(a, y, 0), { color: 0xeadfcf, holes: holes[i], shift: i * 3, cell: 1.2 }));
+  cover(b, 'plank', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, FLOOR, INSIDE - up], { color: 0xa88a6c, cell: 1.2 });
+  cover(b, 'clap', 2 * INSIDE, 0, 2 * INSIDE, (a, up) => [a - INSIDE, CEILING, up - INSIDE], { color: 0xf0e8d6, cell: 2.4 });
+  for (const z of [-1.8, 0.1, 2]) beam(b, [2 * INSIDE, 0.12, 0.12], [0, CEILING - 0.055, z], { color: DARK_WOOD });
+  for (const w of [IN_RIGHT, IN_BACK, IN_LEFT]) beam(b, w.size(w.long, 0.1, 0.02), w.at(w.long / 2, FLOOR + 0.05, 0.01), { color: DARK_WOOD });
 
   // The counter: boards, a dark foot, and a thick top that reaches over.
   const { from, to, front, back, top } = COUNTER;

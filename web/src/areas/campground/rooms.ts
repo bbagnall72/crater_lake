@@ -12,6 +12,7 @@ export function buildingRooms(area: Area) {
   return (name: string, i: number, frame: Object3D) => {
     if (name.startsWith('cottage_')) {
       const room = rooms.add([-2.2, 0.36, -2.6], [2.2, 2.88, 1.1], frame);
+      room.openShell = true;
       const { at: [x, y, z], wide, high } = COTTAGE_LEAF;
       rooms.portal(room, rooms.outside, [x, y, z], [x + wide, y + high, z], frame, open(`${name}_door`));
       // The rough opening is wider than the leaf. Keep the lining visible through the jamb gaps.
@@ -24,6 +25,7 @@ export function buildingRooms(area: Area) {
     if (name === 'tent_canvas') {
       const { foot, top, z, half } = FLAP;
       const room = rooms.add([-1.6, foot, -1.95], [1.6, 2.58, z], frame);
+      room.openShell = true; // The sewn walls and gable leave gaps beyond the flap opening.
       const left = open(`tent_${i + 1}_door_1`), right = open(`tent_${i + 1}_door_2`);
       rooms.portal(room, rooms.outside, [-half, foot, z], [half, top, z], frame,
         () => left() || right());

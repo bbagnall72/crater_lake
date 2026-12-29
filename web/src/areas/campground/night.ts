@@ -50,6 +50,7 @@ const NIGHT_LIGHT = `
         light += lamp * lamp * 1.4 * turned * smoothstep(8.0, 2.6, place.y);
       }
     }
+    int lamps = beamPower > 0.0 ? 1 : 0;
     for (int i = 0; i < glowCount; i++) {
       vec3 to = glowAt[i].xyz - place;
       float far = dot(to, to);
@@ -58,7 +59,10 @@ const NIGHT_LIGHT = `
         vec4 room = glowRoom[i];
         bool inside = room.x >= room.z || (place.x >= room.x && place.z >= room.y && place.x <= room.z && place.z <= room.w &&
           place.y >= ${FLOOR - 0.004} && place.y <= ${CEILING + 0.003});
-        if (inside) light += glowShine[i] * fade * fade / (0.35 + far) * max(0.0, dot(facing, to) * inversesqrt(max(far, 0.001)) * 0.8 + 0.2);
+        if (inside) {
+          light += glowShine[i] * fade * fade / (0.35 + far) * max(0.0, dot(facing, to) * inversesqrt(max(far, 0.001)) * 0.8 + 0.2);
+          if (++lamps == 2) break;
+        }
       }
     }
     if (beamPower > 0.0) {

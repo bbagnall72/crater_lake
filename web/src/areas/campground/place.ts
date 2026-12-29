@@ -3,6 +3,7 @@ import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import { turnOf } from '../../engine/shapes';
+import { batchCells, tileSurface } from './batches';
 import { addPlatformSounds } from './footing';
 import { inland, THINGS, throughTrees, treesNear } from './layout';
 import { MODELS as BAGS } from './models/bags';
@@ -22,7 +23,12 @@ import { STORE } from '../../objects/store';
 import { MODELS as WASHROOM } from './models/washroom';
 
 const ALL: Models = { ...BAGS, ...BUILDINGS, ...CAMPER, ...CAMPING, ...LAKESIDE, ...OFFICE, ...WASHROOM };
-const PIECE = 26; // metres: what stands in one square is drawn in one go
+/** Small batches close to the office and washrooms keep the building from sharing a draw with the yard. */
+function square(x: number, z: number) {
+  const near = [...THINGS.office, ...THINGS.washroom].some(([bx, bz]) => Math.max(Math.abs(bx - x), Math.abs(bz - z)) < 16);
+  const size = near ? 4 : 24;
+  return `${size} ${Math.floor(x / size)} ${Math.floor(z / size)}`;
+}
 /** Small things with many corners. Beyond `SEEN` metres they are a few dots, so they are left out. */
 const SMALL = /fire_|chair|lantern|backpack|firewood|bicycle|hookup|horseshoe|locker|picnic|kayak|canoe|life_ring|pad_log|post_|swing|bins|line_pole/;
 const SEEN = 44;
@@ -55,7 +61,7 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
     store: daylight.paint({ map: STORE, gloss: true }), objects: daylight.paint({ map: OBJECTS, gloss: true }),
     glass: daylight.paint({ map: SHEETS.buildings, gloss: true, transparent: true, opacity: 0.5, depthWrite: false }),
   };
-  const pieces = new Map<string, { sheet: Sheet; drawing: Builder; small: boolean }>();
+  const pieces = new Map<string, { sheet: Sheet; drawing: Builder; small: boolean; outside: boolean }>();
   const places: Record<string, Group> = {};
   const rooms = buildingRooms(area);
   const [p, n] = [new Vector3(), new Vector3()];
@@ -71,17 +77,23 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
         const mesh = new Mesh(model.interior.build(), paints.buildings);
         place.add(mesh);
         area.rooms.track(mesh, interior.room, false, interior.back);
+        tileSurface(area, mesh, 1.5, false);
+      }
+      if (model.outsideRoof) {
+        const mesh = new Mesh(model.outsideRoof.build(), paints.buildings);
+        place.add(mesh);
+        area.rooms.track(mesh, area.rooms.outside);
       }
       const trees = treesNear(x, z);
       const way = turnOf([0, turn, 0]);
       for (const [sheet, look] of Object.entries(model.looks) as [Sheet, Builder][]) {
         const small = SMALL.test(name);
         // Keep large, self-contained buildings and boats out of other objects' bounding spheres.
-        const location = /^(office|pontoon|motorboat)/.test(name)
-          ? `${name} ${i}` : `${Math.floor(x / PIECE)} ${Math.floor(z / PIECE)} ${small}`;
+        const location = /^(office|washroom|cottage_|tent_canvas|pontoon|motorboat)/.test(name)
+          ? `${name} ${i}` : `${square(x, z)} ${small}`;
         const key = `${sheet} ${location}`;
         let group = pieces.get(key);
-        if (!group) pieces.set(key, group = { sheet, drawing: new Builder(), small });
+        if (!group) pieces.set(key, group = { sheet, drawing: new Builder(), small, outside: name !== 'office' && name !== 'washroom' && !name.startsWith('cottage_') && name !== 'tent_canvas' });
         const piece = group.drawing;
         const first = piece.corners;
         for (let c = 0; c < look.corners; c++) {
@@ -102,17 +114,26 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
     });
   }
   const small: Mesh[] = [];
-  for (const { sheet, drawing, small: nearby } of pieces.values()) {
+  const opaque = new Map<Sheet, { mesh: Mesh; drawing: Builder }[]>();
+  for (const { sheet, drawing, small: nearby, outside } of pieces.values()) {
     const geometry = drawing.build();
     geometry.computeBoundingSphere();
     const mesh = new Mesh(geometry, paints[sheet]);
     if (sheet === 'glass') mesh.renderOrder = 13;
     area.scene.add(mesh);
+    if (!outside && sheet !== 'glass') tileSurface(area, mesh, 1.5, false);
+    if (outside && !nearby) area.rooms.track(mesh, area.rooms.outside);
+    if (outside && sheet !== 'glass') {
+      const list = opaque.get(sheet) ?? [];
+      list.push({ mesh, drawing });
+      opaque.set(sheet, list);
+    }
     if (nearby) {
       small.push(mesh);
       area.rooms.occludable(mesh);
     }
   }
+  for (const [sheet, pieces] of opaque) batchCells(area, paints[sheet], pieces, 4);
   area.onUpdate(() => {
     const eyes = area.game.player.head();
     for (const mesh of small) mesh.visible = mesh.geometry.boundingSphere!.center.distanceToSquared(eyes) < SEEN ** 2;
