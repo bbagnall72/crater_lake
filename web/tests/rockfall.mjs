@@ -38,6 +38,8 @@ for (const run of runs) {
     });
     const gap = (a, b, axis) => Math.max(0, a.min[axis] - b.max[axis], b.min[axis] - a.max[axis]);
     const throttle = (part) => truck.gas.moveTo(part ? 0.12 + 0.88 * part : 0);
+    // Nobody sits in it here, which would keep it standing.
+    Object.defineProperty(truck, 'doorInterlock', { value: false });
     truck.group.position.set(steer ? 1.5 : 0, 0, 250);
     if (steer) {
       truck.wheel.held = true;
@@ -50,6 +52,9 @@ for (const run of runs) {
     drive.speed = power * 10;
     drive.stopped = false;
     drive.engine = true;
+    // While it stands, the lever is held at stop.
+    truck.gas.locked = false;
+    throttle(power);
     let changed = -1;
     let stopped = false;
     let speedAtFirstRock;

@@ -15,9 +15,12 @@ for (const id of ['roadside', 'campground']) {
     if (door) {
       door.moveTo(1);
       for (let i = 0; i < 90; i++) game.update(1 / 72);
+      const ground = root.localToWorld(new Vector3(-1.5, 0, -0.35)).setY(0);
+      player.placeAt(ground, 0);
+      game.update(1 / 72);
       select('sit_driver').action();
       for (let i = 0; i < 90; i++) { game.update(1 / 72); await Promise.resolve(); }
-      door.moveTo(0);
+      // "Get out" is offered at an open door.
       for (let i = 0; i < 90; i++) game.update(1 / 72);
     }
     const seated = !door || area.find('truck_seats').side === -1;
