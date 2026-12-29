@@ -1,3 +1,4 @@
+import { Color } from 'three';
 import type { Vector3 } from 'three';
 import type { Builder } from '../engine/build';
 import type { V3 } from '../engine/shapes';
@@ -11,32 +12,80 @@ const BRASS = 0x8a6f3a;
 
 /** From the floor to the collar for the pipe, and where that collar is. */
 export const STOVE = { high: 0.69, pipe: [0, -0.204] as [number, number] };
+export const STOVE_HINGE: V3 = [0.205, 0, 0.185];
+export const STOVE_LATCH: V3 = [-0.165, 0.417, 0.213];
+const doorHalf = 0.2;
+const springLine = 0.425;
+const arch = (half: number, rise: number, u: number) => [Math.cos(u * Math.PI) * half, springLine + Math.sin(u * Math.PI) * rise] as const;
+const stoveFront = slide('stove_front', (p) => 0.5 + p.x / 0.7, (p) => 1 - p.y / STOVE.high);
+
 /** A cast-iron stove on curved legs, 70 cm wide. */
-export function drawStove(): Builder {
+export function drawStove(warm = false): Builder {
   const [wide, high, deep] = [0.7, STOVE.high, 0.575];
   const b = draw();
-  b.box([0.62, 0.38, 0.374], [0, 0.413, -0.014]);
+  b.box([0.62, 0.38, 0.035], [0, 0.413, -0.1835]);
+  b.box([0.62, 0.045, 0.34], [0, 0.577, 0.004]);
+  for (const x of [-0.246, 0.246]) b.box([0.128, 0.38, 0.34], [x, 0.413, 0.004]);
+  b.box([0.364, 0.032, 0.34], [0, 0.24, 0.004]);
+  b.surface(12, 1, (u, v) => {
+    const [x, y] = arch(0.182, 0.099, 1 - u);
+    return [x, y + (0.562 - y) * v, 0.174];
+  });
+  b.surface(12, 1, (u, v) => [...arch(0.182, 0.099, u), 0.174 - v * 0.035]);
   b.box([0.68, 0.036, 0.42], [0, 0.617, -0.013], { gloss: 0.2 }).box([0.64, 0.016, 0.39], [0, 0.598, -0.013]);
   b.box([0.66, 0.026, 0.4], [0, 0.216, -0.01]);
   b.box([0.44, 0.02, 0.13], [0, 0.212, 0.235]);
   b.box([0.28, 0.1, 0.3], [0, 0.145, -0.04]);
-  // The door stands out from the front, with its arch.
-  b.box([0.4, 0.17, 0.034], [0, 0.34, 0.186]);
-  b.surface(12, 3, (u, v) => { const a = (1 - u) * Math.PI; return [Math.cos(a) * 0.2 * v, 0.425 + Math.sin(a) * 0.115 * v, 0.203]; });
-  b.surface(12, 1, (u, v) => { const a = u * Math.PI; return [Math.cos(a) * 0.2, 0.425 + Math.sin(a) * 0.115, 0.203 - (1 - v) * 0.034]; });
   b.rod(0.075, 0.056, [STOVE.pipe[0], high - 0.026, STOVE.pipe[1]], { sides: 16 }).box([0.13, 0.2, 0.09], [0, 0.52, -0.23]);
-  for (const x of [-1, 1]) for (const z of [1, -1]) {
-    b.pipe([[x * 0.29, 0.215, z * 0.15 - 0.014], [x * 0.312, 0.17, z * 0.165 - 0.014], [x * 0.3, 0.11, z * 0.16 - 0.014], [x * 0.296, 0.05, z * 0.158 - 0.014], [x * 0.325, 0, z * 0.18 - 0.014]], 0.026, { sides: 7 });
-  }
   const v = (p: Vector3) => 1 - p.y / high;
   b.project(threeWays(
     slide('stove_side', (p) => 0.5 - p.z / deep, v),
     slide('stove_top', (p) => 0.5 + (p.x / wide) * 0.96, (p) => 0.47 + p.z / 0.53),
-    slide('stove_front', (p) => 0.5 + p.x / wide, v),
+    stoveFront,
   ));
-  // The handle and the wheel for the air.
-  b.pipe([[-0.165, 0.42, 0.205], [-0.17, 0.42, 0.232], [-0.19, 0.38, 0.24], [-0.2, 0.345, 0.238]], 0.009, { sides: 6, color: 0x5b554f, gloss: 0.2 });
-  b.rod(0.03, 0.012, [0, 0.345, 0.209], { turn: [90, 0, 0], sides: 12, color: 0x4a4540, gloss: 0.2 });
+  for (const x of [-1, 1]) for (const z of [1, -1]) {
+    b.pipe([
+      [x * 0.29, 0.215, z * 0.15 - 0.014],
+      [x * 0.309, 0.182, z * 0.165 - 0.014],
+      [x * 0.306, 0.15, z * 0.16 - 0.014],
+      [x * 0.298, 0.095, z * 0.158 - 0.014],
+      [x * 0.308, 0.034, z * 0.17 - 0.014],
+      [x * 0.325, 0, z * 0.18 - 0.014],
+    ], 0.026, { sides: 8, color: 0x6b6258, gloss: 0.24 });
+  }
+  // Refractory brick, a ribbed grate, and an ash bed.
+  for (const x of [-0.16, 0.16]) for (let row = 0; row < 3; row++) for (let i = 0; i < 3; i++) {
+    b.box([0.042, 0.076, 0.091], [x, 0.296 + row * 0.079, -0.117 + i * 0.094],
+      { uv: PLAIN, color: [0x342823, 0x41312a, 0x4c3730][(i + row) % 3] });
+  }
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) {
+    b.box([0.076, 0.076, 0.025], [-0.12 + i * 0.08, 0.296 + row * 0.079, -0.157],
+      { uv: PLAIN, color: [0x29211f, 0x3e3029, 0x49372e][(i + row) % 3] });
+  }
+  b.box([0.276, 0.024, 0.26], [0, 0.26, 0.004], { color: 0x504540 });
+  for (let i = -3; i <= 3; i++) b.box([0.014, 0.015, 0.25], [i * 0.043, 0.272, 0.01], { color: 0x26211d });
+  for (let i = 0; i < 17; i++) {
+    const x = 0.105 * Math.sin(i * 18.51);
+    const z = 0.088 * Math.cos(i * 8.15) - 0.019;
+    b.ball(0.009 + (i % 3) * 0.003, [x, 0.276, z], { sides: 5, color: warm && i % 3 ? new Color(0.85 + (i % 5) * 0.38, 0.08 + (i % 4) * 0.13, 0.021) : 0x4c413a, uv: PLAIN });
+  }
+  return b;
+}
+
+export function drawStoveDoor(): Builder {
+  const b = draw();
+  b.box([0.4, 0.17, 0.034], [0, 0.34, 0.186]);
+  for (const s of [-1, 1]) b.surface(12, 1, (u, v) => {
+    const [x, y] = arch(doorHalf, 0.115, s > 0 ? 1 - u : u);
+    return [x * v, springLine + (y - springLine) * v, 0.186 + s * 0.017];
+  });
+  b.surface(12, 1, (u, v) => [...arch(doorHalf, 0.115, u), 0.169 + v * 0.034]);
+  b.project((p, n) => n.z > 0.7 ? stoveFront(p, n) : PLAIN(p, n));
+  b.shade((_, n) => n.z > 0.7 ? 1 : 0.22);
+  b.box([0.35, 0.126, 0.008], [0, 0.35, 0.167], { color: 0x27231f });
+  b.rod(0.034, 0.013, [0, 0.32, 0.16], { turn: [90, 0, 0], sides: 10, color: 0x332b26 });
+
+  b.rod(0.008, 0.012, [0, 0.32, 0.209], { turn: [90, 0, 0], sides: 8, color: 0x695d50, gloss: 0.26 });
   return b;
 }
 

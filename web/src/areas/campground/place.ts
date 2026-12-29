@@ -9,7 +9,7 @@ import { MODELS as BAGS } from './models/bags';
 import { MODELS as BUILDINGS } from './models/buildings';
 import { MODELS as CAMPER } from './models/camper';
 import { MODELS as CAMPING, sitePost } from './models/camping';
-import { MODELS as LAKESIDE } from './models/lakeside';
+import { DOCK_HEIGHT, MODELS as LAKESIDE } from './models/lakeside';
 import { lightModel } from './models/light';
 import type { Model, Models, Sheet } from './models/model';
 import { MODELS as OFFICE } from './models/office';
@@ -29,7 +29,7 @@ const SEEN = 44;
 const WOODEN = /office|cottage|washroom|dock|table|fence|post|board|log|sign|canvas/;
 const METAL = /trailer|locker|hookup|boat|bins/;
 /** Where something stands above or below the ground. */
-const HEIGHT: Record<string, number> = { dock: -0.25, motorboat: -0.24, pontoon: -0.24, canoe: -0.03, kayak_orange: -0.02, kayak_yellow: -0.02, boat_ramp: -0.03 };
+const HEIGHT: Record<string, number> = { dock: DOCK_HEIGHT, motorboat: -0.24, pontoon: -0.24, canoe: -0.03, kayak_orange: -0.02, kayak_yellow: -0.02, boat_ramp: -0.03 };
 
 export type Paint = (sheet: Sheet) => ReturnType<Daylight['paint']>;
 

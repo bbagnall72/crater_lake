@@ -95,6 +95,9 @@ export const DOCK = { wide: 1.9, long: 12, top: 0.42 };
 const GREY_WOOD = 0xe4dccf;
 
 /** From the shore at z 0 out to z 12. */
+export const DOCK_HEIGHT = -0.25;
+export const DOCK_BULB: V3 = [-1.045, 1.18, 11.5];
+
 function dock(): Model {
   const b = new Gear();
   const { wide, long, top } = DOCK;
@@ -120,6 +123,10 @@ function dock(): Model {
     }
     b.board([2.0, 0.13, 0.07], [0, top - 0.3, z + 0.1], { color: 0xe0d4c2 });
   }
+  const [lx, ly, lz] = DOCK_BULB;
+  b.rod(0.055, 0.22, [lx, ly - 0.085, lz], { sides: 8, color: 0x38413b });
+  b.rod(0.048, 0.082, DOCK_BULB, { sides: 8, color: 0xffddb1 });
+  b.rod(0.073, 0.025, [lx, ly + 0.045, lz], { sides: 8, color: 0x38413b });
   for (const [x, z] of [[0.82, 4.8], [-0.82, 4.8], [0.82, 10.2], [-0.82, 10.2]]) cleat(b, [x, top, z]);
   // A rope, coiled up next to a cleat.
   b.pipe(Array.from({ length: 13 }, (_, i) => { const a = i * 0.8; const r = 0.15 - i * 0.005; return [0.6 + Math.cos(a) * r, top + 0.014 + 0.012 * (i / 12), 10.35 + Math.sin(a) * r]; }), 0.012, { sides: 3, color: 0xd8cba8 });
@@ -417,6 +424,8 @@ function noticeBoard(): Model {
 export const mapBoardPrint = () => new Builder().quad([[-0.94, 0.9, 0.0305], [0.94, 0.9, 0.0305], [0.94, 2.34, 0.0305], [-0.94, 2.34, 0.0305]], { uvAt: onPrint('map'), color: 0xe4e4e0 });
 
 /** The map of the whole campground on a big board between two thick posts. Its front looks along z. */
+export const MAP_BULB: V3 = [0, 2.43, 0.29];
+
 function mapBoard(): Model {
   const b = new Gear();
   const [wide, high, middle] = [2.0, 1.56, 1.62];
@@ -429,6 +438,10 @@ function mapBoard(): Model {
   // A small roof keeps the rain off.
   b.log([-1.32, 2.64, 0], [1.32, 2.64, 0], 0.06, { sides: 6 });
   for (const s of SIDES) for (const i of [0, 1, 2]) b.board([2.7, 0.026, 0.2], [0, 2.71 - i * 0.075, s * (0.08 + i * 0.165)], { color: 0xa9998a, turn: [s * 21, 0, 0] });
+  const [x, y, bulbZ] = MAP_BULB;
+  b.rod(0.025, 0.19, [x, y + 0.1, bulbZ], { sides: 8, color: 0x8f8370 });
+  b.rod(0.088, 0.031, [x, y + 0.035, bulbZ], { sides: 10, color: 0x4c6457 });
+  b.ball(0.032, MAP_BULB, { sides: 8, color: 0xffdfb0 });
   const map = newStore();
   const [w, h, z] = [wide / 2 - 0.06, high / 2 - 0.055, 0.0275];
   map.quad([[-w, middle - h, z], [w, middle - h, z], [w, middle + h, z], [-w, middle + h, z]], { gloss: 0.1, color: 0x6b4a30, uvAt: () => onStore('white', 0.5, 0.5) });

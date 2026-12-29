@@ -1,11 +1,13 @@
 import {
-  AdditiveBlending, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Material, Matrix4, Mesh, MeshBasicMaterial, PointLight, Points, PointsMaterial, ShaderChunk, Vector3, Vector4, type IUniform, type MeshLambertMaterial, type Object3D,
+  AdditiveBlending, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Material, MathUtils, Matrix4, Mesh, MeshBasicMaterial, PointLight, Points, PointsMaterial, ShaderChunk, Vector3, Vector4, type IUniform, type MeshLambertMaterial, type Object3D,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Panel } from '../../engine/text';
 import { dice, LAYOUT, THINGS } from './layout';
-import { LAMP, OFFICE_ROOM } from './models/office';
+import { COTTAGE_BULB, TRAILER_LAMP_A, TRAILER_LAMP_C } from './models/buildings';
+import { DOCK_BULB, DOCK_HEIGHT, MAP_BULB } from './models/lakeside';
+import { LAMP, OFFICE_ROOM, PORCH_BULB } from './models/office';
 import { haloes } from '../../engine/haloes';
 import { CEILING, FLOOR } from './models/washroom';
 import { addMoon } from './moon';
@@ -199,8 +201,7 @@ export class Night {
   private spots = lampSpots(this.office);
   private followPlayer() {
     const { spots } = this;
-    const [porchX, porchZ] = LAYOUT.lamps[0];
-    const porch = spots.find(({ x, z }) => x === porchX && z === porchZ);
+    const porch = spots[THINGS.lamp_post.length];
     const light = new PointLight(0xffb870, 0, 11, 1.3);
     this.area.scene.add(light);
     let power = 0;
@@ -245,12 +246,26 @@ export class Night {
 
 /** The lamp in the office, just under its shade. */
 function officeLamp() {
-  const [[x, z, turn]] = THINGS.office;
-  const at = new Vector3(...LAMP).applyAxisAngle(new Vector3(0, 1, 0), (turn * Math.PI) / 180);
-  return new Vector4(x + at.x, at.y - 0.02, z + at.z, 0.9);
+  return fixture(THINGS.office[0], LAMP, 0.9);
 }
 
-/** Where a lamp hangs, and how strong it is. */
-function lampSpots(office = officeLamp()): Vector4[] {
-  return [...THINGS.lamp_post.map(([x, z]) => new Vector4(x, LAYOUT.lampHeight, z, 1)), ...LAYOUT.lamps.map(([x, z, up, power]) => new Vector4(x, up, z, power)), office];
+function fixture([x, z, turn]: V3, bulb: V3, power: number) {
+  const at = new Vector3(...bulb).applyAxisAngle(new Vector3(0, 1, 0), MathUtils.degToRad(turn));
+  return new Vector4(x + at.x, at.y, z + at.z, power);
+}
+
+/** The fixed glows use the centres of the bulbs in the models. */
+export function lampSpots(office = officeLamp()): Vector4[] {
+  return [
+    ...THINGS.lamp_post.map(([x, z]) => new Vector4(x, LAYOUT.lampHeight, z, 1)),
+    fixture(THINGS.office[0], PORCH_BULB, 0.8),
+    fixture(THINGS.dock[0], [DOCK_BULB[0], DOCK_BULB[1] + DOCK_HEIGHT, DOCK_BULB[2]], 0.4),
+    fixture(THINGS.cottage_red[0], COTTAGE_BULB, 0.45),
+    fixture(THINGS.cottage_yellow[0], COTTAGE_BULB, 0.45),
+    fixture(THINGS.cottage_orange[0], COTTAGE_BULB, 0.4),
+    fixture(THINGS.trailer_a[0], TRAILER_LAMP_A, 0.35),
+    fixture(THINGS.trailer_c[1], TRAILER_LAMP_C, 0.3),
+    fixture(THINGS.map_board[0], MAP_BULB, 0.75),
+    office,
+  ];
 }

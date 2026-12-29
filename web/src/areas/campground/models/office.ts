@@ -3,7 +3,7 @@ import { Color, Vector3 } from 'three';
 import { Builder } from '../../../engine/build';
 import type { V3 } from '../../../engine/shapes';
 import {
-  beam, bounced, cover, disc, footing, gaps, GREEN, LOG_TINT, newSheet, onStrip, part, plants, plate, pole, railing, ridgeCap, roofBlock, slope, stick, stone, wallOf, type Hole, type Wall,
+  beam, bounced, cover, disc, DOOR_CIRCLE, footing, gaps, GREEN, LOG_TINT, newSheet, onStrip, part, plants, plate, pole, railing, ridgeCap, roofBlock, slope, stick, stone, wallOf, type Hole, type Wall,
 } from './buildings';
 import { drawStove, STOVE as STOVE_LOOK } from '../../../objects/furniture';
 import { drawCart, newStore, onStore } from '../../../objects/store';
@@ -30,8 +30,10 @@ const COUNTER = { from: -2.2, to: 3.55, front: -0.6, back: -1.2, top: FLOOR + 1 
 const BACK_STEPS = [[0.33, -HALF - 0.23, 0.46], [0.165, -HALF - 0.61, 0.3]];
 /** The lamp on its chain. */
 export const LAMP: V3 = [0, 2.49, 0.7];
+export const PORCH_BULB: V3 = [0, 2.5, 4.88];
 export const OFFICE_ROOM = { inside: INSIDE, outside: HALF, floor: FLOOR, ceiling: CEILING };
 /** The stove of the shack, looking into the room, and where its pipe goes up. */
+export const OFFICE_STOVE: V3 = [2.98, FLOOR + 0.04, 0.62];
 const STOVE = { at: [2.98, 0.62], pipe: [2.98 - STOVE_LOOK.pipe[1], 0.62] };
 /** A free place on the counter, for the bell. */
 export const COUNTER_TOP: V3 = [0, COUNTER.top, -0.82];
@@ -48,6 +50,9 @@ const BACK_DOOR: Hole = { from: 3.85, to: 4.69, low: FLOOR, high: row(11) };
 /** The hinge line of the back door at the floor. The door swings into the room; it is measured from there toward its knob. */
 export const OFFICE_BACK_DOOR: V3 = [HALF - BACK_DOOR.from - 0.035, FLOOR + 0.012, -HALF + THICK / 2];
 const BACK_LEAF = { wide: 0.765, high: BACK_DOOR.high - FLOOR - 0.05, deep: 0.042 };
+export const FRONT_GRIPS: [V3, V3] = [[0.885, 1, -0.032], [0.885, 1, 0.032]];
+export const BACK_KNOBS: [V3, V3] = [-1, 1].map((side): V3 =>
+  [BACK_LEAF.wide * DOOR_CIRCLE[0], BACK_LEAF.high * DOOR_CIRCLE[1], side * (BACK_LEAF.deep / 2 + 0.057)]) as [V3, V3];
 
 const WALLS = [0, 1, 2, 3].map((i) => wallOf(i, [HALF, HALF]));
 const [FRONT, RIGHT, BACK] = WALLS;
@@ -103,7 +108,7 @@ function office(): Model {
     store.surface(2, 1, (u, v) => at(u * 2 - 1, v * 2 - 1), { uvAt: (u, v) => onStore(name, u, 1 - v), color: 0xf4efe4 });
     for (const u of [-0.9, 0.9]) store.ball(0.006, at(u, 0.94), { sides: 5, color: 0xb9bcbe, gloss: 0.4 });
   });
-  const stove = newSheet().join(drawStove(), [STOVE.at[0], FLOOR + 0.04, STOVE.at[1]], [0, -90, 0]);
+  const stove = newSheet().join(drawStove(true), OFFICE_STOVE, [0, -90, 0]);
   // The rooms own light: a lamp, and what the walls throw back. Under the porch it comes from the floor.
   const lamp = new Vector3(...LAMP);
   const way = new Vector3();
@@ -218,6 +223,19 @@ function roof(b: Builder) {
   b.box([wide * 2 + 0.04, 0.05, 0.05], [0, LOW - 0.012, EDGE + 0.012], { color: 0x38634f });
   beam(b, [wide * 2, 0.09, 0.03], [0, LOW - 0.08, EDGE - 0.02], { color: WOOD });
   for (const s of [-1, 1]) beam(b, [0.035, 0.13, Math.hypot(EDGE - HALF, HIGH - LOW)], [s * wide, (HIGH + LOW) / 2 - 0.05, (HALF + EDGE) / 2], { color: WOOD, turn: [(Math.atan((HIGH - LOW) / (EDGE - HALF)) * 180) / Math.PI, 0, 0] });
+
+  // Porcelain socket and spun enamel shade, wired along the underside of the porch roof.
+  const [x, y, z] = PORCH_BULB;
+  const mount = HIGH - 0.154 - (HIGH - LOW) * (z - HALF) / (EDGE - HALF);
+  const socket = { color: 0xe0d0ae, sides: 10, gloss: 0.3 };
+  const enamel = { color: 0x405e50, sides: 12, gloss: 0.42 };
+  b.rod(0.073, 0.027, [x, mount - 0.012, z], socket);
+  b.rod(0.019, mount - y - 0.09, [x, (mount + y + 0.09) / 2, z], enamel);
+  b.rod(0.034, 0.05, [x, y + 0.087, z], socket);
+  b.lathe([[0.146, 0], [0.143, 0.015], [0.066, 0.058], [0.035, 0.061]], [x, y + 0.034, z], enamel);
+  b.lathe([[0.036, 0.057], [0.066, 0.051], [0.145, 0]], [x, y + 0.034, z], socket);
+  b.ball(0.041, PORCH_BULB, { color: new Color(2.8, 2.1, 1.3), sides: 9 });
+  pole(b, [x, mount - 0.014, z], [x, HIGH - 0.168, HALF], 0.009, { color: 0x59554b, sides: 5, strip: null });
 
   // Stovepipe with its hat, and a small vent.
   const metal = (bright: number, sides = 10) => ({ color: bright, sides, strip: null, gloss: 0.4 });
@@ -524,7 +542,7 @@ function blocks(): Block[] {
     { box: [to - from - 0.02, top - FLOOR - 0.01, front - back - 0.02], at: [(from + to) / 2, (top + FLOOR) / 2 - 0.005, (front + back) / 2] },
     { box: [to - from + 0.06, 0.05, front - back + 0.12], at: [(from + to) / 2 - 0.03, top - 0.025, (front + back) / 2], unseen: true },
     { box: [1.4, 0.42, 0.42], at: [2.15, FLOOR + 0.21, HALF + 0.36], unseen: true },
-    { box: [0.42, 0.68, 0.68], at: [STOVE.at[0], FLOOR + 0.35, STOVE.at[1]], unseen: true }, { box: [0.13, 1.8, 0.13], at: [STOVE.pipe[0], FLOOR + 1.6, STOVE.pipe[1]], unseen: true }, ...shelfBlocks(),
+    { box: [0.13, 1.8, 0.13], at: [STOVE.pipe[0], FLOOR + 1.6, STOVE.pipe[1]], unseen: true }, ...shelfBlocks(),
     { box: [0.8, 0.56, 0.28], at: [HALF - 2.75, 0.86, -HALF - 0.24] }, ...BACK_STEPS.map(([top, z, long]): Block => ({ box: [1.08, top - 0.01, long], at: [HALF - 4.27, top / 2, z] })),
   );
   return out;
@@ -564,9 +582,9 @@ function backDoor(): Model {
   const [picture, z, look] = [part('door'), deep / 2 + 0.002, { color: 0xdcd6c8, gloss: 0.14 }];
   b.quad([[0, 0, z], [wide, 0, z], [wide, high, z], [0, high, z]], { ...look, uvAt: picture });
   b.quad([[wide, 0, -z], [0, 0, -z], [0, high, -z], [wide, high, -z]], { ...look, uvAt: (u, v) => picture(1 - u, v) });
-  for (const s of [-1, 1]) {
-    pole(b, [wide - 0.065, 0.97, s * z], [wide - 0.065, 0.97, s * (z + 0.05)], 0.011, { color: 0xb8954e, sides: 6, strip: null, gloss: 0.4 });
-    b.ball(0.029, [wide - 0.065, 0.97, s * (z + 0.055)], { color: 0xc6a25a, sides: 10, gloss: 0.5 });
+  for (const [x, y, end] of BACK_KNOBS) {
+    pole(b, [x, y, Math.sign(end) * z], [x, y, end], 0.011, { color: 0xb8954e, sides: 6, strip: null, gloss: 0.4 });
+    b.ball(0.029, [x, y, end], { color: 0xc6a25a, sides: 10, gloss: 0.5 });
   }
   bounced(b, (_, n, light) => light.multiplyScalar(0.7).add(new Color(0.3, 0.27, 0.225).multiplyScalar(n.z < 0 ? 1 : 0.5)));
   return { looks: { buildings: b }, blocks: [] };

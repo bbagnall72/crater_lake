@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { beam, bounced, cover, disc, footing, gaps, GREEN, LOG_TINT, newSheet, part, plate, pole, ridgeCap, roofBlock, slope, stick, wallOf } from './buildings';
+import { beam, bounced, cover, disc, DOOR_CIRCLE, footing, gaps, GREEN, LOG_TINT, newSheet, part, plate, pole, ridgeCap, roofBlock, slope, stick, wallOf } from './buildings';
 import type { Builder } from '../../../engine/build';
 import type { V3 } from '../../../engine/shapes';
 import type { Block, Model, Models } from './model';
@@ -85,6 +85,9 @@ export const CHROME = 0xb5c6cb;
 const BLUE = 0x81aaa4;
 const GROUT = 0xbac4bc;
 
+export const WASHROOM_KNOBS: [V3, V3] = [-0.074, 0.074].map((z): V3 =>
+  [0.9 * DOOR_CIRCLE[0], 2.02 * DOOR_CIRCLE[1], z]) as [V3, V3];
+
 export function entrance(women: boolean): Model {
   const b = newSheet();
   b.box([0.9, 2.02, 0.058], [0.45, 1.01, 0], { color: 0x52745f });
@@ -94,11 +97,12 @@ export function entrance(women: boolean): Model {
       const [x, h, z] = w.at(a, y, out);
       return [x + 0.45, h, z];
     } };
-    stick(b, face, 'door', [0, 0.9], [0, 2.02], 0.001, { color: 0x6f9a80 });
+    stick(b, face, 'door', [0, 0.9], [0, 2.02], 0.001, { color: 0x6f9a80, uvAt: (u, v) => part('door')(side ? 1 - u : u, v) });
     beam(b, [0.72, 0.86, 0.018], [0.45, 1.45, side ? -0.040 : 0.040], { color: 0x7ea78e });
     plate(b, face, women ? 'woman' : 'man', [0.325, 0.575], [1.29, 1.65], 0.021, { deep: 0.009, back: 0x4a2f1e });
-    pole(b, [0.79, 0.96, 0], [0.79, 0.96, side ? -0.074 : 0.074], 0.023, { color: CHROME, strip: null, gloss: 0.55 });
-    b.ball(0.029, [0.79, 0.96, side ? -0.074 : 0.074], { color: CHROME, sides: 8, gloss: 0.55 });
+    const [x, y, z] = WASHROOM_KNOBS[side ? 0 : 1];
+    pole(b, [x, y, Math.sign(z) * 0.029], [x, y, z], 0.014, { color: CHROME, strip: null, gloss: 0.55 });
+    b.ball(0.029, [x, y, z], { color: CHROME, sides: 10, gloss: 0.55 });
   }
   return { looks: { buildings: bounced(b, (_, __, light) => light.addScalar(0.17)) }, blocks: [] };
 }
@@ -280,8 +284,10 @@ function loon(b: Builder) {
   b.box([0.002, 0.005, 0.005], [x - 0.03, y + 0.056, z + 0.070], { color: 0xcb644b });
 }
 
+export const washroomBulb = (women: boolean): V3 => [women ? -1.08 : 1.08, CEILING - (women ? 0.07 : 0.065), 0.15];
+
 export function ceilingLamp(b: Builder, women: boolean) {
-  const x = women ? -1.08 : 1.08;
+  const [x] = washroomBulb(women);
   if (women) {
     b.rod(0.18, 0.035, [x, CEILING - 0.018, 0.15], { color: 0x8f7754, sides: 14 });
     b.lathe([[0, 0], [0.11, 0.007], [0.155, 0.035], [0.17, 0.085]], [x, CEILING - 0.12, 0.15], { color: 0xffeed3, gloss: 0.26, sides: 16 });

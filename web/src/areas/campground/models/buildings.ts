@@ -24,6 +24,8 @@ const STRIPS = {
   timber: { top: 608, dots: 30, long: 9, tall: 0.2 },
 } as const;
 export type Strip = keyof typeof STRIPS;
+/** The centre of the painted door knob at (96, 115) in the 104 × 216 door picture, measured from the lower left. */
+export const DOOR_CIRCLE = [96 / 104, 1 - 115 / 216] as const;
 
 /** Lays one thing of the sheet over a surface. `from` and `to` take only some of its height, counted from the top. */
 export const part = (name: Part, from = 0, to = 1) => (u: number, v: number): [number, number] => {
@@ -257,16 +259,37 @@ export function panesOf(name: string): Pane[] {
   });
 }
 
+export const COTTAGE_BULB: V3 = [0.68, 2.05, 1.21];
+export const COTTAGE_LEAF = { wide: 0.88, high: 1.98, deep: 0.042, at: [-0.44, 0.38, 1.1] as V3 };
+export const COTTAGE_KNOBS: [V3, V3] = [-1, 1].map((side): V3 =>
+  [COTTAGE_LEAF.wide * DOOR_CIRCLE[0], COTTAGE_LEAF.high * DOOR_CIRCLE[1], side * 0.067]) as [V3, V3];
+export const COTTAGE_DOORS: Record<string, number> = { cottage_white: 0x4c6f8c, cottage_grey: 0xb04a3c };
+
+export function cottageLeaf() {
+  const { wide, high, deep } = COTTAGE_LEAF;
+  const b = newSheet().box([wide - 0.01, high, deep], [wide / 2, high / 2, 0], { color: 0xc8c4b9 });
+  const z = deep / 2 + 0.001;
+  const uv = part('door');
+  b.quad([[0, 0, z], [wide, 0, z], [wide, high, z], [0, high, z]], { uvAt: uv });
+  b.quad([[wide, 0, -z], [0, 0, -z], [0, high, -z], [wide, high, -z]], { uvAt: (u, v) => uv(1 - u, v) });
+  for (const [x, y, end] of COTTAGE_KNOBS) {
+    pole(b, [x, y, Math.sign(end) * z], [x, y, end], 0.013, { color: 0xa69261, sides: 6, strip: null });
+    b.ball(0.028, [x, y, end], { color: 0xc9b381, sides: 8 });
+  }
+  return b;
+}
+
 /** A summer cottage of painted boards. The roof goes on over the porch, as on the picture of the beach. */
-export function cottage(color: ColorRepresentation, { roof = 0x7d7a78, door = 0xf2efe6 }: { roof?: ColorRepresentation; door?: ColorRepresentation } = {}): Model {
+export function cottage(color: ColorRepresentation, { roof = 0x7d7a78 }: { roof?: ColorRepresentation } = {}): Model {
   const b = newSheet();
   const [[hx, hz], z] = [COTTAGE.half, COTTAGE.z];
   const [foot, floor, eave, ridge] = [0.3, 0.36, 2.88, 4.05];
   const [front, end] = [z + hz, 2.6];
   const pitch = 0.6;
   const walls = [0, 1, 2, 3].map((i) => wallOf(i, [hx, hz], z));
+  const entry = { from: hx - 0.45, to: hx + 0.45, low: COTTAGE_LEAF.at[1], high: COTTAGE_LEAF.at[1] + COTTAGE_LEAF.high };
   walls.forEach((w, i) => {
-    cover(b, 'clap', w.long, foot, eave, (a, y) => w.at(a, y, 0), { color, shift: i * 2.3, cell: i === 2 ? 1.1 : 0.75 });
+    cover(b, 'clap', w.long, foot, eave, (a, y) => w.at(a, y, 0), { holes: i === 0 ? [entry] : [], color, shift: i * 2.3, cell: i === 2 ? 1.1 : 0.75 });
     cover(b, 'plank', w.long, 0, foot, (a, y) => w.at(a, y, -0.03), { color: 0x7d766c, cell: 2.2 });
     if (i % 2) cover(b, 'clap', w.long, eave, ridge - 0.06, (a, y) => w.at(a, y, 0), { color, shift: i, narrow: (y) => { const half = Math.min(hz, (ridge - 0.05 - y) / pitch); return [hz - half, hz + half]; } });
   });
@@ -309,13 +332,24 @@ export function cottage(color: ColorRepresentation, { roof = 0x7d7a78, door = 0x
 
   // Door, windows and a lamp.
   const glaze = (i: number, a: number, y: number, w: number) => plate(b, walls[i], 'window', [a - w, a + w], [y, y + 1.08], 0, { back: TRIM, painted: true, rim: 0.08, gloss: 0.3 });
-  plate(b, walls[0], 'door', [hx - 0.44, hx + 0.44], [floor + 0.02, floor + 2], 0, { back: TRIM, painted: true, rim: 0.07, color: door, gloss: 0.15 });
+  for (const x of [-0.485, 0.485]) beam(b, [0.078, 2.04, 0.105], [x, floor + 1.025, front - 0.011], { color: TRIM, painted: true });
+  beam(b, [1.05, 0.078, 0.105], [0, entry.high + 0.039, front - 0.011], { color: TRIM, painted: true });
+  beam(b, [0.9, 0.02, 0.15], [0, floor + 0.01, front - 0.025], { color: 0x9a8c75 });
+
+  // The inside faces are simple painted boards, with the same opening as the porch.
+  for (const [i, w] of walls.entries()) {
+    const inside = i === 0 ? { ...entry, from: w.long - entry.to, to: w.long - entry.from } : null;
+    cover(b, 'clap', w.long, floor, eave - 0.15, (a, y) => w.at(w.long - a, y, -0.13),
+      { color: 0xbeb3a0, holes: inside ? [inside] : [], cell: 0.74 });
+  }
+  cover(b, 'plank', hx * 2, 0, hz * 2, (a, d) => [a - hx, floor, front - d], { color: 0xa28b70, cell: 1.1 });
+  b.box([hx * 2, 0.045, hz * 2], [0, eave - 0.128, z], { color: 0x9c9182 });
   for (const [i, a, w, low] of COTTAGE.windows) glaze(i, a, low, w);
   // The lamp beside the door: a plate on the wall, and a lantern with a cap. Its bulb is in LAYOUT.lamps.
-  const lampAt = (y: number, out: number) => walls[0].at(hx + 0.68, y, out);
+  const lampAt = (y: number, out: number): V3 => [COTTAGE_BULB[0], y, front + out];
   const iron = { color: 0x2a2a28, gloss: 0.25 };
   b.box([0.09, 0.2, 0.02], lampAt(2.06, 0.01), iron).box([0.025, 0.025, 0.09], lampAt(2.15, 0.06), iron);
-  b.box([0.1, 0.13, 0.1], lampAt(2.05, 0.11), { color: 0xfff0cf, gloss: 0.3 });
+  b.box([0.1, 0.13, 0.1], COTTAGE_BULB, { color: 0xfff0cf, gloss: 0.3 });
   b.box([0.14, 0.022, 0.14], lampAt(2.126, 0.11), iron).box([0.07, 0.03, 0.07], lampAt(2.15, 0.11), iron).box([0.12, 0.018, 0.12], lampAt(1.977, 0.11), iron);
   for (const x of [-0.052, 0.052]) for (const z of [-0.052, 0.052]) { const [px, py, pz] = lampAt(2.05, 0.11 + z); b.box([0.012, 0.14, 0.012], [px + x, py, pz], iron); }
   pole(b, [1.3, at(z - 0.8) - 0.1, z - 0.8], [1.3, ridge + 0.35, z - 0.8], 0.07, { color: 0x9a9c9c, strip: null, gloss: 0.35, sides: 7 });
@@ -328,7 +362,14 @@ export function cottage(color: ColorRepresentation, { roof = 0x7d7a78, door = 0x
   return {
     looks: { buildings: b },
     blocks: [
-      { box: [hx * 2 - 0.02, eave, hz * 2 - 0.02], at: [0, eave / 2, z] },
+      { box: [hx * 2, floor, hz * 2], at: [0, floor / 2, z] },
+      { box: [hx * 2, 0.14, hz * 2], at: [0, eave - 0.09, z] },
+      { box: [hx * 2, eave - floor, 0.13], at: [0, (eave + floor) / 2, z - hz + 0.065] },
+      ...[-1, 1].flatMap((side): Block[] => [
+        { box: [0.13, eave - floor, hz * 2], at: [side * (hx - 0.065), (eave + floor) / 2, z] },
+        { box: [hx - 0.45, eave - floor, 0.13], at: [side * (hx + 0.45) / 2, (eave + floor) / 2, front - 0.065] },
+      ]),
+      { box: [0.9, eave - entry.high, 0.13], at: [0, (eave + entry.high) / 2, front - 0.065] },
       { box: [hx * 2, floor - 0.02, end - front], at: [0, floor / 2 - 0.01, (end + front) / 2 + 0.01] },
       { box: [1.2, 0.22, 0.3], at: [0, 0.11, end + 0.16] }, { box: [1.2, 0.1, 0.3], at: [0, 0.05, end + 0.47] },
       roofBlock('x', out * 2 - 0.02, 0, [front, at(front)], [z, ridge]), roofBlock('x', out * 2 - 0.02, 0, [tip, low], [front, at(front)]), roofBlock('x', out * 2 - 0.02, 0, [back, at(back)], [z, ridge]),
@@ -347,6 +388,10 @@ interface Trailer {
   windows: { side: number; z: number; w: number; y: [number, number] }[];
   door: number; axles: number[]; awning?: { from: number; to: number; colors: [number, number] }; skirt?: number;
 }
+
+export const trailerBulb = (door: number): V3 => [1.23, 2.62, door + 0.42];
+export const TRAILER_LAMP_A = trailerBulb(0.3);
+export const TRAILER_LAMP_C = trailerBulb(2.1);
 
 function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning, skirt }: Trailer, open = false): Model {
   const b = newSheet();
@@ -417,7 +462,10 @@ function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning
   }
   stick(b, near, 'caravan_door', [-door - 0.36, -door + 0.36], [low + 0.1, low + 2.02], 0.024, { gloss: 0.15 });
   b.box([0.03, 0.34, 0.03], [hx + 0.05, 1.6, door - 0.44], { color: 0xc4c6c6, gloss: 0.4 });
-  b.box([0.05, 0.1, 0.12], [hx + 0.03, 2.62, door + 0.42], { color: 0xf0c870 });
+  const [bx, by, bz] = trailerBulb(door);
+  b.box([0.02, 0.13, 0.15], [bx - 0.025, by, bz], { color: 0x656563 });
+  b.box([0.05, 0.1, 0.12], [bx, by, bz], { color: 0xf0d2a0 });
+  b.box([0.075, 0.019, 0.15], [bx, by + 0.05, bz], { color: 0x706252 });
   // Fold-out steps.
   for (const [y, x] of [[0.42, 0.14], [0.2, 0.4]]) b.box([0.26, 0.03, 0.6], [hx + x, y, door], { color: 0x55585a, gloss: 0.2 });
   b.box([0.5, 0.03, 0.05], [hx + 0.24, 0.31, door], { color: 0x3a3c3d, turn: [0, 0, -40] });
@@ -569,9 +617,9 @@ function garage(): Model {
 
 export const MODELS = {
   cottage_red: () => cottage(0xa8443a),
-  cottage_white: () => cottage(0xf0eee6, { door: 0x4c6f8c, roof: 0x6d7f74 }),
+  cottage_white: () => cottage(0xf0eee6, { roof: 0x6d7f74 }),
   cottage_yellow: () => cottage(0xe3b94e),
-  cottage_grey: () => cottage(0x8b9296, { door: 0xb04a3c }),
+  cottage_grey: () => cottage(0x8b9296),
   cottage_blue: () => cottage(0x40699a),
   cottage_purple: () => cottage(0x75569a),
   cottage_orange: () => cottage(0xd27a35, { roof: 0x74675c }),

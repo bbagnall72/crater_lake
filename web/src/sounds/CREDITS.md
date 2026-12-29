@@ -214,3 +214,8 @@ All sources below are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.
 - `campground/freezer_run.mp3` from [freezer hum](https://freesound.org/people/metrostock99/sounds/141626/) by metrostock99.
 
 The freezer motor is a real freezer recording. Its start and stop come from a separate old refrigerator recording. The fridge uses one recording of an old refrigerator for all three phases. The source descriptions do not give a verified 1950s manufacture date.
+
+## Wood stove recordings
+
+- `stove_latch` — [hinchinbrook, Freesound 496836](https://freesound.org/people/hinchinbrook/sounds/496836/), CC0. Trim 4.00–4.72 s, high-pass and short fades, mono 24 kHz. Decoded peak -5.5 dBFS, RMS -18.4 dBFS. Band energy below 250 Hz, 250 Hz–1 kHz, 1–4 kHz, and 4–12 kHz was 13.8, 81.4, 4.8, 0.0% respectively.
+- `stove_door` — [alienistcog, Freesound 125738](https://freesound.org/people/alienistcog/sounds/125738/), CC0. Trim 1.00–2.30 s, high-pass and short fades, mono 24 kHz. Decoded peak -5.2 dBFS, RMS -16.3 dBFS. Band energy below 250 Hz, 250 Hz–1 kHz, 1–4 kHz, and 4–12 kHz was 0.6, 83.6, 15.4, 0.4% respectively.

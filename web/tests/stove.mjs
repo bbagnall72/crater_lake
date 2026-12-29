@@ -1,0 +1,95 @@
+import { launch } from './lib.mjs';
+
+const { open, finish, check } = await launch(5393);
+for (const name of ['roadside', 'campground']) {
+  const page = await open(`?area=${name}`, 1000, 700);
+  await page.addStyleTag({ content: '#start, #hint { display: none !important }' });
+  const setup = await page.evaluate(async () => {
+    const { Vector3, Object3D, OrthographicCamera, PerspectiveCamera } = await import('/@id/three');
+    const { area, player, renderer } = game;
+    renderer.setAnimationLoop(null);
+    const stove = area.find('stove_door');
+    const { base, door, latch, gripAt, handle } = stove;
+    const hand = new Object3D();
+    const position = latch.localToWorld(gripAt.clone());
+    const from = base.worldToLocal(position.clone());
+    const frame = () => game.update(1 / 72);
+    const draw = (straight = false) => {
+      const camera = straight ? new OrthographicCamera(-0.57, 0.57, 0.399, -0.399, 0.025, 100) : new PerspectiveCamera(55, 1000 / 700, 0.025, 100);
+      camera.position.copy(base.localToWorld(new Vector3(straight ? 0 : -0.23, straight ? 0.35 : 1.1, straight ? 1.32 : 1.15)));
+      camera.lookAt(base.localToWorld(new Vector3(0, 0.35, 0)));
+      renderer.render(area.scene, camera);
+    };
+    const aim = (point) => hand.position.copy(base.localToWorld(point.clone()));
+    aim(from);
+    let grip;
+    const grab = () => { grip = handle.grab(hand, player); grip.update(1 / 72); };
+    const move = (point) => { aim(point); grip.update(1 / 72); frame(); };
+    const pull = (from, angle) => from.clone().sub(door.position).applyAxisAngle(new Vector3(0, 1, 0), angle).add(door.position);
+    const round = (from, angle) => from.clone().sub(latch.position).sub(door.position).applyAxisAngle(new Vector3(0, 0, 1), angle).add(latch.position).add(door.position);
+    window.stoveRun = { draw, test() {
+      grab();
+      move(pull(from, 0.7));
+      const locked = door.rotation.y;
+      grip.release();
+      for (let i = 0; i < 30; i++) frame();
+      const returned = door.rotation.y;
+      aim(from);
+      grab();
+      for (let i = 1; i <= 20; i++) move(round(from, -i * Math.PI / 36));
+      const turned = latch.rotation.z;
+      const turnedAt = base.worldToLocal(latch.localToWorld(gripAt.clone()));
+      for (let i = 1; i <= 20; i++) move(pull(turnedAt, i * 0.09));
+      const opened = door.rotation.y;
+      const stayed = grip.on === latch && grip.at.distanceTo(gripAt) < 0.01;
+      grip.release();
+      const spring = Math.abs(latch.rotation.z - turned);
+      for (let i = 0; i < 20; i++) frame();
+      const settled = latch.rotation.z;
+      grab();
+      return { locked, returned, turned, opened, stayed, spring, settled };
+    }, shut() {
+      const turnedAt = round(from, -85 * Math.PI / 180);
+      for (let i = 20; i >= 0; i--) move(pull(turnedAt, i * 0.09));
+      for (let i = 1; i <= 20; i++) move(round(turnedAt, i * Math.PI / 36));
+      const closed = door.rotation.y;
+      const latched = latch.rotation.z;
+      grip.release();
+      aim(from);
+      grab();
+      move(pull(from, 0.5));
+      const lockedAgain = door.rotation.y;
+      grip.release();
+      return { closed, latched, lockedAgain, sounds: area.sound.played };
+    }, firebox() {
+      const face = base.localToWorld(new Vector3(0, 0.35, 0.204));
+      handle.click(player, face);
+      const locked = door.rotation.y;
+      handle.click(player, latch.localToWorld(gripAt.clone()));
+      handle.click(player, face);
+      const opened = door.rotation.y;
+      const piece = area.prop({ name: 'stove_test_piece', box: [0.05, 0.05, 0.05], at: base.localToWorld(new Vector3(0, 0.43, 0.08)).toArray(), color: 0x6b5649 });
+      for (let i = 0; i < 55; i++) frame();
+      return { locked, opened, piece: base.worldToLocal(piece.mesh.position.clone()).toArray() };
+    } };
+    player.placeAt(base.localToWorld(new Vector3(0, 0, 1.15)), 0);
+    for (let i = 0; i < 60; i++) frame();
+    draw(true);
+    return handle.distance(position);
+  });
+  check(`${name} latch is reachable`, setup < 0.01);
+  await page.screenshot({ path: `tests/out/stove-${name}-front.png` });
+  const opened = await page.evaluate(() => { const r = stoveRun.test(); stoveRun.draw(); return r; });
+  check(`${name} locked pull gives 1° and returns`, Math.abs(opened.locked - Math.PI / 180) < 0.001 && opened.returned === 0, JSON.stringify(opened));
+  check(`${name} turns 85° and pulls open in one grip`, Math.abs(opened.turned + 85 * Math.PI / 180) < 0.001 && opened.opened > 1.5 && opened.stayed, JSON.stringify(opened));
+  check(`${name} latch springs 3° and settles at its stop`, Math.abs(opened.spring - Math.PI / 60) < 0.001 && Math.abs(opened.settled - opened.turned) < 0.001);
+  await page.screenshot({ path: `tests/out/stove-${name}-open.png` });
+  const shut = await page.evaluate(() => stoveRun.shut());
+  check(`${name} shuts and locks again`, shut.closed < 0.001 && Math.abs(shut.latched) < 0.01 && shut.lockedAgain <= Math.PI / 180, JSON.stringify(shut));
+  check(`${name} plays separate latch, door and clunk sounds`, ['stove_latch', 'stove_door', 'clang'].every((s) => shut.sounds.includes(s)));
+  const { locked, opened: clickedOpen, piece } = await page.evaluate(() => stoveRun.firebox());
+  check(`${name} desktop pull only works after clicking the latch`, Math.abs(locked - Math.PI / 180) < 0.001 && clickedOpen > 1.5);
+  check(`${name} firebox holds a dropped object`, piece[1] > 0.30 && piece[1] < 0.32 && Math.abs(piece[2] - 0.08) < 0.02, JSON.stringify(piece));
+  await page.close();
+}
+await finish();

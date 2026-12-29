@@ -36,6 +36,8 @@ export interface MechanismOptions {
   onLocked?(): void;
   /** While it is shut only this place on `part` can be taken hold of. */
   handle?: V3;
+  /** The centres of the two grips on opposite faces of a door. */
+  knobs?: readonly [V3, V3];
   /** The way out from `part`. Then only a hand on that side reaches `handle`, and not one behind the door. */
   outward?: V3;
   /** Its own sounds instead of the usual ones: when it leaves its place, is all the way open, and is shut again. */
@@ -90,7 +92,8 @@ export abstract class Mechanism implements Handle {
   }
 
   distance(at: Vector3) {
-    const { handle, outward } = this.options;
+    const { handle, knobs, outward } = this.options;
+    if (knobs) return Math.max(0, at.distanceTo(this.part.localToWorld(this.knobAt(at))) - HANDLE_REACH);
     if (handle && !this.ajar) {
       const place = new Vector3(...handle);
       if (outward && this.part.worldToLocal(at.clone()).sub(place).dot(new Vector3(...outward)) < -BEHIND) return Infinity;
@@ -106,13 +109,16 @@ export abstract class Mechanism implements Handle {
   }
 
   grab(hand: Object3D): Grip {
-    if (this.refuse()) return { update() {}, release() {} };
+    if (this.refuse()) return this.options.knobs
+      ? { on: this.part, at: this.gripPoint(hand), fist: true, update() {}, release() {} }
+      : { update() {}, release() {} };
     this.held = true;
     this.wish = null;
     const from = this.value - this.measure(hand);
     return {
       on: this.part,
       at: this.gripPoint(hand),
+      fist: !!this.options.knobs,
       update: (dt) => {
         const most = FOLLOW * (1 - 0.85 * (this.options.heavy ?? 0)) * dt;
         const step = Math.max(-most, Math.min(most, this.wrap(from + this.measure(hand) - this.value)));
@@ -130,10 +136,17 @@ export abstract class Mechanism implements Handle {
   protected follow(value: number) { this.value = value; }
 
   protected letGo() {
-    if (this.options.returns || (this.options.handle && this.value < CLOSED_AT)) this.moveTo(0);
+    if (this.options.returns || ((this.options.handle || this.options.knobs) && this.value < CLOSED_AT)) this.moveTo(0);
+  }
+
+  private knobAt(at: Vector3) {
+    const local = this.part.worldToLocal(at.clone());
+    const [a, b] = this.options.knobs!.map((p) => new Vector3(...p));
+    return local.distanceToSquared(a) < local.distanceToSquared(b) ? a : b;
   }
 
   protected gripPoint(hand: Object3D) {
+    if (this.options.knobs) return this.knobAt(hand.getWorldPosition(new Vector3()));
     const { handle } = this.options;
     if (handle && !this.ajar) return new Vector3(...handle);
     const at = hand.getWorldPosition(new Vector3());

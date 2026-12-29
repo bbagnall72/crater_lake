@@ -6,7 +6,7 @@ import type { Effect } from '../../engine/sound';
 import { bounced, newSheet } from './models/buildings';
 import { lightModel } from './models/light';
 import {
-  basin, ceilingLamp, CERAMIC, CHROME, entrance, FLOOR, FRONT, lining, partition, toiletBody, toiletries, urinalBody,
+  basin, ceilingLamp, CERAMIC, CHROME, entrance, FLOOR, FRONT, lining, partition, toiletBody, toiletries, urinalBody, washroomBulb, WASHROOM_KNOBS,
 } from './models/washroom';
 import type { Night } from './night';
 import { SHEETS } from './pictures';
@@ -28,12 +28,12 @@ export function addWashroom(area: Area, house: Object3D, daylight: Daylight, nig
     const x = women ? -1.2 : 1.2;
     const door = area.hinge({
       name: `washroom_${name}`, parent: house, at: [x - 0.45, FLOOR + 0.012, FRONT - 0.04],
-      axis: 'y', degrees: -102, returns: true, ghost: 'open',
+      axis: 'y', degrees: -102, returns: true, ghost: 'open', knobs: WASHROOM_KNOBS,
       sounds: { start: 'screen_door_open', close: 'screen_door_shut_1' },
     });
     door.part.add(new Mesh(lightModel(entrance(women), 0).looks.buildings!.build(), paint));
     area.block({ parent: door.part, box: [0.9, 2.02, 0.059], at: [0.45, 1.01, 0] });
-    area.block({ parent: door.part, box: [0.073, 0.073, 0.18], at: [0.79, 0.96, 0] });
+    area.block({ parent: door.part, box: [0.073, 0.073, 0.18], at: [WASHROOM_KNOBS[0][0], WASHROOM_KNOBS[0][1], 0] });
     const room = area.group([0, 0, 0], 0, house);
     const b = roomPaint(women, !!night);
     const batch = roomBatch(b, local);
@@ -55,7 +55,7 @@ export function addWashroom(area: Area, house: Object3D, daylight: Daylight, nig
     room.name = `washroom interior ${name}`;
     house.name = 'washroom';
 
-    const bulb = night?.glow([origin.x + (women ? -1.08 : 1.08), 2.30, origin.z + 0.15],
+    const bulb = night?.glow(house.localToWorld(new Vector3(...washroomBulb(women))).toArray(),
       women ? 0xffdfad : 0xe4f5ef, 0, 3.5,
       [origin.x + (women ? -2.074 : 0.083), origin.z - 1.572, origin.x + (women ? -0.083 : 2.074), origin.z + 1.572]);
     let kept = false;
@@ -173,7 +173,7 @@ function stall(area: Area, room: Object3D, b: Builder, draw: Draw, name: string,
   }
   const door = area.hinge({
     parent: room, name: `washroom_stall_${name}`, at: [x - wide / 2, 0.275, z], axis: 'y', degrees: 100,
-    ghost: 'open', sounds: { start: 'latch', move: 'squeak', close: 'latch' },
+    ghost: 'open', knobs: [[0.708, 0.80, -0.029], [0.708, 0.80, 0.029]], sounds: { start: 'latch', move: 'squeak', close: 'latch' },
   });
   const leaf = newSheet();
   partition(leaf, wide - 0.018, [wide / 2, 0.825, 0], false, women);

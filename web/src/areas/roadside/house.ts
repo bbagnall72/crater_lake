@@ -6,7 +6,8 @@ import { Builder } from '../../engine/build';
 import { litPaint } from '../../engine/paint';
 import { CLOTH, METAL, TIN, WOOD, type Prop } from '../../engine/physics';
 import type { Shape } from '../../engine/shapes';
-import { BED as BED_LOOK, BENCH as BENCH_LOOK, BENCH_DRAWER, drawBenchDrawer, drawDrawer, DRAWERS, DRESSER as DRESSER_LOOK, STOVE as STOVE_LOOK } from '../../objects/furniture';
+import { BED as BED_LOOK, BENCH as BENCH_LOOK, BENCH_DRAWER, drawBenchDrawer, drawDrawer, DRAWERS, DRESSER as DRESSER_LOOK } from '../../objects/furniture';
+import { addStove } from '../../objects/stove';
 import { objectPaint } from '../../objects/sheet';
 import { LOG } from '../../objects/timber';
 import { onSheet, PLAIN, SHEET } from '../../objects/truckSheet';
@@ -68,9 +69,11 @@ export function buildHouse(area: Area) {
   addChime(area, [13.43, 2.4, PORCH - 0.8]);
 }
 
+const HOUSE_KNOBS: [V3, V3] = [[-0.8, 1, -0.045], [-0.8, 1, 0.045]];
+
 function addDoor(area: Area, paint: Material, metal: Material) {
   // Hinged on the east side; it swings into the house.
-  const door = area.hinge({ name: 'house_door', at: [WEST + DOOR.to - 0.02, FLOOR, SOUTH - 0.05], axis: 'y', degrees: -100, locked: true, heavy: 0.3, onLocked: () => area.remark('porch') });
+  const door = area.hinge({ name: 'house_door', at: [WEST + DOOR.to - 0.02, FLOOR, SOUTH - 0.05], axis: 'y', degrees: -100, locked: true, heavy: 0.3, knobs: HOUSE_KNOBS, onLocked: () => area.remark('porch') });
   area.block({ parent: door.part, box: [0.86, 2, 0.05], at: [-0.44, 1.02, 0] });
   const look = new Builder();
   const pale = 0xb5a08b;
@@ -82,7 +85,7 @@ function addDoor(area: Area, paint: Material, metal: Material) {
   door.part.add(new Mesh(look.build(), paint));
   const fittings = new Builder(onSheet(PLAIN));
   fittings.box([0.7, 0.78, 0.008], [-0.44, 1.53, 0], { color: 0x14181a });
-  for (const z of [-0.045, 0.045]) fittings.ball(0.03, [-0.8, 1.0, z], { color: 0x9b7a42 });
+  for (const knob of HOUSE_KNOBS) fittings.ball(0.03, knob, { color: 0x9b7a42 });
   fittings.box([0.05, 0.16, 0.056], [-0.8, 1.0, 0], { color: 0x5a4a30 });
   door.part.add(new Mesh(fittings.shade(() => 0.7).build(), metal));
 
@@ -248,9 +251,7 @@ function addLivingRoom(area: Area) {
   addChair(area, at(tx, 0, tz + 0.72), 180);
   area.block({ box: [BED_LOOK.wide, BED_LOOK.top, BED_LOOK.long], at: at(BED[0], BED_LOOK.top / 2, BED[2]) });
   area.prop({ name: 'pillow', tag: 'pillow', dress: 'pillow', box: [0.54, 0.11, 0.29], at: at(BED[0], BED_LOOK.top + 0.06, BED[2] + 0.7), color: 0xd8ceb4, material: CLOTH });
-  area.surface = 'metal';
-  area.block({ box: [0.68, STOVE_LOOK.high - 0.05, 0.42], at: at(STOVE[0], (STOVE_LOOK.high - 0.05) / 2, STOVE[2]) });
-  area.surface = 'wood';
+  addStove(area, at(...STOVE));
   // The hermit's tins, on the shelf.
   area.block({ box: SHELF.size, at: at(...SHELF.at) });
   const shelf = SHELF.at[1] + SHELF.size[1] / 2;

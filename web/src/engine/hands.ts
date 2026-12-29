@@ -8,6 +8,8 @@ export interface Grip {
   on?: Object3D;
   /** The point held, in the moving part. */
   at?: Vector3;
+  /** Curl all fingers around a knob or similar grip. */
+  fist?: boolean;
   update(dt: number): void;
   release(): void;
 }

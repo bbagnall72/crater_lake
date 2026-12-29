@@ -84,7 +84,11 @@ export class Hand {
       return look.update(dt, { thumb: closed, fingers: closed, index: carrying.prop.use ? 0.15 + 0.6 * value(0) : closed }, !!bar);
     }
     const onButtons = [3, 4, 5].some((i) => touched(i) || value(i));
-    look.update(dt, { index: touched(0) || value(0) ? 0.22 + 0.7 * value(0) : 0.04, fingers: 0.12 + 0.88 * value(1), thumb: onButtons ? 0.6 : 0.15 + 0.75 * value(1) });
+    const pose = this.grip?.fist ? { index: 0.93, fingers: 0.95, thumb: 0.9 } : {
+      index: touched(0) || value(0) ? 0.22 + 0.7 * value(0) : 0.04,
+      fingers: 0.12 + 0.88 * value(1), thumb: onButtons ? 0.6 : 0.15 + 0.75 * value(1),
+    };
+    look.update(dt, pose);
     this.stayOn(look, dt);
   }
 
