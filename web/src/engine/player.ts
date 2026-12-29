@@ -53,6 +53,9 @@ export class Player {
   private pitch = 0;
   private falling = 0;
   private drop = 0; // how far crouching has lowered the rig
+  private bedLift = 0;
+  private bedHeight = 0;
+  restingAt: string | null = null;
   private mouse = new Vector2();
   private vehicle: { object: Object3D; at: Vector3; yaw: number; recenter?: () => void } | null = null;
   private lastSafe = new Vector3();
@@ -105,7 +108,27 @@ export class Player {
   fromHead(at: Vector3) { return at.sub(this.head()).applyQuaternion(this.headTurn().invert()); }
 
   /** The point on the floor below the head. */
-  feet() { return this.head().setY(this.rig.position.y + this.drop); }
+  feet() { return this.head().setY(this.rig.position.y + this.drop - this.bedLift); }
+
+  /** Head position before any artificial height adjustment, and height above the headset's real floor. */
+  bedEyes(at: Vector3): number | null {
+    if (this.vehicle || this.climbing) return null;
+    const tracked = this.viewerPose()?.transform.position;
+    if (!tracked) return null;
+    this.rig.localToWorld(at.copy(tracked)).y += this.drop - this.bedLift;
+    return tracked.y;
+  }
+
+  restOn(name: string, height: number) {
+    this.restingAt = name;
+    this.bedHeight = height;
+  }
+
+  leaveBed(name = this.restingAt) {
+    if (this.restingAt !== name) return;
+    this.restingAt = null;
+    this.bedHeight = 0;
+  }
 
   /** Puts the camera back at standing height; the headset moves it while VR is running. */
   resetView() {
@@ -116,6 +139,7 @@ export class Player {
 
   /** Keeps the player's place and direction when the headset takes over the camera, or gives it back. */
   switchView() {
+    this.leaveBed();
     this.referenceSpace?.removeEventListener('reset', this.recenter);
     this.referenceSpace = this.renderer.xr.isPresenting ? this.renderer.xr.getReferenceSpace() : null;
     this.referenceSpace?.addEventListener('reset', this.recenter);
@@ -148,6 +172,9 @@ export class Player {
     this.vehicle = null;
     this.locked = false;
     this.climbing = 0;
+    this.leaveBed();
+    this.rig.position.y -= this.bedLift;
+    this.bedLift = 0;
     this.labelsBack = 0;
     for (const hand of this.hands) hand.pointPress = null;
     this.face(turn);
@@ -184,7 +211,7 @@ export class Player {
     this.game.area.footsteps.reset();
     this.walked = 0;
     const head = this.head();
-    this.rig.position.add(new Vector3(at.x - head.x, at.y - this.drop - this.rig.position.y, at.z - head.z));
+    this.rig.position.add(new Vector3(at.x - head.x, at.y - this.drop + this.bedLift - this.rig.position.y, at.z - head.z));
     this.lastSafe.copy(at);
     this.settle();
     this.physics.jumpToHands();
@@ -287,13 +314,16 @@ export class Player {
     for (const hand of this.all) this.feelStrain(hand);
     this.sink(dt);
     this.fall(dt);
+    const lift = Math.max(-1.2 * dt, Math.min(1.2 * dt, this.bedHeight - this.bedLift));
+    this.bedLift += lift;
+    this.rig.position.y += lift;
     const { footsteps } = this.game.area;
     if (settings.footsteps && !this.game.fading && !this.locked && !this.vehicle && !this.climbing && !this.falling) {
       const pose = inVr ? this.viewerPose()?.transform : null;
       const room = pose ? this.trackedHead.copy(pose.position) : null;
       if (room || this.walked) {
         const at = room ? this.rig.localToWorld(this.trackedFeet.copy(room)) : this.camera.getWorldPosition(this.trackedFeet);
-        at.y = this.rig.position.y + this.drop;
+        at.y = this.rig.position.y + this.drop - this.bedLift;
         const forward = this.footRight;
         if (pose) forward.set(0, 0, -1).applyQuaternion(this.trackedTurn.copy(pose.orientation)).transformDirection(this.rig.matrixWorld);
         else this.camera.getWorldDirection(forward);

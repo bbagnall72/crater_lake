@@ -1,8 +1,9 @@
 import { BULB, lantern as drawLantern } from '../../objects/lantern';
-import { cot } from '../../objects/cot';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3, type IUniform, type Vector4 } from 'three';
+import { cot, cotWidth } from '../../objects/cot';
+import { Group, Vector3, type IUniform, type Vector4 } from 'three';
 import { BOOK, type GuestBook } from './guestBook';
 import type { Area, V3 } from '../../engine/area';
+import { addBed as sleepOn } from '../../engine/parts/bed';
 import { CLOTH, METAL, type Prop } from '../../engine/physics';
 import { THINGS } from './layout';
 import type { Night } from './night';
@@ -180,7 +181,7 @@ async function glow(area: Area, ring: IUniform<Vector4>) {
   hum.set(0);
 }
 
-/** The bed. Whoever has checked in points at it and goes to sleep. */
+/** The canvas cot in the check-in tent. */
 export function addBed(area: Area, loose: Placed['loose'], dark: boolean) {
   const place: V3 = [TX, 0.28, TZ - 1.23];
   const bed = area.group(place);
@@ -190,24 +191,22 @@ export function addBed(area: Area, loose: Placed['loose'], dark: boolean) {
   blanket.position.set(0.9, 0.418, 0);
   bed.add(blanket);
   area.rooms.sort(bed);
-  if (!dark) return;
-  let asleep = false;
-  const target = new Mesh(new BoxGeometry(2.05, 0.4, 0.95), new MeshBasicMaterial({ visible: false }));
-  target.position.y = 0.42;
-  bed.add(target);
-  const middle = new Vector3(...place);
-  area.selectable({
-    name: 'go_to_sleep', object: target, label: 'Go to sleep', range: 3.2, through: true,
-    // From inside the tent only, and not through its walls.
-    enabled: () => !asleep && area.game.player.feet().distanceTo(middle) < 2.6,
-    action: async () => {
-      if (!area.marked('checked_in')) return area.remark('not_my_tent');
-      asleep = true;
+  sleepOn(area, {
+    parent: bed,
+    mattress: { at: [0, 0.42, 0], size: [1.91, 0.616], widthAt: cotWidth },
+    pillow: { at: [-0.74, 0.52, 0], size: [0.29, 0.54] },
+    reach: 3.2,
+    aimSize: [2.05, 0.95],
+    available: () => dark,
+    ready: () => area.marked('checked_in'),
+    denied: () => { void area.say('not_my_tent'); },
+    beforeSleep: () => {
       area.check('bed');
-      area.sound.play('pillow', bed);
-      await area.say('good_night');
+      return area.say('good_night');
+    },
+    sleep: async (lying) => {
       area.mark('slept');
-      area.go('campground');
+      await area.game.load('campground', lying);
     },
   });
 }

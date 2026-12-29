@@ -50,8 +50,8 @@ export function buildHouse(area: Area) {
   rooms.portal(living, shop, [middle, FLOOR, house.z + WAY[0]], [middle, FLOOR + 2.05, house.z + WAY[1]]);
   rooms.portal(living, rooms.outside, [WEST, SIDE_WINDOW.low, NORTH + SIDE_WINDOW.from], [WEST, SIDE_WINDOW.high, NORTH + SIDE_WINDOW.to]);
   rooms.portal(shop, rooms.outside, [WEST + FRONT_WINDOW.from, FRONT_WINDOW.low, SOUTH], [WEST + FRONT_WINDOW.to, FRONT_WINDOW.high, SOUTH]);
-  rooms.occluder([WEST + 0.15, 0.33, NORTH + 0.01], [EAST - 0.15, house.eave - 0.05, NORTH + 0.11]);
-  rooms.occluder([EAST - 0.11, 0.33, NORTH + 0.15], [EAST - 0.01, house.eave - 0.05, SOUTH - 0.15]);
+  rooms.occluder([WEST + 0.22, 0.4, NORTH + 0.01], [EAST - 0.22, house.eave - 0.15, NORTH + 0.11]);
+  rooms.occluder([EAST - 0.11, 0.4, NORTH + 0.22], [EAST - 0.01, house.eave - 0.15, SOUTH - 0.22]);
   addInterior(area, wood, sheet, living, shop);
   area.ground('wood', { at: [house.x, FLOOR, house.z], box: [house.width, 0.34, house.depth] });
   area.ground('wood', { at: [house.x, FLOOR, SOUTH + house.porch / 2], box: [house.width, 0.34, house.porch] });
@@ -399,6 +399,7 @@ function addGenerator(area: Area) {
   halo.name = 'generator_bulb_glow';
   fixture.add(bulb, halo);
   const lamp = area.lamp([-0.3, -0.05, 0.1], { strength: LAMP, reach: 9, parent: fixture });
+  area.register('shack_lamp', { lamp, bulb, strength: LAMP });
   bulbSwing(area, pivot, bulb);
   const eerie = area.decor({ box: [0.3, 0.012, 0.004], at: [gx - 0.16, gy + 0.13, gz + 0.253], color: 0x5ff0d0, glow: 0.9 });
 

@@ -87,9 +87,10 @@ export class Game {
   }
 
   /** Loads an area straight away, without a fade. */
-  async load(id: AreaId) {
+  async load(id: AreaId, keepPlace = false) {
     const path = `../areas/${id}/index.ts`;
     const [build, script] = await Promise.all([builders[path](), scripts[path.replace('index.ts', 'script.json')]?.()]);
+    const feet = keepPlace ? this.player.feet() : null;
     this.closeMenu();
     this.leave();
     const area = new Area(this, id);
@@ -102,7 +103,8 @@ export class Game {
     build(area);
     area.physics.update(1 / 72); // so that the floor is there before the player stands on it
     area.scene.updateMatrixWorld(true);
-    this.player.placeAt(new Vector3(...area.start.at), area.start.turn);
+    if (feet) this.player.placeFeet(feet);
+    else this.player.placeAt(new Vector3(...area.start.at), area.start.turn);
     this.things.putBack();
     this.sack.unpack();
     area.trackPropsForDrawing();

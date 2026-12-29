@@ -2,6 +2,9 @@ import { DoubleSide, Mesh } from 'three';
 import { Builder } from '../engine/build';
 import { plain, furniturePaint } from './furniturePaint';
 
+const edge = (x: number) => 0.308 - 0.087 * Math.sqrt(Math.max(0, 1 - (Math.min(Math.abs(x), 0.955 - Math.abs(x)) / 0.134) ** 2));
+export const cotWidth = (x: number) => 2 * edge(x);
+
 function draw() {
   const b = new Builder(plain);
   const wood = { color: 0x996644 };
@@ -10,7 +13,6 @@ function draw() {
     b.rod(0.021, 0.72, [s * 0.954, 0.405, 0], { ...wood, turn: [90, 0, 0], sides: 8 });
     for (const x of [-0.84, 0, 0.84]) b.box([0.032, 0.032, 0.682], [x + s * 0.017, 0.204, 0], { ...wood, turn: [s * 34, 0, 0] });
   }
-  const edge = (x: number) => 0.308 - 0.087 * Math.sqrt(Math.max(0, 1 - (Math.min(Math.abs(x), 0.955 - Math.abs(x)) / 0.134) ** 2));
   const cloth = (x: number, z: number): [number, number, number] => [x, 0.409 + 0.021 * (z / 0.308) ** 2, z];
   b.surface(
     64,

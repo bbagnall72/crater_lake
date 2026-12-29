@@ -22,6 +22,12 @@ export function rise(x: number, z: number) {
 /** Stones and straw over a picture of the ground from above: loose stones where it is grey, grit where it is brown, straw where it is golden. */
 export function withDetail(material: MeshBasicMaterial, detail: Texture) {
   material.onBeforeCompile = (shader) => {
+    // Only the near field meets the foundation and the porch.
+    if (material.map === PICTURES.near) {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', `
+        vec2 edge = max(abs(vPlace - vec2(12.2, -6.45)) - vec2(3.6, 3.75), 0.0);
+        reflectedLight.indirectDiffuse *= mix(0.26, 1.0, smoothstep(0.0, 0.58, dot(edge, edge)));`);
+    }
     shader.uniforms.detail = { value: detail };
     shader.vertexShader = `varying vec2 vPlace;\n${shader.vertexShader}`
       .replace('#include <project_vertex>', '#include <project_vertex>\nvPlace = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -39,7 +45,7 @@ export function withDetail(material: MeshBasicMaterial, detail: Texture) {
         float stones = (grit - 0.5) * 0.75 + (fine.r - 0.5) * mix(0.45, 2.1, loose);
         diffuseColor.rgb *= 1.0 + mix(straw, stones, bare) + (broad.b - 0.5) * 0.1;`);
   };
-  material.customProgramCacheKey = () => 'ground';
+  material.customProgramCacheKey = () => material.map === PICTURES.near ? 'ground-near' : 'ground';
   return material;
 }
 

@@ -185,11 +185,13 @@ export class Sound {
   private bed: { kind: Ambience; gain: GainNode; stop: () => void } | null = null;
   private clips = new Map<string, AudioBuffer>();
   private loops = new Map<Effect, AudioBuffer>();
+  private ambientGain = this.context.createGain();
   private outside = this.makeOutside();
   /** How many effects have been played, for tests. */
   played: Effect[] = [];
 
   constructor() {
+    this.ambientGain.connect(this.listener.getInput());
     for (const url of Object.values(FILES)) void this.load(url);
   }
 
@@ -249,10 +251,33 @@ export class Sound {
     this.outside.gain.gain.setTargetAtTime(1 - (1 - INDOORS.loud) * part, now, 0.12);
   }
 
+  sleepQuiet(part: number) {
+    this.ambientGain.gain.setTargetAtTime(1 - 0.85 * part, this.context.currentTime, 0.12);
+  }
+
+  /** A short inhale and a longer, softer exhale. */
+  breath() {
+    if (this.context.state !== 'running') return;
+    const now = this.context.currentTime;
+    const source = this.context.createBufferSource();
+    const filter = this.context.createBiquadFilter();
+    const gain = this.context.createGain();
+    source.buffer = this.noise;
+    filter.frequency.value = 490;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.13, now + 0.33);
+    gain.gain.linearRampToValueAtTime(0.008, now + 0.49);
+    gain.gain.linearRampToValueAtTime(0.08, now + 0.72);
+    gain.gain.linearRampToValueAtTime(0, now + 1.14);
+    source.connect(filter).connect(gain).connect(this.listener.getInput());
+    source.start();
+    source.stop(now + 1.14);
+  }
+
   private makeOutside() {
     const [filter, gain] = [this.context.createBiquadFilter(), this.context.createGain()];
     filter.frequency.value = 20000;
-    filter.connect(gain).connect(this.listener.getInput());
+    filter.connect(gain).connect(this.ambientGain);
     return { filter, gain };
   }
 
@@ -519,7 +544,7 @@ export class Sound {
     const swayGain = this.context.createGain();
     swayGain.gain.value = filter * 0.5;
     sway.connect(swayGain).connect(pass.frequency);
-    hiss.connect(pass).connect(gain).connect(this.listener.getInput());
+    hiss.connect(pass).connect(gain).connect(this.ambientGain);
     const sources: AudioScheduledSourceNode[] = [hiss, sway];
     if (tone) {
       const note = this.context.createOscillator();

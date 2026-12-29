@@ -1,6 +1,7 @@
 import { Color, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Character, Slider } from '../../engine/parts';
+import { addBed } from '../../engine/parts/bed';
 import { WOOD, type Prop } from '../../engine/physics';
 import { parkTruck } from '../../truck';
 import { addExamined } from './examine';
@@ -98,7 +99,7 @@ function buildNightstand(area: Area, state: State) {
   const blanket = area.slider({
     name: 'blanket', at: [1.7, 0.49, 3.8], slide: [0, 0, 0.7],
     onOpen: () => {
-      if (state.checkedIn && !state.night && !state.seen) void area.find<() => Promise<void>>('sleep')();
+      if (state.checkedIn) void area.find<() => Promise<void>>('sleep')();
     },
   });
   area.solid({ parent: blanket.part, box: [1, 0.07, 1], at: [0, 0, 0], color: 0x9a4f4a });
@@ -244,11 +245,19 @@ function buildWindowPuzzle(
     area.dim(0.28 + 0.72 * part);
   };
 
-  area.register('sleep', async () => {
-    await area.cutscene(async () => {
+  const sleep = addBed(area, {
+    parent: area.group([1.7, 0, 4.3]),
+    mattress: { at: [0, 0.45, 0], size: [1, 2] },
+    pillow: { at: [0, 0.55, 0.75], size: [0.8, 0.4] },
+    available: () => !state.night && !state.seen,
+    ready: () => state.checkedIn,
+    denied: () => area.remark('door_locked'),
+    beforeSleep: () => {
       door.shut();
       shutter.moveTo(0);
-      await area.animate(2.5, (p) => daylight(1 - Math.min(1, p)));
+    },
+    sleep: () => {
+      daylight(0);
       area.find<Slider>('blanket').moveTo(0);
       state.night = true;
       area.find<{ notices: boolean }>('marjorie_options').notices = false;
@@ -258,9 +267,10 @@ function buildWindowPuzzle(
       crack.visible = true;
       area.check('sleep');
       area.note('see_window', 'What is that light across the courtyard?');
-      await area.say('night');
-    });
+    },
+    wake: () => area.remark('night'),
   });
+  area.register('sleep', sleep);
 
   /** After the sheriff has gone it is soon morning, and she is back behind her desk. */
   const talk = marjorie.onTalk;

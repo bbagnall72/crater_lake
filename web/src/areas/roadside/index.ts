@@ -1,5 +1,6 @@
+import { addShell } from './shell';
 import { addExamined } from './examine';
-import { DirectionalLight, DoubleSide, FrontSide, Mesh, Vector3, type Fog } from 'three';
+import { DirectionalLight, Mesh, Vector3, type Fog } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Baker } from '../../engine/bake';
 import { Builder } from '../../engine/build';
@@ -50,6 +51,7 @@ export default function build(area: Area) {
   const old = plug(area, 'old_plug', 'plug', 'burnt_plug');
   const truck = buildTruck(area, [tx, 0, tz], old, { daylight, sun: SUN, weather: WEATHER });
   buildHouse(area);
+  addShell(area, daylight);
 
   /** What keeps the truck from driving, as something for Wally to say. */
   const lacks = () => {
@@ -208,12 +210,12 @@ function buildSurroundings(area: Area): Daylight {
   addPlants(area, daylight, () => wind.force);
   const baker = new Baker(SUN, WEATHER);
   shackBlocks(baker);
-  const [wood, tin, sheet] = [new Builder(), new Builder(), new Builder(onSheet(PLAIN))];
-  drawShack(wood, tin, sheet, baker);
+  const [wood, sheet] = [new Builder(), new Builder(onSheet(PLAIN))];
+  drawShack(wood, sheet, baker);
   addVerge(area, wood, sheet, baker, daylight);
   addVane(area, wind, daylight);
   addWildlife(area);
-  for (const [builder, map] of [[wood, PICTURES.boards], [tin, PICTURES.tin], [sheet, SHEET]] as const) area.scene.add(new Mesh(builder.build(), daylight.paint({ map, side: map === PICTURES.tin ? DoubleSide : FrontSide })));
+  for (const [builder, map] of [[wood, PICTURES.boards], [sheet, SHEET]] as const) area.scene.add(new Mesh(builder.build(), daylight.paint({ map })));
   const [works, glass] = meter(baker);
   area.scene.add(new Mesh(works.build(), daylight.paint({ map: OBJECTS, gloss: true })), new Mesh(glass.build(), daylight.paint({ map: OBJECTS, gloss: true, transparent: true, opacity: 0.28 })));
   // The painted board on the gable comes into view on the way to the house.
