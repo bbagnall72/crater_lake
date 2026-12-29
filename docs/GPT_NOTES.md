@@ -61,6 +61,9 @@ Most of the cost is reading: every step reads the whole conversation again, so a
 | 2026-12-27 | Crater Lake | Two washrooms inside an existing hut: stalls, toilets that flush, urinal, sinks, mirrors, own walk-through test | Sol, low | **Good after two rounds.** Rooms, doors, taps and the test right at once; it merged all moving parts into one draw by itself. First round: an egg for a urinal and no shading by day. 23 minutes, 44 credits. |
 | 2026-12-27 | Crater Lake | Refactoring: split a file of 1,119 lines into parts, move 16 files to one folder, fix every import, change nothing | Sol, low | **Excellent at the first try.** 4.7 minutes, 8.2 credits, nothing to send back. It had a script that compares every shape in the game before and after, and used it. |
 
+## Blender or code for a model?
+Compared on 2026-12-28 with Sol at low effort. Blender: dumpster 14.9 credits. Code: hood lever 12.7, permit box 25.7. No clear difference: most of the cost is reading the project and testing how the thing works, not making the shape. Blender gives a texture from the picture and looks more real, so take it for a free-standing object after a picture. Take code for a part that has to fit into something built in code. Three things are few; keep logging.
+
 ## How to brief it
 - Refactoring suits it well: say which files, what each new file is about, that nothing may change, and give it a check that proves so (a fingerprint of the output). Without such a check, write that first.
 - Goal, files, what must stay, budget, which views to look at, which tests. One thing per task.
@@ -103,3 +106,9 @@ Most of the cost is reading: every step reads the whole conversation again, so a
 | 2026-12-28 | Crater Lake | Winds in their places, wheat recordings, engine colliders with 36 drops | Sol, low | **Good by numbers**; nobody has listened yet. Found CC0 dry grass and checked its frequencies. 8 minutes, 23 credits. |
 | 2026-12-28 | Crater Lake | Four small engine things: opening lines over the music, FPS in the view, no labels while pointing, phone stays lit | Sol, low | **Very good.** Right the first time with a test for each. 9 minutes, 23 credits. The number was a little small. |
 | 2026-12-28 | Crater Lake | Truck horn, rocking window keys, lock nubs, sloping switch console | Sol, medium | **Very good.** Explaining that the reference shows a sloping face from the side fixed the skewed buttons at once. 12 minutes, 30 credits. |
+| 2026-12-28 | Crater Lake | Lids and doors with weight that hands can push, freezer compartments, desk bell | Sol, medium | **Very good**, tests of its own. 25 minutes, 67 credits. Made the refrigerator too blue; one colour changed by Claude. |
+| 2026-12-28 | Crater Lake | Footsteps in 17 areas by ground, creaking boards, old compressors | Sol, medium | **Very good by numbers**, nobody has listened. 28 minutes, 97 credits: the dearest so far, four kinds of recordings in one brief. Conflicts with a job that ran at the same time (`game.ts`, `player.ts`). |
+| 2026-12-28 | Crater Lake | Stove doors with latch, hands on knobs, light fittings | Sol, medium | **Very good.** 19 minutes, 51 credits. |
+| 2026-12-28 | Crater Lake | **Blender:** a dumpster after a picture, with atlas, two lids and a bag | Sol, low | **Very good.** Right the first time, 5.7 minutes, 14.9 credits, 1,168 triangles. |
+| 2026-12-28 | Crater Lake | **Code (Builder):** a permit box after a picture, with a working slot | Sol, low | **Good**, a little plain. 10.1 minutes, 25.7 credits, 1,476 triangles; an unknown part of it is the slot's mechanics. |
+| 2026-12-28 | Crater Lake | **Code (Builder):** hood lever and a recess in the dashboard | Sol, low | **Very good.** 5.1 minutes, 12.7 credits. |
