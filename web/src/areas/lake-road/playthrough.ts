@@ -9,8 +9,8 @@ import type { Radio } from './radio';
 const ON_THE_ROAD = 240;
 
 /** Everything the player does in area 2: drive, get out, lever the tree off with a rock and a branch, drive on. */
-export default async function play(t: Tester) {
-  const drive = () => t.area.find<{ stopped: boolean; speed: number; engine: boolean }>('drive');
+export default async function play(t: Tester, manual = false) {
+  const drive = () => t.area.find<{ stopped: boolean; speed: number; engine: boolean; stopAt: number }>('drive');
   const screen = t.area.find<TruckScreen>('truck_screen');
   const radio = t.area.find<Radio>('truck_radio');
   const truck = t.area.find<Pickup>('pickup');
@@ -83,12 +83,15 @@ export default async function play(t: Tester) {
   // The wheel turns the truck a little to both sides, and never off the road.
   const across = () => truck.group.position.x;
   await t.until('the truck to drive up onto the road', () => Math.abs(across()) < 0.2, 20);
-  const middle = across();
-  await t.crank('steering_wheel', 1, 1.5);
-  if (across() > middle - 0.3) throw new Error(`turning left moved the truck ${(across() - middle).toFixed(2)} m`);
-  await t.crank('steering_wheel', 0, 4);
-  if (across() < middle + 0.3) throw new Error(`turning right moved the truck ${(across() - middle).toFixed(2)} m`);
-  await t.until('the truck to come back to the middle', () => Math.abs(across()) < 0.25, 15);
+  if (!manual) {
+    const middle = across();
+    await t.crank('steering_wheel', 0.69, 1.5);
+    if (across() > middle - 0.3) throw new Error(`turning left moved the truck ${(across() - middle).toFixed(2)} m`);
+    await t.crank('steering_wheel', 0.31, 4);
+    if (across() < middle + 0.3) throw new Error(`turning right moved the truck ${(across() - middle).toFixed(2)} m`);
+    await t.until('the truck to come back to the middle', () => Math.abs(across()) < 0.25, 15);
+    if (!truck.auto) throw new Error('A gentle nudge took over from AUTO');
+  }
   await t.until('the radio to lose its FM signal', () => radio.program === 'tuning', ON_THE_ROAD);
   checkMap('Crater Lake 3 mi');
   const tuning = t.area.time;
@@ -226,6 +229,7 @@ export default async function play(t: Tester) {
   await t.stick(0, -1, 0.9);
   await t.stick(0, 0, 0.1);
   await t.until('back at the wheel, with the engine and the AM song still on', () => !drive().stopped && drive().engine && radio.powered && radio.program === 'am', 30);
+  if (manual) await t.until('the fallen tree to clear the road', () => drive().stopAt === AT_LAKE, 15);
   await t.move('gas', 1);
   // Stopping in sight of the lake is arriving.
   await t.until('the lake', () => z() < AT_LAKE + 40, ON_THE_ROAD);

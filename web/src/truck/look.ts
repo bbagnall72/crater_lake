@@ -24,12 +24,12 @@ interface TruckLook { keys: MovingKeys; nubs: Record<DoorName, number>; horn: Bu
  * Wally's red pickup, after docs/art_reference/00.red truck orthogonal.jpeg but without its maker's name. The hood is on
  * its own because it opens; it is measured from its hinge line. The doors open too; they are where they are when shut.
  */
-export function drawTruckShell(distant = false, movingRelease = false) {
+export function drawTruckShell(distant = false, movingRelease = false, movingWheels = false) {
   const body = new Builder(onSheet(PLAIN));
   const glass = new Builder(onSheet(PLAIN));
   both(body, (b) => side(b, distant));
   both(body, cabSide);
-  both(body, (b) => wheels(b, distant));
+  if (!movingWheels) both(body, (b) => wheels(b, distant));
   both(body, rearCorner);
   both(body, frontCorner);
   both(body, front);
@@ -51,8 +51,8 @@ export function drawTruckShell(distant = false, movingRelease = false) {
   return { body, glass, housings, covers };
 }
 
-export function drawTruck(movingRelease = false): TruckLook {
-  const { body, glass, housings, covers } = drawTruckShell(false, movingRelease);
+export function drawTruck(movingRelease = false, movingWheels = false): TruckLook {
+  const { body, glass, housings, covers } = drawTruckShell(false, movingRelease, movingWheels);
   const [gate, flap] = [new Builder(onSheet(PLAIN)), new Builder(onSheet(PLAIN))];
   tailgate(gate);
   tailgateHandle(flap);

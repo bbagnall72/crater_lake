@@ -68,7 +68,7 @@ export function side(b: Builder, distant = false) {
 }
 
 /** Tyre with a rounded shoulder and tread, and a five-spoke wheel. */
-export function wheels(b: Builder, distant = false) {
+export function drawWheel(distant = false) {
   const w = new Builder(onSheet(PLAIN));
   const outline: [number, number][] = [[0.24, -0.1], [0.3, -0.125], [0.35, -0.115], [0.378, -0.085], [0.385, -0.05], [0.385, 0.05], [0.378, 0.085], [0.35, 0.115], [0.3, 0.125], [0.242, 0.1]];
   w.lathe(outline, [0, 0, 0], { sides: 30, color: TYRE });
@@ -91,5 +91,10 @@ export function wheels(b: Builder, distant = false) {
     }, { color: 0xa6a9ac, gloss: 0.55 });
   }
   w.lathe([[0.075, 0.07], [0.068, 0.108], [0.03, 0.116], [0, 0.116]], [0, 0, 0], { sides: 14, color: 0x9a9da0, gloss: 0.55 });
+  return w;
+}
+
+export function wheels(b: Builder, distant = false) {
+  const w = drawWheel(distant);
   for (const z of [FRONT_WHEEL, REAR_WHEEL]) b.join(w, [0.79, WHEEL, z], [0, 0, -90]);
 }

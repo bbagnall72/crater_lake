@@ -1,5 +1,7 @@
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 
+export const AUTO_CONTROL = { at: [0.004, 0.080, 0.002], size: [0.062, 0.016] } as const;
+
 const ink = '#122944', blue = '#126bc3', white = '#f9fcff';
 
 const stops = {
@@ -15,6 +17,7 @@ export class TruckScreen extends Mesh<PlaneGeometry, MeshBasicMaterial> {
   station = '';
   title = '';
   needle = 20;
+  private auto: boolean | null = null;
 
   constructor(private stop: keyof typeof stops) {
     const canvas = document.createElement('canvas');
@@ -34,6 +37,31 @@ export class TruckScreen extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     if (stop === this.stop) return;
     this.stop = stop;
     this.show(this.volume, this.station, this.title, this.needle);
+  }
+
+  setAuto(on: boolean) {
+    if (this.auto === on) return;
+    this.auto = on;
+    this.show(this.volume, this.station, this.title, this.needle);
+  }
+
+  private autopilot() {
+    const c = this.ctx;
+    c.beginPath();
+    c.roundRect(193, 3, 126, 31, 6);
+    c.fillStyle = this.auto ? '#185a9a' : '#e3e6ed';
+    c.fill();
+    const mark = this.auto ? white : ink;
+    c.beginPath();
+    c.arc(213, 18.5, 10, 0, 2 * Math.PI);
+    c.moveTo(203, 17);
+    c.lineTo(223, 17);
+    c.moveTo(213, 17);
+    c.lineTo(213, 28);
+    c.strokeStyle = mark;
+    c.lineWidth = 2;
+    c.stroke();
+    this.label('AUTO', 267, 25.5, 22, mark);
   }
 
   private label(text: string, x: number, y: number, size: number, color = ink) {
@@ -77,6 +105,7 @@ export class TruckScreen extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     this.box(0, 0, 496, 38, white);
     this.label(this.destination, 101, 27, 21);
     this.label('Outside   61°F', 394, 26, 16);
+    if (this.auto !== null) this.autopilot();
     for (let i = 0; i < 4; i++) this.box(459 + i * 6, 24 - i * 4, 4, 5 + i * 4, blue);
     this.box(0, 331, 496, 53, '#000f2d');
     this.box(volume < 0 ? 99 : 0, 331, 99, 53, blue);

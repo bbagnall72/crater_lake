@@ -27,6 +27,7 @@ import { Radio } from './radio';
 import { HEAD, KEY_OFF, Pickup } from './truck';
 import { wavingMan } from './wavingMan';
 import { Fields } from './wheat';
+import { vehicleRoad, type RoadObstacle } from './vehicleRoad';
 
 /** Metres a second with the lever right forward: 22 miles an hour, as the speedometer says too. Steady, so that nobody gets sick. */
 const SPEED = 10;
@@ -59,7 +60,7 @@ function shownBetween<T>(area: Area, south: number, north: number, build: () => 
 
 /**
  * Area 2. It starts on the same spot where area 1 ended, in the cab, and goes in one drive through the wheat into the forest.
- * The drive into town, which would rather Wally did not. The road is made of stretches of 96 m, and on each of them
+ * The drive into town, which would rather Wally did not. The road is made of repeating stretches, and on each of them
  * something is wrong. In the middle a fallen tree has to be levered off the road and over a cliff. After that it gets dark.
  */
 export default function build(area: Area) {
@@ -83,7 +84,8 @@ export default function build(area: Area) {
   const gorgeGrove = new Grove(23);
   addForest(gorgeGrove, ...GORGE_ZONE);
   addGorgeForest(gorgeGrove);
-  shownBetween(area, 250, -290, () => addGorge(area, daylight, gorgeGrove, paints));
+  const gorgeObstacles: RoadObstacle[] = [];
+  shownBetween(area, 250, -290, () => addGorge(area, daylight, gorgeGrove, paints, gorgeObstacles));
   const lakeGrove = new Grove(31);
   addForest(lakeGrove, LAKE_ZONE[0], AT_LAKE + 8);
   const lake = shownBetween(area, LAKE_ZONE[0] + 90, -1e4, () => addLake(area, lakeGrove, daylight, paints));
@@ -95,7 +97,8 @@ export default function build(area: Area) {
   roadMirrors(area, {
     road: PICTURES.road, trees: TREES.forest, wheat: FIELDS.plants, forestAt: FOREST, eye, level, haze: fog.color, light: paints.day,
   });
-  const truck = new Pickup(area, [START_X, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void turnOn(), () => turnOff(), (volume) => radio.setVolume(volume));
+  let cleared = false;
+  const truck = new Pickup(area, [START_X, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void turnOn(), () => turnOff(), (volume) => radio.setVolume(volume), vehicleRoad(area, gorgeObstacles, () => cleared, () => rocks.positions()));
   truck.gas.locked = true;
   /**
    * `engine`: it runs, and that is up to whoever holds the key. `stopped`: the truck cannot be driven, because nobody sits in it
@@ -157,10 +160,11 @@ export default function build(area: Area) {
   const motor = new Motor(area, truck.group);
   area.register('motor', motor);
   const tyres = area.loop('tyres_dirt');
+  const skidding = area.loop('tyres_dirt', truck.group, 8);
   let idle = 0;
   let verge = 0;
   let boarding = false;
-  let [seated, trying, begun, seen, cleared] = [false, false, false, false, false];
+  let [seated, trying, begun, seen] = [false, false, false, false];
   area.onUpdate((dt) => {
     // While the screen is still black, or it would go black once more for whoever is tall.
     if (!seated) truck.sit();
@@ -168,11 +172,12 @@ export default function build(area: Area) {
     truck.carry(dt);
     truck.shake(trying ? area.time : null);
     const part = state.speed / SPEED;
-    motor.update(dt, state.speed, state.engine ? (area.game.dialogue.busy ? 0.65 : 1) : 0, ACCELERATION);
+    motor.update(dt, state.speed, state.engine ? (area.game.dialogue.busy ? 0.65 : 1) : 0, ACCELERATION, truck.motion.slip ? 0.95 : truck.power * Math.max(0, -truck.group.rotation.x) * 3);
     const fade = state.stopAt === AT_LAKE ? Math.min(1, Math.max(0, (truck.group.position.z - AT_LAKE) / 20)) : 1;
     // By the fallen tree one hears it from the cab.
     radio.update(state.engine, fade, truck.riding);
     tyres.set(Math.min(1, part * 1.2) * (0.4 + 0.4 * verge), 0.75 + 0.3 * part - 0.12 * verge);
+    skidding.set(state.engine && truck.motion.slip && !state.stopped ? 1 : 0, 1.65);
     const { position } = truck.group;
     if (state.evening) state.evening = Math.max(state.evening, Math.min(1, 0.3 + (0.7 * (AT_TREE - position.z)) / 400));
     paints.evening(state.evening, position.x, position.z - 2.6, truck.heading);
@@ -182,11 +187,25 @@ export default function build(area: Area) {
       if (truck.stepThroughDoor(dt, !truck.riding && !boarding)) boarding = true;
       return;
     }
-    const left = position.z - state.stopAt;
-    const wish = Math.min(state.engine ? truck.power * SPEED : 0, Math.sqrt(2 * ACCELERATION * Math.max(0, left)));
-    state.speed += Math.max(-ACCELERATION * 1.5 * dt, Math.min(ACCELERATION * dt, wish - state.speed));
-    state.speed = Math.min(state.speed, rocks.speedLimit(position.z, state.speed, dt));
-    verge = truck.drive(Math.min(state.speed, Math.max(0, left) / dt), dt, left);
+    const before = position.z;
+    const left = before - state.stopAt;
+    truck.checkTakeover();
+    if (truck.laneFollowing) {
+      const wish = Math.min(state.engine ? truck.power * SPEED : 0, Math.sqrt(2 * ACCELERATION * Math.max(0, left)));
+      state.speed += Math.max(-ACCELERATION * 1.5 * dt, Math.min(ACCELERATION * dt, wish - state.speed));
+      state.speed = Math.min(state.speed, rocks.speedLimit(before, state.speed, dt, state.speed > 0));
+      const speed = Math.min(state.speed, Math.max(0, left) / dt);
+      verge = truck.drive(speed, dt, left);
+      if (truck.motion.jammed) state.speed = 0;
+      else truck.motion.speed = speed;
+    } else {
+      const forward = !truck.reversing && state.engine && truck.power > 0 && Math.cos(truck.heading) > 0.25;
+      const trySpeed = forward ? Math.min(truck.power * SPEED, Math.max(0, truck.motion.speed) + ACCELERATION * dt) : 0;
+      const limit = forward ? rocks.speedLimit(before, trySpeed, dt) : Infinity;
+      verge = truck.manual(dt, state.engine, limit);
+      state.speed = Math.abs(truck.motion.speed);
+    }
+    const goingOn = position.z < before && truck.motion.speed >= 0 && Math.cos(truck.heading) > 0.25;
     truck.group.localToWorld(eye.set(...HEAD));
     level.value = position.y;
     // The rough edge of the road is felt in the wheel.
@@ -197,16 +216,16 @@ export default function build(area: Area) {
       idle = 0;
       area.remark('gas');
     }
-    while (events.length && position.z < events[0][0]) events.shift()![1]();
+    while (goingOn && events.length && position.z < events[0][0]) events.shift()![1]();
     // Near the tree the driver's door opens whenever the truck stands still, and it can always be driven on.
     const travelLock = !(atTree() && state.speed === 0);
     truck.setTravelLock(travelLock);
     if (travelLock) truck.driver.moveTo(0);
-    if (truck.stepThroughDoor(dt, !travelLock && truck.power === 0)) void getOut();
+    if (truck.stepThroughDoor(dt, !travelLock && truck.parked)) void getOut();
     else if (!travelLock && !seen && idle >= (left < CLOSE ? 0.7 : 3)) lookAtTree();
     // In sight of the lake the player stops wherever they like.
-    const parkedByLake = state.stopAt === AT_LAKE && position.z <= LAKE_VIEW && idle >= 0.5;
-    if (parkedByLake || (state.stopAt === AT_LAKE && left < 0.05)) void atTheLake();
+    const parkedByLake = state.stopAt === AT_LAKE && position.z <= LAKE_VIEW && idle >= 0.5 && (truck.auto || (truck.parked && Math.cos(truck.heading) > 0.7));
+    if (parkedByLake || (truck.laneFollowing && state.stopAt === AT_LAKE && left < 0.05)) void atTheLake();
   });
 
   function atTree() {
@@ -274,6 +293,7 @@ export default function build(area: Area) {
   function halt() {
     state.stopped = true;
     state.speed = 0;
+    truck.haltDrive();
     truck.gas.moveTo(0);
     truck.gas.locked = true;
   }

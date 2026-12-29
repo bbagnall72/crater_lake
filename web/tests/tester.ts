@@ -1,4 +1,4 @@
-import { Group, Quaternion, Vector3, type Object3D } from 'three';
+import { MathUtils, Group, Quaternion, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../src/engine/area';
 import type { Game } from '../src/engine/game';
 import type { Selectable } from '../src/engine/hands';
@@ -347,8 +347,8 @@ export class Tester {
     await this.run(0.5);
   }
 
-  /** Turns a crank by going round and round, until it is at 1 or 0, and then holds it there for `hold` seconds. It may be in something that drives. */
-  async crank(name: string, value: 0 | 1 = 1, hold = 0) {
+  /** Turns a crank by going round and round, until it reaches the given value, and then holds it there for `hold` seconds. It may be in something that drives. */
+  async crank(name: string, value = 1, hold = 0) {
     const crank = this.area.find<Crank>(name);
     this.reachable(name, crank.part);
     if (crank.locked) throw new Error(`${name} is locked`);
@@ -358,9 +358,8 @@ export class Tester {
     this.hand.position.copy(centre()).add(arm);
     this.area.scene.add(this.hand);
     const grip = crank.grab(this.hand);
-    const way = Math.sign(crank.turns) * (value ? 1 : -1);
     for (let i = 0; i < 6000 && Math.abs(crank.value - value) > 1e-3; i++) {
-      this.hand.position.copy(centre()).add(arm.applyAxisAngle(axis, way * 0.06));
+      this.hand.position.copy(centre()).add(arm.applyAxisAngle(axis, MathUtils.clamp((value - crank.value) * crank.turns * 2 * Math.PI, -0.06, 0.06)));
       grip.update(FRAME);
       await this.run(FRAME / 2);
     }

@@ -3,7 +3,7 @@ import type { Area } from '../../engine/area';
 import { FOREST, GORGE_ZONE, LAKE_ZONE, LOOP, PIECE } from './layout';
 
 /** How far behind the player a piece is taken away and put down again in front. */
-export const BEHIND = 96;
+export const BEHIND = 162;
 /** Where the pieces are made: a multiple of LOOP, away from the gorge. */
 export const MADE = LOOP;
 
@@ -15,35 +15,42 @@ const plain = (z: number) => (z < GORGE_ZONE[1] || z > GORGE_ZONE[0]) && z > LAK
  * there is such a road.
  */
 export class RoadLoop {
-  private pieces: { object: Object3D; middle: number }[] = [];
+  private pieces: { copies: Mesh[]; middle: number }[] = [];
 
   private long: number;
+  private parent: Object3D;
   private shown: (z: number) => boolean;
 
-  constructor(private area: Area, { long = LOOP, shown = plain }: { long?: number; shown?: (z: number) => boolean } = {}) {
-    [this.long, this.shown] = [long, shown];
+  constructor(private area: Area, { long = LOOP, shown = plain, parent = area.scene }: { long?: number; shown?: (z: number) => boolean; parent?: Object3D } = {}) {
+    [this.long, this.shown, this.parent] = [long, shown, parent];
     area.onUpdate(() => this.update());
   }
 
   /** `key` counts the pieces from z = 0. */
   add(key: number, geometry: BufferGeometry, material: Material, order: number) {
-    const mesh = new Mesh(geometry, material);
-    mesh.renderOrder = order;
-    this.area.scene.add(mesh);
-    this.pieces.push({ object: mesh, middle: (key + 0.5) * PIECE });
-    return mesh;
+    const copies = [new Mesh(geometry, material), new Mesh(geometry, material)];
+    for (const mesh of copies) {
+      mesh.renderOrder = order;
+      this.parent.add(mesh);
+    }
+    this.pieces.push({ copies, middle: (key + 0.5) * PIECE });
   }
 
   private update() {
     const { long, shown } = this;
     const { z } = this.area.game.player.head();
     const { far } = this.area.scene.fog as Fog;
-    for (const { object, middle } of this.pieces) {
-      // The furthest south that it can lie without being too far behind.
-      const times = Math.floor((z + BEHIND - middle) / long);
-      const at = middle + times * long;
-      object.position.z = times * long;
-      object.visible = shown(at) && z - at < Math.min(far, long - BEHIND) + PIECE;
+    const ahead = Math.min(far, long - 72);
+    for (const { copies, middle } of this.pieces) {
+      // The two ends of the window can use the same piece. They share buffers and material.
+      const times = Math.floor((z + BEHIND + PIECE / 2 - middle) / long);
+      for (let i = 0; i < copies.length; i++) {
+        const object = copies[i];
+        const offset = (times - i) * long;
+        const at = middle + offset;
+        object.visible = shown(at) && z - at < ahead + PIECE / 2;
+        if (object.visible) object.position.z = offset;
+      }
     }
   }
 }

@@ -41,7 +41,7 @@ export function addRockfall(area: Area, paints: Paints, z: number, fullSpeed: nu
     const fullStart = z + 26 + 6.1 - late * fullSpeed;
     // Give the largest rock a head start so the smaller stones follow it into view.
     const lead = Math.max(crossing(at[0]) + [0.43, 0.15, 0.09][i], (fullStart - gate) / fullSpeed);
-    return { mesh, high: size * 0.1, spin, speed, fall: 0, rest, clear, crossing, gate, lead, started: false };
+    return { mesh, radius, high: size * 0.1, spin, speed, fall: 0, rest, clear, crossing, gate, lead, started: false };
   });
   let started = false;
   area.onUpdate((dt) => {
@@ -66,13 +66,14 @@ export function addRockfall(area: Area, paints: Paints, z: number, fullSpeed: nu
     }
   });
   return {
+    positions: () => stones.map(({ mesh, radius }) => ({ x: mesh.position.x, z: mesh.position.z, radius })),
     /** Keep enough time for any stone still crossing, even when the driver adds throttle. */
-    speedLimit(truckZ: number, speed: number, dt: number) {
+    speedLimit(truckZ: number, speed: number, dt: number, trigger = true) {
       let limit = Infinity;
       for (const stone of stones) {
         if (stone.mesh.position.x >= stone.clear) continue;
         const distance = Math.max(0, truckZ - stone.gate);
-        if (!stone.started && distance <= speed * (stone.lead + dt)) {
+        if (trigger && !stone.started && distance <= speed * (stone.lead + dt)) {
           stone.started = true;
           if (!started) {
             started = true;

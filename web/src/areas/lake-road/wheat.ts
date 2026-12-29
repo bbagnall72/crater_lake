@@ -1,5 +1,5 @@
 import { wheatWind } from '../../nature/wheatWind';
-import { type BufferGeometry, Color, Mesh, MeshBasicMaterial, type Fog, type IUniform, type Object3D, type Texture, Vector3 } from 'three';
+import { type BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, type Fog, type IUniform, type Object3D, type Texture, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Baker } from '../../engine/bake';
 import { Builder } from '../../engine/build';
@@ -34,18 +34,18 @@ const ease = (t: number) => { const s = Math.max(0, Math.min(1, t)); return s * 
 
 /**
  * The first part of the drive: from the shack of area 1, which is seen as the player left it, through the wheat to the edge
- * of the forest. On the way clouds come over the sun. All of it is taken away once the forest has closed behind the truck.
+ * of the forest. On the way clouds come over the sun. The fields are hidden until the truck returns.
  */
 export class Fields {
   /** While something else changes the light. */
   busy = false;
   private view;
-  private made: Object3D[] = [];
-  private gone = false;
+  private field = new Group();
   private cloud = -1;
 
   constructor(private area: Area, private paints: Paints, private daylight: Daylight) {
     const { scene, game } = area;
+    scene.add(this.field);
     const view = this.view = roadsideView(game);
     const { group, horizon } = view;
     group.position.set(SHACK.x, 0, SHACK.z);
@@ -87,14 +87,13 @@ export class Fields {
   }
 
   private add(object: Object3D) {
-    this.area.scene.add(object);
-    this.made.push(object);
+    this.field.add(object);
   }
 
   private update(z: number) {
-    if (this.gone) return;
+    this.field.visible = z >= GONE;
+    if (!this.field.visible) return;
     const { area, view } = this;
-    if (z < GONE) return this.takeAway();
     const cloud = ease((CLEAR - z) / (CLEAR - COVERED));
     if (this.busy || cloud === this.cloud) return;
     this.cloud = cloud;
@@ -108,23 +107,7 @@ export class Fields {
       mesh.material.opacity = 1 - cloud;
       mesh.visible = cloud < 1;
     }
-    if (cloud === 1) area.game.player.see();
-  }
-
-  private takeAway() {
-    this.gone = true;
-    for (const object of this.made) {
-      object.removeFromParent();
-      object.traverse((part) => {
-        const { geometry, material } = part as Partial<Mesh>;
-        geometry?.dispose();
-        for (const one of material ? [material].flat() : []) {
-          (one as MeshBasicMaterial).map?.dispose();
-          one.dispose();
-        }
-      });
-    }
-    this.made = [];
+    area.game.player.see(cloud === 1 ? undefined : SIGHT);
   }
 
   /** The road and the wheat beyond the land of area 1. */
@@ -185,7 +168,7 @@ export class Fields {
   /** Grass along the road and the first stalks of the wheat, in pieces that are used again in front of the truck. */
   private addVerge() {
     const grass = SHACK.z + GRASS - PIECE / 2;
-    const loop = new RoadLoop(this.area, { long: VERGE, shown: (z) => z < grass && z > FOREST });
+    const loop = new RoadLoop(this.area, { long: VERGE, parent: this.field, shown: (z) => z < grass && z > FOREST });
     const material = plantPaint(this.view.daylight, this.view.wind as IUniform<number>, this.view.force);
     const roll = dice(77);
     const { road } = LAYOUT;
@@ -208,7 +191,7 @@ export class Fields {
         if (deep < 0.9) drawClump(piece, roll, 'wheat', x, z, 1 + roll() * 0.4, 0.8 + roll() * 0.14, 1);
         else drawClump(piece, roll, 'wheat', x, z, 1.1, 0.8, 1, 0.08 + roll() * 0.08, 0.95 + roll() * 0.15);
       }
-      this.made.push(loop.add(key, piece.build(), material, 4));
+      loop.add(key, piece.build(), material, 4);
     }
   }
 

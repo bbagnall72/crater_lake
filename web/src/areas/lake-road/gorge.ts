@@ -10,6 +10,7 @@ import { drawBoulder, ROADBLOCK } from '../../objects/roadblock';
 import { GORGE, lipAt, RIVER, riverAt, TREE, dice } from './layout';
 import type { Grove } from './forest';
 import type { Paints } from './paints';
+import type { RoadObstacle } from './vehicleRoad';
 
 const pictures = await loadPictures({ bluff: bluffUrl, gravel: gravelUrl });
 const [FROM, TO] = [GORGE[0] + 92, GORGE[1] - 104];
@@ -31,7 +32,7 @@ export function slopeAt(x: number, z: number) {
 }
 
 /** The cliff beside the road, the forest under it, the river, and the other side of the valley. */
-export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: Paints) {
+export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: Paints, obstacles: RoadObstacle[]) {
   const mapped = (paint: Paints['rock'], map: typeof pictures.bluff) => {
     const copy = daylight.follow(paint.clone());
     copy.map = map;
@@ -81,6 +82,16 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
   // Boulders along the edge, half in the ground.
   const stones = new Builder();
   const roll = dice(5);
+  const placeStone = (stone: Builder, at: V3, turn: V3) => {
+    const first = stones.positions.length;
+    stones.join(stone, at, turn);
+    let radius = 0;
+    for (let i = first; i < stones.positions.length; i += 3) {
+      const x = stones.positions[i], y = stones.positions[i + 1], z = stones.positions[i + 2];
+      if (y > 0.11) radius = Math.max(radius, Math.hypot(x - at[0], z - at[2]));
+    }
+    if (radius > 0.09) obstacles.push({ x: at[0], z: at[2], radius });
+  };
   for (let z = 22; z > -72; z -= 0.8 + roll() * 1.5) {
     const size = 0.22 + roll() * 0.5;
     if (Math.abs(z - TREE) < 2.2 && size > 0.3) continue; // the log has to get past
@@ -95,7 +106,7 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
       p[i * 3 + 1] *= high * slant;
       p[i * 3 + 2] *= deep;
     }
-    stones.join(stone, at, [(roll() - 0.5) * 24, roll() * 50 - 25 + (roll() < 0.5 ? 180 : 0), (roll() - 0.5) * 24]);
+    placeStone(stone, at, [(roll() - 0.5) * 24, roll() * 50 - 25 + (roll() < 0.5 ? 180 : 0), (roll() - 0.5) * 24]);
   }
   // Fractured blocks and gravel on the torn shoulder.
   for (let i = 0; i < 95; i++) {
@@ -105,7 +116,7 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
     if (out < 1.05) continue;
     const stone = drawBoulder(1);
     for (let j = 0; j < stone.positions.length; j++) stone.positions[j] *= j % 3 === 1 ? size * 0.72 : size * 1.4;
-    stones.join(stone, [out, -0.008, z], [roll() * 25, roll() * 180, roll() * 15]);
+    placeStone(stone, [out, -0.008, z], [roll() * 25, roll() * 180, roll() * 15]);
   }
   stones.shade((_, n) => 0.7 + 0.45 * Math.max(0, n.y));
   const boulders = new Mesh(stones.build(), daylight.paint({ map: ROADBLOCK }));
@@ -228,7 +239,9 @@ export function addGorge(area: Area, daylight: Daylight, grove: Grove, paints: P
 
   addRiver(area, paints, gravel, add, haze);
   for (const z of [-30, -34, -41, -49, -53, -65, -68, -72, -4, 6]) {
-    grove.tree('pine', lipAt(z) - 1, 0, z, 10 + roll() * 6, 0.85);
+    const x = lipAt(z) - 1;
+    grove.tree('pine', x, 0, z, 10 + roll() * 6, 0.85);
+    obstacles.push({ x, z, radius: 0.36 });
   }
   // Trees below the road, whose tops come up to the edge.
   for (let z = 20; z > -74; z -= 3.4 + grove.roll() * 2.6) {

@@ -60,6 +60,7 @@ export abstract class Mechanism implements Handle {
   value: number;
   held = false;
   protected speed = SPEED;
+  protected lowStop = 0;
   protected wish: number | null = null;
   private wasOpen: boolean;
   private ajar: boolean;
@@ -133,7 +134,7 @@ export abstract class Mechanism implements Handle {
         const most = FOLLOW * (1 - 0.85 * (this.options.heavy ?? 0)) * dt;
         const step = Math.max(-most, Math.min(most, this.wrap(from + this.measure(hand) - this.value)));
         const before = this.value;
-        this.follow(Math.max(0, Math.min(1, before + step)));
+        this.follow(Math.max(this.lowStop, Math.min(1, before + step)));
         this.feel?.moved(this.value - before, hand);
       },
       release: () => {

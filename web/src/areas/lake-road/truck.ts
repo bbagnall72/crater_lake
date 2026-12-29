@@ -1,30 +1,31 @@
-import type { TruckScreen } from '../../truck/screen';
+import { AUTO_CONTROL, type TruckScreen } from '../../truck/screen';
 import { DECK } from '../../truck/console';
-import { MathUtils, Matrix4, Mesh, MeshBasicMaterial, MultiplyBlending, Quaternion, Vector3, type Group } from 'three';
+import { MathUtils, Matrix4, Mesh, MeshBasicMaterial, MultiplyBlending, PlaneGeometry, Quaternion, Vector3, type Group } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
-import type { Crank, Hinge } from '../../engine/parts';
+import type { Button, Crank, Hinge } from '../../engine/parts';
 import { objectPaint } from '../../objects/sheet';
 import { drawKey, drawLock } from '../../objects/truckParts';
 import { type Outdoors, pickupBed, truckBody } from '../../truck';
 import { onSheet, PLAIN, SHEET } from '../../objects/truckSheet';
 import type { Prop } from '../../engine/physics';
 import { phoneOnDash } from '../roadside/phone';
-import { dropAt, TREE } from './layout';
-import { HOOD } from '../../truck/shape';
+import { dropAt, FOREST, groundAt, TREE } from './layout';
+import { FRONT_WHEEL, HOOD, REAR_WHEEL } from '../../truck/shape';
 import { LOCK, STEERING } from '../../truck/cab';
 import { DOOR_OPEN, DriverDoorWalk } from '../../truck/doorWalk';
+import { CAB_SCALE as ROOMY, Driving, REVERSE_SPEED, TOP_SPEED, TURN_RADIUS, WHEELBASE, type FitsRoad, type Manoeuvre, type Pose } from '../../truck/driving';
+import { DriveLever, FORWARD_DETENT, REVERSE_DETENT } from '../../truck/driveLever';
+import { RoadWheels } from '../../truck/roadWheels';
+import { returnToRoad } from '../../truck/returnToRoad';
+import { RoadDust } from '../../truck/roadDust';
 
-/** During the ride everything but the bed is this much larger, so that there is room for the arms. Outside it is its real size again. */
-const ROOMY = 1.15;
 /** Where the driver's head is during the ride, from the middle of the truck. */
 export const HEAD: V3 = [-0.433, 1.675, -0.61];
 /** Next to the driver's door, for getting out. */
 const BESIDE: V3 = [-1.95, 0, -0.35];
 /** The key: off at 0, on at half a turn of the hand, and all the way round it starts the engine. Below this it is off. */
 export const KEY_OFF = 0.25;
-/** How far the lever goes before it gives gas. Pulled back below half of this it drops into park. */
-const GIVES_GAS = 0.12;
 const DOORS = ['front_left', 'front_right', 'rear_left', 'rear_right'];
 /** Metres that the head can be off before the player is put on the seat again: when somebody else puts the headset on, or stands up. */
 const [TOO_HIGH, TOO_FAR] = [0.24, 0.65];
@@ -37,7 +38,7 @@ const [VERGE, LIMIT] = [0.95, 1.5];
 /** Wally's pickup from area 1, with a lever for the gas. The player sits in it and rides along until the door opens. */
 export class Pickup {
   group: Group;
-  gas: Hinge;
+  gas: DriveLever;
   wheel: Crank;
   key: Crank;
   /** Radians that the truck points to the left of the road. */
@@ -54,16 +55,33 @@ export class Pickup {
   private seating = false;
   private doorWalk: DriverDoorWalk;
   private nudge = { side: -1, left: 0 };
+  private wheelTouched = false;
+  private autoButton: Button;
+  private screen: TruckScreen;
+  private wheels: RoadWheels;
+  private dust: RoadDust;
+  private dustWait = 0;
+  readonly motion: Driving;
+  auto = true;
+  private seeking = false;
+  private clearingReverse = false;
+  private route: Manoeuvre[] = [];
+  private finding: ReturnType<typeof returnToRoad> | null = null;
+  private dustAt = new Vector3();
+  private chassis = { sink: 0, pitch: 0, roll: 0, heave: 0 };
 
-  constructor(private area: Area, at: V3, place: Outdoors, onStart: () => void, onOff: () => void, onRadio: (volume: number) => void) {
+
+  constructor(private area: Area, at: V3, place: Outdoors, onStart: () => void, onOff: () => void, onRadio: (volume: number) => void, private fits: FitsRoad) {
     this.group = area.group(at);
+    this.motion = new Driving({ x: at[0], z: at[2], heading: 0 }, fits);
+    this.dust = new RoadDust(area);
     this.doorWalk = new DriverDoorWalk(area.game.player, this.group);
     this.group.rotation.order = 'YXZ';
     this.seat = area.group(HEAD, 0, this.group);
     this.seat.userData.windshield = true;
     area.mover(this.group);
     const cab = this.cab = area.group([0, 0, 0], 0, this.group);
-    const hood = truckBody(area, cab, place, false, (name) => name !== 'front_left' || !this.travelLock);
+    const hood = truckBody(area, cab, place, false, (name) => name !== 'front_left' || !this.travelLock, true);
     hood.position.set(...HOOD);
     cab.add(hood);
     cab.getObjectByName('gear_lever')!.visible = false; // the gas lever stands there
@@ -85,8 +103,9 @@ export class Pickup {
 
     const steel = place.daylight.paint({ map: SHEET, gloss: true });
     const part = () => new Builder(onSheet(PLAIN));
-    // The gas lever stands on the console, right of the driver: back is off, forward is on.
-    this.gas = area.hinge({ name: 'gas', parent: cab, at: [-0.049, DECK - 0.02, -0.42], axis: 'x', degrees: -45, heavy: 0.25 });
+    cab.add(this.wheels = new RoadWheels(steel));
+    // The lever has a central stop, a forward throw and one reverse gear.
+    this.gas = new DriveLever(area, { name: 'gas', parent: cab, at: [-0.049, DECK - 0.02, -0.42], axis: 'x', degrees: -45, heavy: 0.25 });
     const stick = area.group([0, 0, 0], 0, this.gas.part);
     stick.rotation.x = (20 * Math.PI) / 180;
     stick.add(new Mesh(part().rod(0.009, 0.24, [0, 0.12, 0], { color: 0xd4d8da, gloss: 0.8 }).ball(0.03, [0, 0.255, 0], { color: 0x18191b, gloss: 0.5, sides: 14 }).rod(0.012, 0.014, [0, 0.222, 0], { color: 0xd4d8da, gloss: 0.8 }).build(), steel));
@@ -94,7 +113,9 @@ export class Pickup {
     const boot = part().lathe([[0.041, 0], [0.038, 0.009], [0.031, 0.012], [0.033, 0.019], [0.025, 0.023], [0.027, 0.03], [0.021, 0.035], [0.019, 0.045]], [-0.049, DECK + 0.008, -0.42], { color: 0x1d1e20, sides: 14 });
     boot.lathe([[0.043, 0], [0.047, 0.004], [0.044, 0.009], [0.04, 0.009]], [-0.049, DECK + 0.004, -0.42], { color: 0x424446, gloss: 0.42, sides: 14 });
     cab.add(new Mesh(boot.build(), steel));
-    area.sign({ parent: cab, at: [0, DECK + 0.065, -0.27], width: 0.1, height: 0.06, paper: '#1d1e20', ink: '#e8e4d4', line: 0.024, centred: true }, '▲ GAS\n▼ PARK').rotation.x = -Math.PI / 3;
+    const legend = area.sign({ parent: cab, at: [0.049, DECK + 0.006, -0.46], width: 0.087, height: 0.109, paper: '#26282b', ink: '#eceef3', line: 0.022, centred: true }, '▲ DRIVE\n• STOP\n▼ REVERSE');
+    legend.rotation.x = -Math.PI / 2;
+    area.selectable({ name: 'truck_reverse', object: legend, label: 'Reverse', action: () => this.gas.reverse(), enabled: () => this.riding && !this.gas.locked });
 
     // The steering wheel. In the middle it is at a half. Let go, it comes back by itself.
     const column = area.group(STEERING.at, 0, cab);
@@ -107,11 +128,34 @@ export class Pickup {
       const a = (i / 8) * Math.PI * 2;
       area.block({ parent: this.wheel.part, box: [0.045, 0.135, 0.045], at: [Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0], turn: [0, 0, (a * 180) / Math.PI] });
     }
-    // On a normal screen a click turns it a little, to one side and then to the other.
-    this.wheel.click = () => { this.nudge = { side: -this.nudge.side, left: 1.3 }; };
+    const grabWheel = this.wheel.grab.bind(this.wheel);
+    this.wheel.grab = (hand) => {
+      const grip = grabWheel(hand);
+      if (grip.on) this.wheelTouched = true;
+      return grip;
+    };
+    // An isolated desktop click still nudges. A second click before it settles takes the wheel.
+    this.wheel.click = () => {
+      if (this.auto && !this.nudge.left) {
+        this.nudge = { side: -this.nudge.side, left: 1.3 };
+        return;
+      }
+      if (this.auto) {
+        this.setAuto(false);
+        this.wheel.moveTo(this.nudge.side > 0 ? 1 : 0);
+      } else this.wheel.moveTo(this.wheel.value > 0.67 ? 0 : this.wheel.value < 0.33 ? 0.5 : 1);
+    };
 
     // Clockwise raises the volume. A desktop click turns the knob to the next stop.
-    const screen = area.find<TruckScreen>('truck_screen');
+    const screen = this.screen = area.find<TruckScreen>('truck_screen');
+    screen.setAuto(true);
+    this.autoButton = area.button({
+      name: 'truck_auto', parent: screen, at: [...AUTO_CONTROL.at], size: [...AUTO_CONTROL.size],
+      on: true, fingerOnly: true, travel: 0.002, onChange: (on) => this.setAuto(on),
+    });
+    const autoTarget = new Mesh(new PlaneGeometry(...AUTO_CONTROL.size), new MeshBasicMaterial({ visible: false }));
+    this.autoButton.cap.add(autoTarget);
+    this.autoButton.meshes.push(autoTarget);
     const dial = screen.parent!;
     const face = dial.getObjectByName('volume_face')!;
     this.radio = area.crank({ name: 'radio_knob', parent: dial, at: face.position.toArray(), axis: 'z', turns: -0.7, start: 0.5, sounds: {}, onTurn: onRadio });
@@ -135,18 +179,17 @@ export class Pickup {
   }
 
   /** From 0 to 1: what the lever asks of the engine. */
-  get power() { return Math.max(0, this.gas.value - GIVES_GAS) / (1 - GIVES_GAS); }
+  get power() { return Math.max(0, this.gas.value - FORWARD_DETENT) / (1 - FORWARD_DETENT); }
 
-  /** The lever is all the way back. */
+  get reversing() { return this.gas.value < REVERSE_DETENT; }
+
+  /** The lever is at its central detent. */
   parked = true;
-  private pulled = false;
 
   /** Near its end the lever falls into park with a clunk. */
   private park() {
     const { gas } = this;
-    if (this.pulled && !gas.held && gas.value < GIVES_GAS / 2) gas.moveTo(0);
-    this.pulled = gas.held;
-    const parked = gas.value < (this.parked ? GIVES_GAS / 2 : 0.01);
+    const parked = Math.abs(gas.value) < (this.parked ? 0.06 : 0.02);
     if (parked !== this.parked) this.area.sound.play('latch', gas.part, parked ? 0.7 : 0.95, 0.6);
     this.parked = parked;
   }
@@ -187,7 +230,7 @@ export class Pickup {
       const to = nudge.left ? 0.5 + nudge.side * 0.3 : 0.5;
       wheel.moveTo(wheel.value + MathUtils.clamp(to - wheel.value, -0.8 * dt, 0.8 * dt));
     }
-    const { x } = group.position;
+    const { x, z } = group.position;
     const back = MathUtils.clamp(x * 0.09, -MOST * 0.6, MOST * 0.6);
     let wish = (wheel.value - 0.5) * 2 * MOST * 1.35 + (wheel.held || nudge.left ? 0 : back);
     wish = MathUtils.clamp(wish, -MOST, MOST);
@@ -199,25 +242,147 @@ export class Pickup {
     if (Math.abs(x) > LIMIT + 0.1) wish = Math.sign(x) * Math.max(Math.abs(back), wish * Math.sign(x));
     wish = MathUtils.lerp(MathUtils.clamp(x * 0.16, -MOST, MOST), wish, MathUtils.smoothstep(left, 22, 60));
     const step = speed * dt;
-    this.heading += (wish - this.heading) * (1 - Math.exp(-step * 0.32));
+    const heading = this.heading + (wish - this.heading) * (1 - Math.exp(-step * 0.32));
+    const most = Math.max(LIMIT + 0.1, Math.abs(x));
+    let nextX = MathUtils.clamp(x - Math.sin(heading) * step, -most, most);
+    // Keep both wheel tracks on the remaining road through the washout.
+    const clear = MathUtils.smoothstep(Math.abs(z - TREE), 7, 17);
+    if (clear < 1 && z - left < TREE) {
+      const safe = -0.48 + clear * (LIMIT + 0.48);
+      nextX = Math.max(x - step * 0.13, Math.min(nextX, safe));
+    }
+    const next = { x: nextX, z: group.position.z - Math.cos(heading) * step, heading };
+    if (step && left - step < 0.05) [next.x, next.heading] = [0, 0];
+    this.syncMotion();
+    const before = this.motion.distance;
+    const turn = (next.heading - this.heading) / Math.max(step, 0.01);
+    this.motion.steer = MathUtils.lerp(this.motion.steer, MathUtils.clamp(turn * TURN_RADIUS, -0.45, 0.45), 1 - Math.exp(-9 * dt));
+    if (step && this.motion.follow(next, step)) this.motion.speed = speed;
+    this.place(this.motion.pose, dt, this.motion.distance - before);
+    return MathUtils.clamp((Math.abs(group.position.x) - VERGE) / (LIMIT - VERGE), 0, 1);
+  }
+
+  get laneFollowing() { return this.auto && !this.seeking; }
+
+  setAuto(on: boolean) {
+    this.autoButton.on = on;
+    if (on === this.auto) return;
+    this.auto = on;
+    this.screen.setAuto(on);
+    this.area.sound.play('chime_low_2', this.screen, on ? 1 : 0.79, 0.22, 2);
+    this.wheelTouched = false;
+    this.route = [];
+    this.finding = null;
+    this.seeking = on;
+    this.clearingReverse = on && this.reversing;
+    if (this.clearingReverse) this.gas.moveTo(0);
+  }
+
+  checkTakeover() {
+    if (!this.reversing || this.gas.held) this.clearingReverse = false;
+    const turned = this.wheelTouched && Math.abs(this.wheel.value - 0.5) * WHEEL_TURNS * 360 > 40;
+    if (this.auto && ((this.reversing && !this.clearingReverse) || turned)) this.setAuto(false);
+    if (!this.wheel.held) this.wheelTouched = false;
+  }
+
+  haltDrive() { this.motion.speed = 0; }
+
+  private syncMotion() {
+    const { x, z } = this.group.position;
+    this.motion.sync({ x, z, heading: this.heading });
+  }
+
+  manual(dt: number, engine: boolean, speedLimit: number) {
+    this.syncMotion();
+    const { motion } = this;
+    const before = motion.distance;
+    let wish = this.reversing ? -REVERSE_SPEED : this.power * TOP_SPEED;
+    let steer = (this.wheel.value - 0.5) * 2;
+    let limit = Infinity;
+    let exact = false;
+    if (!this.wheel.held && !this.auto && this.area.game.player.renderer.xr.isPresenting) this.wheel.moveTo(0.5);
+    if (this.auto) {
+      wish = 0;
+      steer = 0;
+      if (motion.jammed && engine && this.power > 0) wish = -motion.jammed * REVERSE_SPEED;
+      else if (!this.route.length && motion.speed === 0 && engine && this.power > 0) {
+        this.finding ??= returnToRoad(motion.pose, this.fits);
+        const result = this.finding.next();
+        if (result.done) {
+          this.finding = null;
+          const route = result.value;
+          if (route?.length) this.route = route;
+          else if (route) this.seeking = false;
+          else this.setAuto(false);
+        }
+      }
+      const next = this.route[0];
+      if (next && !motion.jammed) {
+        wish = Math.sign(next.metres) * Math.min(1.85, this.power * TOP_SPEED);
+        steer = next.steer;
+        limit = Math.abs(next.metres);
+        if (Math.sign(this.route[1]?.metres) !== Math.sign(next.metres)) {
+          wish = Math.sign(wish) * Math.min(Math.abs(wish), Math.max(0.12, Math.sqrt(6 * limit)));
+        }
+        exact = true;
+      }
+    }
+    if (!engine) wish = 0;
+    if (wish > 0 && Math.cos(this.heading) > 0.25) wish = Math.min(wish, speedLimit);
+    if (motion.speed > speedLimit && Math.cos(this.heading) > 0.25) motion.speed = speedLimit;
+    motion.step(dt, wish, steer, limit, exact);
+    const moved = motion.distance - before;
+    if (exact) {
+      const next = this.route[0];
+      next.metres -= moved;
+      if (motion.jammed) this.route = [];
+      else if (Math.abs(next.metres) < 1e-5) {
+        this.route.shift();
+        if (!this.route.length || Math.sign(this.route[0].metres) !== Math.sign(moved)) motion.speed = 0;
+        if (!this.route.length) this.seeking = false;
+      }
+    }
+    this.place(motion.pose, dt, moved);
+    return MathUtils.clamp((Math.abs(motion.pose.x) - VERGE) / (LIMIT - VERGE), 0, 1);
+  }
+
+  private place(pose: Pose, dt: number, moved: number) {
+    const { group, motion, chassis } = this;
     group.updateMatrixWorld();
     const before = group.matrixWorld.clone();
     const load = this.area.physics.props.filter((prop) => !prop.held && this.area.game.things.onTruck(prop));
-    const most = Math.max(LIMIT + 0.1, Math.abs(x));
-    group.position.x = MathUtils.clamp(x - Math.sin(this.heading) * step, -most, most);
-    // Keep both wheel tracks on the remaining road through the washout.
-    const clear = MathUtils.smoothstep(Math.abs(group.position.z - TREE), 5, 14);
-    if (clear < 1) group.position.x = Math.min(group.position.x, 0.05 + clear * LIMIT);
-    group.position.z -= Math.cos(this.heading) * step;
-    if (left - step < 0.05) [group.position.x, this.heading] = [0, 0];
-    group.rotation.y = this.heading;
-    const { z } = group.position;
-    group.position.y = dropAt(z);
-    group.rotation.x = Math.atan2(dropAt(z - 1.7) - dropAt(z + 1.7), 3.4); // from axle to axle
+    const { x, z, heading } = pose;
+    const c = Math.cos(heading), s = Math.sin(heading);
+    const ground = (side: number, along: number) => groundAt(x + side * c + along * s, z - side * s + along * c);
+    const front = FRONT_WHEEL * ROOMY, rear = REAR_WHEEL * ROOMY, track = 0.79 * ROOMY;
+    const fl = ground(-track, front), fr = ground(track, front), rl = ground(-track, rear), rr = ground(track, rear);
+    const pitch = Math.atan2((fl + fr - rl - rr) * 0.5, WHEELBASE);
+    const roll = Math.atan2((fr + rr - fl - rl) * 0.5, 2 * track);
+    const spring = 1 - Math.exp(-dt * 7);
+    chassis.sink += ((motion.jammed ? 0.083 : 0) - chassis.sink) * spring;
+    chassis.pitch += (pitch - motion.jammed * chassis.sink * 0.53 - chassis.pitch) * spring;
+    chassis.roll += (MathUtils.clamp(roll, -0.09, 0.09) - chassis.roll) * spring;
+    const rough = Math.min(1, Math.abs(x) / (z > FOREST ? 5 : 3)) ** 2;
+    const heave = Math.sin(motion.distance * 5.4) * rough * Math.min(0.013, Math.abs(motion.speed) * 0.002);
+    chassis.heave += (heave - chassis.heave) * spring;
+    this.heading = heading;
+    const high = (fl + fr + rl + rr) * 0.25 + 0.016;
+    group.position.set(x, Math.max(dropAt(z) - 0.03, high) + chassis.heave - chassis.sink, z);
+    group.rotation.set(chassis.pitch, heading, chassis.roll);
+    const wheelMetres = (moved + (motion.slip ? motion.jammed * 6 * dt : 0)) / ROOMY;
+    this.wheels.update(wheelMetres, Math.atan(WHEELBASE * motion.steer / TURN_RADIUS));
     group.updateMatrixWorld();
     this.area.game.player.followVehicle();
     this.takeAlong(load, group.matrixWorld.clone().multiply(before.invert()));
-    return MathUtils.clamp((Math.abs(group.position.x) - VERGE) / (LIMIT - VERGE), 0, 1);
+    this.dustWait = Math.max(0, this.dustWait - dt);
+    if (motion.slip && !this.dustWait) {
+      this.dustWait = 0.09;
+      const along = motion.jammed > 0 ? front : rear;
+      for (const side of [-track, track]) {
+        this.dustAt.set(x + side * c + along * s, ground(side, along) + 0.045, z - side * s + along * c);
+        this.dust.puff(this.dustAt, s * motion.jammed, c * motion.jammed);
+      }
+    }
   }
 
   /** What lies in the bed rides along. What is dropped in the cab goes in the backpack, or it would lie on the road. */
