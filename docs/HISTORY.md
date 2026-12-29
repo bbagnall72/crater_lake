@@ -94,3 +94,4 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-29 · Door controls, second round.** Lock right of the mirrors in one panel, wide L/R rocker that stays, nubs moved forward, passenger doors with window and lock only.
 - **2026-12-29 · Campground, seen from afar.** People have 550-triangle stand-ins and are never cut off by distance (`objects/personDetail.ts`); footsteps follow the headset; the guest tents have cots, all three have a side table.
 - **2026-12-29 · Old shack back.** The flashlight looked worse on the baked Blender shack; that model is kept in `web/tools/art/kept/shack/`.
+- **2026-12-29 · Campfire radio and bugle.** `campground/radio.ts` plays three own instrumentals until Wally falls asleep; first morning Bev plays Reveille (`bev.ts`) and walks to the office; fires are out.
