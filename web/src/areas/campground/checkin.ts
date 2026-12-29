@@ -1,6 +1,7 @@
+import { addBev } from './bev';
 import { BULB, lantern as drawLantern } from '../../objects/lantern';
 import { cot, cotWidth } from '../../objects/cot';
-import { Group, Vector3, type IUniform, type Vector4 } from 'three';
+import { Vector3, type IUniform, type Vector4 } from 'three';
 import { BOOK, type GuestBook } from './guestBook';
 import type { Area, V3 } from '../../engine/area';
 import { addBed as sleepOn } from '../../engine/parts/bed';
@@ -99,9 +100,8 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
       else void bev.talk();
     },
   });
-  const bev = area.character({
-    who: 'owner', at: dock(0.42, DECK, 11.05), turn: DTURN - 58, notices: false, pose: 'hold',
-    onTalk: async () => {
+  const { bev, reel } = addBev(area, {
+    dock, talk: async () => {
       if (signed) return area.say('bev_after');
       if (!met) await greet();
       if (signed) return;
@@ -116,14 +116,7 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   });
   // She speaks first when somebody walks up.
   area.zone({ name: 'bev_near', at: dock(0, 1, 9.2), size: [2.6, 2.4, 2.6], once: true, onEnter: () => { if (!met && !signed) void bev.talk(); } });
-  // Her rod, its line, and a red float.
-  const rod = new Group();
-  bev.group.add(rod);
-  area.decor({ parent: rod, cylinder: [0.007, 2.1], at: [-0.15, 1.42, 1.2], turn: [66, 0, 0], color: 0x3c2f24 });
-  area.decor({ parent: rod, cylinder: [0.013, 0.3], at: [-0.15, 1.0, 0.26], turn: [66, 0, 0], color: 0x8a6a48 });
-  area.decor({ parent: rod, cylinder: [0.0012, 2.05], at: [-0.15, 0.82, 2.16], color: 0xc9d2d6, glow: 0.2 });
-  const float = area.decor({ parent: rod, ball: 0.03, at: [-0.15, -0.2, 2.16], color: 0xd8382a, glow: 0.3 });
-  area.onUpdate(() => { float.position.y = -0.2 + 0.012 * Math.sin(area.time * 1.7); });
+  if (signed) reel();
 
   // A pen that goes over the page writes.
   let [ink, scratch] = [0, 0];
@@ -141,6 +134,7 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
     await area.say('bev_signed');
     area.note('bed', 'Checked in. The bed is in the canvas tent on site 1, on the north loop.');
     await glow(area, ring);
+    reel();
   };
   area.onUpdate(() => {
     if (signed || !page.prop) return;

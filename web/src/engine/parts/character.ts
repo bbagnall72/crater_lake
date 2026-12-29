@@ -35,6 +35,7 @@ const UNSEEN = new MeshBasicMaterial({ visible: false });
 /** A person who stands, walks, talks and looks at the player. What they look like is in personLook.ts. */
 export class Character {
   group = new Group();
+  readonly mover;
   /** Voices come from here. */
   head: Object3D;
   onTalk?: CharacterOptions['onTalk'];
@@ -53,7 +54,7 @@ export class Character {
     this.group.position.set(...options.at);
     this.group.rotation.y = this.facing;
     area.scene.add(this.group);
-    area.mover(this.group);
+    this.mover = area.mover(this.group);
     this.group.add(this.body);
     const legs = height * 0.45;
     const chest = height * 0.38;

@@ -97,7 +97,6 @@ export function makePaints(area: Area, daylight: Daylight) {
   return {
     foliage, ground, rock: far('rock'), canopy: far('canopy'), farForest: far('forest'), river, puddle, time, dusk, day, road,
     bark: road({ map: TREES.bark }), things: road({ map: PICTURES.things }), signs: road({ map: PICTURES.signs }), wall: road({ map: TREES.forest, alphaTest: 0.4, side: DoubleSide }),
-    man: road({ map: PICTURES.man, vertexColors: false, color: 0xffffff }),
     /** 0 is the grey afternoon, 1 is dusk. The headlights come on in between. `x`, `z` and `turn` say where they are. */
     evening(part: number, x: number, z: number, turn: number) {
       lamp.value.set(x, 0, z, 2.6 * Math.max(0, Math.min(1, part * 1.6 - 0.2)));

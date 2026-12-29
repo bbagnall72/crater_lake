@@ -21,6 +21,19 @@ const clipUrls = import.meta.glob<string>('../areas/*/voice/*.mp3', { eager: tru
 export class Dialogue {
   /** Shown under the player's view. Empty when nobody speaks. */
   subtitle = '';
+  private voice?: AudioBuffer;
+  private started = 0;
+
+  /** Short RMS window in the current line, for faces with a mouth shape. */
+  loudness(time: number) {
+    if (!this.voice) return 0;
+    const samples = this.voice.getChannelData(0);
+    const start = Math.max(0, Math.floor((time - this.started) * this.voice.sampleRate));
+    let energy = 0;
+    for (let i = start; i < Math.min(start + 512, samples.length); i += 4) energy += samples[i] ** 2;
+    return Math.min(1, Math.sqrt(energy / 128) * 9);
+  }
+
   speaker: Character | null = null;
   busy = false;
   /** Where somebody who is not here is heard from, such as a telephone, and the metres at which it is as loud as it gets. */
@@ -71,11 +84,14 @@ export class Dialogue {
       this.subtitle = `${cast[who].name}: ${text}`;
       this.skipping = false;
       const device = this.devices.get(who);
+      this.voice = clip;
+      this.started = area.time;
       if (clip) this.silence = play ? play(clip) : device ? area.sound.speak(clip, device.object, 1, 1, device.reach) : area.sound.speak(clip, this.speaker?.head);
       const end = area.time + GAP + (clip?.duration ?? 0.8 + text.length / LETTERS_PER_SECOND);
       await area.until(() => this.skipping || area.time >= end);
       this.silence();
     }
+    this.voice = undefined;
     this.speaker = null;
     this.subtitle = '';
     this.busy = false;
@@ -123,6 +139,7 @@ export class Dialogue {
   stop() {
     this.silence();
     this.subtitle = '';
+    this.voice = undefined;
     this.speaker = null;
     this.busy = false;
   }

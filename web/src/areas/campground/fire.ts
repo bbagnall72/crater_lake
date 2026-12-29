@@ -81,6 +81,7 @@ export class Fires {
         lamp.position.set(x + 0.05 * Math.sin(t * 7.3), 0.4 + 0.04 * Math.sin(t * 11), z + 0.05 * Math.cos(t * 6.1));
       }
     });
+    return lamp;
   }
 
   /** 0 to 1: how much something burns with flames of its own. */

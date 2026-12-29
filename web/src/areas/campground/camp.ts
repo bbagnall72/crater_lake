@@ -1,7 +1,11 @@
-import { Group, type Material, type Mesh, type Object3D } from 'three';
+import { Group, Vector3, type PointLight, type Material, type Mesh, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { WOOD, type Prop } from '../../engine/physics';
 import { CAMP, inland, onDock, THINGS } from './layout';
+import { person } from '../../objects/person';
+import dad from '../../objects/marshmallow_man.glb?url';
+import mom from '../../objects/marshmallow_woman.glb?url';
+import camping from '../../objects/camping.glb?url';
 import type { Placed } from './place';
 
 const LOG = { density: 500, bounce: 0.1, friction: 0.8 };
@@ -13,7 +17,7 @@ const NEEDED = 12;
 const here = (x: number, y: number, z: number): V3 => [CAMP[0] + x, y, CAMP[1] + z];
 
 /** Sites 9 and 10: Theo, who has lost a map, and the Peabodys, who are a little too friendly. */
-export function addCamp(area: Area, loose: Placed['loose'], night: boolean) {
+export function addCamp(area: Area, loose: Placed['loose'], night: boolean, firelight: PointLight | null) {
   const gone = area.has('town.explored');
   const [tent] = THINGS.tent_small;
   const [large] = THINGS.tent_large;
@@ -31,7 +35,7 @@ export function addCamp(area: Area, loose: Placed['loose'], night: boolean) {
   cooler('theo_cooler', here(-3, 0.13, 0), 'cooler_blue', 0x2f5f9e, FULL);
   cooler('peabody_cooler', here(3.2, 0.13, 0.4), 'cooler_red', 0xb23a34, EMPTY);
   bringBack(area);
-  addPeople(area, gone, night);
+  addPeople(area, gone, night, loose, firelight);
   addLocker(area, loose, night);
 }
 
@@ -131,13 +135,14 @@ function addLocker(area: Area, loose: Placed['loose'], night: boolean) {
   };
 }
 
-function addPeople(area: Area, gone: boolean, night: boolean) {
+function addPeople(area: Area, gone: boolean, night: boolean, loose: Placed['loose'], firelight: PointLight | null) {
   if (!gone) {
     let thanked = false;
     let met = area.has('camper.met');
     let greeted = false;
     let asked = false;
-    area.character({
+    const theo = area.character({
+      drawn: person(area, camping, !night, night).drawn, notices: night,
       who: 'camper', at: here(-1.9, 0, -1.2), turn: 90,
       onTalk: async () => {
         const first = !met;
@@ -168,6 +173,7 @@ function addPeople(area: Area, gone: boolean, night: boolean) {
         } else await area.say('theo_locker');
       },
     });
+    if (!night) theo.group.add(loose('camp_chair', 90));
   }
 
   // The same things in the same order, whoever is asked.
@@ -178,12 +184,29 @@ function addPeople(area: Area, gone: boolean, night: boolean) {
     heard++;
   };
   for (const [who, z, turn] of [['camper_dad', -1.75, -76], ['camper_mom', -0.35, -118]] as const) {
-    const person = area.character({ who, at: here(1.75, 0, z), turn, onTalk: greet, notices: false, pose: 'hold' });
-    // A stick held out over the fire.
+    const father = who === 'camper_dad';
     const stick = new Group();
-    person.group.add(stick);
-    area.decor({ parent: stick, box: [0.014, 0.014, 1.2], at: [0, 0.83, 0.8], turn: [14, 0, 0], color: 0x5a4330 });
-    const mallow = area.decor({ parent: stick, cylinder: [0.028, 0.05], at: [0, 0.69, 1.38], turn: [104, 0, 0], color: 0xfbfaf5, glow: 0.35 });
+    const [xFire, zFire] = THINGS.fire_stones[0];
+    const tip = new Vector3(xFire + 0.13, 0.57, zFire + (father ? -0.11 : 0.11));
+    const length = 1.48;
+    area.decor({ parent: stick, cylinder: [0.008, length + 0.14], at: [0, 0, length / 2 - 0.07], turn: [90, 0, 0], color: 0x795035 });
+    const mallow = area.decor({ parent: stick, cylinder: [0.029, 0.056], at: [0, 0, length], turn: [90, 0, 0], color: 0xfbfaf5, glow: 0.35 });
     area.selectable({ name: `${who}.marshmallow`, object: mallow, label: 'Look at the marshmallow', action: () => area.remark('marshmallow') });
+    const camper = person(area, father ? dad : mom, false, night, {
+      scale: father ? 1 : 0.93, phase: father ? 0 : 2.4, followSpeaker: true,
+      firelight: night ? firelight : null, reach: 2,
+      onReady(root) {
+        root.add(stick);
+        const hand = root.getObjectByName('handL')!;
+        return time => {
+          hand.localToWorld(stick.position.set(0.043, -0.055, 0.008));
+          root.worldToLocal(stick.position);
+          stick.lookAt(tip);
+          if (night) stick.rotateZ(Math.PI * Math.sin(Math.PI * time / 6) ** 16);
+        };
+      },
+    });
+    camper.play(night ? 'roast' : 'welcome');
+    area.character({ who, at: here(1.75, 0, z), turn, onTalk: greet, notices: false, drawn: camper.drawn });
   }
 }

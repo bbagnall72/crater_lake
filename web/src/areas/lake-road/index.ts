@@ -305,7 +305,7 @@ export default function build(area: Area) {
     area.check('town');
     await area.wait(0.6);
     await area.say('round');
-    await area.say('welcome');
+    await Promise.all([area.say('welcome'), fisherman.directTraffic()]);
     await area.wait(2);
     area.go('campground');
   }
@@ -321,8 +321,9 @@ export default function build(area: Area) {
   gorgeGrove.finish(area, paints);
   lakeGrove.finish(area, paints);
 
-  // --- The cheerful man by the lake. He never stops waving, and faces the place where the truck stops. ----------------
-  const man = area.character({ who: 'local', at: [2.45, dropAt(AT_LAKE - 4.9), AT_LAKE - 4.9], turn: -32, notices: false, drawn: (head, body) => wavingMan(head, body, paints.man) });
+  // --- The cheerful man by the lake. He faces the place where the truck stops. ----------------
+  const fisherman = wavingMan(area);
+  const man = area.character({ who: 'local', at: [2.45, dropAt(AT_LAKE - 4.9), AT_LAKE - 4.9], turn: -32, notices: false, drawn: fisherman.drawn });
 
   area.game.dialogue.hearFrom('local', man.head, 30);
 

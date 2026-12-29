@@ -1,3 +1,4 @@
+import { addBev } from './bev';
 import { addGroundSounds } from './footing';
 import { addExamined } from './examine';
 import { Color, DirectionalLight, Fog, Mesh, Vector3, Vector4, type IUniform } from 'three';
@@ -70,9 +71,9 @@ export default function build(area: Area) {
   const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER, detailsWithin: 22 }, !dark && !back);
   const officeScore = addWorkingThings(area, placed, daylight, wind, night);
   const fires = new Fires(area, wind, night);
-  fires.add(THINGS.fire_stones[0].slice(0, 2) as Point);
+  const firelight = fires.add(THINGS.fire_stones[0].slice(0, 2) as Point);
   fires.add(THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false);
-  addCamp(area, placed.loose, dark);
+  addCamp(area, placed.loose, dark, firelight);
   addBikes(area, dark);
   const dumpster = addDumpster(area);
   addBags(area, placed, dumpster);
@@ -87,9 +88,9 @@ export default function build(area: Area) {
     const score = () => officeScore(fires);
     area.register('office_score', score);
     addCheckIn(area, placed.loose, night, ring, score);
-  }
+  } else addBev(area);
   // The truck and the people have many corners. From across the campground, behind all the trees, nobody can see them.
-  const far = [truck, ...area.characters.map(({ group }) => group)].map((thing) => ({ thing, at: thing.position.clone() }));
+  const far = [truck, ...area.characters.map(({ group }) => group)].map((thing) => ({ thing, at: thing.position }));
   area.onUpdate(() => { const eyes = area.game.player.head(); for (const { thing, at } of far) thing.visible = at.distanceTo(eyes) < 58; });
   // Loose things are small. From across the road they are a few dots.
   area.onUpdate(() => {
