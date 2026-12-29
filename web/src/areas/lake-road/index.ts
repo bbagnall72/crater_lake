@@ -32,8 +32,6 @@ import { vehicleRoad, type RoadObstacle } from './vehicleRoad';
 /** Metres a second with the lever right forward: 22 miles an hour, as the speedometer says too. Steady, so that nobody gets sick. */
 const SPEED = 10;
 const ACCELERATION = 2;
-/** Seconds for the door to swing open before the player goes through it. */
-const DOOR = 0.6;
 /** Metres from the tree's stopping place at which Wally speaks of getting out right away. Further off he gives it time: perhaps one only wants to look. */
 const CLOSE = 12;
 /** From here on, where the whole lake can be seen, stopping the truck is arriving. */
@@ -163,7 +161,7 @@ export default function build(area: Area) {
   const skidding = area.loop('tyres_dirt', truck.group, 8);
   let idle = 0;
   let verge = 0;
-  let boarding = false;
+  let arriving = false;
   let [seated, trying, begun, seen] = [false, false, false, false];
   area.onUpdate((dt) => {
     // While the screen is still black, or it would go black once more for whoever is tall.
@@ -183,21 +181,30 @@ export default function build(area: Area) {
     paints.evening(state.evening, position.x, position.z - 2.6, truck.heading);
     sun.intensity = 1.1 * (1 - 0.8 * state.evening);
     speedometer.show(state.speed, truck.parked && state.speed === 0);
-    if (state.stopped) {
-      if (truck.stepThroughDoor(dt, !truck.riding && !boarding)) boarding = true;
-      return;
+    const interlock = state.speed === 0 && truck.doorInterlock;
+    if (interlock) {
+      truck.haltDrive();
+      for (const hand of area.game.player.hands) {
+        if (hand.grip?.on !== truck.gas.part) continue;
+        hand.grip.release();
+        hand.grip = null;
+      }
+      truck.gas.moveTo(0);
     }
+    truck.gas.locked = state.stopped || interlock;
     const before = position.z;
     const left = before - state.stopAt;
-    truck.checkTakeover();
-    if (truck.laneFollowing) {
+    if (!state.stopped && !interlock) truck.checkTakeover();
+    if (state.stopped || interlock) {
+      state.speed = 0;
+    } else if (truck.laneFollowing) {
       const wish = Math.min(state.engine ? truck.power * SPEED : 0, Math.sqrt(2 * ACCELERATION * Math.max(0, left)));
       state.speed += Math.max(-ACCELERATION * 1.5 * dt, Math.min(ACCELERATION * dt, wish - state.speed));
       state.speed = Math.min(state.speed, rocks.speedLimit(before, state.speed, dt, state.speed > 0));
       const speed = Math.min(state.speed, Math.max(0, left) / dt);
       verge = truck.drive(speed, dt, left);
-      if (truck.motion.jammed) state.speed = 0;
-      else truck.motion.speed = speed;
+      state.speed = truck.motion.jammed ? 0 : speed;
+      truck.motion.speed = state.speed;
     } else {
       const forward = !truck.reversing && state.engine && truck.power > 0 && Math.cos(truck.heading) > 0.25;
       const trySpeed = forward ? Math.min(truck.power * SPEED, Math.max(0, truck.motion.speed) + ACCELERATION * dt) : 0;
@@ -212,26 +219,22 @@ export default function build(area: Area) {
     if (verge > 0.15 && part > 0.2 && truck.wheel.held) for (const hand of area.game.player.hands) if (hand.grip) area.game.player.pulse(hand.hold, 0.5 * verge, 25);
     if (verge > 0.6 && position.z < FOREST) area.remark('verge');
     idle = state.speed > 0 ? 0 : idle + dt;
-    if (idle > 14 && state.engine && !atTree() && !truck.parked) {
+    if (idle > 14 && state.engine && position.z > TREE_APPROACH && !truck.parked) {
       idle = 0;
       area.remark('gas');
     }
     while (goingOn && events.length && position.z < events[0][0]) events.shift()![1]();
-    // Near the tree the driver's door opens whenever the truck stands still, and it can always be driven on.
-    const travelLock = !(atTree() && state.speed === 0);
-    truck.setTravelLock(travelLock);
-    if (travelLock) truck.driver.moveTo(0);
-    if (truck.stepThroughDoor(dt, !travelLock && truck.parked)) void getOut();
-    else if (!travelLock && !seen && idle >= (left < CLOSE ? 0.7 : 3)) lookAtTree();
-    // In sight of the lake the player stops wherever they like.
-    const parkedByLake = state.stopAt === AT_LAKE && position.z <= LAKE_VIEW && idle >= 0.5 && (truck.auto || (truck.parked && Math.cos(truck.heading) > 0.7));
-    if (parkedByLake || (truck.laneFollowing && state.stopAt === AT_LAKE && left < 0.05)) void atTheLake();
+    truck.setTravelLock(state.speed > 0);
+    const byTree = position.z <= TREE_APPROACH && position.z >= TREE;
+    const approachingOnFoot = !truck.riding && Math.abs(area.game.player.feet().z - TREE) < 12;
+    if (!seen && !cleared && (approachingOnFoot || (byTree && idle >= (left < CLOSE ? 0.7 : 3)))) lookAtTree();
+    if (cleared && !state.evening && truck.riding) {
+      state.evening = 0.3;
+      void area.say('late');
+    }
+    // A stopped truck within sight of the lake has arrived, whichever way it faces.
+    if (!arriving && cleared && position.z <= LAKE_VIEW && idle >= 0.5) void atTheLake();
   });
-
-  function atTree() {
-    const { z } = truck.group.position;
-    return z <= TREE_APPROACH && z > AT_TREE - 2;
-  }
 
   /** The key is turned to the right. */
   async function turnOn() {
@@ -254,7 +257,7 @@ export default function build(area: Area) {
   /** The first time the sky has something to say about it. */
   async function start() {
     truck.key.locked = true;
-    if (!area.has('pulse.seen')) await area.cutscene(async () => {
+    if (!area.has('pulse.seen')) {
       await area.say('try_start');
       trying = false;
       sound.ambience('none');
@@ -270,13 +273,13 @@ export default function build(area: Area) {
       await area.say('after_pulse');
       sound.play('pickup_start', truck.group, 1, 0.4);
       trying = true;
-    });
+    }
     await area.wait(1.2);
     trying = false;
     begun = true;
     state.stopped = false;
     state.engine = true;
-    truck.gas.locked = truck.key.locked = false;
+    truck.key.locked = false;
     area.note('town', 'Get to Crater Lake.');
     await radio.introduce();
     await area.say('drive');
@@ -298,27 +301,8 @@ export default function build(area: Area) {
     truck.gas.locked = true;
   }
 
-  /** Out by the driver's door, and in again by it as often as one likes. The engine and the radio stay as they were left. */
-  async function getOut() {
-    halt();
-    boarding = false;
-    if (!seen) lookAtTree();
-    await area.wait(DOOR);
-    await truck.getOut();
-    truck.lock(false);
-    await area.until(() => boarding);
-    await area.wait(DOOR);
-    const later = cleared && !state.evening;
-    await truck.getIn(() => { if (later) state.evening = 0.3; });
-    truck.gas.locked = false;
-    idle = 0;
-    await area.until(() => truck.driver.value < 0.1);
-    state.stopped = false;
-    if (later) void area.say('late');
-    if (!state.engine) void area.wait(6).then(() => { if (!state.engine) area.remark('key'); });
-  }
-
   async function atTheLake() {
+    arriving = true;
     halt();
     state.engine = false;
     area.set('town.reached');
@@ -332,7 +316,6 @@ export default function build(area: Area) {
 
   buildBlockage(area, paints, gorgeGrove, async () => {
     nature.startle([4, 9, TREE - 6]);
-    // Back at the wheel it is later: see `getOut`.
     cleared = true;
     state.stopAt = AT_LAKE;
     await area.say('rolled');

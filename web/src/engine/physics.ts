@@ -371,6 +371,14 @@ export class Physics {
     return this.world.castRay(new RAPIER.Ray(from, direction), most, true, undefined, PLAYER_GROUP, undefined, undefined, counts)?.timeOfImpact ?? most;
   }
 
+  standingRoom(feet: Vector3, height: number): boolean {
+    const radius = PLAYER_RADIUS;
+    const shape = new RAPIER.Capsule(height / 2 - radius, radius);
+    const at = feet.clone().add(new Vector3(0, height / 2 + 0.06, 0));
+    return !this.world.intersectionWithShape(at, { x: 0, y: 0, z: 0, w: 1 }, shape,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_GROUP);
+  }
+
   /**
    * How far the player really gets from `feet`, sliding along walls. The body that bumps into things starts above step
    * height, so kerbs, stairs and plates do not stop it; `floorBelow` then says how high the feet go.

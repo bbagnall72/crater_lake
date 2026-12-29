@@ -251,6 +251,7 @@ export class Hinge extends Mechanism {
 
   get maxAngle() { return Math.abs(this.hinge.degrees) * Math.PI / 180; }
   get angle() { return this.value * this.maxAngle; }
+  get opening() { return (this.wish ?? 0) > this.value; }
   get angularSpeed() { return this.swing?.velocity ?? 0; }
 
   /** Two swinging leaves can stop against each other at any angle. */

@@ -1,7 +1,8 @@
+import { addSeats } from './parkedSeats';
 import { SHEET } from '../objects/truckSheet';
 import { addCabinContents, drawCabinContents } from './cabinStorage';
 import { CONSOLE_HANDLE, CONSOLE_HINGE, CONSOLE_MOUTH, DECK, consoleLid } from './console';
-import { Color, Mesh, MeshBasicMaterial, MultiplyBlending, type BufferGeometry, type Object3D, type Vector3 } from 'three';
+import { Color, Mesh, MeshBasicMaterial, MultiplyBlending, type BufferGeometry, type Object3D, Vector3 } from 'three';
 import type { Area, V3 } from '../engine/area';
 import { Baker, type Weather } from '../engine/bake';
 import { Builder } from '../engine/build';
@@ -204,7 +205,24 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
     latch.part.add(new Mesh(made[`handle_${name}`], leather));
     area.block({ parent: latch.part, box: [0.04, 0.06, grip], at: [side * -0.008, 0, grip / 2 - 0.014] });
     area.block({ parent: door.part, box: [0.1, 0.63, long - 0.02], at: [side * -0.055, 0.88, long / 2] });
-    if (name.startsWith('front')) {
+    if (front) {
+      const addTrigger = (inside: boolean) => {
+        const parent = inside ? latch.part : door.part;
+        const target = area.group(inside ? [0, 0, grip / 2] : handle, 0, parent);
+        const mayOpen = () => door.value < 0.05 && !door.opening && mayUnlock(name) && (inside || !door.locked);
+        area.selectable({
+          name: `open_${inside ? 'inner' : 'outer'}_${name}`, object: target, range: 1.8, label: 'Open door',
+          aimed: (from, way) => {
+            if ((truck.worldToLocal(from.clone()).x * side < 0.81) !== inside) return null;
+            const gap = target.getWorldPosition(new Vector3()).sub(from);
+            const distance = gap.dot(way);
+            return distance > 0 && gap.addScaledVector(way, -distance).length() < 0.115 ? distance : null;
+          },
+          enabled: mayOpen, action: () => { if (mayOpen()) (inside ? latch : door).click(); },
+        });
+      };
+      addTrigger(true);
+      addTrigger(false);
       const glass = mirror(area, drawMirror(side).build(), side > 0 ? 0 : 0.2, side > 0 ? -0.32 : 0.14);
       glass.name = `side_mirror_${name}`;
       mirrors.set(name, glass);
@@ -326,6 +344,7 @@ export function parkTruck(area: Area, at: V3, turn = 0, place?: Outdoors, cold =
   truck.add(hood);
   area.block({ parent: truck, box: [1.5, 0.05, 1.15], at: [0, 1.18, -1.98] });
   pickupBed(area, truck);
+  addSeats(area, truck);
   if (!cold) void area.wait(0.4).then(() => area.sound.play('engine', truck, 0.8)); // it has only just stopped
   return truck;
 }

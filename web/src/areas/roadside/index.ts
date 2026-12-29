@@ -19,7 +19,7 @@ import { plug } from './plug';
 import { drawShack, FRONT_WINDOW, meter, shackBlocks, SOUTH, WEST } from './shack';
 import { addSky } from './sky';
 import { RING } from './phone';
-import { addSeats } from './seats';
+import { addSeats } from '../../truck/parkedSeats';
 import { buildTruck } from './truck';
 import { addVane } from './vane';
 import { wheatWind } from '../../nature/wheatWind';

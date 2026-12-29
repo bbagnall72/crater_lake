@@ -117,8 +117,11 @@ export default async function play(t: Tester, manual = false) {
   await t.until('the truck to stand still outside the approach', () => drive().speed === 0, 10);
   await t.run(1.2);
   if (!truck.parked) throw new Error('The lever is back and the truck is not in park');
-  if (drive().stopped || z() <= TREE_APPROACH || !truck.driver.locked) throw new Error('The truck arrived outside the tree approach');
-  await t.pullOpen('inner_handle_front_left', 'truck_door_front_left'); // locked
+  if (drive().stopped || z() <= TREE_APPROACH || truck.driver.locked) throw new Error('The stopped truck still locks the door outside the tree approach');
+  await t.pullOpen('inner_handle_front_left', 'truck_door_front_left');
+  await t.until('the driver door opens outside the approach', () => truck.driver.value > 0.5, 5);
+  await t.move('truck_door_front_left', 0);
+  await t.until('the door closes before driving', () => truck.driver.value === 0 && !truck.gas.locked, 5);
   await t.move('gas', 1);
   await t.until('the walkable approach', () => z() < TREE_APPROACH - 1, 15);
   await t.move('gas', 0);
@@ -161,7 +164,7 @@ export default async function play(t: Tester, manual = false) {
   await t.stick(0, 0, 0.1);
   await t.stick(0, -1, 0.8);
   await t.stick(0, 0, 0.1);
-  await t.until('in the truck again', () => truck.riding && !drive().stopped, 10);
+  await t.until('in the truck again', () => truck.riding && !drive().stopped && !truck.gas.locked, 10);
   await t.move('gas', 1);
   await t.until('the truck to drive up closer', () => z() < further - 5, 10);
   await t.move('gas', 0);
@@ -228,7 +231,7 @@ export default async function play(t: Tester, manual = false) {
   faceDoor(true);
   await t.stick(0, -1, 0.9);
   await t.stick(0, 0, 0.1);
-  await t.until('back at the wheel, with the engine and the AM song still on', () => !drive().stopped && drive().engine && radio.powered && radio.program === 'am', 30);
+  await t.until('back at the wheel, with the engine and the AM song still on', () => !drive().stopped && !truck.gas.locked && drive().engine && radio.powered && radio.program === 'am', 30);
   if (manual) await t.until('the fallen tree to clear the road', () => drive().stopAt === AT_LAKE, 15);
   await t.move('gas', 1);
   // Stopping in sight of the lake is arriving.

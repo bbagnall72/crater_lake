@@ -3,7 +3,7 @@ import { DECK } from '../../truck/console';
 import { MathUtils, Matrix4, Mesh, MeshBasicMaterial, MultiplyBlending, PlaneGeometry, Quaternion, Vector3, type Group } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
-import type { Button, Crank, Hinge } from '../../engine/parts';
+import type { Button, Crank, Hinge, Latch } from '../../engine/parts';
 import { objectPaint } from '../../objects/sheet';
 import { drawKey, drawLock } from '../../objects/truckParts';
 import { type Outdoors, pickupBed, truckBody } from '../../truck';
@@ -13,7 +13,7 @@ import { phoneOnDash } from '../roadside/phone';
 import { dropAt, FOREST, groundAt, TREE } from './layout';
 import { FRONT_WHEEL, HOOD, REAR_WHEEL } from '../../truck/shape';
 import { LOCK, STEERING } from '../../truck/cab';
-import { DOOR_OPEN, DriverDoorWalk } from '../../truck/doorWalk';
+import { FRONT_SIDES, frontDoor, frontDoorAccess, groundBeside, type FrontSide } from '../../truck/doorWalk';
 import { CAB_SCALE as ROOMY, Driving, REVERSE_SPEED, TOP_SPEED, TURN_RADIUS, WHEELBASE, type FitsRoad, type Manoeuvre, type Pose } from '../../truck/driving';
 import { DriveLever, FORWARD_DETENT, REVERSE_DETENT } from '../../truck/driveLever';
 import { RoadWheels } from '../../truck/roadWheels';
@@ -22,11 +22,8 @@ import { RoadDust } from '../../truck/roadDust';
 
 /** Where the driver's head is during the ride, from the middle of the truck. */
 export const HEAD: V3 = [-0.433, 1.675, -0.61];
-/** Next to the driver's door, for getting out. */
-const BESIDE: V3 = [-1.95, 0, -0.35];
 /** The key: off at 0, on at half a turn of the hand, and all the way round it starts the engine. Below this it is off. */
 export const KEY_OFF = 0.25;
-const DOORS = ['front_left', 'front_right', 'rear_left', 'rear_right'];
 /** Metres that the head can be off before the player is put on the seat again: when somebody else puts the headset on, or stands up. */
 const [TOO_HIGH, TOO_FAR] = [0.24, 0.65];
 
@@ -48,12 +45,12 @@ export class Pickup {
   radio: Crank;
   private cab: Group;
   private doors: Hinge[];
-  private travelLock = true;
+  private travelLock = false;
+  private latches: Latch[];
   /** The player is in the truck and goes where it goes. */
   riding = true;
   private off = 0;
   private seating = false;
-  private doorWalk: DriverDoorWalk;
   private nudge = { side: -1, left: 0 };
   private wheelTouched = false;
   private autoButton: Button;
@@ -75,13 +72,12 @@ export class Pickup {
     this.group = area.group(at);
     this.motion = new Driving({ x: at[0], z: at[2], heading: 0 }, fits);
     this.dust = new RoadDust(area);
-    this.doorWalk = new DriverDoorWalk(area.game.player, this.group);
     this.group.rotation.order = 'YXZ';
     this.seat = area.group(HEAD, 0, this.group);
     this.seat.userData.windshield = true;
     area.mover(this.group);
     const cab = this.cab = area.group([0, 0, 0], 0, this.group);
-    const hood = truckBody(area, cab, place, false, (name) => name !== 'front_left' || !this.travelLock, true);
+    const hood = truckBody(area, cab, place, false, (name) => !name.startsWith('front') || !this.travelLock, true);
     hood.position.set(...HOOD);
     cab.add(hood);
     cab.getObjectByName('gear_lever')!.visible = false; // the gas lever stands there
@@ -89,8 +85,10 @@ export class Pickup {
     area.block({ parent: cab, box: [1.5, 0.05, 1.15], at: [0, 1.18, -1.98] });
     area.surface = 'earth';
     pickupBed(area, this.group);
-    this.doors = DOORS.map((name) => area.find<Hinge>(`truck_door_${name}`));
-    this.lock(true);
+    this.doors = FRONT_SIDES.map((side) => area.find<Hinge>(`truck_door_${frontDoor(side)}`));
+    this.latches = FRONT_SIDES.map((side) => area.find<Latch>(`inner_handle_${frontDoor(side)}`));
+    frontDoorAccess(area, this.group, () => this.travelLock || this.seating ? 'busy' : this.riding ? 'inside' : 'outside',
+      (side, entering) => { if (entering) void this.getIn(); else void this.getOut(side); });
 
     // The key, right of the wheel. Turn it clockwise as far as it goes; it springs back to where the engine stays on.
     const lock = new Mesh(drawLock().build(), objectPaint());
@@ -199,24 +197,17 @@ export class Pickup {
 
   get driver() { return this.doors[0]; }
 
-  stepThroughDoor(dt: number, mayCross: boolean) {
-    const open = mayCross && !this.seating && this.driver.value > DOOR_OPEN;
-    return this.doorWalk.update(dt, open ? (this.riding ? -1 : this.doorWalk.beside() ? 1 : 0) : 0);
+  get doorInterlock() {
+    return !this.riding || this.seating
+      || this.doors.some((door) => door.held || door.value > 0 || door.opening)
+      || this.latches.some((latch) => latch.held || latch.value > 0 || latch.opening);
   }
 
-  /** The road can require the driver's door to stay shut until the truck reaches a place to get out. */
+  /** Both front doors stay shut while the wheels are moving. */
   setTravelLock(locked: boolean) {
-    if (this.travelLock !== locked) this.driver.locked = locked;
+    if (this.travelLock === locked) return;
     this.travelLock = locked;
-  }
-
-  /** Lock or unlock all doors while boarding or getting out. */
-  lock(locked: boolean) {
-    this.travelLock = locked;
-    for (const door of this.doors) {
-      door.locked = locked;
-      if (locked) door.moveTo(0);
-    }
+    for (const door of this.doors) door.locked = locked;
   }
 
   /**
@@ -411,7 +402,7 @@ export class Pickup {
     const away = player.head().sub(this.seat.getWorldPosition(new Vector3()));
     const out = !player.crouched && (Math.abs(away.y) > TOO_HIGH || Math.hypot(away.x, away.z) > TOO_FAR);
     this.off = out ? this.off + dt : 0;
-    if (this.off > 0.8 && !this.seating) void this.fade(() => this.sit());
+    if (this.off > 0.8 && !this.doorInterlock) void this.fade(() => this.sit());
   }
 
   private async fade(then: () => void) {
@@ -421,27 +412,27 @@ export class Pickup {
   }
 
   /** From the seat to the road beside the truck, which is its real size again. */
-  async getOut() {
+  private async getOut(side: FrontSide) {
     const { player } = this.area.game;
+    const ground = groundBeside(this.area, this.group, side, 1.95, -0.35);
+    if (!ground) return;
     await this.fade(() => {
       this.riding = false;
       player.ride(null);
       for (const hand of player.hands) { hand.grip?.release(); hand.grip = null; }
       this.cab.scale.setScalar(1);
-      player.placeAt(this.group.localToWorld(new Vector3(...BESIDE)), MathUtils.radToDeg(this.heading));
+      player.placeAt(ground, MathUtils.radToDeg(this.heading));
     });
   }
 
-  /** `meanwhile` happens while it is dark. */
-  async getIn(meanwhile: () => void) {
+  private async getIn() {
     const { player } = this.area.game;
     await this.fade(() => {
       for (const hand of player.hands) { hand.grip?.release(); hand.grip = null; }
       this.cab.scale.setScalar(ROOMY);
       this.sit();
       this.riding = true;
-      meanwhile();
-      this.lock(true);
+      for (const door of this.doors) door.moveTo(0);
     });
   }
 }
