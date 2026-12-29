@@ -1,7 +1,7 @@
 """Bake cylindrical strips with padding. Side weight peaks at the profile."""
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 boxes = dict(
     skirt=(470, 536, 288, 220),
@@ -23,8 +23,33 @@ boxes = dict(
 )
 
 
-def bake(parts, path, centres, project=None):
+def cutout(path):
     photo = np.asarray(Image.open(path), float)
+    # The fisherman sheet has a blue-grey background, the others white.
+    pale = photo.min(2) > 242
+    if "waving" in path:
+        pale = (photo.min(2) > 174) & (photo[:, :, 2] >= photo[:, :, 0] - 9)
+    mask = Image.fromarray((~pale).astype("uint8") * 255)
+    valid = np.asarray(mask.filter(ImageFilter.MinFilter(5))) > 0
+    # Grow the surviving colours, copying a neighbour rather than taking
+    # per-channel maxima (which would lighten the jaw).
+    for _ in range(32):
+        border = np.asarray(Image.fromarray(valid.astype("uint8")).filter(ImageFilter.MaxFilter(3)))
+        y, x = np.where((border > 0) & ~valid)
+        if not len(y):
+            break
+        for dy, dx in [(0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1)]:
+            yy = np.clip(y + dy, 0, len(photo) - 1)
+            xx = np.clip(x + dx, 0, photo.shape[1] - 1)
+            take = valid[yy, xx]
+            photo[y[take], x[take]] = photo[yy[take], xx[take]]
+        valid = border > 0
+    photo[~valid] = [142, 101, 77]
+    return photo
+
+
+def bake(parts, path, centres, project=None):
+    photo = cutout(path)
     front, side, back = centres
     atlas = Image.new("RGB", (768, 768))
     uv = []
@@ -55,7 +80,7 @@ def bake(parts, path, centres, project=None):
         def sample(x, y):
             return photo[np.rint(y).astype(int), np.rint(x).astype(int)]
 
-        if k in ("hand", "finger"):
+        if k in ("hand", "finger", "neck", "ear"):
             # Warm cheek tones, with occlusion at the wrist and between digits.
             skin = np.array(
                 {288: [213, 163, 138], 293: [212, 155, 124], 287: [221, 166, 135], 289: [234, 183, 153], 236: [209, 152, 126]}[
@@ -64,7 +89,19 @@ def bake(parts, path, centres, project=None):
             )
             shade = 0.92 + 0.09 * np.sin(a) + 0.04 * np.cos(a)
             shade += 0.045 * np.sin(3 * np.pi * v / h) - 0.09 * np.exp(-abs(v) / 7)
+            if k == "neck":
+                shade = 0.79 + 0.15 * v / h + 0.04 * np.cos(a)
+            if k == "ear":
+                shade = 0.89 + 0.09 * np.cos(a) + 0.04 * np.sin(3 * np.pi * v / h)
             rgb = skin * shade[..., None]
+        elif k == "sleeve" and front in (287, 289):
+            # Corduroy and knit, with restrained lengthwise ribbing.
+            cloth = [183, 132, 75] if front == 287 else [190, 144, 92]
+            shade = 0.97 + 0.085 * np.sin(a) + 0.018 * np.cos(39 * a)
+            shade += 0.027 * np.cos(0.21 * v + 3 * np.sin(a))
+            rgb = shade[..., None] * cloth
+            if front == 287:
+                rgb[v > h * 0.965] = [225, 214, 201]
         elif project:
             rgb = project(k, x, y, d, a, v / h, sample, centres)
         else:
@@ -80,7 +117,8 @@ def bake(parts, path, centres, project=None):
             cx = np.interp(
                 cy, [193, 198, 209, 249, 281, 299, 303, 312], [74, 82, 94, 144, 188, 204, 207, 215]
             )
-            x = cx + 0.53 * (x - cx)
+            cx = np.minimum(cx, 201)
+            x = cx + 0.36 * np.clip(x - cx, -13, 13)
             y = 207 + 0.74 * (cx - 81) + 0.48 * (y - cy)
         if k == "leg":
             x = 41 + (x - 41) * 0.88

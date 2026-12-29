@@ -5,6 +5,7 @@ import type { Area } from '../engine/area';
 import type { Figure } from '../engine/parts/character';
 import actions from './people_actions.glb?url';
 
+const castSize = new WeakMap<Area, number>();
 const loader = new GLTFLoader();
 const load = (url: string) => loader.loadAsync(url);
 const cache = new Map<string, ReturnType<typeof load>>();
@@ -27,6 +28,10 @@ export function person(area: Area, url: string, seated = false, night = false, o
 } = {}) {
   let requested: Motion | undefined;
   function drawn(anchor: Bone, body: Group): Figure {
+    const index = castSize.get(area) ?? 0;
+    castSize.set(area, index + 1);
+    const phase = options.phase ?? (index + 1) * 0.73;
+    const blinkPeriod = 3.7 + (index * 0.37) % 1.6;
     anchor.position.set(0, seated ? 1.11 : 1.64 * (options.scale ?? 1), seated ? -0.16 : 0);
     body.add(anchor);
     let tick: Figure['update'] | undefined;
@@ -72,7 +77,8 @@ export function person(area: Area, url: string, seated = false, night = false, o
         const next = clips.get(motion)!;
         if (current !== next) {
           next.reset().play();
-          next.time = options.phase ?? 0;
+          next.time = motion === 'idle' || motion === 'sit_idle' || motion === 'walk'
+            ? phase % next.getClip().duration : options.phase ?? 0;
           if (motion === 'sit_down') {
             next.setLoop(LoopOnce, 1);
             next.clampWhenFinished = true;
@@ -80,7 +86,8 @@ export function person(area: Area, url: string, seated = false, night = false, o
           if (current) next.crossFadeFrom(current, 0.22, false);
           current = next;
         }
-        next.timeScale = motion === 'walk' ? state.walking / 1.1 || 1 : 1;
+        next.timeScale = motion === 'walk' ? state.walking / 1.1 || 1
+          : motion === 'idle' || motion === 'sit_idle' ? 0.94 + (index * 0.047) % 0.15 : 1;
         head.quaternion.copy(animated);
         mixer.update(dt);
         animated.copy(head.quaternion);
@@ -97,7 +104,7 @@ export function person(area: Area, url: string, seated = false, night = false, o
         head.rotation.x += pitch;
         const shapes = skin.morphTargetInfluences!, keys = skin.morphTargetDictionary!;
         shapes[keys.relax] = 1 - Math.min(1, Math.max(0, shoulder.position.y - restHeight) / 0.032);
-        shapes[keys.blink] = Math.max(0, 1 - Math.abs((time + (options.phase ?? 0)) % 4.3 - 2) * 11);
+        shapes[keys.blink] = Math.max(0, 1 - Math.abs((time + index * 1.31) % blinkPeriod - 2) * 11);
         shapes[keys.mouth] = state.speaking ? area.game.dialogue.loudness(time) : 0;
       };
     });

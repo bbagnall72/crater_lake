@@ -56,7 +56,7 @@ def animate(rig, scene):
             if name == "sit_down":
                 forward = 0.375 - (132 * sin(1.546 * sit) + 128 * sin(0.28 * sit)) / 360
             hip.location = (
-                0 if walk else 0.007 * breath * (1 - sit) - 0.028 * gesture,
+                0 if walk else 0.009 * breath * (1 - 0.65 * sit) - 0.028 * gesture,
                 height - 260 / 360 if walk else -drop - 0.004 * sit,
                 forward,
             )
@@ -123,14 +123,14 @@ def animate(rig, scene):
                 pose(
                     "digits" + side,
                     0,
-                    s * (0.42 - 0.28 * sit + lift * (1.03 if point else -0.39)),
+                    s * (0.26 - 0.12 * sit + lift * (1.19 if point else -0.23)),
                 )
                 pose(
                     "tips" + side,
                     0,
-                    s * (0.28 - 0.15 * sit + lift * (1.26 if point else -0.25)),
+                    s * (0.09 + 0.04 * sit + lift * (1.45 if point else -0.06)),
                 )
-                pose("index" + side, 0, s * (0.24 - 0.15 * sit - 0.24 * lift))
+                pose("index" + side, 0, s * (0.30 - 0.21 * sit - 0.30 * lift))
                 shoulder = pose("shoulder" + side)
                 shoulder.location.y = -0.019 * sit + 0.032 * lift
                 shoulder.keyframe_insert("location", frame=frame)

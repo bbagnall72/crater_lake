@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import numpy as np
-from body import body, shell, parts
+from body import fit_arm, body, shell, parts
 from atlas import bake
 from rig import build
 
@@ -20,10 +20,12 @@ def make(woman):
             r[0, :, 1] = 119
             r[:, :, ::2] *= 0.9 if woman else 1
         if k == "sleeve":
-            for ring in r:
-                ring -= (ring - ring.mean(axis=0)) * (-0.12 if woman else -0.18)
-                if ring[:, 1].mean() < 201:
-                    ring[:, 1] = np.maximum(ring[:, 1], 172 if woman else 166)
+            if woman:
+                fit_arm(r, [12, 32, 46, 40, 36, 29, 23, 23, 21],
+                           [16, 35, 47, 41, 37, 31, 25, 24, 22])
+            else:
+                fit_arm(r, [14, 38, 52, 48, 45, 39, 36, 36, 31],
+                           [18, 41, 55, 51, 46, 40, 38, 37, 33])
         if woman and k in ("head", "nose", "ear", "hair"):
             r[:, :, 0] *= 0.88
             r[:, :, 2] *= 0.92
@@ -184,11 +186,6 @@ def project(k, x, y, d, a, t, sample, centres):
             base = [135, 80, 48] if woman else [61, 45, 37]
         if k in ("nose", "ear"):
             return sample(front + x * 0.88, np.maximum(y, 126 if woman else 102))
-    if k == "neck":
-        if woman:
-            return sample(front + x * 0.57, 171 + 3 * np.sin(a))
-        y = np.clip(y, 135, 151)
-        x *= 0.76
     if k == "shirt":
         x *= 0.96
         y = np.maximum(y, 146 + .50 * abs(x))
@@ -214,15 +211,14 @@ def project(k, x, y, d, a, t, sample, centres):
         x = (25 if woman else 42) + (x - (26 if woman else 42)) * 0.69
         y = np.clip(y, 665, 697)
         base = [230, 227, 220] if woman else [68, 43, 35]
-    if k == "sleeve":
-        if woman:
-            return sample(front + 72 + t * 127, 210 + np.sin(a) * (17 - 9 * t))
-        return sample(front + 85 + 119 * t, 204 + 96 * t + np.sin(a) * (12 - 5 * t))
     rgb = sample(np.where(np.cos(a) > 0, front + x, back - x), y)
     profile = sample(side + d * 0.94, y)
     white = lambda rgb: rgb.min(axis=2) > 239
     mix[white(profile)] = 0
     rgb = rgb + (profile - rgb) * mix[..., None]
+    if k == "head":
+        collar = (y > (148 if woman else 119)) & (rgb[:, :, 2] > 155) & (np.cos(a) < 0.7)
+        rgb[collar] = [207, 151, 122]
     if k == "shirt":
         edge = (rgb[:, :, 2] > 150) & (abs(x) > 26)
         rgb[edge] = sample(front + 39 + 6 * np.sin(a), 205 + 8 * np.cos(a))[edge]

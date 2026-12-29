@@ -149,7 +149,7 @@ def body(width=1, face=1):
             "hand",
             12,
         )
-        for i, length in enumerate((21, 26, 29, 27)):
+        for i, length in enumerate((23, 26, 27, 25)):
             d = (i - 1.5) * 7.7
             hand(
                 "finger",
@@ -157,15 +157,15 @@ def body(width=1, face=1):
                     (24, 0, d, 4, 4),
                     (31, 0, d, 3.9, 3.7),
                     (27 + length * 0.52, 0.6, d * 1.05, 3.5, 3.35),
-                    (25 + length, 2, d * 1.12, 3, 3),
-                    (28 + length, 2.5, d * 1.12, 0.6, 0.6),
+                    (25 + length, 2, d * 1.03, 3, 3),
+                    (28 + length, 2.5, d * 1.03, 0.6, 0.6),
                 ],
                 "index" if i == 3 else "digits",
                 7,
             )
         hand(
             "finger",
-            [(6, 2, 7, 6, 6), (15, 6, 12, 6, 6), (23, 9, 17, 5, 5), (33, 11, 19, 4, 4), (36, 11, 19, 1, 1)],
+            [(6, 2, 7, 6, 6), (15, 6, 12, 6, 6), (23, 9, 17, 5, 5), (33, 8, 17, 4, 4), (36, 8, 17, 1, 1)],
             "hand",
             8,
         )
@@ -212,3 +212,18 @@ def body(width=1, face=1):
                     v[0] *= face
         if k == "shirt":
             r[-1, :, 1] -= 15 * np.abs(np.sin(np.arange(24) * pi / 12)) ** 6
+
+
+def fit_arm(rings, widths, depths):
+    """Turnaround diameters normal to the upper arm and forearm axes."""
+    s = np.sign(rings[0, 0, 0])
+    a = np.arange(rings.shape[1]) * 2 * pi / rings.shape[1]
+    for ring, width, depth in zip(rings, widths, depths):
+        x, y, _ = ring.mean(axis=0)
+        if width > 44 and y < 200:
+            x -= s * 2
+            y += 2
+        offset = width * np.sin(a) / 2
+        ring[:, 0] = x + 0.625 * offset
+        ring[:, 1] = y - s * 0.781 * offset
+        ring[:, 2] = depth * np.cos(a) / 2

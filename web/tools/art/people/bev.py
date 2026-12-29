@@ -1,7 +1,7 @@
 """Bev, in turnaround pixels."""
 
 import numpy as np
-from body import body, parts, shell
+from body import fit_arm, body, parts, shell
 from atlas import bake, boxes
 from rig import build
 
@@ -17,13 +17,8 @@ for k, r, b in parts:
         r[0, :, 1] = 131
         r[:, :, ::2] *= 0.87
     if k == "sleeve":
-        for ring in r:
-            ring[:, 1] = ring[:, 1].mean() + 0.66 * (ring[:, 1] - ring[:, 1].mean())
-            ring[:, 2] *= 0.9
-        for ring in r:
-            if ring[:, 1].mean() < 230:
-                ring += 0.24 * (ring - ring.mean(axis=0))
-                ring[:, 1] = np.maximum(173, ring[:, 1] - 4)
+        fit_arm(r, [12, 33, 46, 42, 37, 29, 22, 21, 20],
+                   [15, 36, 49, 42, 36, 30, 24, 23, 22])
 shell(
     "shirt",
     [
@@ -45,6 +40,12 @@ shell(
 )
 parts[-1][1][-2:, :, 1] += 6 * np.cos(np.arange(24) * np.pi / 6)
 for s, side in [(-1, "R"), (1, "L")]:
+    shell(
+        "hair",
+        [(82, s * 25, 7, 18, 2), (94, s * 29, 7, 20, 3),
+         (107, s * 31, 5, 14, 3), (121, s * 29, 4, 11, -8)],
+        "head", 12,
+    )
     shell(
         "leg",
         [
@@ -131,7 +132,7 @@ def project(k, x, y, d, a, t, sample, centres):
     if k == "brim":
         return sample(238 + 6 * np.sin(a), 96 + 24 * t + 3 * np.cos(a))
     if k in ("hair", "bob"):
-        return sample(b + x * 0.45, 127 + 13 * t)
+        return sample(b + 12 * np.sin(a), 129 + 9 * t)
     if k == "sleeve":
         u = 79 + 128 * t
         return sample(
@@ -139,13 +140,12 @@ def project(k, x, y, d, a, t, sample, centres):
             np.interp(u, [75, 109, 140, 170, 207], [206, 236, 258, 278, 301])
             + (11 - 7 * t) * np.sin(a),
         )
-    if k == "neck":
-        return sample(f + x * 0.78, 157 + 18 * t)
     if k in ("nose", "ear"):
         return sample(f + x * 0.91, np.maximum(116, y + 8))
     mix = np.clip((abs(np.sin(a)) - 0.66) / 0.31, 0, 1)
     if k == "head":
         y = np.interp(y, [52, 99, 104, 127, 157], [62, 108, 113, 135, 155])
+        y += 3.2 * np.minimum(1, (x / 12) ** 2) * np.exp(-((y - 137) / 7) ** 2)
         d += 3
         x *= 0.96
     if k == "shirt":

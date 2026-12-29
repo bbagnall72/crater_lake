@@ -58,7 +58,11 @@ def build(name, parts, uv):
                     y = max(y, 143 + 0.56 * abs(x))
                 p = point(x, y, d)
                 correct = max(0, 1 - abs(y - 182) / 28) if kind == "sleeve" else 0
-                relaxed.append(p + Vector((0, 0, -0.012 * correct)))
+                offset = Vector((0, 0, -0.012 * correct))
+                if kind == "sleeve" and j == 2 and (name == "bev" or name.startswith("marshmallow")):
+                    # Restore the cap diameter lost to the shoulder/arm blend.
+                    offset.x = (x - ring[:, 0].mean()) * 0.37 * scale
+                relaxed.append(p + offset)
                 verts.append(p)
                 side = b[-1]
                 w = {b: 1}

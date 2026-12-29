@@ -63,7 +63,7 @@ shell(
         (103, 0, 29, 35, 0),
     ],
     "head",
-    28,
+    48,
 )
 parts[-1][1][-4:, :, 1] -= np.maximum(0, parts[-1][1][-4:, :, 2]) * 0.23
 shell(
@@ -122,8 +122,6 @@ def project(k, x, y, d, a, t, sample, centres):
         bad = rgb[:, :, 2] > 160
         rgb[bad] = sample(cx, cy)[bad]
         return rgb
-    if k == "neck":
-        return sample(236 + x * 0.63, np.clip(y, 183, 207))
     if k in ("nose", "ear", "beard"):
         return sample(236 + x * 0.87, np.minimum(y, 194 - 0.018 * x * x))
     if k == "head":
@@ -132,6 +130,7 @@ def project(k, x, y, d, a, t, sample, centres):
     if k == "shirt":
         x *= 0.94
         y = np.maximum(y, 189 + 0.36 * abs(x))
+        y = np.where(np.cos(a) < 0, np.maximum(y, 214 + 0.2 * abs(x)), y)
         mix *= 0
     if k == "pants":
         y = np.clip(y, 380, 431)
@@ -149,7 +148,6 @@ def project(k, x, y, d, a, t, sample, centres):
     profile = sample(side + d * 0.88, y)
     mix[profile[:, :, 2] > 180] = 0
     rgb += (profile - rgb) * mix[..., None]
-    rgb[rgb[:, :, 2] > 180] = [99, 90, 69]
     return rgb
 
 
