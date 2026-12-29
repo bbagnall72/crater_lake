@@ -46,7 +46,7 @@ Brian (2026-12-26), after ten tasks at once, seven of them on Astra, used up the
 Credits measured (300 are 5 hours): Astra low: bikes 46, radio 57, keys with holder, pens and poster 73, lantern with cot and chair 89 including one correction. Astra medium: flag cloth 48, canyon 111, a review without code 24. Terra low: correct a shape 2 a round. Sol low: bed liner 6, door gaps 6, center console 8 and a correction, clouds with town and islands 11 in two rounds. Sol: lamp light (medium) 26, raise the truck (low) 3, phone mount (medium) 11, driving (high) 31, audio (medium) 47.
 
 ## Why the allowance goes fast
-Measured on 2026-12-29 over 25 tasks: 73 % of the cost was reading a task's own talk again. Tasks do not share a context (each starts at about 14,000 tokens), but one task calls the model 50 to 150 times and each call reads everything so far, up to 284,000 tokens at the end of the longest. The cost grows with the square of the length: small tasks are cheap (15 credits), two half ones cheaper than a whole one. So: one thing in a brief; the talk is summed up at 80,000 tokens (`gpt.mjs`); a further round on something new starts without the old talk.
+Measured on 2026-12-29 over 25 tasks: 60 % of the cost was reading a task's own talk again. Tasks do not share a context (each starts at about 14,000 tokens), but one task calls the model 50 to 150 times and each call reads everything so far, up to 284,000 tokens at the end of the longest. The cost grows with the square of the length: small tasks are cheap (15 credits), two half ones cheaper than a whole one. So: one thing in a brief; the talk is summed up at 80,000 tokens (`gpt.mjs`); a further round on something new starts without the old talk.
 
 ## How
 Run in `web/`:
