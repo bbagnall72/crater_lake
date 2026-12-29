@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Area } from '../engine/area';
 import type { Figure } from '../engine/parts/character';
+import { personDetail } from './personDetail';
 import actions from './people_actions.glb?url';
 
 const castSize = new WeakMap<Area, number>();
@@ -18,6 +19,7 @@ type Motion = 'idle' | 'walk' | 'fish' | 'reel' | 'sit' | 'sit_idle' | 'sit_down
 
 /** Pass drawn to area.character. A scripted action takes priority until released. */
 export function person(area: Area, url: string, seated = false, night = false, options: {
+  lowDetail?: readonly number[];
   scale?: number;
   phase?: number;
   reach?: number;
@@ -54,10 +56,16 @@ export function person(area: Area, url: string, seated = false, night = false, o
         o.material = cloth;
         o.frustumCulled = false;
       });
+      const detail = options.lowDetail && personDetail(skin, cloth, options.lowDetail);
       root.visible = false;
       body.add(root);
       const bounds = new Sphere(new Vector3(), options.reach ?? 1.15);
       const view = new Frustum(), matrix = new Matrix4(), eyes = new Vector3();
+      if (detail) {
+        // Include the reach of animated arms and legs in the renderer's frustum test.
+        skin.boundingSphere = new Sphere(new Vector3(0, seated ? 0.7 : 0.9, 0), bounds.radius);
+        skin.frustumCulled = true;
+      }
       let current: AnimationAction | undefined;
       let yaw = 0, pitch = 0;
       tick = (dt, time, state) => {
@@ -65,9 +73,12 @@ export function person(area: Area, url: string, seated = false, night = false, o
         camera.getWorldPosition(eyes);
         body.getWorldPosition(bounds.center);
         bounds.center.y += seated ? 0.7 : 0.9;
-        view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-        root.visible = eyes.distanceToSquared(bounds.center) <= 1600 && view.intersectsSphere(bounds);
+        if (!detail) view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        const distance = eyes.distanceToSquared(bounds.center);
+        // The renderer tests the bounds against both XR eyes. The flat camera's frustum can miss one of them.
+        root.visible = detail ? true : distance <= 1600 && view.intersectsSphere(bounds);
         if (!root.visible) return;
+        detail && detail(Math.sqrt(distance));
         // The atlas already includes shading. Match the changing intensity of the nearby fire.
         if (options.firelight) {
           const light = options.firelight.intensity;

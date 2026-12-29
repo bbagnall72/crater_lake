@@ -30,6 +30,7 @@ const STEP_SPEED = 2.5;
 const [CLIFF, LEAN_OUT, STEP_OUT] = [4, 0.9, 2];
 const LOWEST = -40;
 const UP = new Vector3(0, 1, 0);
+const DOWN = new Vector3(0, -1, 0);
 
 /** The player's body and hands: walking, climbing, holding, pointing. In the headset, or with mouse and keyboard. */
 export class Player {
@@ -69,7 +70,6 @@ export class Player {
   private footRight = new Vector3();
   private trackedFeet = new Vector3();
   private trackedHead = new Vector3();
-  private trackedTurn = new Quaternion();
 
   constructor(readonly renderer: WebGLRenderer, private game: Game) {
     this.rig.add(this.camera, ...this.hands.map((h) => h.hold));
@@ -317,20 +317,26 @@ export class Player {
     const lift = Math.max(-1.2 * dt, Math.min(1.2 * dt, this.bedHeight - this.bedLift));
     this.bedLift += lift;
     this.rig.position.y += lift;
+    const { listener } = this.game.sound;
+    const pose = inVr ? this.viewerPose()?.transform : null;
+    // The XR renderer updates the camera after walking the scene graph, too late for its audio children.
+    listener.position.copy(pose?.position ?? this.camera.position);
+    listener.quaternion.copy(pose?.orientation ?? this.camera.quaternion);
     const { footsteps } = this.game.area;
-    if (settings.footsteps && !this.game.fading && !this.locked && !this.vehicle && !this.climbing && !this.falling) {
-      const pose = inVr ? this.viewerPose()?.transform : null;
-      const room = pose ? this.trackedHead.copy(pose.position) : null;
-      if (room || this.walked) {
-        const at = room ? this.rig.localToWorld(this.trackedFeet.copy(room)) : this.camera.getWorldPosition(this.trackedFeet);
-        at.y = this.rig.position.y + this.drop - this.bedLift;
-        const forward = this.footRight;
-        if (pose) forward.set(0, 0, -1).applyQuaternion(this.trackedTurn.copy(pose.orientation)).transformDirection(this.rig.matrixWorld);
-        else this.camera.getWorldDirection(forward);
-        forward.set(-forward.z, 0, forward.x).normalize();
-        footsteps.update(at, this.footRight, this.walked, room);
-      }
-    } else footsteps.reset();
+    const stepping = settings.footsteps && !this.game.fading && !this.locked && !this.vehicle && !this.climbing && !this.falling;
+    const room = stepping && pose ? this.trackedHead.copy(pose.position) : null;
+    if (footsteps.sounding || stepping && (room || this.walked)) {
+      const at = listener.getWorldPosition(this.trackedFeet);
+      const floor = this.rig.position.y + this.drop - this.bedLift;
+      at.y = floor + 0.18;
+      const distance = this.physics.clearDistance(at, DOWN, 2, true);
+      at.y = distance > 0 && distance < 2 ? at.y - distance : floor;
+      const right = this.footRight.set(1, 0, 0).applyQuaternion(listener.quaternion).transformDirection(this.rig.matrixWorld);
+      right.setY(0).normalize();
+      if (stepping) footsteps.update(at, right, this.walked, room);
+      else footsteps.follow(at, right);
+    }
+    if (!stepping) footsteps.reset();
     this.walked = 0;
   }
 

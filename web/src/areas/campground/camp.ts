@@ -6,6 +6,7 @@ import { person } from '../../objects/person';
 import dad from '../../objects/marshmallow_man.glb?url';
 import mom from '../../objects/marshmallow_woman.glb?url';
 import camping from '../../objects/camping.glb?url';
+import low from './peopleLod.json';
 import type { Placed } from './place';
 
 const LOG = { density: 500, bounce: 0.1, friction: 0.8 };
@@ -144,7 +145,7 @@ function addPeople(area: Area, gone: boolean, night: boolean, loose: Placed['loo
     let greeted = false;
     let asked = false;
     const theo = area.character({
-      drawn: person(area, camping, !night, night).drawn, notices: night,
+      drawn: person(area, camping, !night, night, { lowDetail: low.camping, firelight: night ? firelight : null }).drawn, notices: night,
       who: 'camper', at: here(-1.9, 0, -1.2), turn: 90,
       onTalk: async () => {
         const first = !met;
@@ -188,6 +189,7 @@ function addPeople(area: Area, gone: boolean, night: boolean, loose: Placed['loo
   for (const [who, z, turn] of [['camper_dad', -1.75, -76], ['camper_mom', -0.35, -118]] as const) {
     const father = who === 'camper_dad';
     const stick = new Group();
+    const campPosition = new Vector3(...here(1.75, 0, z));
     const [xFire, zFire] = THINGS.fire_stones[0];
     const tip = new Vector3(xFire + 0.13, 0.57, zFire + (father ? -0.11 : 0.11));
     const length = 1.48;
@@ -195,12 +197,16 @@ function addPeople(area: Area, gone: boolean, night: boolean, loose: Placed['loo
     const mallow = area.decor({ parent: stick, cylinder: [0.029, 0.056], at: [0, 0, length], turn: [90, 0, 0], color: 0xfbfaf5, glow: 0.35 });
     area.selectable({ name: `${who}.marshmallow`, object: mallow, label: 'Look at the marshmallow', action: () => area.remark('marshmallow') });
     const camper = person(area, father ? dad : mom, false, night, {
+      lowDetail: father ? low.marshmallow_man : low.marshmallow_woman,
       scale: father ? 1 : 0.93, phase: father ? 0 : 2.4, followSpeaker: true,
       firelight: night ? firelight : null, reach: 2,
       onReady(root) {
         root.add(stick);
         const hand = root.getObjectByName('handL')!;
         return time => {
+          // A roasting stick is thinner than a pixel at this distance.
+          stick.visible = campPosition.distanceToSquared(area.game.player.head()) < 38 ** 2;
+          if (!stick.visible) return;
           hand.localToWorld(stick.position.set(0.043, -0.055, 0.008));
           root.worldToLocal(stick.position);
           stick.lookAt(tip);

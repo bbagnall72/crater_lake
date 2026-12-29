@@ -72,7 +72,8 @@ export class Game {
     this.player = new Player(renderer, this);
     const { camera } = this.player;
     this.frameRate = new FrameRate(camera);
-    camera.add(this.sound.listener, this.curtain, this.messages);
+    this.player.rig.add(this.sound.listener);
+    camera.add(this.curtain, this.messages);
     this.curtain.position.z = -0.3;
     this.curtain.renderOrder = 995;
     this.subtitles.position.set(0, -0.42, -1.3);

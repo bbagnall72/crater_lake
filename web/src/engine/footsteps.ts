@@ -72,14 +72,22 @@ export class Footsteps {
     this.boards.push({ from, take, pitch, radius });
   }
 
+  get sounding() { return this.soles.some(sole => sole.children.length > 0); }
+
   reset() {
     this.distance = 0;
     this.tracking = false;
     this.loaded.clear();
   }
 
+  follow(feet: Vector3, right: Vector3) {
+    this.soles[0].position.copy(feet).addScaledVector(right, -0.06);
+    this.soles[1].position.copy(feet).addScaledVector(right, 0.06);
+  }
+
   /** Room coordinates are measured before the game turns or moves the rig. */
   update(feet: Vector3, right: Vector3, stick: number, room: Vector3 | null) {
+    this.follow(feet, right);
     let roomTravel = 0;
     if (room) {
       room.setY(0);
@@ -95,7 +103,7 @@ export class Footsteps {
     this.distance += travel;
     while (this.distance + 1e-9 >= STRIDE) {
       this.distance = Math.max(0, this.distance - STRIDE);
-      this.step(feet, right);
+      this.step();
     }
   }
 
@@ -104,9 +112,8 @@ export class Footsteps {
     return this.seed / 2 ** 32;
   }
 
-  private step(feet: Vector3, right: Vector3) {
+  private step() {
     const from = this.soles[this.side];
-    from.position.copy(feet).addScaledVector(right, this.side ? 0.06 : -0.06);
     this.side = 1 - this.side;
     const kind = this.kindAt(from.position);
     const previous = this.last.get(kind);

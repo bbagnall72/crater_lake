@@ -13,6 +13,7 @@ import { addBags } from './bags';
 import { addSocks, addTentDoors } from './camper';
 import { addCampLamps, addPostLights } from './lamps';
 import { addBed, addCheckIn, TENT } from './checkin';
+import { addTentFurniture } from './tentFurniture';
 import { addDumpster } from './dumpster';
 import { Fires } from './fire';
 import { addForest } from './forest';
@@ -83,6 +84,7 @@ export default function build(area: Area) {
   addPostLights(area, dark);
   addCampLamps(area, placed, night);
   addBed(area, placed.loose, dark);
+  addTentFurniture(area, placed.places);
   addTentDoors(area, placed, daylight);
   if (night) {
     addLitWindows(area);
@@ -91,12 +93,10 @@ export default function build(area: Area) {
     area.register('office_score', score);
     addCheckIn(area, placed.loose, night, ring, score);
   } else addBev(area);
-  // The truck and the people have many corners. From across the campground, behind all the trees, nobody can see them.
-  const far = [truck, ...area.characters.map(({ group }) => group)].map((thing) => ({ thing, at: thing.position }));
-  area.onUpdate(() => { const eyes = area.game.player.head(); for (const { thing, at } of far) thing.visible = at.distanceTo(eyes) < 58; });
   // Loose things are small. From across the road they are a few dots.
   area.onUpdate(() => {
     const eyes = area.game.player.head();
+    truck.visible = truck.position.distanceToSquared(eyes) < 58 ** 2;
     for (const { mesh, body } of area.physics.props) if (body.isEnabled()) mesh.visible = mesh.position.distanceToSquared(eyes) < SEEN * SEEN;
   });
   addEdges(area);

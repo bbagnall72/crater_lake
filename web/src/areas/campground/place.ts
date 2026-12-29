@@ -30,7 +30,7 @@ function square(x: number, z: number) {
   return `${size} ${Math.floor(x / size)} ${Math.floor(z / size)}`;
 }
 /** Small things with many corners. Beyond `SEEN` metres they are a few dots, so they are left out. */
-const SMALL = /fire_|chair|lantern|backpack|firewood|bicycle|hookup|horseshoe|locker|picnic|kayak|canoe|life_ring|pad_log|post_|swing|bins|line_pole/;
+const SMALL = /chair|lantern|backpack|firewood|bicycle|hookup|horseshoe|locker|picnic|kayak|canoe|life_ring|pad_log|post_|swing|bins|line_pole/;
 const SEEN = 44;
 /** What sounds of wood or metal when something hits it. */
 const WOODEN = /office|cottage|washroom|dock|table|fence|post|board|log|sign|canvas/;
@@ -68,7 +68,7 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
   for (const [name, spots] of Object.entries(THINGS)) {
     spots.forEach(([x, z, turn], i) => {
       const variant = dark && name === MUSIC.name && i === MUSIC.number ? 'trailer_widow' : name;
-      const model = modelOf(name === 'tent_canvas' && i === 0 ? 'tent_site_one' : variant, turn);
+      const model = modelOf(variant, turn);
       const at: V3 = [x, HEIGHT[name] ?? 0, z];
       const place = places[`${name} ${i}`] = area.group(at, turn);
       const interior = rooms(name, i, place);

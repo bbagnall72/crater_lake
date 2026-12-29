@@ -2,6 +2,7 @@ import { Group, MathUtils, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Hinge } from '../../engine/parts/mechanism';
 import { person } from '../../objects/person';
+import low from './peopleLod.json';
 import model from '../../objects/bev.glb?url';
 import { THINGS } from './layout';
 import { FLOOR, OFFICE_DOOR } from './models/office';
@@ -65,7 +66,7 @@ export function addBev(area: Area, fishing?: { dock: Dock; talk: () => Promise<v
   const grip = new Vector3();
   const destination = new Vector3();
   const figure = person(area, model, false, !!fishing, {
-    scale, reach: fishing ? 3 : 1.15,
+    lowDetail: low.bev, scale, reach: fishing ? 3 : 1.15,
     onReady(root) {
       const hand = root.getObjectByName('handL')!;
       return () => {

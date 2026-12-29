@@ -168,6 +168,9 @@
   "not_my_tent": [
     { "who": "wally", "text": "A real cot. Tempting. But I'm tired, not a burglar. I should check in first." }
   ],
+  "guest_cot": [
+    { "who": "wally", "text": "A perfectly good cot. Somebody else's." }
+  ],
   "good_night": [
     { "who": "wally", "text": "Oh, that's the stuff. Good night, lake. Please don't hum." }
   ],

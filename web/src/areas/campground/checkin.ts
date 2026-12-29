@@ -180,6 +180,10 @@ export function addBed(area: Area, loose: Placed['loose'], dark: boolean) {
   const place: V3 = [TX, 0.28, TZ - 1.23];
   const bed = area.group(place);
   bed.add(cot());
+  const surface = area.surface;
+  area.surface = 'wood';
+  area.block({ parent: bed, box: [1.95, 0.414, 0.62], at: [0, 0.207, 0] });
+  area.surface = surface;
   area.prop({ name: 'pillow', tag: 'pillow', dress: 'pillow', box: [0.54, 0.11, 0.29], at: [TX - 0.74, 0.28 + 0.47, TZ - 1.23], turn: [0, 90, 0], color: 0xd8ceb4, material: CLOTH });
   const blanket = loose('bed_cover');
   blanket.position.set(0.9, 0.418, 0);

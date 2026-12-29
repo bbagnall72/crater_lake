@@ -505,7 +505,9 @@ export class Sound {
       filter.frequency.value = this.throughWall(wall);
       place.setFilter(filter);
     }
+    from.updateWorldMatrix(true, false);
     place.setNodeSource(gain as unknown as AudioBufferSourceNode);
+    place.updateMatrixWorld(true);
     setTimeout(() => {
       place.disconnect();
       place.removeFromParent();

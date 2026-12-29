@@ -92,3 +92,4 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-29 · Manual driving.** Items 5 and 6 of the ten: `web/src/truck/driving.ts`, `driveLever.ts`, `returnToRoad.ts`; lever forward, stop and one slow reverse; the shoulder catches the wheels, reverse gets out; AUTO on the screen.
 - **2026-12-29 · Out of the truck any time.** Whenever it stands still both front doors open and offer the way out, also during speech (`truck/parkedSeats.ts`, `tests/exit.mjs`).
 - **2026-12-29 · Door controls, second round.** Lock right of the mirrors in one panel, wide L/R rocker that stays, nubs moved forward, passenger doors with window and lock only.
+- **2026-12-29 · Campground, seen from afar.** People have 550-triangle stand-ins and are never cut off by distance (`objects/personDetail.ts`); footsteps follow the headset; the guest tents have cots, all three have a side table.

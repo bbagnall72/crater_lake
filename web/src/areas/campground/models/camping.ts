@@ -412,7 +412,7 @@ export const FLAP = { z: CANVAS_FRONT, foot: DECK + 0.004, top: DECK + 1.86, hal
 /** The front end of the ridge pole of the canvas tent, where a lantern hangs. */
 export const POLE_END: V3 = [0, DECK + 2.265, CANVAS_FRONT + 0.985];
 /** A cream wall tent on a wooden deck of 4 x 4.5 m. One steps up in front and walks in. Its door is in camper.ts. */
-function canvas(cot = false): Model {
+function canvas(): Model {
   const b = new Gear();
   const [CREAM, SEAM, half, back, front, eaves, ridge] = [0xe6dabc, 0xb8a47c, 1.6, -1.95, CANVAS_FRONT, DECK + 1.45, DECK + 2.3];
   for (let i = 0; i < 10; i++) b.board([4, 0.05, 0.44], [0, DECK - 0.025, -2.03 + i * 0.451], { color: i % 3 ? 0xdcc7a8 : 0xc9b08c });
@@ -478,12 +478,10 @@ function canvas(cot = false): Model {
   }
   b.log([0, POLE_END[1], POLE_END[2] + 0.035], [0, ridge - 0.035, back - 0.2], 0.03, { sides: 6 });
   b.log([0, DECK, back + 0.06], [0, ridge - 0.04, back + 0.06], 0.035, { sides: 6, ends: false });
-  // A rug and a made bed.
+  // A rug beside the cot.
   b.inside(() => {
     b.box([1.5, 0.012, 1.5], [0, DECK + 0.007, 0.1], { color: 0x9a5a44, uv: all('rough', 0.8) }).box([1.24, 0.006, 1.24], [0, DECK + 0.016, 0.1], { color: 0xd8c39a, uv: all('rough', 0.8) });
-    if (cot) return;
-    b.box([1.4, 0.3, 1.0], [0.02, DECK + 0.17, back + 0.72], { color: 0xc09a70, uv: all('log', 1) }).box([1.36, 0.16, 0.96], [0.02, DECK + 0.38, back + 0.72], { color: 0xf0ece2, uv: all('cloth', 1.4) });
-    b.box([0.95, 0.03, 1.0], [0.24, DECK + 0.465, back + 0.72], { color: 0x83a4ae, uv: all('cloth', 1.2) }).box([0.34, 0.1, 0.62], [-0.46, DECK + 0.51, back + 0.72], { color: 0xffffff, uv: all('cloth', 0.9) });
+
   });
   return gear(b, [
     { box: [4, DECK, 4.5], at: [0, DECK / 2, 0], unseen: true }, { box: [1.5, 0.165, 0.4], at: [0, 0.0825, 2.43], unseen: true },
@@ -492,7 +490,7 @@ function canvas(cot = false): Model {
       { box: [0.05, 1.45, 3.05], at: [s * 1.56, DECK + 0.72, -0.4] }, { box: [0.95, 1.75, 0.05], at: [s * 1.08, DECK + 0.87, front - 0.04] },
       { box: [1.7, 0.03, 3.9], at: [s * 0.86, 1.95, 0.05], turn: [0, 0, -s * 28], shade: true }, { box: [0.08, 1.4, 0.08], at: [s * 1.62, DECK + 0.7, front + 0.85], unseen: true },
     ]),
-    { box: [3.1, 1.75, 0.05], at: [0, DECK + 0.87, back + 0.04] }, cot ? { box: [1.95, 0.414, 0.62], at: [0, DECK + 0.207, back + 0.72], unseen: true } : { box: [1.4, 0.5, 1], at: [0.02, DECK + 0.25, back + 0.72], unseen: true },
+    { box: [3.1, 1.75, 0.05], at: [0, DECK + 0.87, back + 0.04] },
   ]);
 }
 
@@ -810,7 +808,6 @@ export const MODELS: Models = {
   tent_large: family,
   tent_blue: () => dome(blueTent),
   tent_canvas: canvas,
-  tent_site_one: () => canvas(true),
   picnic_table: picnicTable,
   fire_ring: fireRing,
   fire_stones: fireStones,

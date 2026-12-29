@@ -1,11 +1,12 @@
 import { range } from '../../nature/shy';
 import type { Effect } from '../../engine/sound';
-import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Mesh, NormalBlending, PlaneGeometry, ShaderMaterial, Vector3, type Group, type IUniform, type Material, type MeshBasicMaterial } from 'three';
+import { AdditiveBlending, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NormalBlending, PlaneGeometry, ShaderMaterial, Vector3, type Group, type Material, type MeshBasicMaterial } from 'three';
 import type { Area } from '../../engine/area';
 import type { Prop } from '../../engine/physics';
 import type { Wind } from '../../nature/wind';
 import type { Night } from './night';
 import { PICTURES } from './pictures';
+import { THINGS } from './layout';
 
 /** Something in a fire catches after so many seconds, and is ashes after so many more. */
 const [CATCHES, LASTS] = [1.1, 48];
@@ -29,12 +30,16 @@ export class Fires {
   private all: Fire[] = [];
   private burning = new Map<Prop, Burning>();
   private consumed = new WeakSet<Prop>();
-  private pyres: { flames: ReturnType<typeof flames>; smoke: ReturnType<typeof smoke>; on?: Burning; power: number }[];
+  private flameBatch: ReturnType<typeof flames>;
+  private smokeBatch: ReturnType<typeof smoke>;
+  private pyres: { flames: ReturnType<ReturnType<typeof flames>>; smoke: ReturnType<ReturnType<typeof smoke>>; on?: Burning; power: number }[];
   /** How often a hand was burnt. For the tests. */
   ouches = 0;
 
   constructor(private area: Area, private wind: Wind, private night?: Night) {
-    this.pyres = Array.from({ length: PYRES }, (_, i) => ({ flames: flames(area, 5 + i * 3.7), smoke: smoke(area, !!night, i), power: 0 }));
+    this.flameBatch = flames(area);
+    this.smokeBatch = smoke(area, !!night);
+    this.pyres = Array.from({ length: PYRES }, (_, i) => ({ flames: this.flameBatch(5 + i * 3.7), smoke: this.smokeBatch(i), power: 0 }));
     area.register('fires', this);
     area.onUpdate((dt) => this.burn(dt));
     this.watchHands();
@@ -46,9 +51,9 @@ export class Fires {
     const place = area.group([x, 0.1, z]);
     const fire: Fire = { place, x, z, size, burning: 0 };
     this.all.push(fire);
-    const own = flames(area, x);
+    const own = this.flameBatch(x);
     own.at(x, 0.1, z);
-    const haze = smoke(area, !!night, x);
+    const haze = this.smokeBatch(x);
     haze.at(x, 0.55 * size, z);
     // At night the light comes from low in the flames, so that faces are lit from below.
     const lamp = light ? area.lamp([x, night ? 0.4 : 0.8, z], { color: night ? 0xff8a3a : 0xffa050, strength: 3, reach: night ? 9 : 6 }) : null;
@@ -60,7 +65,7 @@ export class Fires {
     let more = 0;
     area.onUpdate((dt) => {
       more += (Math.min(2, fire.burning) - more) * Math.min(1, dt * 1.5);
-      const t = own.time.value;
+      const t = own.time;
       own.show(dt, size * (1 + 0.22 * more), 1);
       haze.show(dt, size, 0.2 + 0.12 * more, this.wind.force);
       const loud = (0.55 + 0.22 * more) * size;
@@ -231,19 +236,73 @@ export class Fires {
   }
 }
 
+/** All flames, or all smoke, share a draw. Each emitter keeps its own position and animation. */
+function fireBatch(area: Area, shape: BufferGeometry, paint: ShaderMaterial, renderOrder: number, initialExtra = 0) {
+  const capacity = PYRES + THINGS.fire_stones.length;
+  const foot = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage);
+  const look = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
+  const geometry = new InstancedBufferGeometry();
+  geometry.setIndex(shape.index);
+  for (const [name, attribute] of Object.entries(shape.attributes)) geometry.setAttribute(name, attribute);
+  geometry.setAttribute('fireFoot', foot);
+  geometry.setAttribute('fireLook', look);
+  geometry.instanceCount = 0;
+  const mesh = new Mesh(geometry, paint);
+  mesh.renderOrder = renderOrder;
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  area.scene.add(mesh);
+  const emitters: { foot: Vector3; write: (index: number) => void; power: number }[] = [];
+  const pack = () => {
+    let count = 0;
+    for (const emitter of emitters) if (emitter.power > 0.01) emitter.write(count++);
+    geometry.instanceCount = count;
+    mesh.visible = count > 0;
+    if (count) foot.needsUpdate = look.needsUpdate = true;
+  };
+  return (seed: number) => {
+    let time = Math.abs(seed), size = 1, extra = initialExtra;
+    const emitter = {
+      foot: new Vector3(), power: 0,
+      write(i: number) {
+        foot.setXYZ(i, emitter.foot.x, emitter.foot.y, emitter.foot.z);
+        look.setXYZW(i, time, size, emitter.power, extra);
+      },
+    };
+    emitters.push(emitter);
+    return {
+      get time() { return time; },
+      at(x: number, y: number, z: number) { emitter.foot.set(x, y, z); },
+      get extra() { return extra; },
+      set extra(value: number) { extra = value; },
+      get power() { return emitter.power; },
+      show(dt: number, large: number, power: number) {
+        time += dt;
+        size = large;
+        emitter.power = power;
+        pack();
+      },
+    };
+  };
+}
+
 /** Flames that are always turned to the eyes. */
-function flames(area: Area, seed: number) {
-  const time: IUniform<number> = { value: Math.abs(seed) };
-  const [size, power, foot, before] = [{ value: 1 }, { value: 1 }, { value: new Vector3() }, { value: 0 }];
+function flames(area: Area) {
   const paint = new ShaderMaterial({
-    transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { fine: { value: PICTURES.fine }, time, size, power, foot, before },
-    vertexShader: `uniform vec3 foot; uniform float size; uniform float before; varying vec2 vAt; void main() {
+    transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { fine: { value: PICTURES.fine } },
+    vertexShader: `attribute vec3 fireFoot; attribute vec4 fireLook; varying vec2 vAt; varying vec2 vFlame; void main() {
       vAt = uv;
+      vec3 foot = fireFoot;
+      float size = fireLook.y;
+      float before = fireLook.w;
+      vFlame = fireLook.xz;
       vec2 to = normalize(cameraPosition.xz - foot.xz);
       vec3 world = foot + size * vec3(position.x * to.y, position.y, -position.x * to.x) + before * vec3(to.x, 0.0, to.y);
       gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
     }`,
-    fragmentShader: `uniform sampler2D fine; uniform float time; uniform float power; varying vec2 vAt; void main() {
+    fragmentShader: `uniform sampler2D fine; varying vec2 vAt; varying vec2 vFlame; void main() {
+      float time = vFlame.x;
+      float power = vFlame.y;
       float a = texture2D(fine, vAt * vec2(0.21, 0.13) - vec2(0.02 * time, time * 0.21)).b;
       float b = texture2D(fine, vAt * vec2(0.43, 0.22) + vec2(0.31, -time * 0.34)).g;
       float side = abs(vAt.x - 0.5 + (a - 0.5) * 0.7 * vAt.y) * 2.0;
@@ -253,44 +312,39 @@ function flames(area: Area, seed: number) {
       #include <colorspace_fragment>
     }`,
   });
-  const mesh = new Mesh(new PlaneGeometry(0.75, 0.85).translate(0, 0.42, 0), paint);
-  mesh.renderOrder = 14;
-  mesh.frustumCulled = false;
-  area.scene.add(mesh);
-  return {
-    time,
-    /** `front` brings them that much nearer to the eyes, before the thing that burns. */
-    at: (x: number, y: number, z: number, front = 0) => { foot.value.set(x, y, z); before.value = front; },
-    show(dt: number, large: number, strong: number) {
-      time.value += dt;
-      size.value = large;
-      power.value = strong;
-      mesh.visible = strong > 0.01;
-    },
+  const emitter = fireBatch(area, new PlaneGeometry(0.75, 0.85).translate(0, 0.42, 0), paint, 14);
+  return (seed: number) => {
+    const one = emitter(seed);
+    return {
+      get time() { return one.time; },
+      /** The offset brings the flame in front of the object that burns. */
+      at(x: number, y: number, z: number, front = 0) { one.at(x, y, z); one.extra = front; },
+      show: one.show,
+    };
   };
 }
 
 const PUFFS = 11;
 /** Puffs of smoke that rise, grow and drift off with the wind. They all go in one drawing. */
-function smoke(area: Area, night: boolean, seed: number) {
+function smoke(area: Area, night: boolean) {
   const [corner, puff, order]: number[][] = [[], [], []];
   for (let i = 0; i < PUFFS; i++) {
     for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { corner.push(x, y, 0); puff.push(i / PUFFS); }
     order.push(...[0, 1, 2, 0, 2, 3].map((k) => i * 4 + k));
   }
   const shape = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(corner, 3)).setAttribute('puff', new Float32BufferAttribute(puff, 1)).setIndex(order);
-  const uniforms = { clouds: { value: PICTURES.clouds }, time: { value: Math.abs(seed) }, foot: { value: new Vector3() }, size: { value: 1 }, much: { value: 0 }, drift: { value: 0.2 } };
   const paint = new ShaderMaterial({
-    transparent: true, depthWrite: false, blending: NormalBlending, uniforms,
-    vertexShader: `attribute float puff; uniform vec3 foot; uniform float time; uniform float size; uniform float much; uniform float drift;
+    transparent: true, depthWrite: false, blending: NormalBlending, uniforms: { clouds: { value: PICTURES.clouds } },
+    vertexShader: `attribute float puff; attribute vec3 fireFoot; attribute vec4 fireLook;
       varying vec2 vAt; varying vec2 vPiece; varying float vThick; varying float vAge;
       void main() {
-        float turn = time * 0.19 + puff;
+        float size = fireLook.y;
+        float turn = fireLook.x * 0.19 + puff;
         float age = fract(turn);
         float self = puff * 40.0 + floor(turn) * 7.3;
-        vec3 middle = foot + vec3(0.09 * sin(self), 0.0, 0.09 * cos(self * 1.7)) * size;
+        vec3 middle = fireFoot + vec3(0.09 * sin(self), 0.0, 0.09 * cos(self * 1.7)) * size;
         middle.y += (0.15 + 2.9 * age - 0.5 * age * age) * (0.6 + 0.5 * size);
-        middle.x += drift * age * age * 2.6 + 0.13 * sin(self * 2.0 + age * 5.0) * age;
+        middle.x += fireLook.w * age * age * 2.6 + 0.13 * sin(self * 2.0 + age * 5.0) * age;
         middle.z += 0.16 * cos(self * 3.0 + age * 4.0) * age;
         float wide = (0.13 + 0.62 * age) * (0.55 + 0.6 * size);
         float a = self + age * 0.9;
@@ -298,7 +352,7 @@ function smoke(area: Area, night: boolean, seed: number) {
         vec4 seen = viewMatrix * vec4(middle, 1.0);
         seen.xy += at * wide;
         vAt = position.xy; vPiece = position.xy * 0.13 + vec2(self * 0.37, self * 0.61); vAge = age;
-        vThick = much * smoothstep(0.0, 0.14, age) * pow(1.0 - age, 1.35);
+        vThick = fireLook.z * smoothstep(0.0, 0.14, age) * pow(1.0 - age, 1.35);
         gl_Position = projectionMatrix * seen;
       }`,
     fragmentShader: `uniform sampler2D clouds; varying vec2 vAt; varying vec2 vPiece; varying float vThick; varying float vAge;
@@ -310,18 +364,15 @@ function smoke(area: Area, night: boolean, seed: number) {
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = new Mesh(shape, paint);
-  mesh.renderOrder = 15;
-  mesh.frustumCulled = false;
-  area.scene.add(mesh);
-  return {
-    at: (x: number, y: number, z: number) => { uniforms.foot.value.set(x, y, z); },
-    show(dt: number, large: number, much: number, wind: number) {
-      uniforms.time.value += dt;
-      uniforms.size.value = large;
-      uniforms.much.value += (much - uniforms.much.value) * Math.min(1, dt * 1.2);
-      uniforms.drift.value += (0.15 + wind * 0.9 - uniforms.drift.value) * Math.min(1, dt);
-      mesh.visible = uniforms.much.value > 0.01;
-    },
+  const emitter = fireBatch(area, shape, paint, 15, 0.2);
+  return (seed: number) => {
+    const one = emitter(seed);
+    return {
+      at: one.at,
+      show(dt: number, large: number, much: number, wind: number) {
+        one.extra += (0.15 + wind * 0.9 - one.extra) * Math.min(1, dt);
+        one.show(dt, large, one.power + (much - one.power) * Math.min(1, dt * 1.2));
+      },
+    };
   };
 }
