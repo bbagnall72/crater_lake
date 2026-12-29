@@ -399,7 +399,6 @@ function addGenerator(area: Area) {
   halo.name = 'generator_bulb_glow';
   fixture.add(bulb, halo);
   const lamp = area.lamp([-0.3, -0.05, 0.1], { strength: LAMP, reach: 9, parent: fixture });
-  area.register('shack_lamp', { lamp, bulb, strength: LAMP });
   bulbSwing(area, pivot, bulb);
   const eerie = area.decor({ box: [0.3, 0.012, 0.004], at: [gx - 0.16, gy + 0.13, gz + 0.253], color: 0x5ff0d0, glow: 0.9 });
 

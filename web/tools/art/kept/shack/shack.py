@@ -1,4 +1,4 @@
-"""From web run /opt/blend/bin/python tools/art/shack.py. Coordinates in metres from NW corner."""
+"""From web run /opt/blend/bin/python tools/art/kept/shack/shack.py. Coordinates in metres from NW corner."""
 
 import sys
 import json
@@ -11,7 +11,7 @@ import bpy
 from mathutils import Vector, Euler
 
 area = Path("src/areas/roadside")
-art = area / "art"
+art = Path(__file__).resolve().parent
 layout = json.loads((area / "layout.json").read_text())
 rng = Random(915)
 rand = rng.uniform

@@ -1,5 +1,5 @@
 import type { Room } from '../../engine/rooms';
-import { Mesh, type Material } from 'three';
+import { AdditiveBlending, Mesh, MeshBasicMaterial, PlaneGeometry, type Material } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Baker } from '../../engine/bake';
 import { Builder } from '../../engine/build';
@@ -7,8 +7,8 @@ import { onSheet, PLAIN, STEEL } from '../../objects/truckSheet';
 import { BENCH as BENCH_LOOK, drawBed, drawBench, drawDresser, drawStove, STOVE as STOVE_LOOK } from '../../objects/furniture';
 import { objectPaint } from '../../objects/sheet';
 import { LAYOUT } from './layout';
-import { EAST, FLOOR, NORTH, SOUTH, WEST } from './shack';
-import { board } from './wood';
+import { DOOR, EAST, FLOOR, NORTH, SIDE_WINDOW, SOUTH, THICK, wall, WEST, type Opening } from './shack';
+import { board, siding } from './wood';
 import { drawHose, drawVise } from './workshop';
 
 const { house } = LAYOUT;
@@ -20,6 +20,7 @@ export const WAY = [0.8, 1.8];
 /** A place in the house, measured from the middle of its floor. */
 export const inHouse = (dx: number, y: number, dz: number): V3 => [house.x + dx, FLOOR + y, house.z + dz];
 
+const PAPER = 0xb9ae9c;
 const SHABBY = 0xcdb79d;
 
 /**
@@ -27,9 +28,27 @@ const SHABBY = 0xcdb79d;
  * `area.dim` light them; how closed-in each corner is, is in the colours.
  */
 export function addInterior(area: Area, woodPaint: Material, sheetPaint: Material, living: Room, shop: Room) {
-  const [rest, tools] = [new Builder(onSheet(PLAIN)), new Builder()];
+  const [wood, rest, tools] = [new Builder(), new Builder(onSheet(PLAIN)), new Builder()];
   const { width, depth, x, z } = house;
+  const [w, e, n, s] = [WEST + THICK, EAST - THICK, NORTH + THICK, SOUTH - THICK];
   const top = FLOOR + HEIGHT;
+  // Walls, seen from inside. Boarded, once painted.
+  wall(wood, width, FLOOR, top, [DOOR], (a, y) => [WEST + a, y, s], { color: PAPER, flip: true });
+  wall(wood, width, FLOOR, top, [], (a, y) => [WEST + a, y, n], { color: PAPER });
+  wall(wood, depth, FLOOR, top, [SIDE_WINDOW], (a, y) => [w, y, NORTH + a], { color: PAPER, flip: true });
+  wall(wood, depth, FLOOR, top, [], (a, y) => [e, y, NORTH + a], { color: PAPER });
+  const way: Opening = { from: WAY[0] + depth / 2, to: WAY[1] + depth / 2, low: FLOOR, high: FLOOR + 2.05 };
+  wall(wood, depth, FLOOR, top, [way], (a, y) => [x + WALL_X - 0.06, y, NORTH + a], { color: PAPER });
+  wall(wood, depth, FLOOR, top, [way], (a, y) => [x + WALL_X + 0.06, y, NORTH + a], { color: PAPER, flip: true });
+  for (const dz of WAY) board(wood, [0.17, 2.1, 0.06], inHouse(WALL_X, 1.05, dz + (dz === WAY[0] ? -0.01 : 0.01)), { color: SHABBY });
+  board(wood, [0.17, 0.08, 1.14], inHouse(WALL_X, 2.08, (WAY[0] + WAY[1]) / 2), { color: SHABBY });
+  // Floor boards from west to east, and the ceiling with its beams.
+  wood.quad([[w, FLOOR + 0.004, s], [e, FLOOR + 0.004, s], [e, FLOOR + 0.004, n], [w, FLOOR + 0.004, n]], { cells: [18, 14], color: 0xe0c6a8, uvAt: (u, v) => siding(u * (e - w), v * (s - n) * 0.8) });
+  wood.quad([[w, top, n], [e, top, n], [e, top, s], [w, top, s]], { cells: [14, 10], color: 0x94826f, uvAt: (u, v) => siding(u * (e - w) + 1.3, v * (s - n)) });
+  for (let i = 0; i < 6; i++) board(wood, [0.09, 0.12, s - n], [w + 0.5 + i * 1.25, top - 0.06, z], { color: 0xa08c78 });
+  // Boards nailed over the front window from within, and skirting.
+  for (let i = 0; i < 6; i++) board(wood, [1.15, 0.19, 0.025], [WEST + 5.72 + (i % 2) * 0.05, 1.18 + i * 0.205, s - 0.02], { turn: [0, 0, (i % 3) - 1], color: 0xd6c2aa });
+  for (const dz of [n + 0.012, s - 0.012]) board(wood, [e - w, 0.1, 0.02], [x, FLOOR + 0.05, dz], { color: 0x9b8874 });
   const furniture = new Builder();
   const workshop = new Builder();
   livingRoom(furniture, rest, tools);
@@ -42,12 +61,23 @@ export function addInterior(area: Area, woodPaint: Material, sheetPaint: Materia
   baker.block([0.11, HEIGHT, depth / 2 + WAY[0]], inHouse(WALL_X, HEIGHT / 2, (WAY[0] - depth / 2) / 2)).block([0.11, HEIGHT, 1], inHouse(WALL_X, HEIGHT / 2, 2.3));
   for (const [size, at] of FURNITURE) baker.block(size, inHouse(...at));
   const shade = (at: Parameters<typeof baker.open>[0], normal: Parameters<typeof baker.open>[1]) => 0.12 + 0.62 * baker.open(at, normal, 1.1);
-  // The shell (shell.ts) spans both rooms. Furniture is drawn only when its room is seen.
+  const shell = new Mesh(wood.shade(shade).build(), woodPaint);
+  shell.name = 'shack_inside';
+  area.scene.add(shell);
+
+  // The shell spans both rooms. Furniture can be drawn independently.
   for (const [builder, paint, room] of [[furniture, woodPaint, living], [rest, sheetPaint, living], [tools, objectPaint(), living], [workshop, objectPaint(), shop]] as const) {
     const mesh = new Mesh(builder.shade(shade).build(), paint);
     area.scene.add(mesh);
     area.rooms.track(mesh, room);
   }
+
+  // Daylight that falls in through the broken window.
+  const patch = new Mesh(new PlaneGeometry(1, 0.62), new MeshBasicMaterial({ color: 0x4a3b26, transparent: true, blending: AdditiveBlending, depthWrite: false }));
+  patch.rotation.set(-Math.PI / 2, 0, 0.12);
+  patch.position.set(w + 1.25, FLOOR + 0.012, z + 0.75);
+  area.scene.add(patch);
+  area.rooms.track(patch, living);
 }
 
 /** Large things that make corners dark. */
