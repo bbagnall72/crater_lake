@@ -45,11 +45,11 @@ function pivotOf(name: DoorName): V3 {
   return [doorPlace(name).side * x, y, z];
 }
 
-function parts(place?: Outdoors): TruckParts {
-  const key = place ? place.sun.join() : 'lit';
+function parts(place: Outdoors | undefined, movingRelease: boolean): TruckParts {
+  const key = (place ? place.sun.join() : 'lit') + (movingRelease ? '/release' : '');
   let made = drawn.get(key);
   if (!made) {
-    const look = drawTruck();
+    const look = drawTruck(movingRelease);
     const baker = new Baker(place?.sun ?? [0, 1, 0], place?.weather ?? ({} as Weather));
     truckBlocks((size, at) => baker.block(size, at));
     baker.block([8, 0.1, 9], [0, -0.05, 0]);
@@ -108,7 +108,7 @@ function parts(place?: Outdoors): TruckParts {
  * `hazards` is whether its hazard lights are on already; the button on the dashboard turns them on and off.
  */
 export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards = false, mayUnlock: (name: DoorName) => boolean = () => true): Mesh {
-  const made = parts(place);
+  const made = parts(place, area.id === 'roadside');
   const paint = place ? place.daylight.paint({ map: SHEET, gloss: true }) : litPaint(SHEET, 0.7);
   const pane = place ? place.daylight.paint({ map: SHEET, gloss: true, transparent: true, opacity: 0.92 }) : litPaint(SHEET, 0.7);
   Object.assign(pane, { transparent: true, opacity: 0.92 });

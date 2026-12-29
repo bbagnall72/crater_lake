@@ -24,7 +24,7 @@ interface TruckLook { keys: MovingKeys; nubs: Record<DoorName, number>; horn: Bu
  * Wally's red pickup, after docs/art_reference/00.red truck orthogonal.jpeg but without its maker's name. The hood is on
  * its own because it opens; it is measured from its hinge line. The doors open too; they are where they are when shut.
  */
-export function drawTruck(): TruckLook {
+export function drawTruck(movingRelease = false): TruckLook {
   const body = new Builder(onSheet(PLAIN));
   const glass = new Builder(onSheet(PLAIN));
   both(body, side);
@@ -42,7 +42,7 @@ export function drawTruck(): TruckLook {
   cab(body, glass);
   bed(body);
   back(body);
-  inside(body);
+  inside(body, movingRelease);
   // Underneath: frame, axles, tank, exhaust.
   body.box([1.5, 0.22, 4.7], [0, 0.47, 0.05], { color: 0x141414 });
   for (const z of [FRONT_WHEEL, REAR_WHEEL]) body.rod(0.05, 1.5, [0, WHEEL, z], { turn: [0, 0, 90], color: 0x1c1c1c, sides: 6 });

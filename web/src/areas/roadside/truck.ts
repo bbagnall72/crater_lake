@@ -7,6 +7,8 @@ import { drawPlug } from '../../objects/tools';
 import { drawHoodLever, drawHoodRelease, HOOD_LEVER, WASHER_CAP } from '../../objects/truckParts';
 import { pickupBed, TOOLBOX_AT, truckBody, type Outdoors } from '../../truck';
 import { BED, HOOD } from '../../truck/shape';
+import { PANEL_TILT } from '../../truck/cab';
+import { hoodReleasePivot } from '../../truck/dashboard';
 import { HOOD_GRIP } from '../../truck/hood';
 import { blockEngine, DIPSTICK, drawEngine, RADIATOR, WASHER } from './engine';
 import { addPhone } from './phone';
@@ -16,7 +18,8 @@ const ENGINE_TOP = 0.94;
 /** The end of the red lever that it swings about, from the hinge line of the hood. It lies sideways under the front edge. */
 const LEVER: V3 = [0.1, -0.19, -1.178];
 /** The release under the dashboard, by the driver's left knee. */
-const RELEASE: V3 = [-0.6, 0.86, -0.9];
+const RELEASE = hoodReleasePivot(PANEL_TILT);
+const RELEASE_GRIP: V3 = [0, -0.114, 0.027];
 /** How far open the hood is once the release has let it go, and once the red lever has: a finger, and a hand. */
 const [AJAR, UP] = [0.036, 0.1];
 /** Which of the four plug holes is the bad one. */
@@ -85,7 +88,7 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
   const steel = place.daylight.paint({ map: OBJECTS, gloss: true });
   // The release in the cab: a pull toward the driver, and the hood jumps up a finger's breadth.
   const release = area.hinge({
-    name: 'hood_release', parent: truck, at: RELEASE, axis: 'x', degrees: -32, returns: true, pull: [0, -0.012, 0.05], sounds: {},
+    name: 'hood_release', parent: truck, at: RELEASE, axis: 'x', degrees: -32, returns: true, pull: [0, -0.012, 0.05], handle: RELEASE_GRIP, sounds: {},
     onOpen: () => {
       area.sound.play('latch', release.part, 0.8, 0.9);
       if (held !== 'shut') return;
@@ -95,12 +98,8 @@ export function buildTruck(area: Area, at: V3, oldPlug: Prop, place: Outdoors): 
       void area.wait(0.5).then(() => { if (held === 'ajar') area.remark('hood_popped'); });
     },
   });
-  const { lever: pull, bracket } = drawHoodRelease();
-  release.part.add(new Mesh(pull.build(), steel));
-  area.block({ parent: release.part, box: [0.11, 0.05, 0.07], at: [0, -0.02, 0.03] });
-  const mount = new Mesh(bracket.build(), steel);
-  mount.position.set(...RELEASE);
-  truck.add(mount);
+  release.part.add(new Mesh(drawHoodRelease().build(), steel));
+  area.block({ parent: release.part, box: [0.049, 0.025, 0.028], at: RELEASE_GRIP });
   // The red lever under the edge of the hood. It is out of sight and out of reach until there is a gap.
   const red = area.hinge({
     name: 'hood_latch', parent: hood.part, at: LEVER, axis: 'y', degrees: 32, returns: true, pull: [0, 0, -0.05], sounds: {},

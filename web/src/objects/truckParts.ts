@@ -78,31 +78,52 @@ export function drawHoodLever(): Builder {
 /** How long the red lever is from its hinge. */
 export const HOOD_LEVER = 0.17;
 
-/** The release of the hood under the dashboard: a black lever, hanging from a bracket, with a picture of a truck with its hood up. Its hinge is at 0 and it is pulled toward +z. */
-export function drawHoodRelease(): { lever: Builder; bracket: Builder } {
+/** Black moulded release paddle. The barrel turns about x at the origin. */
+export function drawHoodRelease(): Builder {
   const lever = draw();
-  const black = { color: 0x202225, gloss: 0.35, uv: PLAIN };
-  // From the hinge down and forward, and wide where the fingers go round it.
-  lever.surface(8, 14, (u, v) => {
-    const a = v * Math.PI * 2;
-    const s = (u - 0.5) * 2;
-    const [thick, deep] = [0.017 * (1 - 0.35 * s ** 6), 0.034 * (1 - 0.25 * s ** 4)];
-    return [s * 0.052, -0.022 + Math.sin(a) * thick - 0.006 * s ** 2, 0.034 - Math.cos(a) * deep];
-  }, black);
-  for (const side of [-1, 1]) lever.ball(0.012, [side * 0.05, -0.027, 0.034], { ...black, sides: 8 });
-  lever.box([0.05, 0.016, 0.03], [0, -0.011, 0.002], black);
-  const white = { color: 0xe6e8ea, uv: PLAIN };
-  const line = (from: [number, number], to: [number, number]) => {
-    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-    lever.box([Math.hypot(dx, dy), 0.0024, 0.001], [(from[0] + to[0]) / 2, -0.021 + (from[1] + to[1]) / 2, 0.0685], { ...white, turn: [0, 0, (Math.atan2(dy, dx) * 180) / Math.PI] });
-  };
-  const truck: [number, number][] = [[-0.018, -0.005], [0.018, -0.005], [0.018, 0], [0.004, 0.001], [-0.001, 0.006], [-0.012, 0.006], [-0.018, 0], [-0.018, -0.005]];
-  truck.slice(1).forEach((to, i) => line(truck[i], to));
-  line([0.004, 0.001], [0.016, 0.0075]);
-  const bracket = draw().box([0.07, 0.012, 0.05], [0, 0.004, -0.005], { color: 0x34373a, gloss: 0.2, uv: PLAIN });
-  for (const side of [-1, 1]) bracket.box([0.006, 0.026, 0.03], [side * 0.03, -0.008, 0], { color: 0x34373a, gloss: 0.2, uv: PLAIN });
-  bracket.rod(0.004, 0.068, [0, -0.011, 0], { turn: [0, 0, 90], sides: 8, color: 0x8f9498, uv: PLAIN });
-  return { lever, bracket };
+  const plastic = { color: 0x282828, gloss: 0.13, uv: PLAIN };
+  lever.lathe([[0, -0.026], [0.011, -0.026], [0.0135, -0.024], [0.0135, 0.024],
+    [0.011, 0.026], [0, 0.026]], [0, 0, 0], { ...plastic, gloss: 0.22, sides: 20, turn: [0, 0, 90] });
+  // Sections from the sloping shoulder down to the return of the finger lip.
+  // Each section gives height, half width, front, and back.
+  const sections = [
+    [-0.004, 0.023, 0.007, -0.008],
+    [-0.015, 0.027, 0.020, -0.004],
+    [-0.027, 0.027, 0.025, 0.011],
+    [-0.053, 0.0268, 0.033, 0.020],
+    [-0.084, 0.0258, 0.037, 0.025],
+    [-0.107, 0.0245, 0.039, 0.027],
+    [-0.110, 0.0246, 0.040, 0.024],
+    [-0.113, 0.0247, 0.041, 0.017],
+    [-0.117, 0.0245, 0.041, 0.014],
+    [-0.121, 0.0236, 0.039, 0.015],
+    [-0.123, 0.022, 0.036, 0.019],
+    [-0.124, 0.021, 0.028, 0.028],
+  ];
+  const round = (n: number) => Math.sign(n) * Math.abs(n) ** 0.32;
+  lever.surface(24, sections.length - 1, (u, v) => {
+    const row = v * (sections.length - 1);
+    const i = Math.min(sections.length - 2, Math.floor(row));
+    const [y, w, front, back] = sections[i].map((n, j) => n + (sections[i + 1][j] - n) * (row - i));
+    const angle = 2 * Math.PI * u;
+    const x = round(Math.cos(angle));
+    return [x * w, y + x * 0.008 * Math.max(0, 1 + y / 0.04),
+      (front + back + (front - back) * round(Math.sin(angle))) / 2 - 0.0015 * x ** 2];
+  }, plastic);
+  // The open hood, roof and wheels are a single printed silhouette.
+  const badge = ([x, y]: number[]) => new Vector2(x * 0.001, -0.103 + y * 0.001);
+  const car = new Shape([[-12, 0], [-12, 2], [-9, 3], [-12, 6], [-11, 7], [-6, 4],
+    [-2, 7], [5, 7], [8, 4], [12, 3], [13, 1], [12, 0], [10, 0], [9, -2],
+    [7, -2], [6, 0], [-5, 0], [-6, -2], [-8, -2], [-9, 0]].map(badge));
+  car.holes.push(new Path([[-5, 4], [-2, 6], [4, 6], [6, 4]].map(badge)));
+  const print = new ShapeGeometry(car);
+  const points = print.attributes.position;
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i), y = points.getY(i);
+    points.setZ(i, 0.0395 - (y + 0.107) * 0.087 - 0.0015 * (x / 0.025) ** 2);
+  }
+  lever.add(print, { color: 0xd5d5d5, uv: PLAIN });
+  return lever;
 }
 
 /** The slot for the key. The dashboard is at z 0. */

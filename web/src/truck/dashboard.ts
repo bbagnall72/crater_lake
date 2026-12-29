@@ -1,7 +1,8 @@
-import { ExtrudeGeometry, Path, Shape, TorusGeometry, Vector2 } from 'three';
+import { ExtrudeGeometry, Path, Shape, ShapeGeometry, TorusGeometry, Vector2 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Builder, type Uv } from '../engine/build';
 import type { V3 } from '../engine/shapes';
+import { drawHoodRelease } from '../objects/truckParts';
 import { DIAL, dialAngle, figures } from './speedometer';
 
 const black = 0x101217, leather = 0x34363b, rubber = 0x212329, silver = 0xbcc1c4, bronze = 0xb3a8a4, slate = 0x4c4e52;
@@ -39,11 +40,68 @@ function mould(b: Builder, outline: number[][], z: number, depth: number, r: num
   b.add(body, { at: [0, 0, (z - depth + r) / 1000], scale: [0.001, 0.001, 0.001], color, gloss });
 }
 
-export function dashboard(b: Builder, uv: Uv, lock: V3, tilt: number) {
+const RELEASE_PIVOT: V3 = [-0.585, -0.111, -0.064];
+
+export function hoodReleasePivot(tilt: number): V3 {
+  const [x, y, z] = RELEASE_PIVOT;
+  const angle = tilt * Math.PI / 180;
+  return [x, 1 + DASH_UP + y * Math.cos(angle) - z * Math.sin(angle),
+    -0.939 + y * Math.sin(angle) + z * Math.cos(angle)];
+}
+
+function lowerFascia(b: Builder, uv: Uv, tilt: number, movingRelease: boolean) {
+  const rounded = (x: number, y: number, w: number, h: number, r: number) => {
+    const shape = new Shape();
+    shape.moveTo(x + r, y);
+    shape.lineTo(x + w - r, y);
+    shape.quadraticCurveTo(x + w, y, x + w, y + r);
+    shape.lineTo(x + w, y + h - r);
+    shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    shape.lineTo(x + r, y + h);
+    shape.quadraticCurveTo(x, y + h, x, y + h - r);
+    shape.lineTo(x, y + r);
+    shape.quadraticCurveTo(x, y, x + r, y);
+    return shape;
+  };
+  const fascia = rounded(-805, -257, 1064, 415, 22);
+  const mouth = rounded(-625, -249, 80, 159, 11);
+  const throat = rounded(-621, -245, 72, 151, 8);
+  const floor = rounded(-617, -241, 64, 143, 7);
+  fascia.holes.push(mouth);
+  const scale: V3 = [0.001, 0.001, 0.001];
+  b.add(new ShapeGeometry(fascia, 4), { at: [0, 0, -0.044], scale, color: leather, gloss: 0.15 });
+  const wall = (outer: Shape, inner: Shape, start: number, end: number, color: number) => {
+    const a = outer.getPoints(4), c = inner.getPoints(4);
+    const point = (p: Vector2, z: number): V3 => [p.x / 1000, p.y / 1000, z];
+    for (let i = 1; i < a.length; i++) {
+      b.quad([point(a[i - 1], start), point(a[i], start), point(c[i], end), point(c[i - 1], end)], { color, gloss: 0.12 });
+    }
+  };
+  // Return the exposed perimeter into the dash behind the fascia.
+  const edge = fascia.getPoints(4);
+  for (let i = 1; i < edge.length; i++) {
+    const [a, c] = [edge[i - 1], edge[i]];
+    b.quad([[c.x / 1000, c.y / 1000, -0.044], [a.x / 1000, a.y / 1000, -0.044],
+      [a.x / 1000, a.y / 1000, -0.167], [c.x / 1000, c.y / 1000, -0.167]], { color: leather, gloss: 0.1 });
+  }
+  wall(mouth, throat, -0.044, -0.048, 0x303237);
+  wall(throat, floor, -0.048, -0.111, 0x25262a);
+  b.add(new ShapeGeometry(floor, 4), { at: [0, 0, -0.111], scale, color: 0x202125 });
+  // The barrel is held by a cheek on either side of the paddle.
+  for (const side of [-1, 1]) {
+    b.rod(0.014, 0.006, [RELEASE_PIVOT[0] + side * 0.03, RELEASE_PIVOT[1], RELEASE_PIVOT[2]],
+      { turn: [0, 0, 90], sides: 14, color: 0x303035, gloss: 0.15 });
+  }
+  if (!movingRelease) b.join(drawHoodRelease().project(uv), RELEASE_PIVOT, [-tilt, 0, 0]);
+}
+
+export function dashboard(b: Builder, uv: Uv, lock: V3, tilt: number, movingRelease = false) {
   const pad = panel(b);
   const up = DASH_UP * 1000;
   // Break the lower dash around the glove-box opening.
-  pad(-273, 916 + up / 2, -993, 1074, 369 + up, 317, leather, 22);
+  pad(-730, 916 + up / 2, -993, 160, 369 + up, 317, leather, 12);
+  pad(-140, 916 + up / 2, -993, 808, 369 + up, 317, leather, 12);
+  pad(-598, 916 + up / 2, -1110, 124, 369 + up, 200, leather);
   pad(792, 916 + up / 2, -993, 36, 369 + up, 317, leather, 8);
   pad(519, 809, -993, 516, 190, 317, leather);
   pad(519, 1138, -993, 516, 124, 317, leather);
@@ -60,7 +118,7 @@ export function dashboard(b: Builder, uv: Uv, lock: V3, tilt: number) {
   for (const s of [-1, 1]) b.box([0.02, 0.2, 0.19], [s * 0.853, 1.135, -1.295], { color: 0x232425 });
   const face = new Builder(uv);
   const p = panel(face);
-  p(-273, -35, -44, 1064, 393, 174, leather, 22);
+  lowerFascia(face, uv, tilt, movingRelease);
   p(792, -35, -44, 26, 393, 174, leather, 6);
   p(519, 69, -44, 520, 186, 174, leather);
   p(519, -207, -44, 520, 49, 174, leather);
