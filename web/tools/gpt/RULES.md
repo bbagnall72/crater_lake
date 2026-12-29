@@ -16,3 +16,4 @@ You are working on one task in your own copy of the Crater Lake project. The gam
 **Done when** the task is met, `npm run build` passes, and `npm run test:area <id>` passes for each area you touched. Never weaken a test. If one way does not work, try another within the task. If something stays unsolved, finish the rest and say what is missing.
 
 Your last message is a report of at most 120 words: what you did, what still differs from the task or the reference, test results, and the paths of the two or three pictures that show it best, the side by side one first.
+- Every call reads all that came before again, so keep it small: read only the lines you need, send several commands in one call, let tests and builds print failures only (`| grep -v ^PASS | tail -20`), look at several views in one picture sheet.

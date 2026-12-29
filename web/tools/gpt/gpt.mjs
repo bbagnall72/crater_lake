@@ -55,6 +55,8 @@ function turn(name, text, pictures = []) {
   const args = ['exec', ...(job.thread ? ['resume', job.thread] : []), '--json', '-o', report,
     '-c', 'sandbox_mode="workspace-write"', '-c', 'sandbox_workspace_write.network_access=true', '-c', 'approval_policy="never"',
     '-c', 'project_doc_max_bytes=0', // CLAUDE.md and the like are for whoever hands out the work
+    // Every call reads the whole talk again, which was three quarters of the cost: sum it up before it grows long.
+    '-c', 'model_auto_compact_token_limit=80000', '-c', 'tool_output_token_limit=5000',
     '-m', job.model, '-c', `model_reasoning_effort="${job.effort}"`,
     ...pictures.flatMap((picture) => ['-i', picture]), '-'];
   const began = Date.now();
