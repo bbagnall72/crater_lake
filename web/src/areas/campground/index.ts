@@ -16,6 +16,7 @@ import { addBed, addCheckIn, TENT } from './checkin';
 import { addTentFurniture } from './tentFurniture';
 import { addDumpster } from './dumpster';
 import { Fires } from './fire';
+import { addCampRadio } from './radio';
 import { addForest } from './forest';
 import { addGround, addLake, groundReader } from './ground';
 import { HAZE, LAYOUT, SHORE, THINGS, TRUCK, type Point } from './layout';
@@ -83,16 +84,17 @@ export default function build(area: Area) {
   addSocks(area, placed, daylight, wind);
   addPostLights(area, dark);
   addCampLamps(area, placed, night);
-  addBed(area, placed.loose, dark);
+  addBed(area, placed.loose, dark, dark ? addCampRadio(area) : undefined);
   addTentFurniture(area, placed.places);
   addTentDoors(area, placed, daylight);
+  const wakeup = !dark && !back && area.marked('slept') && !area.marked('reveille') && !area.has('campers.odd');
   if (night) {
     addLitWindows(area);
     addArrival(area, truck, night);
     const score = () => officeScore(fires);
     area.register('office_score', score);
     addCheckIn(area, placed.loose, night, ring, score);
-  } else addBev(area);
+  } else addBev(area, undefined, wakeup ? TENT.at : undefined);
   // Loose things are small. From across the road they are a few dots.
   area.onUpdate(() => {
     const eyes = area.game.player.head();
@@ -111,7 +113,7 @@ export default function build(area: Area) {
     return;
   }
   if (!area.has('campers.odd')) area.note('camp_locker', 'Tent sites 9 and 10: get the food locker open.');
-  void area.wait(2).then(() => { if (back) area.remark('theo_gone'); else if (!area.has('campers.odd')) area.remark('morning'); });
+  void area.wait(2).then(() => { if (back) area.remark('theo_gone'); else if (!wakeup && !area.has('campers.odd')) area.remark('morning'); });
 }
 
 /** Where the campground ends: the forest, the fence of the private land, and the water beside the dock. */

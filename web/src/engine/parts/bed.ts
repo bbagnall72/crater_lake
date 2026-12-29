@@ -18,6 +18,8 @@ interface BedOptions {
   beforeSleep?(): void | Promise<void>;
   sleep(lying: boolean): void | Promise<void>;
   wake?(): void;
+  /** True while the eyes are closed, including the silent beat before the transfer. */
+  closed?(closed: boolean): void;
   reach?: number;
   aimSize?: Surface['size'];
 }
@@ -69,7 +71,7 @@ export function addBed(area: Area, options: BedOptions) {
     await sleepScene(area, physical, () => player.restingAt === name, async () => {
       await settling;
       await options.sleep(physical);
-    });
+    }, options.closed);
     options.wake?.();
     running = false;
   };
@@ -109,7 +111,7 @@ export function addBed(area: Area, options: BedOptions) {
 }
 
 /** Screen-space so the same soft edges close over both eyes, even when looking straight up. */
-async function sleepScene(area: Area, physical: boolean, resting: () => boolean, asleep: () => Promise<void>) {
+async function sleepScene(area: Area, physical: boolean, resting: () => boolean, asleep: () => Promise<void>, closed?: (closed: boolean) => void) {
   const { game } = area;
   const closure = { value: 0 };
   const lids = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
@@ -140,11 +142,14 @@ async function sleepScene(area: Area, physical: boolean, resting: () => boolean,
   let shut = 0;
   let opening = 1;
   let transferring = false;
+  let eyesClosed = false;
   const watch = (dt: number) => {
     if (physical && !resting()) opening = Math.max(0, opening - dt * 5);
     closure.value = shut * opening;
     lids.visible = closure.value > 0;
-    game.sound.sleepQuiet(closure.value);
+    game.sound.sleepQuiet(closure.value, !!closed);
+    const full = closure.value >= 0.999;
+    if (eyesClosed !== full) closed?.(eyesClosed = full);
   };
   const stop = area.onUpdate(watch);
   const clear = () => {
@@ -153,13 +158,14 @@ async function sleepScene(area: Area, physical: boolean, resting: () => boolean,
     lids.geometry.dispose();
     lids.material.dispose();
     game.sound.sleepQuiet(0);
+    if (eyesClosed) closed?.(eyesClosed = false);
   };
   lids.visible = false;
   area.onLeave(() => { if (!transferring) clear(); });
 
   await area.animate(1.75, (p) => { shut = p * p * (3 - 2 * p); });
   for (let i = 0; i < 3; i++) {
-    if (!physical || resting()) game.sound.breath();
+    if ((!closed || i === 0) && (!physical || resting())) game.sound.breath();
     await area.wait(1.2);
   }
 

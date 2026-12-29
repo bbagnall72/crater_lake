@@ -1,7 +1,8 @@
 import { range } from '../../nature/shy';
 import type { Effect } from '../../engine/sound';
-import { AdditiveBlending, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NormalBlending, PlaneGeometry, ShaderMaterial, Vector3, type Group, type Material, type MeshBasicMaterial } from 'three';
+import { AdditiveBlending, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardMaterial, NormalBlending, PlaneGeometry, ShaderMaterial, Vector3, type Group, type Material, type MeshBasicMaterial } from 'three';
 import type { Area } from '../../engine/area';
+import { Builder } from '../../engine/build';
 import type { Prop } from '../../engine/physics';
 import type { Wind } from '../../nature/wind';
 import type { Night } from './night';
@@ -49,6 +50,21 @@ export class Fires {
   add([x, z]: [number, number], size = 1, light = true) {
     const { area, night } = this;
     const place = area.group([x, 0.1, z]);
+    if (!night) {
+      const ash = new Builder();
+      ash.rod(0.42 * size, 0.013, [0, -0.075, 0], { sides: 11, color: 0x554f49, top: 0.38 * size });
+      for (let i = 0; i < 16; i++) {
+        const turn = i * 2.39996, radius = Math.sqrt(i / 16) * 0.35 * size;
+        ash.box([0.049, 0.009, 0.036], [Math.sin(turn) * radius, -0.066, Math.cos(turn) * radius], {
+          color: i % 3 ? 0x79736c : 0x37322e, turn: [0, i * 53, 0],
+        });
+      }
+      place.add(new Mesh(ash.build(), new MeshStandardMaterial({ vertexColors: true })));
+      const haze = this.smokeBatch(x);
+      haze.at(x, 0.06, z);
+      area.onUpdate((dt) => haze.show(dt, 0.21 * size, 0.09, this.wind.force * 0.44));
+      return null;
+    }
     const fire: Fire = { place, x, z, size, burning: 0 };
     this.all.push(fire);
     const own = this.flameBatch(x);

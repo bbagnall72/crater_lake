@@ -1,4 +1,7 @@
 {
+  "bev_reveille": [
+    { "who": "owner", "text": "Morning, hon. That was the quiet version." }
+  ],
   "arrive": [
     { "who": "wally", "text": "Crater Lake campground. Cheapest bed in town, mostly because it's the ground." },
     { "who": "wally", "text": "Check in, find a tent, fall over. In that order." }

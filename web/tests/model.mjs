@@ -26,7 +26,7 @@ const info = await page.evaluate(async ({ file, name }) => {
   let corners = 0, triangles = 0;
   for (const [sheet, look] of Object.entries(model.looks)) {
     const glass = sheet === 'glass';
-    const mesh = new three.Mesh(look.build(), daylight.paint({ map: SHEETS[glass ? 'buildings' : sheet], gloss: true, ...(glass ? { transparent: true, opacity: 0.55 } : { alphaTest: 0.4 }) }));
+    const mesh = new three.Mesh(look.build(), daylight.paint({ map: SHEETS[glass ? 'buildings' : sheet] ?? null, gloss: true, ...(glass ? { transparent: true, opacity: 0.55 } : { alphaTest: 0.4 }) }));
     box.expandByObject(mesh);
     corners += look.corners; triangles += look.indices.length / 3;
     scene.add(mesh);

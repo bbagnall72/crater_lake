@@ -1,10 +1,12 @@
-import { Group, MathUtils, Vector3 } from 'three';
+import { Group, MathUtils, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Hinge } from '../../engine/parts/mechanism';
 import { person } from '../../objects/person';
 import low from './peopleLod.json';
 import model from '../../objects/bev.glb?url';
 import { THINGS } from './layout';
+import call from '../../sounds/campground/camp_reveille.mp3?url';
+import { bugle, BUGLE_GRIP } from './models/bugle';
 import { FLOOR, OFFICE_DOOR } from './models/office';
 
 const [[ox, oz, turn]] = THINGS.office;
@@ -48,27 +50,104 @@ function tackle(area: Area, dock: Dock) {
   };
 }
 
-export function addBev(area: Area, fishing?: { dock: Dock; talk: () => Promise<void> }) {
+const bugleRest = new Quaternion().setFromAxisAngle(new Vector3(1, 0.46, 0).normalize(), 1.34);
+const playingAngle = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -0.08);
+
+function rotateBone(bone: Group, child: Group, at: Vector3, target: Vector3) {
+  const from = child.getWorldPosition(new Vector3()).sub(at).normalize();
+  const to = target.clone().sub(at).normalize();
+  const world = new Quaternion().setFromUnitVectors(from, to).multiply(bone.getWorldQuaternion(new Quaternion()));
+  bone.quaternion.copy(bone.parent!.getWorldQuaternion(new Quaternion()).invert().multiply(world));
+  bone.updateWorldMatrix(false, true);
+}
+
+export function addBev(area: Area, fishing?: { dock: Dock; talk: () => Promise<void> }, tent?: V3) {
   const door = area.find<Hinge>('office_door');
   const dock = fishing?.dock;
   const rod = dock && tackle(area, dock);
-  const start = dock ? dock(0.42, 0.17, 11.05) : desk;
-  const home: V3[] = dock ? [
-    dock(0.44, 0.17, 9.7), dock(0, 0.17, 0.1), [19.7, 0, 30.2], [14.6, 0, 28.6],
+  const start: V3 = dock ? dock(0.42, 0.17, 11.05) : tent ? [tent[0] + 1.5, 0, tent[2] + 3.5] : desk;
+  const approach: V3[] = [
     [12.4, 0, 10.6], [19, 0, 6.4], [26, 0, 4.2], [29.6, 0, 0.6], office(0, 6.45, 0),
     office(0, 6.17, 0.117), office(0, 5.86, 0.234), office(0, 5.61), outside, ...aisle,
-  ] : [];
+  ];
+  const home: V3[] = dock ? [
+    dock(0.44, 0.17, 9.7), dock(0, 0.17, 0.1), [19.7, 0, 30.2], [14.6, 0, 28.6], ...approach,
+  ] : tent ? [[-24, 0, -31.4], [-14, 0, -31], [-12.6, 0, -10], [-11, 0, 11.2], ...approach] : [];
+  const wakeFacing = tent ? Math.atan2(tent[0] - start[0], tent[2] - start[2]) : 0;
+  let raise = 0, lift = 0, playing = false, finished = !tent;
+  let buglePose: (() => void) | undefined;
+  const emitter = tent && area.group([start[0], 1.47, start[2]]);
   const rounds = [shelf, desk, ...aisle.slice(0, -1).reverse(), outside, porch, outside, ...aisle];
   const bearing = MathUtils.degToRad(THINGS.dock[0][2] - 58);
-  let facing = fishing ? bearing : angle;
+  let facing = fishing ? bearing : tent ? wakeFacing : angle;
   let winding = 0, left = !fishing, talking = false;
-  let pause = fishing ? 0 : 5, index = 0, opening = false, retreat = false, stride = 0.275 * scale;
+  let pause = fishing || tent ? 0 : 5, index = 0, opening = false, retreat = false, stride = 0.275 * scale;
   const grip = new Vector3();
   const destination = new Vector3();
   const figure = person(area, model, false, !!fishing, {
     lowDetail: low.bev, scale, reach: fishing ? 3 : 1.15,
     onReady(root) {
-      const hand = root.getObjectByName('handL')!;
+      const hand = root.getObjectByName('handL') as Group;
+      if (tent) {
+        const upper = root.getObjectByName('armL') as Group;
+        const forearm = root.getObjectByName('lowerL') as Group;
+        const fingers = root.getObjectByName('digitsL') as Group;
+        const head = root.getObjectByName('head')!;
+        const chest = root.getObjectByName('chest')!;
+        const horn = new Mesh(bugle().build(), new MeshStandardMaterial({
+          vertexColors: true, metalness: 0.34, roughness: 0.28, emissive: 0x321b05, emissiveIntensity: 0.23,
+        }));
+        const hornGrip = new Vector3(...BUGLE_GRIP);
+        const cheek = head.scale.x;
+        const chestDepth = chest.scale.z;
+        const restRotation = new Quaternion();
+        const restPosition = hornGrip.clone().negate().applyQuaternion(bugleRest).add(new Vector3(0.026, -0.046, 0.006));
+        const hornRotation = new Quaternion();
+        const mouth = new Vector3();
+        const target = new Vector3();
+        const shoulder = new Vector3(), elbow = new Vector3(), wrist = new Vector3();
+        const direction = new Vector3(), pole = new Vector3();
+        hand.add(horn);
+        buglePose = () => {
+          const blend = MathUtils.smoothstep(lift, 0, 1);
+          const pulse = playing ? Math.max(0, Math.sin(area.time * 4.8)) : 0;
+          chest.scale.z = chestDepth * (1 + 0.035 * pulse);
+          head.scale.x = cheek * (1 + 0.037 * pulse);
+          if (blend === 0) {
+            horn.position.copy(restPosition);
+            horn.quaternion.copy(bugleRest);
+            return;
+          }
+          head.getWorldQuaternion(hornRotation).multiply(playingAngle);
+          head.localToWorld(mouth.set(0, -0.012, 0.108));
+          upper.getWorldPosition(shoulder);
+          forearm.getWorldPosition(elbow);
+          hand.getWorldPosition(wrist);
+          target.copy(hornGrip).multiplyScalar(scale).applyQuaternion(hornRotation).add(mouth);
+          target.x += 0.028 * Math.cos(facing) + 0.035 * Math.sin(facing);
+          target.z += 0.035 * Math.cos(facing) - 0.028 * Math.sin(facing);
+          target.y -= 0.032;
+          target.lerpVectors(wrist, target, blend);
+          const upperLength = shoulder.distanceTo(elbow), lowerLength = elbow.distanceTo(wrist);
+          direction.subVectors(target, shoulder).normalize();
+          const distance = Math.min(shoulder.distanceTo(target), upperLength + lowerLength - 0.001);
+          const along = (upperLength ** 2 + distance ** 2 - lowerLength ** 2) / (2 * distance);
+          pole.set(Math.cos(facing), -1.4, -Math.sin(facing));
+          pole.addScaledVector(direction, -pole.dot(direction)).normalize();
+          elbow.copy(shoulder).addScaledVector(direction, along)
+            .addScaledVector(pole, Math.sqrt(Math.max(0, upperLength ** 2 - along ** 2)));
+          rotateBone(upper, forearm, shoulder, elbow);
+          rotateBone(forearm, hand, elbow, target);
+          hand.getWorldPosition(wrist);
+          direction.set(0, 0.045, 0.075).applyQuaternion(hornRotation).add(wrist);
+          fingers.getWorldPosition(target).lerp(direction, blend);
+          rotateBone(hand, fingers, wrist, target);
+          hand.getWorldQuaternion(restRotation).multiply(bugleRest);
+          restRotation.slerp(hornRotation, blend);
+          horn.quaternion.copy(hand.getWorldQuaternion(horn.quaternion).invert().multiply(restRotation));
+          horn.position.lerpVectors(restPosition, hand.worldToLocal(mouth), blend);
+        };
+      }
       return () => {
         if (!left) rod!(hand.localToWorld(grip.set(0.043, -0.055, 0.008)), winding);
       };
@@ -97,6 +176,13 @@ export function addBev(area: Area, fishing?: { dock: Dock; talk: () => Promise<v
           body.rotation.y = facing;
           return Math.abs(delta) < 0.14;
         };
+        if (!finished) {
+          turnTo(playing || raise > 0 ? wakeFacing : toPlayer);
+          skin.update(dt, time, state);
+          lift = MathUtils.lerp(lift, raise, 1 - Math.exp(-8 * dt));
+          buglePose?.();
+          return;
+        }
         if (!left) {
           if (winding > 0) {
             winding = Math.min(1, winding + dt / 3.8);
@@ -147,8 +233,39 @@ export function addBev(area: Area, fishing?: { dock: Dock; talk: () => Promise<v
           }
         } else stride = 0.275 * scale;
         skin.update(dt, time, state);
+        buglePose?.();
       } };
     },
   });
+  if (tent && emitter) void (async () => {
+    const recording = area.sound.load(call);
+    let gone = false;
+    area.onLeave(() => { gone = true; });
+    await area.wait(1.15);
+    raise = 1;
+    await area.wait(0.65);
+    const clip = await recording;
+    if (gone) return;
+    area.mark('reveille');
+    if (clip) {
+      playing = true;
+      const stop = area.sound.speak(clip, emitter, 1, 0.82, 6, true);
+      area.onLeave(stop);
+      await area.wait(clip.duration);
+      playing = false;
+    }
+    raise = 0.72;
+    const limit = area.time + 20;
+    await area.until(() => {
+      const feet = area.game.player.feet();
+      return area.time >= limit || Math.abs(feet.x - tent[0]) > 2.55 || Math.abs(feet.z - tent[2]) > 2.8;
+    });
+    await area.say('bev_reveille');
+    raise = 0;
+    await area.wait(0.68);
+    lift = 0;
+    finished = true;
+    area.remark('morning');
+  })();
   return { bev, reel() { winding = 0.001; figure.play('reel'); } };
 }

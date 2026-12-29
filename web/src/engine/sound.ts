@@ -127,7 +127,7 @@ const LOCAL = [
   'till_key_1', 'till_key_2', 'till_key_3', 'till_open', 'till_shut', 'camper_song', 'valleys_promise', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
   'cooling_1', 'cooling_2', 'cooling_3', 'cooling_4', 'cooling_5', 'cooling_6', 'cooling_7', 'cooling_8', 'coyote_1',
   'coyote_2', 'crow_4', 'crow_5', 'crow_6', 'crow_7', 'crow_8', 'crow_9', 'desk_bell', 'dove_1', 'dove_2', 'dove_3',
-  'fire', 'flag', 'gull_1', 'gull_2', 'gull_3', 'gull_4', 'hermit_thrush', 'horseshoe_1',
+  'camp_radio_program', 'fire', 'flag', 'gull_1', 'gull_2', 'gull_3', 'gull_4', 'hermit_thrush', 'horseshoe_1',
   'horseshoe_2', 'lake_hum', 'lamp_buzz', 'loon_1', 'loon_2', 'loon_3', 'nuthatch', 'owl_1', 'owl_2',
   'owl_3', 'owl_4', 'owl_5', 'owl_6', 'pileated', 'pine_warbler', 'plank_break_1', 'plank_break_2', 'radio_off', 'radio_on', 'screen_door_open',
   'screen_door_shut_1', 'screen_door_shut_2', 'song_sparrow_1', 'song_sparrow_2', 'splash_1', 'splash_2', 'squirrel_4',
@@ -174,7 +174,7 @@ const REACH = 4;
 /** A sound that goes on is not played while it is quieter than this where the player is. */
 const FAINT = 0.035;
 /** What sounds in the open. Under a roof it is muffled. */
-const OUTDOORS = /^(wind|gust|waves|water_lap|dock|boat|frog_|river|chime|flag$|fire(?:$|_)|camper_song|cricket|owl|loon|coyote|gull|splash_|crow|raven|geese|blackbird|robin|chipmunk|squirrel|chickadee|cardinal|wood|blue_jay|white_throat|song_sparrow|pine_warbler|warbler|vireo|hermit|nuthatch|dove|pileated|lake_hum)/;
+const OUTDOORS = /^(wind|gust|waves|water_lap|dock|boat|frog_|river|chime|flag$|fire(?:$|_)|camper_song|camp_radio_program|cricket|owl|loon|coyote|gull|splash_|crow|raven|geese|blackbird|robin|chipmunk|squirrel|chickadee|cardinal|wood|blue_jay|white_throat|song_sparrow|pine_warbler|warbler|vireo|hermit|nuthatch|dove|pileated|lake_hum)/;
 /** Behind closed walls: the highest tones that still come through, and how loud. */
 const INDOORS = { tone: 520, loud: 0.3 };
 
@@ -251,8 +251,8 @@ export class Sound {
     this.outside.gain.gain.setTargetAtTime(1 - (1 - INDOORS.loud) * part, now, 0.12);
   }
 
-  sleepQuiet(part: number) {
-    this.ambientGain.gain.setTargetAtTime(1 - 0.85 * part, this.context.currentTime, 0.12);
+  sleepQuiet(part: number, silent = false) {
+    this.ambientGain.gain.setTargetAtTime(1 - (silent ? 1 : 0.85) * part, this.context.currentTime, 0.12);
   }
 
   /** A short inhale and a longer, softer exhale. */

@@ -219,3 +219,8 @@ The freezer motor is a real freezer recording. Its start and stop come from a se
 
 - `stove_latch` — [hinchinbrook, Freesound 496836](https://freesound.org/people/hinchinbrook/sounds/496836/), CC0. Trim 4.00–4.72 s, high-pass and short fades, mono 24 kHz. Decoded peak -5.5 dBFS, RMS -18.4 dBFS. Band energy below 250 Hz, 250 Hz–1 kHz, 1–4 kHz, and 4–12 kHz was 13.8, 81.4, 4.8, 0.0% respectively.
 - `stove_door` — [alienistcog, Freesound 125738](https://freesound.org/people/alienistcog/sounds/125738/), CC0. Trim 1.00–2.30 s, high-pass and short fades, mono 24 kHz. Decoded peak -5.2 dBFS, RMS -16.3 dBFS. Band energy below 250 Hz, 250 Hz–1 kHz, 1–4 kHz, and 4–12 kHz was 0.6, 83.6, 15.4, 0.4% respectively.
+
+## Campground radio
+
+- `campground/camp_radio_program.mp3` contains original instrumental doo-wop, slow dance and early rock and roll, with synthesized station breaks. The offline mix includes speaker filtering and light crackle. It uses no third-party music recordings.
+- `campground/camp_reveille.mp3` is a new brass render of the traditional U.S. bugle call, published in [Instructions for the Trumpet and Drum (1915), page 21](https://upload.wikimedia.org/wikipedia/commons/a/a7/Instructions_for_the_Trumpet_and_Drum_%281915%29.pdf#page=27). Notes follow the [U.S. Navy manual transcription](https://thisarray.github.io/bugle_call/).

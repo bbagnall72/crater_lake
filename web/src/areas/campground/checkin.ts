@@ -176,7 +176,7 @@ async function glow(area: Area, ring: IUniform<Vector4>) {
 }
 
 /** The canvas cot in the check-in tent. */
-export function addBed(area: Area, loose: Placed['loose'], dark: boolean) {
+export function addBed(area: Area, loose: Placed['loose'], dark: boolean, closed?: (closed: boolean) => void) {
   const place: V3 = [TX, 0.28, TZ - 1.23];
   const bed = area.group(place);
   bed.add(cot());
@@ -202,6 +202,7 @@ export function addBed(area: Area, loose: Placed['loose'], dark: boolean) {
       area.check('bed');
       return area.say('good_night');
     },
+    closed,
     sleep: async (lying) => {
       area.mark('slept');
       await area.game.load('campground', lying);
