@@ -7,7 +7,7 @@ import type { Area, V3 } from '../engine/area';
 import { Baker, type Weather } from '../engine/bake';
 import { Builder } from '../engine/build';
 import { DASH_UP, GLOVE_HANDLE, GLOVE_HINGE, GLOVE_MOUTH, volumeFace } from './dashboard';
-import { addDoorControls } from './doorControls';
+import { addDoorControls, type SwitchLook } from './doorControls';
 import { handlePlace } from './doorPanel';
 import { addTailgate } from './tailgate';
 import { rearMirror } from './rearMirror';
@@ -37,7 +37,7 @@ export interface Outdoors { daylight: Daylight; sun: V3; weather: Weather; detai
 type LogoPlace = keyof ReturnType<typeof drawLogos>;
 type Parts = Record<'body' | 'glass' | 'covers' | 'corners' | 'signal_right' | 'signal_left' | 'hood' | 'tailgate' | 'tailgate_handle' | 'steering' | 'horn' | 'cabin' | 'gear' | 'cabin_contents' | 'console_lid' | 'glove_box' | DoorName | `logo_${LogoPlace}` | `${'panel' | 'handle'}_${DoorName}`, BufferGeometry>;
 const DOORS: DoorName[] = ['front_left', 'front_right', 'rear_left', 'rear_right'];
-type TruckParts = Parts & { nubs: Record<DoorName, number>; switches: BufferGeometry; switchSpans: Map<string, [number, number]>; distantBody?: BufferGeometry };
+type TruckParts = Parts & { nubs: Record<DoorName, number>; switches: Record<DoorName, SwitchLook>; distantBody?: BufferGeometry };
 const drawn = new Map<string, TruckParts>(); // drawing takes a moment, so it is done once
 
 /** The line that the inner handle of a door turns about, on the truck. */
@@ -84,7 +84,7 @@ function parts(place: Outdoors | undefined, movingRelease: boolean, movingWheels
       console_lid: move(lid.shade(light), CONSOLE_HINGE, -1).build(),
       glove_box: move(glove.shade(light), GLOVE_HINGE, -1).build(),
       corners: look.signals.corners.build(), signal_right: look.signals.front_right.build(), signal_left: look.signals.front_left.build(),
-      switches: move(look.keys.look.shade(light), doorPlace('front_left').hinge, -1).build(), switchSpans: look.keys.spans,
+      switches: {},
     } as TruckParts;
     if (place?.detailsWithin) {
       const { body, housings } = drawTruckShell(true);
@@ -92,6 +92,8 @@ function parts(place: Outdoors | undefined, movingRelease: boolean, movingWheels
       made.distantBody = body.shade(light).join(housings).build();
     }
     for (const name of DOORS) {
+      const { look: caps, spans } = look.keys[name];
+      made.switches[name] = { geometry: move(caps.shade(light), doorPlace(name).hinge, -1).build(), spans };
       made[name] = look.doors[name].build();
       made[`panel_${name}`] = move(look.panels[name].shade(light), doorPlace(name).hinge, -1).build();
       // The handle is measured from its pivot.
@@ -232,7 +234,7 @@ export function truckBody(area: Area, truck: Object3D, place?: Outdoors, hazards
       door.part.add(glass, lamp, new Mesh(made[side > 0 ? 'logo_front_right' : 'logo_front_left'], print));
     }
   }
-  controls = addDoorControls(area, truck, doors, mirrors, made.switches, made.switchSpans, leather, mayUnlock);
+  controls = addDoorControls(area, truck, doors, mirrors, made.switches, leather, mayUnlock);
   const gate = new Mesh(made.tailgate, paint);
   gate.add(new Mesh(made.logo_tailgate, print));
   addTailgate(area, truck, gate, new Mesh(made.tailgate_handle, paint));

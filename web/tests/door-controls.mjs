@@ -52,8 +52,10 @@ const results = await page.evaluate(async () => {
   const [fl, fr, rl, rr] = names.map((name) => keyAt(name + '_open'));
   results['The window keys match the four windows from the driver’s seat'] =
     fl.x < fr.x && rl.x < rr.x && fl.z < rl.z && fr.z < rr.z;
-  results['The lock legends sit in order below the window and mirror controls'] =
-    keyAt('lock').z < keyAt('unlock').z && keyAt('unlock').y < fl.y && keyAt('mirror_select').z < keyAt('mirror_forward').z;
+  results['Both lock ends sit in the same sloping row, right of the mirror controls'] =
+    keyAt('lock').z < keyAt('unlock').z && keyAt('unlock').z < keyAt('mirror_select_right').z &&
+    keyAt('mirror_select_right').z < keyAt('mirror_select_left').z && keyAt('mirror_select_left').z < keyAt('mirror_forward').z &&
+    near(keyAt('lock').y, keyAt('unlock').y, 1e-6) && near(keyAt('unlock').y, keyAt('mirror_select_left').y, 1e-6);
   for (const [index, name] of names.entries()) {
     const start = heights();
     const first = index < 2 ? 'close' : 'open';
@@ -105,9 +107,21 @@ const results = await page.evaluate(async () => {
   const forward = press('mirror_forward', 100) && near(left.rotation.y, limit);
   const back = press('mirror_back', 140, true) && near(left.rotation.y, -limit);
   results['All four mirror arrows move the driver glass and respect 12 degree limits'] = up && down && forward && back;
-  results['The selector changes mirror once per held press'] = press('mirror_select', 40) && controls.selected === 'front_right';
+  const colors = caps.geometry.getAttribute('color');
+  const leftColors = colors.array.slice();
+  const choseRight = press('mirror_select_right', 40) && controls.selected === 'front_right';
+  const rightTilt = vertices.array.slice();
+  const rightColors = colors.array.slice();
+  const stayedRight = press('mirror_select_right') && controls.selected === 'front_right';
+  results['The same end always selects the right mirror and the rocker and its light latch on release'] =
+    choseRight && stayedRight && rest.some((n, i) => n !== rightTilt[i]) &&
+    rightTilt.every((n, i) => n === vertices.array[i]) &&
+    leftColors.some((n, i) => n > rightColors[i]) && leftColors.some((n, i) => n < rightColors[i]) &&
+    rightColors.every((n, i) => n === colors.array[i]);
   results['The selected passenger mirror alone moves'] = press('mirror_up', 28) && right.rotation.x < -0.08 && near(left.rotation.x, limit);
-  results['The selector returns to the driver mirror'] = press('mirror_select') && controls.selected === 'front_left';
+  results['The left end restores the driver mirror, original tilt and light'] =
+    press('mirror_select_left') && controls.selected === 'front_left' &&
+    rest.every((n, i) => near(n, vertices.array[i], 1e-6)) && leftColors.every((n, i) => n === colors.array[i]);
 
   results['Lock key locks all doors and exterior handles refuse to open'] = press('lock') && doors.every((door) => door.locked);
   for (const door of doors) door.click();
@@ -117,6 +131,28 @@ const results = await page.evaluate(async () => {
   results['Unlock key unlocks every door'] = press('unlock', 6, true) && doors.every((door) => !door.locked);
   run(10);
   results['All four unlocked pins stand 22 mm above the sill'] = nubs.every((nub) => near(nub.height, 0.022, 1e-5));
+  for (const [i, name] of names.entries()) {
+    const front = name.startsWith('front');
+    const z = truck.worldToLocal(nubs[i].position()).z;
+    results[name + ' pin has moved into the clear glass opening'] = front ? near(z, -0.2504, 0.002) : near(z, 0.5472, 0.002);
+    if (i === 0) continue;
+    player.placeHead(world(name.endsWith('left') ? -0.42 : 0.42, 1.47, front ? -0.40 : 0.50), 0);
+    run(45);
+    const localPress = (key, frames) => { fingerAt(controls.position(key, name), false); run(frames); release(); };
+    const initial = heights();
+    localPress(name + (front ? '_close' : '_open'), 126);
+    const halfway = heights();
+    localPress(name + (front ? '_open' : '_close'), 140);
+    results[name + ' local window rocker operates only its own glass in both directions'] =
+      near(halfway[i], 0.5) && near(heights()[i], initial[i]) &&
+      initial.every((n, j) => i === j || n === halfway[j] && n === heights()[j]);
+    localPress('lock', 10);
+    const locked = doors.every((door) => door.locked);
+    localPress('unlock', 10);
+    results[name + ' local lock rocker locks and unlocks all four doors'] = locked && doors.every((door) => !door.locked);
+  }
+  player.placeHead(world(-0.42, 1.47, -0.40), 0);
+  run(45);
   const putHand = (at) => hand.hold.position.copy(hand.hold.parent.worldToLocal(at.clone()));
   const upVector = world(0, 1, 0).sub(world(0, 0, 0)).normalize();
   for (const [i, nub] of nubs.entries()) {

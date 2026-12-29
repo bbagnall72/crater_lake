@@ -18,7 +18,7 @@ import { steering } from './dashboard';
 import { drawLockNub } from './doorLocks';
 
 /** `housings` are the insides of the lamps, front and rear, and `covers` the clear and coloured glass over them. */
-interface TruckLook { keys: MovingKeys; nubs: Record<DoorName, number>; horn: Builder; body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; tailgate: Builder; tailgateHandle: Builder; steering: Builder; doors: Record<DoorName, Builder>; cabin: Builder; gear: Builder; panels: Record<DoorName, Builder>; handles: Record<DoorName, Builder> }
+interface TruckLook { keys: Record<DoorName, MovingKeys>; nubs: Record<DoorName, number>; horn: Builder; body: Builder; glass: Builder; housings: Builder; covers: Builder; signals: Signals; hood: Builder; tailgate: Builder; tailgateHandle: Builder; steering: Builder; doors: Record<DoorName, Builder>; cabin: Builder; gear: Builder; panels: Record<DoorName, Builder>; handles: Record<DoorName, Builder> }
 
 /**
  * Wally's red pickup, after docs/art_reference/00.red truck orthogonal.jpeg but without its maker's name. The hood is on
@@ -64,23 +64,30 @@ export function drawTruck(movingRelease = false, movingWheels = false): TruckLoo
   const gear = new Builder(plain);
   gearLever(gear);
   const [doors, panels, handles] = [{}, {}, {}] as [TruckLook['doors'], TruckLook['panels'], TruckLook['handles']];
-  const keys: MovingKeys = { look: new Builder(plain), spans: new Map() };
+  const keys = {} as TruckLook['keys'];
   for (const place of ['front', 'rear'] as const) {
     const right = new Builder(onSheet(PLAIN));
     door(right, place === 'front');
     doors[`${place}_right`] = right;
     doors[`${place}_left`] = new Builder(onSheet(PLAIN)).join(right, undefined, undefined, true);
-    const [panel, handle] = [new Builder(plain), new Builder(plain)];
-    const size = panelSize(`${place}_right`);
-    doorPanel(panel, size, place === 'front');
-    doorHandle(handle, handlePlace(size).long);
-    [panels[`${place}_right`], handles[`${place}_right`]] = [panel, handle];
-    [panels[`${place}_left`], handles[`${place}_left`]] = [panel, handle].map((b) => new Builder(plain).join(b, undefined, undefined, true));
+    for (const side of ['right', 'left'] as const) {
+      const name = `${place}_${side}` as const;
+      const size = panelSize(name);
+      const moving = { look: new Builder(plain), spans: new Map<string, [number, number]>() };
+      const [panel, handle] = [new Builder(plain), new Builder(plain)];
+      doorPanel(panel, size, name, moving);
+      doorHandle(handle, handlePlace(size).long);
+      if (side === 'left') {
+        panels[name] = new Builder(plain).join(panel, undefined, undefined, true);
+        handles[name] = new Builder(plain).join(handle, undefined, undefined, true);
+        moving.look = new Builder(plain).join(moving.look, undefined, undefined, true);
+      } else {
+        panels[name] = panel;
+        handles[name] = handle;
+      }
+      keys[name] = moving;
+    }
   }
-  const driver = new Builder(plain);
-  doorPanel(driver, panelSize('front_left'), true, keys);
-  keys.look = new Builder(plain).join(keys.look, undefined, undefined, true);
-  panels.front_left = new Builder(plain).join(driver, undefined, undefined, true);
   const nubs = {} as TruckLook['nubs'];
   for (const name of Object.keys(panels) as DoorName[]) nubs[name] = drawLockNub(panels[name], name);
   const { wheel, pad } = steering(onSheet(PLAIN), STEERING);

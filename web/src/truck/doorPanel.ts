@@ -1,6 +1,7 @@
 import { Color, ShapeUtils, Vector2 } from 'three';
 import type { Builder } from '../engine/build';
 import type { V3 } from '../engine/shapes';
+import type { DoorName } from './doors';
 import { curve, on, plain, steps } from '../objects/truckInside';
 
 type Point = [number, number];
@@ -19,14 +20,22 @@ const DIAGONAL = Math.SQRT1_2;
 const floorDepth = -0.005;
 const dialDepth = 0.0035;
 const keyHeight = 0.007;
-const rockerWidth = 23;
-const rockerHeight = 13.5;
-const ROCKERS = [
-  ['front_left', 653, 190.5], ['front_right', 653, 205.5],
-  ['rear_left', 617, 190.5], ['rear_right', 617, 205.5],
-] as const;
-const SELECT = [737, 194, 16, 20] as const;
-const LOCKS = [['unlock', 669, 278, 13, 23], ['lock', 686, 278, 12, 23]] as const;
+type Rocker = { part: string; box: [number, number, number, number]; ends: [string, string]; along?: boolean };
+const windowRocker = (part: DoorName, box: Rocker['box']): Rocker =>
+  ({ part, box, ends: [part + '_open', part + '_close'] });
+const driverWindows = [
+  windowRocker('front_left', [653, 190.5, 23, 13.5]),
+  windowRocker('front_right', [653, 205.5, 23, 13.5]),
+  windowRocker('rear_left', [617, 190.5, 23, 13.5]),
+  windowRocker('rear_right', [617, 205.5, 23, 13.5]),
+];
+const selector: Rocker = { part: 'mirror_select', box: [731, 196, 36, 17],
+  ends: ['mirror_select_left', 'mirror_select_right'], along: true };
+const lockRocker = (box: Rocker['box']): Rocker => ({ part: 'lock', box, ends: ['unlock', 'lock'], along: true });
+const rockers = (name: DoorName): Rocker[] => name === 'front_left'
+  ? [...driverWindows, selector, lockRocker([774, 196, 35, 17])]
+  : [windowRocker(name, [667, 191, 29, 28]), lockRocker([706, 195, 36, 20])];
+
 const [DIAL_X, DIAL_Y, DIAL_RADIUS] = [707, 204, 17];
 const ARROWS = ['mirror_forward', 'mirror_down', 'mirror_back', 'mirror_up'] as const;
 
@@ -35,35 +44,32 @@ const shelfDepth = (size: DoorSize, y: number) => 0.015 + (y - 179) * (size.top 
 const circleY = (size: DoorSize) => ((size.rear - size.front) / 761) / ((size.top - size.bottom) / 549) * DIAGONAL;
 
 /** Positions on the face, with the third coordinate measured perpendicular to it. */
-function consolePlane(size: DoorSize, lock = false) {
+function consolePlane(size: DoorSize) {
   const at = place(size);
   return (x: number, y: number, out: number): V3 => {
-    const base = lock ? 0.074 + shelfDepth(size, y) - shelfDepth(size, 289) : shelfDepth(size, y);
-    const [across, up, along] = at(x, y, base + out * DIAGONAL);
+    const [across, up, along] = at(x, y, shelfDepth(size, y) + out * DIAGONAL);
     return [across, up + out * DIAGONAL, along];
   };
 }
 
-export type DoorKey = { name: string; part: string; at: V3; way: number };
+export type DoorKey = { name: string; part: string; at: V3; way: number; along?: boolean };
 export type MovingKeys = { look: Builder; spans: Map<string, [number, number]> };
 
-/** The fingertip lands on the moving face, from inside the driver's door. */
-export function doorKeys(size: DoorSize): DoorKey[] {
+/** A point on each end of the moving faces, measured on the truck with the door shut. */
+export function doorKeys(size: DoorSize, door: DoorName): DoorKey[] {
   const at = consolePlane(size);
-  const lockAt = consolePlane(size, true);
-  const driver = ([x, y, z]: V3): V3 => [-x, y, z];
+  const onDoor = ([x, y, z]: V3): V3 => [door.endsWith('left') ? -x : x, y, z];
   return [
-    ...ROCKERS.flatMap(([part, x, y]) => [1, -1].map((way) => ({
-      name: part + (way > 0 ? '_open' : '_close'), part, way,
-      at: driver(at(x + rockerWidth / 2, y + rockerHeight * (0.5 + way * 0.29), floorDepth + keyHeight)),
-    }))),
-    ...ARROWS.map((name, i) => {
+    ...rockers(door).flatMap(({ part, box: [x, y, w, h], ends, along }) => ends.map((name, i) => {
+      const way = i === 0 ? 1 : -1;
+      return { name, part, way, along, at: onDoor(at(x + w * (0.5 - (along ? way * 0.29 : 0)),
+        y + h * (0.5 + (along ? 0 : way * 0.29)), floorDepth + keyHeight)) };
+    })),
+    ...(door === 'front_left' ? ARROWS.map((name, i) => {
       const a = i * Math.PI / 2;
       const radius = DIAL_RADIUS * 0.66;
-      return { name, part: 'dial', way: 0, at: driver(at(DIAL_X + radius * Math.cos(a), DIAL_Y + radius * circleY(size) * Math.sin(a), dialDepth)) };
-    }),
-    { name: 'mirror_select', part: 'mirror_select', way: 0, at: driver(at(SELECT[0] + SELECT[2] / 2, SELECT[1] + SELECT[3] / 2, floorDepth + keyHeight)) },
-    ...LOCKS.map(([name, x, y, w, h]) => ({ name, part: name, way: 0, at: driver(lockAt(x + w / 2, y + h / 2, keyHeight)) })),
+      return { name, part: 'dial', way: 0, at: onDoor(at(DIAL_X + radius * Math.cos(a), DIAL_Y + radius * circleY(size) * Math.sin(a), dialDepth)) };
+    }) : []),
   ];
 }
 
@@ -111,14 +117,16 @@ const inset = (edge: Point[], x: number, y: number, u: number, v = u): Point[] =
   edge.map(([a, b]) => [x + (a - x) * u, y + (b - y) * v]);
 
 /** All profiles are clockwise in picture coordinates. Their depths run toward the cabin. */
-export function doorPanel(b: Builder, size: DoorSize, front: boolean, moving?: MovingKeys) {
+export function doorPanel(b: Builder, size: DoorSize, name: DoorName, moving: MovingKeys) {
   const at = place(size);
+  const front = name.startsWith('front');
+  const driver = name === 'front_left';
   const fixed = b;
   const control = (name: string, draw: () => void) => {
-    if (moving) b = moving.look;
+    b = moving.look;
     const first = b.corners;
     draw();
-    moving?.spans.set(name, [first, b.corners]);
+    moving.spans.set(name, [first, b.corners]);
     b = fixed;
   };
   let mould = at;
@@ -230,15 +238,14 @@ export function doorPanel(b: Builder, size: DoorSize, front: boolean, moving?: M
   const apron: Point[] = [[583, 228], [857, 228], [852, 487], [842, 510], [647, 517], [647, 319], [619, 278]];
   const shelf = (_: number, y: number) => slope(y);
   const apronDepth = (_: number, y: number) => slope(228) - (y - 228) * 0.000107;
-  const well = roundedRect(front ? 598 : 694, 187, front ? 168 : 65, 37, 8);
-  const opening = inset(well, front ? 682 : 726, 205, 0.94, 0.77);
+  const well = roundedRect(driver ? 598 : 657, 187, driver ? 220 : 96, 37, 8);
+  const opening = inset(well, driver ? 708 : 705, 205.5, 0.96, 0.81);
   const floor = { edge: opening, depth: floorDepth };
   face({ edge: surround, depth: shelf }, { color: 0x3e3f41, gloss: 0.17 }, [well]);
-  const lock = roundedRect(663, 273, 41, 33, 6);
   const apronFace = { edge: apron, depth: apronDepth };
   const apronFinish = { color: 0x353638, gloss: 0.13 };
   wall({ edge: apron, depth: 0.011 }, apronFace, apronFinish);
-  face(apronFace, apronFinish, front ? [lock] : []);
+  face(apronFace, apronFinish);
   const crease: Point[] = [[743, 230], [768, 230], [825, 337], [853, 388],
     [852, 483], [824, 417], [793, 352]];
   const fold = (x: number, y: number) => apronDepth(x, y) + 0.001;
@@ -283,38 +290,52 @@ export function doorPanel(b: Builder, size: DoorSize, front: boolean, moving?: M
       { edge: rect(x + 2, y + 2, 580 - x, 8, 3), depth: 0.030 }], { color: 0x424345, gloss: 0.13 });
   }
 
-  const key = (x: number, y: number, w: number, h: number, depth: number, label?: string) => {
-    const edge = rect(x, y, w, h, 1.7);
-    const top = inset(edge, x + w / 2, y + h / 2, 0.91, 0.87);
-    const crown = depth + keyHeight;
-    rings([{ edge, depth }, { edge, depth: crown - 0.0015 },
-      { edge: top, depth: crown }], { color: 0x454749, gloss: 0.24 }, false);
-    face({ edge: top, depth: crown }, { color: 0x37393b, gloss: 0.21 });
-    const legend = (edge: Point[]) => face({ edge, depth: crown + 0.0005 }, { color: 0xb1b2ae });
-    if (label === 'lock' || label === 'unlock') {
-      const [cx, cy] = [x + w / 2, y + h * 0.57];
-      legend(rect(cx - 3.3, cy - 0.6, 6.6, 4.6, 0.6));
-      const lift = label === 'unlock' ? 2.0 : 0;
-      legend([[cx - 2.5, cy - 0.7 - lift], [cx - 2.5, cy - 3.6 - lift],
-        [cx - 1.3, cy - 4.8 - lift], [cx + 1.3, cy - 4.8 - lift], [cx + 2.5, cy - 3.6 - lift],
-        [cx + 2.5, cy], [cx + 1.3, cy], [cx + 1.3, cy - 3.4 - lift],
-        [cx - 1.3, cy - 3.4 - lift], [cx - 1.3, cy - 0.7 - lift]]);
-    } else if (label === 'mirror_select') {
-      const [cx, cy] = [x + w / 2, y + h * 0.48];
-      legend([[cx - 4.8, cy - 2.5], [cx - 3.6, cy - 2.5], [cx - 3.6, cy + 1.4],
-        [cx - 1.2, cy + 1.4], [cx - 1.2, cy + 2.5], [cx - 4.8, cy + 2.5]]);
-      legend([[cx + 1.2, cy - 2.5], [cx + 4.4, cy - 2.5], [cx + 5.0, cy - 1.7],
-        [cx + 5.0, cy], [cx + 3.8, cy + 0.4], [cx + 5.0, cy + 2.5], [cx + 3.6, cy + 2.5],
-        [cx + 2.4, cy + 0.4], [cx + 2.4, cy + 2.5], [cx + 1.2, cy + 2.5]]);
-      face({ edge: rect(cx + 2.4, cy - 1.5, 1.5, 1.0, 0.1),
-        depth: crown + 0.0008 }, { color: 0x454749 });
-    } else {
-      legend(rect(x + w * 0.28, y + h * 0.66, w * 0.44, 2.2, 0.65));
-    }
-  };
   mould = consolePlane(size);
-  if (front) {
-    for (const [name, x, y] of ROCKERS) control(name, () => key(x, y, rockerWidth, rockerHeight, floor.depth));
+  for (const { part, box: [x, y, w, h], ends } of rockers(name)) control(part, () => {
+    const edge = rect(x, y, w, h, 1.7);
+    const [cx, cy] = [x + w / 2, y + h / 2];
+    const top = inset(edge, cx, cy, 0.91, 0.87);
+    const crown = floorDepth + keyHeight;
+    rings([{ edge, depth: floorDepth }, { edge, depth: crown - 0.0015 },
+      { edge: top, depth: crown }], { color: 0x535658, gloss: 0.24 }, false);
+    face({ edge: top, depth: crown }, { color: 0x404345, gloss: 0.21 });
+    const mark = (edge: Point[], color = 0xc4c5bf, holes: Point[][] = []) =>
+      face({ edge, depth: crown + 0.0005 }, { color }, holes);
+    if (part === 'lock' || part === 'mirror_select') {
+      mark(rect(cx - 0.45, y + 3, 0.9, h - 6, 0.1), 0x2b2d2e);
+    }
+    if (part === 'mirror_select') {
+      for (const [i, end] of ends.entries()) {
+        const start = b.corners;
+        const u = cx + (i ? 0.25 : -0.25) * w;
+        const glyph = (points: Point[]): Point[] => points.map(([a, c]) => [u + a, cy + c]);
+        const color = 0x969e9b;
+        if (i === 0) mark(glyph([[-3.8, -4.3], [-1.9, -4.3], [-1.9, 2.5], [3.3, 2.5],
+          [3.3, 4.3], [-3.8, 4.3]]), color);
+        else mark(glyph([[-3.6, -4.3], [2.5, -4.3], [3.7, -3.1], [3.7, 0.1], [1.6, 0.9],
+          [4, 4.3], [1.8, 4.3], [-0.6, 1], [-1.7, 1], [-1.7, 4.3], [-3.6, 4.3]]), color,
+          [rect(u - 1.7, cy - 2.7, 3.5, 2.2, 0.35)]);
+        moving.spans.set(end, [start, b.corners]);
+      }
+    } else if (part === 'lock') {
+      for (const [i, end] of ends.entries()) {
+        const u = cx + (i ? 0.25 : -0.25) * w;
+        const stem = end === 'unlock' ? cy - 0.8 : cy + 1;
+        mark(rect(u - 3.8, cy + 1, 7.6, 4.6, 0.5));
+        mark([[u - 2.8, stem], [u - 2.8, cy - 3.4], [u - 1.6, cy - 4.6],
+          [u + 1.6, cy - 4.6], [u + 2.8, cy - 3.4], [u + 2.8, cy + 1],
+          [u + 1.4, cy + 1], [u + 1.4, cy - 3.2], [u - 1.4, cy - 3.2], [u - 1.4, stem]]);
+      }
+    } else if (driver) {
+      mark(rect(cx - w * 0.22, cy + h * 0.16, w * 0.44, 2.2, 0.65));
+    } else {
+      for (const way of [-1, 1]) {
+        const v = cy + way * h * 0.24;
+        mark([[cx - 4.5, v - way * 2.4], [cx, v + way * 2.4], [cx + 4.5, v - way * 2.4]]);
+      }
+    }
+  });
+  if (driver) {
     control('dial', () => {
       const [cx, cy] = [DIAL_X, DIAL_Y];
       const [rx, ry] = [DIAL_RADIUS, DIAL_RADIUS * circleY(size)];
@@ -330,19 +351,7 @@ export function doorPanel(b: Builder, size: DoorSize, front: boolean, moving?: M
         face({ edge: arrow, depth: dialDepth + 0.0005 }, { color: 0xbfc2c0 });
       }
     });
-    control('mirror_select', () => key(...SELECT, floor.depth, 'mirror_select'));
-    const rim = inset(lock, 684, 289, 0.93);
-    const tilted = consolePlane(size, true);
-    const trimDepth = (x: number, y: number) => size.inner - tilted(x, y, 0)[0];
-    mould = at;
-    wall({ edge: rim, depth: trimDepth }, { edge: lock, depth: apronDepth },
-      { color: 0x646663, gloss: 0.26 });
-    mould = tilted;
-    const innerRim = inset(rim, 684, 289, 0.91);
-    face({ edge: rim, depth: 0 }, { color: 0x6c6c68, gloss: 0.32 }, [innerRim.slice().reverse()]);
-    face({ edge: innerRim, depth: 0 }, { color: 0x242628, gloss: 0.17 });
-    for (const [name, x, y, w, h] of LOCKS) control(name, () => key(x, y, w, h, 0, name));
-  } else key(714, 193, 25, 24, floor.depth);
+  }
   mould = at;
 
   const rim = inset(speaker, 731, 407, 0.96);

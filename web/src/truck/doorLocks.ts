@@ -10,15 +10,17 @@ import { BELT } from './shape';
 const RAIL = BELT + 0.014;
 const HEIGHT = 0.022;
 const TRAVEL = 0.020;
-const nubAt = (name: DoorName): V3 => [doorPlace(name).side * 0.811, RAIL, panelSize(name).rear - 0.043];
+const nubAt = (name: DoorName): V3 => [doorPlace(name).side * 0.811, RAIL, panelSize(name).rear - 0.043 - (name.startsWith('front') ? 0.1524 : 0.3048)];
 
 /** Share the panel draw. The collar stays on the sill while just the stem and cap move. */
 export function drawLockNub(panel: Builder, name: DoorName) {
   const at = nubAt(name);
   panel.lathe([[0.008, -0.014], [0.008, -0.001], [0.0074, 0.001], [0.0046, 0.001]], at, { sides: 12, color: 0x28292b, gloss: 0.22 });
   const start = panel.corners;
-  panel.lathe([[0.0033, -0.003], [0.0033, 0.014], [0.0045, 0.016], [0.0045, 0.020],
-    [0.0036, HEIGHT], [0, HEIGHT]], at, { sides: 12, color: 0x262728, gloss: 0.28 });
+  panel.lathe([[0.0033, -0.003], [0.0033, 0.014], [0.0047, 0.016], [0.0047, 0.019]],
+    at, { sides: 12, color: 0x343638, gloss: 0.28 });
+  panel.lathe([[0.0047, 0.019], [0.0036, HEIGHT], [0, HEIGHT]],
+    at, { sides: 12, color: 0x545759, gloss: 0.32 });
   return start;
 }
 
