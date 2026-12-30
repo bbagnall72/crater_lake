@@ -1,5 +1,5 @@
 import type { Look, PropLook, V3 } from './area';
-import { STORY, storyArea, type AreaId, type StoryFlag } from '../story';
+import { interlude, STORY, storyArea, storyNumber, type AreaId, type StoryFlag } from '../story';
 
 const KEY = 'crater-lake-progress';
 const JUNK = 'loose:';
@@ -160,7 +160,8 @@ export class Progress {
 
   /** Pretends that everything before this area has been played and nothing after it. Used by the debug menu. */
   assume(area: AreaId) {
-    const number = storyArea(area)?.number;
+    const scene = interlude(area);
+    const number = scene ? (storyNumber(scene.after) ?? 0) + 1 : storyNumber(area);
     if (!number) return;
     const before = STORY.filter((a) => a.number < number);
     this.saved = { ...fresh(), area, flags: before.flatMap((a) => [...a.sets]), sack: before.flatMap((a) => [...a.gives]) };

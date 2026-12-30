@@ -101,7 +101,18 @@ check('A headset on the real floor eases up to the pillow', await page.evaluate(
   const h = game.player.head();
   return tracked() < 0.25 && h.y > cot.y + 0.53 && h.y < cot.y + 0.68;
 }));
-await page.waitForFunction('game.area !== night && game.area.time > 1.45', null, { timeout: 90000 })
+await page.waitForFunction("game.area.id === 'dream'", null, { timeout: 90000 });
+check('The dream starts in the same lying pose', await page.evaluate(() => {
+  const { player } = game;
+  const h = player.head(), forward = player.camera.getWorldDirection(h.clone());
+  return player.restingAt && Math.abs(h.x - cot.x + 0.74) < 0.05 &&
+    Math.abs(h.z - cot.z) < 0.05 && forward.y > 0.65;
+}));
+await page.evaluate(() => {
+  game.toggleMenu();
+  game.menu.selectables.find((row) => row.name === 'skip.dream').action();
+});
+await page.waitForFunction("game.area.id === 'campground' && game.area.time > 1.45", null, { timeout: 90000 })
   .catch(async (error) => {
     console.log(await page.evaluate(() => ({
       time: game.area.time, morning: game.area.marked('slept'), resting: game.player.restingAt,
@@ -123,5 +134,13 @@ await page.evaluate(async () => {
 });
 check('Standing returns the rig to its regular height', await page.evaluate(() => (
   game.player.restingAt === null && Math.abs(game.player.head().y - game.player.feet().y - 1.25) < 0.03
+)));
+await page.evaluate(async () => {
+  await game.go('dream');
+  await new Promise((done) => requestAnimationFrame(done));
+});
+await page.waitForFunction("game.area.id === 'campground' && !game.fading", null, { timeout: 15000 });
+check('A second visit goes straight back to morning', await page.evaluate(() => (
+  game.area.marked('slept') && game.progress.marked('dream.completed') && !game.progress.marked('dream.woke')
 )));
 await finish();

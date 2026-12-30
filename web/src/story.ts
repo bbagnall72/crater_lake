@@ -36,10 +36,18 @@ export const STORY = [
   { id: 'endings', number: 17, act: 4, title: 'Two endings', sets: ['game.finished'], gives: [], exits: [] },
 ] as const satisfies readonly StoryArea[];
 
+/** The first night in area 3 leads here and then rejoins area 3 at dawn. */
+export const INTERLUDES = [
+  { id: 'dream', after: 'campground', title: "Wally's dream", sets: [], gives: [], exits: ['campground'] },
+] as const;
+
+export const interlude = (id: string) => INTERLUDES.find((a) => a.id === id);
+
 /** `choice.expose` is true after choosing ending A and false after choosing ending B. */
 export type StoryFlag = (typeof STORY)[number]['sets'][number] | 'choice.expose';
-export type AreaId = (typeof STORY)[number]['id'] | 'test-room';
+export type AreaId = (typeof STORY)[number]['id'] | (typeof INTERLUDES)[number]['id'] | 'test-room';
 export type ItemId = (typeof STORY)[number]['gives'][number];
 
-export const storyArea = (id: string): StoryArea | undefined => STORY.find((a) => a.id === id);
+export const storyArea = (id: string): Omit<StoryArea, 'number' | 'act'> | undefined => STORY.find((a) => a.id === id) ?? interlude(id);
+export const storyNumber = (id: string) => STORY.find((a) => a.id === id)?.number;
 export const titleOf = (id: string) => storyArea(id)?.title ?? 'Physics test room';

@@ -5,7 +5,7 @@ import type { Selectable } from '../src/engine/hands';
 import type { Mechanism } from '../src/engine/parts/mechanism';
 import type { Chop, Crank, Hinge, Latch, Pry, Screw, Socket, Tie, ToolSpot } from '../src/engine/parts';
 import type { Prop } from '../src/engine/physics';
-import type { StoryFlag } from '../src/story';
+import type { AreaId, StoryFlag } from '../src/story';
 
 const FRAME = 1 / 72;
 const ARM = 2.4;
@@ -21,12 +21,15 @@ export class Tester {
   /** The area the player left for, whether or not it has been built. */
   leftFor: string | null = null;
   private hand = new Group();
+  /** Area crossings that are part of the current playthrough. */
+  readonly through = new Set<AreaId>();
 
   constructor(readonly game: Game) {
     const go = game.go.bind(game);
-    game.go = (id) => {
-      if (id !== game.area.id) this.leftFor = id;
-      return id === game.area.id ? go(id) : Promise.resolve();
+    game.go = (id, keepPlace) => {
+      if (id === game.area.id || this.through.has(id)) return go(id, keepPlace);
+      this.leftFor = id;
+      return Promise.resolve();
     };
   }
 

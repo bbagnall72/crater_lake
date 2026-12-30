@@ -1,5 +1,6 @@
 {
   "wally": { "name": "Wally", "color": "#c98a4b", "height": 1.75, "voice": "am_puck", "speed": 1.05 },
+  "moon": { "name": "Moon", "color": "#c1c6d5", "height": 2.2, "voice": "bm_fable", "speed": 0.84 },
   "dot": { "name": "Dot", "color": "#b5557a", "height": 1.6, "voice": "af_bella", "speed": 1.12 },
   "fm_dj": { "name": "FM DJ", "color": "#888888", "height": 1.7, "voice": "am_fenrir", "speed": 1.12 },
   "am_announcer": { "name": "AM announcer", "color": "#888888", "height": 1.7, "voice": "am_onyx", "speed": 0.95 },

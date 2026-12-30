@@ -1,0 +1,54 @@
+import { Group, Vector3 } from 'three';
+import type { Tester } from '../../../tests/tester';
+import type { Mechanism } from '../../engine/parts/mechanism';
+
+export default async function dreamEvents(t: Tester) {
+  const { game } = t;
+  const state = t.area.find<{ phase: string; music: number }>('dream_state');
+  const heard = (effect: string) => game.sound.played.includes(effect as (typeof game.sound.played)[number]);
+  const phase = (wanted: string) => () => state.phase === wanted;
+  await (game.sound.listener.context as AudioContext).suspend();
+  const look = (turn: number) => game.player.placeAt(game.player.feet(),turn);
+  look(180);
+  await t.until("Wally asks who's there", () => game.dialogue.subtitle.includes("Who's there?"), 12);
+  if (!heard('dream_knock')) throw new Error('No knock at the tent');
+  await t.quiet();
+
+  const flap = t.area.find<Mechanism>('dream_flap_2');
+  const hand = new Group();
+  hand.position.copy(flap.part.getWorldPosition(new Vector3()));
+  const grip = flap.grab(hand);
+  for (let i=0; i<30; i++) {
+    hand.position.x += .018;
+    grip.update(1/72);
+    await t.run(1/72);
+  }
+  grip.release();
+  await t.until('the moon turns',phase('turning'),2);
+  await t.until('the meadow and score',phase('reveal'),12);
+  if (!heard('dream_yell') || !heard('dream_slam') || !heard('dream_lift')) throw new Error('The opening sound sequence is incomplete');
+  await t.until('the delayed impact sound',() => heard('dream_impact'),19);
+  if (state.music < 17 || state.music >= 18) throw new Error('The blast arrives at the wrong time');
+
+  const render = () => {
+    const { player } = game;
+    player.renderer.render(t.area.scene,player.camera);
+    const { calls, triangles } = player.renderer.info.render;
+    if (calls > 200 || triangles > 180000) throw new Error(`Dream budget exceeded at ${state.music.toFixed(1)} s: ${calls} draws and ${triangles} triangles`);
+  };
+  render();
+  await t.until('the lake procession',() => state.music >= 39,24);
+  render();
+  await t.until('the music stops',phase('coda'),24);
+  if (!heard('dream_scratch') || state.music !== 60) throw new Error('The record scratch misses the end of the score');
+  await t.run(11.95);
+  await t.until('Wally repeats his warning',() => game.dialogue.subtitle.includes("There's something behind me."),.6);
+  if (state.phase !== 'coda' || heard('dream_horn')) throw new Error('The dream ended while Wally was still facing the lake');
+
+  look(0);
+  await t.until('the mammoth aims its horn',phase('aim'),2);
+  render();
+  await t.until('the mammoth plays',phase('horn'),3);
+  await t.until('the tent falls and Wally wakes',phase('done'),3);
+  if (!heard('dream_horn') || !heard('dream_drop') || !game.progress.marked('dream.woke')) throw new Error('The dream did not complete its wake sequence');
+}

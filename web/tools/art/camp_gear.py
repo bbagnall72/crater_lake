@@ -1,6 +1,6 @@
 """
 The sheet for the camping gear of the campground: Brian's tents and picnic table, cut out of his pictures, with wood, stone,
-metal and cloth beside them. Where each piece lies stands in CUTS in models/camping.ts, which is read here too.
+metal and cloth beside them. Where each piece lies stands in CUTS in src/objects/campGear.ts, which is read here too.
 Writes src/areas/campground/art/gear.webp: python3 tools/art/camp_gear.py
 """
 import re
@@ -22,7 +22,7 @@ rng = np.random.default_rng(3)
 
 def cuts():
     """Name: left, top, width and height on the sheet, and for a photograph left, top, right and bottom on that."""
-    text = (AREA / 'models/camping.ts').read_text()
+    text = (AREA.parents[1] / 'objects/campGear.ts').read_text()
     table = text[text.index('export const CUTS'):text.index('} satisfies')]
     return {name: [int(n) for n in numbers.split(',')] for name, numbers in re.findall(r'(\w+): \[([\d, ]+)\]', table)}
 

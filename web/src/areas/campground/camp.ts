@@ -165,6 +165,14 @@ function addPeople(area: Area, gone: boolean, night: boolean, loose: Placed['loo
           area.note('washroom', 'Bev went to fix the light of the washroom, back toward the office.');
           return;
         }
+        if (area.progress.marked('dream.woke') && !area.marked('told_dream')) {
+          const choice = await area.choose([area.script.theo_dream[0].text, 'Ask about the food locker.']);
+          if (choice === 0) {
+            await area.say('theo_dream');
+            area.mark('told_dream');
+            return;
+          }
+        }
         greeted ||= first;
         if (area.has('campers.odd') && !thanked) {
           thanked = true;

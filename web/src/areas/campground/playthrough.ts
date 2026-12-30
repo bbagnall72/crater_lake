@@ -11,6 +11,7 @@ import type { Tester } from '../../../tests/tester';
 import type { Fires } from './fire';
 import { CAMP } from './layout';
 import type { Nature } from './sounds';
+import dreamEvents from '../dream/playthrough';
 
 const camp = (t: Tester) => (x: number, z: number) => t.walkTo(CAMP[0] + x, CAMP[1] + z);
 
@@ -240,10 +241,13 @@ async function goToBed(t: Tester) {
   await t.walkTo(-29.3, -33.6);
   for (const side of [1, 2]) await t.move(`tent_1_door_${side}`, 1);
   await t.walkTo(-29.3, -36);
-  const night = t.area;
   await t.select('go_to_sleep');
-  await t.until('morning', () => t.area !== night && t.area.time > 0.5, 40);
-  if (!t.area.marked('slept')) throw new Error('It is still night');
+  await t.until('entering the dream', () => t.area.id === 'dream', 40);
+  t.through.add('campground');
+  await dreamEvents(t);
+  await t.until('morning', () => t.area.id === 'campground' && t.area.marked('slept'), 15);
+  t.through.delete('campground');
+  await t.until("Bev's bugle", () => t.area.marked('reveille'), 8);
   await t.quiet();
 }
 
@@ -257,6 +261,10 @@ async function openTheLocker(t: Tester) {
   await t.walkTo(-38, -9.9);
   await walk(-0.9, 1.6);
   await walk(-0.9, 0);
+  await t.select('camper.talk');
+  await t.choose(0);
+  await t.quiet();
+  if (!t.area.marked('told_dream')) throw new Error('Wally could not tell Theo about the dream');
   await t.select('camper.talk');
   await t.quiet();
   await walk(0.6, 0.6);

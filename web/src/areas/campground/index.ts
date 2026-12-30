@@ -102,7 +102,9 @@ export default function build(area: Area) {
     for (const { mesh, body } of area.physics.props) if (body.isEnabled()) mesh.visible = mesh.position.distanceToSquared(eyes) < SEEN * SEEN;
   });
   addEdges(area);
-  addSounds(area, wind, dark);
+  // The mammoth's note goes on into the morning. The birds begin after it, and Bev's bugle after them.
+  if (wakeup && area.progress.marked('dream.woke')) void area.wait(1.8).then(() => addSounds(area, wind, dark));
+  else addSounds(area, wind, dark);
   addWayOut(area, truck, dark);
   addExamined(area, placed.places['office 0'], dark);
   night?.fall(area.game.player.rig);

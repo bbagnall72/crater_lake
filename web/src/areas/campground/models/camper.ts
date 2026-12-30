@@ -1,7 +1,7 @@
-import { Float32BufferAttribute, Sphere, type BufferGeometry } from 'three';
 import type { V3 } from '../../../engine/shapes';
-import { cloth, FLAP, Gear, gear, mix, spot } from './camping';
+import { Gear, gear, mix, spot } from './camping';
 import type { Model, Models } from './model';
+export { tentDoor } from '../../../objects/canvasTent';
 
 /** What campers bring along: socks, a clothesline and the door of the canvas tent. */
 
@@ -57,53 +57,6 @@ function clothesPeg(): Model {
   for (const s of [-1, 1]) b.board([0.011, 0.075, 0.007], [0, 0, s * 0.006], { color: 0xe2c696, turn: [s * 3, 0, 0] });
   b.box([0.013, 0.006, 0.02], [0, 0.008, 0], { color: 0x9a9ea0, gloss: 0.4 });
   return gear(b, []);
-}
-
-// --- The door of the canvas tent ------------------------------------------------------------------------------------
-
-/** Both halves of the door, shut (0) or gathered at the sides (1). Both have the same corners. */
-function flaps(open: 0 | 1): BufferGeometry {
-  const b = new Gear();
-  const { z, foot, top, half } = FLAP;
-  for (const s of [-1, 1]) {
-    const place = (u: number, v: number): V3 => {
-      const t = s > 0 ? u : 1 - u; // 0 is the free edge in the middle of the door
-      const lap = 0.006 + 0.003 * s;
-      const fold = (1 - Math.cos(t * 8 * Math.PI)) / 2;
-      return [
-        s * mix(open ? half - 0.10 : -0.006, half + 0.007, t),
-        mix(foot, top, v),
-        z + lap + fold * (open ? 0.035 + 0.11 * Math.sin(v * Math.PI) : 0.012 * Math.sin(v * Math.PI)),
-      ];
-    };
-    const along = (u: number) => s > 0 ? u : 1 - u;
-    cloth(b, 24, 6, place, {
-      color: 0xe6dabc,
-      uvAt: (u, v) => spot('cloth', 0.5 + s * 0.34 * along(u), 1 - v),
-      tintAt: (u) => along(u) < 0.01 ? 0.77 : 1,
-    });
-  }
-  b.shade((_, n) => 0.86 + 0.14 * n.y);
-  return b.build();
-}
-
-/** The cloth of the door as one drawing, and a way to pull its left and right half to any place between shut and open. */
-export function tentDoor() {
-  const [shut, gathered] = [flaps(0), flaps(1)];
-  const door = shut.clone();
-  shut.computeBoundingBox();
-  gathered.computeBoundingBox();
-  door.boundingBox = shut.boundingBox!.union(gathered.boundingBox!);
-  door.boundingSphere = door.boundingBox.getBoundingSphere(new Sphere());
-  const half = door.attributes.position.count / 2;
-  const move = (side: 0 | 1, open: number) => {
-    for (const name of ['position', 'normal', 'color'] as const) {
-      const [to, a, b] = [door.attributes[name] as Float32BufferAttribute, shut.attributes[name].array, gathered.attributes[name].array];
-      for (let i = side * half * 3; i < (side + 1) * half * 3; i++) to.array[i] = a[i] + (b[i] - a[i]) * open;
-      to.needsUpdate = true;
-    }
-  };
-  return { door, move };
 }
 
 export const MODELS: Models = {

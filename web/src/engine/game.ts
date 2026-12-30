@@ -1,5 +1,5 @@
 import { Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type Object3D, type WebGLRenderer } from 'three';
-import { STORY, storyArea, titleOf, type AreaId } from '../story';
+import { INTERLUDES, STORY, storyNumber, titleOf, type AreaId } from '../story';
 import { Area, type BuildArea } from './area';
 import { Clearance } from './clearance';
 import { Dialogue, type Script } from './dialogue';
@@ -23,7 +23,7 @@ export const isBuilt = (id: string) => `../areas/${id}/index.ts` in builders;
 
 /** The first area at or after this one in the story that can be played. */
 function nextBuilt(id: string): AreaId | null {
-  const number = storyArea(id)?.number ?? 0;
+  const number = storyNumber(id) ?? 0;
   return STORY.find((a) => a.number >= number && isBuilt(a.id))?.id ?? null;
 }
 
@@ -112,12 +112,12 @@ export class Game {
   }
 
   /** Fades to another area. When it has not been built yet, the story skips ahead to the next one that has. */
-  async go(id: AreaId) {
+  async go(id: AreaId, keepPlace = false) {
     if (this.changing) return;
     const wanted = id === 'test-room' || isBuilt(id) ? id : nextBuilt(id);
     if (!wanted) return this.toast(`"${titleOf(id)}" has not been built yet. You have reached the end for now.`, 6);
     this.changing = true;
-    await this.fade(() => this.load(wanted));
+    await this.fade(() => this.load(wanted, keepPlace));
     this.changing = false;
     if (wanted !== id) this.toast(`"${titleOf(id)}" has not been built yet. Skipped to "${titleOf(wanted)}".`, 6);
   }
@@ -195,7 +195,16 @@ export class Game {
       name: `jump.${id}`, text, faded: !isBuilt(id), action: () => (isBuilt(id) ? void this.jump(id) : this.toast('Not built yet')),
     });
     this.openMenu([
-      ...STORY.map((a) => jump(a.id, `${a.number}. ${a.title}`)),
+      ...(this.area.id === 'dream' ? [{
+        name: 'skip.dream', text: 'Skip dream', action: () => {
+          this.closeMenu();
+          this.area.find<() => void>('skip_dream')();
+        },
+      }] : []),
+      ...STORY.flatMap((a) => [
+        jump(a.id, `${a.number}. ${a.title}`),
+        ...INTERLUDES.filter((scene) => scene.after === a.id).map((scene) => jump(scene.id, scene.title)),
+      ]),
       jump('test-room', 'Physics test room'),
       { name: 'restart', text: 'Start this area again', action: () => void this.restart() },
       { name: 'new_story', text: 'Start the story again', action: () => void this.startAfresh('roadside', () => this.progress.startOver()) },

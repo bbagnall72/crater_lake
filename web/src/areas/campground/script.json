@@ -186,6 +186,11 @@
   "morning": [
     { "who": "wally", "text": "Morning. I dreamed the lake was looking at me. It has the shape for it." }
   ],
+  "theo_dream": [
+    { "who": "wally", "text": "I just had the strangest dream." },
+    { "who": "camper", "text": "Really? What was it?" },
+    { "who": "wally", "text": "You know what? I can't even remember anymore." }
+  ],
   "theo_morning": [
     { "who": "camper", "text": "Morning! You survived. Listen, my map is still in that bear locker, and Saturday is getting closer." }
   ],

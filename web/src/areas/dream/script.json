@@ -1,0 +1,8 @@
+{
+  "get_up": [{ "who": "moon", "text": "Hey Wally, get up!" }],
+  "open_up": [{ "who": "moon", "text": "Open the tent, Wally." }],
+  "look_here": [{ "who": "moon", "text": "Wally, I have something to show you." }],
+  "who": [{ "who": "wally", "text": "Who's there?" }],
+  "greeting": [{ "who": "moon", "text": "Good evening, Wally!" }],
+  "behind": [{ "who": "wally", "text": "There's something behind me." }]
+}

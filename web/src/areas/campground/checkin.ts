@@ -4,6 +4,7 @@ import { cot, cotWidth } from '../../objects/cot';
 import { Vector3, type IUniform, type Vector4 } from 'three';
 import { BOOK, type GuestBook } from './guestBook';
 import type { Area, V3 } from '../../engine/area';
+import { isBuilt } from '../../engine/game';
 import { addBed as sleepOn } from '../../engine/parts/bed';
 import { CLOTH, METAL, type Prop } from '../../engine/physics';
 import { THINGS } from './layout';
@@ -200,12 +201,20 @@ export function addBed(area: Area, loose: Placed['loose'], dark: boolean, closed
     denied: () => { void area.say('not_my_tent'); },
     beforeSleep: () => {
       area.check('bed');
+      if (isBuilt('dream') && !area.progress.marked('dream.completed')) {
+        void import('../dream/index');
+        area.sound.fetch('dream');
+      }
       return area.say('good_night');
     },
     closed,
     sleep: async (lying) => {
-      area.mark('slept');
-      await area.game.load('campground', lying);
+      if (isBuilt('dream') && !area.progress.marked('dream.completed')) {
+        await area.game.load('dream', lying);
+      } else {
+        area.mark('slept');
+        await area.game.load('campground', lying);
+      }
     },
   });
 }

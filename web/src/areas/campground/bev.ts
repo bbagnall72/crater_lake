@@ -241,7 +241,7 @@ export function addBev(area: Area, fishing?: { dock: Dock; talk: () => Promise<v
     const recording = area.sound.load(call);
     let gone = false;
     area.onLeave(() => { gone = true; });
-    await area.wait(1.15);
+    await area.wait(2.2);
     raise = 1;
     await area.wait(0.65);
     const clip = await recording;

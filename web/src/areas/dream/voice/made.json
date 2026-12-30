@@ -1,0 +1,8 @@
+{
+ "VO_moon_get_up_01": "bm_fable 0.84 Hey Wally, get up!",
+ "VO_moon_greeting_01": "bm_fable 0.84 Good evening, Wally!",
+ "VO_moon_look_here_01": "bm_fable 0.84 Wally, I have something to show you.",
+ "VO_moon_open_up_01": "bm_fable 0.84 Open the tent, Wally.",
+ "VO_wally_behind_01": "am_puck 1.05 There's something behind me.",
+ "VO_wally_who_01": "am_puck 1.05 Who's there?"
+}
