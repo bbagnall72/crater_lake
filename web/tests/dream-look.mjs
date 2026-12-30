@@ -14,6 +14,7 @@ await page.evaluate(async () => {
   const { animals, paradeClock, sculpture }=await import('/src/areas/dream/paradeArt.ts');
   const { renderer, player, sound }=game;
   const area=game.area, timeline=area.find('dream_state');
+  const procession=area.scene.getObjectByName('Dream procession');
   await sound.listener.context.suspend();
   const update=game.update.bind(game);
   game.update=()=>{};
@@ -25,6 +26,7 @@ await page.evaluate(async () => {
   let capture, grip, hand, turnAt, codaAt, time=0, ticks=0;
   let envelope={ draws:0, triangles:0, additive:0, drift:0 };
   const seenEffects=[];
+  const finale={};
   let totalEffects=0;
   const textures=new Map();
   player.placeAt(player.feet(),180);
@@ -62,6 +64,16 @@ await page.evaluate(async () => {
     if (timeline.phase==='coda' && codaAt===undefined) codaAt=time;
     if (time===codaAt+180) xrDevice.quaternion.set(0,1,0,0);
     update(1/72);
+    if (timeline.phase==='coda') {
+      const age=time-codaAt;
+      const sample=Number.isNaN(age) ? 'scratch' : age===70 ? 'held' : age===106 ? 'falling' : age===177 ? 'cleared' : undefined;
+      if (sample) {
+        const batches=procession.children.filter(obj=>obj.isInstancedMesh && obj.count);
+        finale[sample]={ visible:procession.visible,count:batches.reduce((n,obj)=>n+obj.count,0),
+          matrices:batches.map(obj=>obj.instanceMatrix.version),height:batches[0]?.position.y,
+          pelicans:procession.children.filter(obj=>obj.visible && obj.name.startsWith('Pelican')).map(obj=>obj.position.y) };
+      }
+    }
     if (timeline.phase==='turning' && turnAt===undefined) turnAt=time;
     if (sound.played.length>totalEffects) {
       for (const effect of sound.played.slice(totalEffects)) seenEffects.push({effect,time:time/72,music:timeline.music});
@@ -123,6 +135,13 @@ await page.evaluate(async () => {
     } else if (flat==='knock') {
       camera.position.z-=.45;
       camera.lookAt(camera.position.x,1.56,camera.position.z+3.5);
+    } else if (flat.endsWith('-up')) {
+      camera.up.set(0,0,1);
+      camera.lookAt(camera.position.x,camera.position.y+1,camera.position.z);
+    } else if (flat.endsWith('-back')) {
+      camera.lookAt(camera.position.x,camera.position.y-.055,camera.position.z-1);
+    } else if (flat.startsWith('finale')) {
+      camera.lookAt(camera.position.x,camera.position.y+.19,camera.position.z+1);
     } else {
       const lake=flat==='lake'||flat.startsWith('parade');
       camera.lookAt(camera.position.x,camera.position.y+((lake?412:445)-378)/820,camera.position.z+1);
@@ -163,8 +182,12 @@ await page.evaluate(async () => {
     ['knock',()=>time>=117],
     ...['moon','moon-back','moon-left','moon-right','moon-top','moon-bottom'].map(name=>[name,()=>time>=turnAt+299]),
     ['meadow',()=>timeline.music>=10.77],
+    ['meadow-up',()=>timeline.music>=10.77],
+    ['meadow-back',()=>timeline.music>=10.77],
     ['impact',()=>timeline.music>=18],
     ['lake',()=>timeline.music>=24.3],
+    ['lake-up',()=>timeline.music>=24.3],
+    ['lake-back',()=>timeline.music>=24.3],
     ['parade-26',()=>timeline.music>=26],
     ['parade-33',()=>timeline.music>=33],
     ['parade',()=>timeline.music>=34],
@@ -173,6 +196,11 @@ await page.evaluate(async () => {
     ['canoe-theo',()=>timeline.music>=36],
     ['parade-50',()=>timeline.music>=50],
     ['parade-53',()=>timeline.music>=53],
+    ['finale-live',()=>timeline.music>=54],
+    ['finale-scratch',()=>timeline.phase==='coda'],
+    ['finale-held',()=>time>=codaAt+70],
+    ['finale-fall',()=>time>=codaAt+106],
+    ['finale-clear',()=>time>=codaAt+177],
     ...['mammoth-side','mammoth-right','mammoth-front','mammoth-back'].map(name=>[name,()=>time>=codaAt+180]),
     ['mammoth',()=>time>=codaAt+262],
   ]);
@@ -225,7 +253,7 @@ await page.evaluate(async () => {
         studio.dispose();
       }
     },
-    state:()=>({ errors:window.questErrors,rate:window.questRequestedRate,envelope,textures:[...textures.values()],seenEffects,codaAt:codaAt/72 }),
+    state:()=>({ errors:window.questErrors,rate:window.questRequestedRate,envelope,textures:[...textures.values()],seenEffects,codaAt:codaAt/72,finale }),
   };
 });
 
@@ -250,6 +278,11 @@ check('dream stereo frame budgets',peak.draws<=200&&peak.triangles<=180000,JSON.
 check('all dream simulation steps within stereo budgets',state.envelope.draws*2<=200&&state.envelope.triangles*2<=180000&&state.envelope.additive<=2,JSON.stringify(state.envelope));
 const cue=name=>state.seenEffects.find(entry=>entry.effect===name);
 check('delayed strike and record scratch meet score marks',Math.abs(cue('dream_impact')?.music-17)<1/72&&cue('dream_scratch')?.music===60);
+const {scratch,held,falling,cleared}=state.finale;
+check('the full procession and flock freeze for one second at the scratch',scratch?.count===80&&scratch.pelicans.length===5&&
+  JSON.stringify(scratch)===JSON.stringify(held),JSON.stringify(state.finale));
+check('the frozen figures descend and clear the sky',falling?.visible&&falling.height<0&&
+  falling.pelicans.every((y,i)=>y<held.pelicans[i])&&cleared?.visible===false);
 check('the horn waits for the headset turn without forced walking',cue('dream_horn')?.time>=state.codaAt+5&&state.envelope.drift<.02);
 check('the morning bugle follows the tent drop',cue('dream_bugle')?.time>cue('dream_drop')?.time);
 check('WebXR framebuffer and target rate',!state.errors?.length && state.rate===72,JSON.stringify({rate:state.rate,errors:state.errors??[]}));

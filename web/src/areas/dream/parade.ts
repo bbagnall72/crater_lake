@@ -27,6 +27,7 @@ const flock=[
 
 export function parade(hum: (bird: Object3D) => void) {
   const root = new Group(), clock = paradeClock();
+  root.name='Dream procession';
   const makeBatch = (figure: ReturnType<typeof sculpture>) => {
     const geometry=figure.geometry.clone();
     const gait=new InstancedBufferAttribute(new Float32Array(12),1).setUsage(DynamicDrawUsage);
@@ -66,31 +67,31 @@ export function parade(hum: (bird: Object3D) => void) {
   const vehicles = paradeVehicles(root);
   const dust = air(280);
   root.add(title,...canoes.map(c=>c.root),dust.mesh);
-  let last = -1;
+  let previousDescent=0;
 
   function pelicanTrack(index: number, t: number, at: Vector3) {
     const [across,high,lag]=flock[index];
     const z=160+lag-3.6*(t-26);
-    return at.set(z*across+3.1*Math.sin(t*.23),3+z*high+1.1*Math.sin(t*.9-index*.46),z);
+    return at.set(z*across+3.1*Math.sin(t*.23),3+z*high+1.1*Math.sin(t*.9-index*.46)
+      +2.2*smooth(53,59,t),z);
   }
 
   return {
     root,
-    update(t: number, head: Vector3, direction: Vector3, dim = 0) {
-      clock.light.value=1-.69*dim;
-      if (last===60 && t===60) return;
-      last=t;
+    update(t: number, head: Vector3, direction: Vector3) {
       clock.time.value=t;
       clock.beat.value=(t-23.58)*112.7/60*Math.PI*2;
+      const climb=smooth(52.5,58,t);
       for (const {batch} of batches) batch.count=0;
       if (t>=26) for (const [line,animalsInLine] of cast.entries()) {
         for (const [i,{ species,size,side }] of animalsInLine.entries()) {
           const travel=t-26;
           const phase=MathUtils.euclideanModulo(i+line*.43-travel/interval,lineLength)/lineLength;
           track(phase,side,position);
-          if (t===60 && position.z<head.z+1) continue;
           track(phase-.001,side,aim);
           forward.subVectors(aim,position);
+          position.y+=climb*(.74+3.1*smooth(0,47,position.z)-2.5*smooth(70,180,position.z)
+            +.42*Math.sin(position.z*.15+side));
           const fish=species>=animals.length-2;
           if (fish) position.y+=.67+.22*Math.sin(t*3.1+i);
           clearView(position,head,4.15,side);
@@ -200,7 +201,21 @@ export function parade(hum: (bird: Object3D) => void) {
         form.rotateY(.47+.13*Math.sin(t*.56+i*.29));
         form.rotateZ(.145*Math.sin(t*.98+i*.27));
       }
-      dust.finish(1-.68*dim);
+      dust.finish(1);
+    },
+    settle(age: number, dim: number) {
+      if (age<=1 || !root.visible) return;
+      const fall=age-1;
+      const descent=fall*fall;
+      clock.light.value=1-.63*dim;
+      clock.fade.value=smooth(.40,1.41,fall);
+      for (const [i,{ batch }] of batches.entries()) batch.position.y=-descent*(4.45+.21*(i%animals.length));
+      for (const [i,{bird,distant}] of pelicans.entries()) {
+        const form=bird.visible ? bird : distant;
+        form.position.y-=(descent-previousDescent)*(2.2+i*.16);
+      }
+      previousDescent=descent;
+      if (fall>=1.42) root.visible=false;
     },
   };
 }

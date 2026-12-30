@@ -15,7 +15,7 @@ type Motion = 'walk' | 'swim' | 'wing' | 'wool' | 'still';
 const [model,photos]=await Promise.all([new GLTFLoader().loadAsync(url),loadPictures({ fur,wool },['fur','wool'])]);
 const uniform = (value = 0) => ({ value });
 export function paradeClock() {
-  return { time: uniform(), beat: uniform(), light: uniform(1), gust: uniform() };
+  return { time: uniform(), beat: uniform(), light: uniform(1), gust: uniform(), fade: uniform() };
 }
 
 export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>, motion: Motion = 'still') {
@@ -23,7 +23,7 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
   const pelican=name==='Pelican' || name==='PelicanFar', hummingbird=name==='Hummingbird', mammoth=motion==='wool';
   const paint = new MeshPhongMaterial({
     vertexColors: true, side: DoubleSide, shininess: 31, fog: false,
-    specular: 0xa48e73,
+    specular: mammoth ? 0x877962 : 0xa48e73,
   });
   if (hummingbird) {
     paint.transparent=true;
@@ -85,6 +85,7 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
     shader.uniforms.dreamBeat=clock.beat;
     shader.uniforms.dreamLight=clock.light;
     shader.uniforms.dreamGust=clock.gust;
+    shader.uniforms.dreamFade=clock.fade;
     shader.uniforms.limbPivots={ value:limbPivots };
     shader.uniforms.stride={ value:source.userData.stride ?? .83 };
     shader.uniforms.footfall={ value: bounding ? new Vector4(.06,0,.49,.44) : new Vector4(.25,.75,0,.5) };
@@ -135,10 +136,11 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
     shader.fragmentShader = `
       varying vec3 sculpturePoint, sculptureWorldNormal;
       varying float sculptureFinish, sculpturePart;
-      uniform float dreamLight;
+      uniform float dreamLight,dreamFade;
       uniform sampler2D coatPhoto;
     ` + shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
+      if (dreamFade>0. && fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<dreamFade) discard;
       vec3 p=sculpturePoint;
       float f=sculptureFinish;
       float brass=step(.28,f)*(1.-step(.47,f));
@@ -158,6 +160,14 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
                    +.52*cos(p.z*13.-p.y*13.+sin(p.x*32.));
       diffuseColor.rgb *= (1.+(hair-.5)*${mammoth ? '.48' : '.42'}*fur+grain*.057*wood)*dreamLight;
       diffuseColor.rgb *= vec3(1.)-vec3(.24,.29,.36)*brass*smoothstep(.08,.8,tarnish);
+      ${mammoth ? `
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.46,.51,.62),fur);
+        float radial=length(vec2(p.x,.974*(p.y-.42)-.228*(p.z-.49)));
+        float mouth=smoothstep(.17,.37,p.y)*smoothstep(.88,1.15,p.z);
+        float bore=mouth*(1.-smoothstep(.07,.47,radial));
+        vec3 patina=mix(vec3(.59,.65,.65),vec3(.94,.86,.73),smoothstep(-.47,.49,tarnish));
+        diffuseColor.rgb*=mix(vec3(1.),patina*(1.-.78*bore),brass);
+      ` : ''}
       ${hummingbird ? `
         float sheen=.5+.5*sin(14.*normalize(sculptureWorldNormal).z-6.*normalize(sculptureWorldNormal).y);
         if (sculpturePart>3.5) {
@@ -172,13 +182,14 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
     `).replace('#include <specularmap_fragment>', `
       #include <specularmap_fragment>
       specularStrength*=.037+brass*.94+wood*.18+step(.64,f)*(1.-step(.87,f))*${hummingbird ? '.57' : '.13'};
+      ${mammoth ? 'specularStrength*=1.-.93*brass*bore;' : ''}
     `).replace('#include <emissivemap_fragment>', `
       #include <emissivemap_fragment>
       vec3 worldN=normalize(sculptureWorldNormal);
       float facing=abs(dot(normal,normalize(vViewPosition)));
       float edge=pow(1.-facing,2.2)*smoothstep(-.09,.71,dot(worldN,normalize(vec3(.02,.42,1.))));
-      totalEmissiveRadiance+=diffuseColor.rgb*vec3(${mammoth ? '.72,.64,.54' : '.32,.28,.23'});
-      totalEmissiveRadiance+=edge*vec3(.34,.173,.066)*dreamLight*(.38+.62*fur);
+      totalEmissiveRadiance+=diffuseColor.rgb*vec3(${mammoth ? '.56,.52,.48' : '.32,.28,.23'});
+      totalEmissiveRadiance+=edge*vec3(${mammoth ? '.16,.096,.054' : '.34,.173,.066'})*dreamLight*(.38+.62*fur);
     `);
   };
   const mesh=new Mesh(source.geometry,paint);

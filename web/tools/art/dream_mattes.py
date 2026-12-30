@@ -136,7 +136,6 @@ save('pebbles', tile(lake[685:756, 110:416]), (304, 72), 93)
 reflection = sample(lake, X, np.maximum(Y, 435 + 3 * np.sin(X * .01)))
 save('lake-reflection', reflection[425:652], (672, 118))
 save('lake-ripple', tile(lake[472:607, 973:1237]), (256, 128))
-save('meadow-grass', tile(meteor[685:756, 118:497]), (320, 64))
 
 # Cut irregular crowns from the forest atlas and the photographed hill.
 forest = np.asarray(Image.open('src/nature/art/forest.webp').convert('RGB'), dtype='float32')

@@ -31,10 +31,6 @@ export const panorama = `
     vec2 u=sourceColumns(a);
     return mix(texture2D(plate,vec2(u.x,row)),texture2D(plate,vec2(u.y,row)),sourceBlend(a));
   }
-  vec4 wrapSilhouette(sampler2D plate, float a, float row) {
-    vec2 u=sourceColumns(a);
-    return texture2D(plate,vec2(mix(u.x,u.y,sourceBlend(a)),row));
-  }
 `;
 
 export function strip(columns: number, rows: number[], point: (angle: number, row: number, band: number) => number[]) {
@@ -55,12 +51,12 @@ export function strip(columns: number, rows: number[], point: (angle: number, ro
   return geometry;
 }
 
-export function dome(plate: Texture, lake = false) {
+export function dome(plate: Texture, upperClouds: Texture, lake = false) {
   const flash = { value: 0 }, dim = { value: 0 }, time = { value: 0 };
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false,
     uniforms: {
-      plate: { value: plate }, flash, dim, time,
+      plate: { value: plate }, upperClouds: { value: upperClouds }, flash, dim, time,
       horizon: { value: lake ? lakeHorizon : meadowHorizon },
       bottom: { value: lake ? 390 : 444 }, height: { value: lake ? 392 : 756 },
     },
@@ -73,7 +69,7 @@ export function dome(plate: Texture, lake = false) {
     `,
     fragmentShader: `
       varying vec3 ray;
-      uniform sampler2D plate;
+      uniform sampler2D plate,upperClouds;
       uniform float horizon,bottom,height,flash,dim,time;
       ${panorama}
       void main() {
@@ -82,16 +78,15 @@ export function dome(plate: Texture, lake = false) {
         float pitch=atan(d.y,length(d.xz));
         float perspective=roundness(a);
         float row=horizon-820.*tan(clamp(pitch,-1.15,1.15))/perspective;
-        float foldedRow=sqrt(row*row+48.);
-        foldedRow=mix(foldedRow,136.*(1.-exp(-foldedRow/136.)),1.-smoothstep(-45.,3.,row));
-        vec3 col=wrapPlate(plate,a,clamp(foldedRow,1.,bottom)/height).rgb;
-        vec2 cap=vec2(.61*d.x+.42*d.z+.50, .52*d.z-.83*d.y+.85);
-        cap=1.-abs(mod(cap,2.)-1.);
-        vec2 capUV=vec2(.026+.33*cap.x,(20.+158.*cap.y)/height);
-        vec3 zenith=texture2D(plate,capUV).rgb;
-        float join=pitch+.07*cos(a*2.)+.04*sin(a*5.+pitch*6.);
-        col=mix(col,zenith,smoothstep(.40,1.21,join));
+        vec2 cloudUV=vec2(a/6.283185+.5,clamp(pitch/1.570796,.002,.998));
+        vec3 overhead=texture2D(upperClouds,cloudUV).rgb;
         ${lake ? `
+          float u=column(clamp(a,-.686,.686))/1344.;
+          vec3 front=texture2D(plate,vec2(clamp(u,.002,.998),clamp(row,1.,bottom)/height)).rgb;
+          float reach=smoothstep(.60,.75,abs(a));
+          float rim=68.+22.*sin(a*6.2)+13.*cos(a*12.1);
+          float top=1.-smoothstep(6.,rim,row);
+          vec3 col=mix(front,overhead,max(reach,top));
           vec2 fromSun=vec2(a,(row-195.)/820.);
           float shafts=0.;
           for(int i=0;i<7;i++) {
@@ -102,6 +97,10 @@ export function dome(plate: Texture, lake = false) {
           col+=vec3(.32,.24,.14)*shafts*smoothstep(0.,.07,fromSun.y)*(1.-smoothstep(.19,.36,fromSun.y))*.21;
           col=mix(col,vec3(.008,.014,.025),dim*.73);
         ` : `
+          vec3 col=wrapPlate(plate,a,clamp(row,1.,bottom)/height).rgb;
+          float top=1.-smoothstep(4.,86.+27.*cos(a*2.3),row);
+          float side=smoothstep(.57,.94,abs(a))*smoothstep(.07,.44,pitch);
+          col=mix(col,overhead,max(top,side));
           col=mix(col,vec3(.82,.45,.20),flash*pow(max(0.,dot(d,normalize(vec3(0.,.1,1.)))),4.));
         `}
         gl_FragColor=vec4(col,1.);

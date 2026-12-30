@@ -1,6 +1,8 @@
+import RAPIER from '@dimforge/rapier3d-compat';
 import {
   DirectionalLight, InstancedMesh, LinearFilter, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Vector3, WebGLRenderTarget,
 } from 'three';
+import type { BufferGeometry } from 'three';
 import type { Area } from '../../engine/area';
 import { loadPictures } from '../../engine/art';
 import { DECK } from '../../objects/canvasTent';
@@ -10,10 +12,14 @@ import cap from './art/cap.webp?url';
 import gear from './art/dream-canvas.webp?url';
 import meadowPlate from './art/meadow-matte.webp?url';
 import meadowMask from './art/meadow-mask.webp?url';
+import meadowDome from './art/meadow-dome.webp?url';
 import furniture from './art/dream-furniture.webp?url';
 import grass from './art/meadow-grass.webp?url';
 import trees from './art/dream-trees.webp?url';
 import lakeSky from './art/lake-sky.webp?url';
+import upperClouds from './art/lake-dome.webp?url';
+import sand from './art/dune-sand.webp?url';
+import pines from './art/dune-pines.webp?url';
 import wall from './art/crater-wall.webp?url';
 import island from './art/island-relief.webp?url';
 import reflection from './art/lake-reflection.webp?url';
@@ -23,7 +29,7 @@ import meteor from './art/meteor.webp?url';
 import pebbles from './art/pebbles.webp?url';
 import ring from './art/ring.webp?url';
 import stem from './art/stem.webp?url';
-import { beach } from './beach';
+import { beach, beachHeight } from './beach';
 import { mammoth } from './elephant';
 import { IMPACT, landscape, smooth } from './land';
 import { moonFace } from './moon';
@@ -32,7 +38,8 @@ import { strike } from './strike';
 import { dreamTent } from './tent';
 
 const pictures=await loadPictures({
-  gear,furniture,cap,ring,stem,base,pebbles,meadowPlate,meadowMask,grass,trees,lakeSky,wall,island,ripples,reflection,moonPlate,meteor,
+  gear,furniture,cap,ring,stem,base,pebbles,meadowPlate,meadowMask,meadowDome,grass,trees,lakeSky,upperClouds,wall,island,
+  ripples,reflection,sand,pines,moonPlate,meteor,
 },['meadowMask']);
 for (const plate of [pictures.meadowPlate,pictures.lakeSky,pictures.meadowMask]) {
   plate.generateMipmaps=false;
@@ -53,19 +60,27 @@ export default function build(area: Area) {
   area.recordings('dream');
   area.indoors({ dark: 0x141722, fog: 650, light: .47 });
   area.start = { at: [x,DECK,z+.35], turn: 180 };
-  area.block({ box: [200,1,200], at: [x,DECK-.5,z] });
+  area.block({ box: [420,1,420], at: [x,-3.5,z] });
   player.see(145000);
 
   const root = area.group([x,0,z]);
   const tent = dreamTent(area,pictures.gear,pictures.furniture,x,z);
-  const meadow = landscape(pictures.meadowPlate,pictures.meadowMask,pictures.grass,pictures.trees);
+  const meadow = landscape(pictures.meadowPlate,pictures.meadowDome,pictures.meadowMask,pictures.grass,pictures.trees);
   const impact = strike(pictures);
-  const paradise = beach(pictures.pebbles,pictures.lakeSky,pictures.wall,pictures.island,pictures.ripples,pictures.reflection);
+  const paradise = beach(pictures.pebbles,pictures.lakeSky,pictures.upperClouds,pictures.wall,pictures.island,
+    pictures.ripples,pictures.reflection,pictures.sand,pictures.pines);
   const procession = parade(bird => sound.play('dream_hum',bird,1,.40,2.8));
   const animal = mammoth();
   paradise.root.add(procession.root);
   root.add(meadow.root,impact.root,paradise.root);
   area.scene.add(animal.root);
+  const terrainCollider = (geometry: BufferGeometry) => area.physics.addFixed(root,RAPIER.ColliderDesc.trimesh(
+    new Float32Array(geometry.getAttribute('position').array),new Uint32Array(geometry.getIndex()!.array),
+  ));
+  const meadowCollider=terrainCollider(meadow.floor.geometry);
+  const beachCollider=terrainCollider(paradise.ground.geometry);
+  beachCollider.setEnabled(false);
+  let scratchAt=0;
 
   const face=moonFace(pictures.moonPlate);
   const moon=face.root;
@@ -218,7 +233,7 @@ export default function build(area: Area) {
     }
     if (state.phase === 'reveal') {
       if (!clock && elapsed < .55) clock = song.set(.84);
-      const time = state.music = clock ? (song.elapsed ?? 0) : elapsed;
+      const time = state.music = Math.min(60,clock ? (song.elapsed ?? 0) : elapsed);
       tent.fly(time);
       const rise = smooth(3,7.2,time), away = smooth(6.5,14,time);
       moon.position.set(-380*away,1.62+185*rise+230*away,3.5+133*rise+525*away);
@@ -240,6 +255,10 @@ export default function build(area: Area) {
           sound.play('dream_impact',impactSound,1,.73,8200);
         }
       } else {
+        if (!beachCollider.isEnabled()) {
+          meadowCollider.setEnabled(false);
+          beachCollider.setEnabled(true);
+        }
         paradise.update(time,0);
         rim.intensity=.78;
         player.camera.getWorldDirection(direction);
@@ -248,8 +267,8 @@ export default function build(area: Area) {
       veil.material.uniforms.amount.value = smooth(20,22.95,time)*(1-smooth(23,24,time));
       veil.visible = time >= 20 && time < 24;
       if (time >= 60) {
-        state.music = 60;
         enter('coda');
+        scratchAt=area.time;
         elapsed = 0;
         song.stop(0);
         sound.play('dream_scratch');
@@ -258,19 +277,23 @@ export default function build(area: Area) {
         player.camera.getWorldDirection(direction).setY(0);
         if (direction.lengthSq() < .001) direction.set(0,0,1);
         animal.root.position.copy(feet).addScaledVector(direction.normalize(),-4.03);
+        animal.root.position.y=beachHeight(animal.root.position.x-x,animal.root.position.z-z);
         animal.root.visible = true;
         animal.face(head);
         animal.pitch(head,0);
         lastWarning = area.time;
       }
     }
-    if (state.phase === 'coda') {
-      const dim = smooth(0,1.65,elapsed);
+    if (state.phase === 'coda' || state.phase === 'aim') {
+      const age=area.time-scratchAt;
+      const dim=smooth(1,2.65,age);
       paradise.update(60,dim);
-      procession.update(60,localHead.copy(head).sub(origin),direction,dim);
-      animal.breathe(area.time);
+      procession.settle(age,dim);
       key.intensity = 1.55*(1-.39*dim);
       rim.intensity=.78+.66*dim;
+    }
+    if (state.phase === 'coda') {
+      animal.breathe(area.time);
       if (area.time-lastWarning >= 12) {
         dialogue.shout(area,'behind');
         lastWarning = area.time;
@@ -283,7 +306,6 @@ export default function build(area: Area) {
       }
     }
     if (state.phase === 'aim') {
-      paradise.update(60,1);
       animal.face(head);
       animal.pitch(head,smooth(0,2.28,elapsed));
       animal.breathe(area.time);

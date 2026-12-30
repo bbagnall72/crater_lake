@@ -2,6 +2,9 @@ import {
   BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh,
   MeshBasicMaterial, Vector3, type Texture,
 } from 'three';
+import { Builder } from '../../engine/build';
+import { plain } from '../../objects/furniturePaint';
+import { foliageCards } from './grove';
 import { dome, eye, focal, meadowHorizon, projectionRoundness, relief, strip } from './matte';
 
 export const smooth = (a: number, b: number, t: number) => {
@@ -29,22 +32,19 @@ export const noise = `
 function grass() {
   const positions: number[] = [], colors: number[] = [], tips: number[] = [];
   const rng = random(2009);
-  const green = new Color(0x5c6c34);
-  const straw = new Color(0xc4a45b);
-  for (let i = 0; i < 5700; i++) {
-    const a = rng()*Math.PI*2;
-    const r = 1.5+24*rng()**1.4;
-    const x = Math.cos(a)*r, z = Math.sin(a)*r;
-    if (Math.abs(x) < 1.9 && Math.abs(z) < 2.1) continue;
-    const y = groundHeight(x,z)-.025;
-    const c = green.clone().lerp(straw,rng()*.9);
-    for (let blade = 0; blade < 3; blade++) {
-      const d = rng()*Math.PI*2, w = .011+rng()*.025, h = .13+rng()*.30;
-      const dx = Math.cos(d)*w, dz = Math.sin(d)*w;
-      positions.push(x-dx,y,z-dz, x+dx,y,z+dz, x+dx*4.5,y+h,z+dz*4.5);
-      for (const f of [.44,.61,1.02]) colors.push(c.r*f,c.g*f,c.b*f);
-      tips.push(0,0,1);
-    }
+  const green = new Color(0x4d632e), lit = new Color(0xab9147), c=new Color();
+  for (let i = 0; i < 11500; i++) {
+    const a = rng()*Math.PI*2, r=.72+21*rng()**1.51;
+    const x=Math.cos(a)*r, z=Math.sin(a)*r;
+    const gold=lightPatch(x,z);
+    if (z*z+x*x<.9 || rng()<.12-.09*gold) continue;
+    const y=groundHeight(x,z)-.013;
+    c.copy(green).lerp(lit,.78*gold+.19*rng());
+    const d=rng()*Math.PI*2, w=.003+rng()*.0055, h=.088+rng()*.123;
+    const dx=Math.cos(d)*w, dz=Math.sin(d)*w;
+    positions.push(x-dx,y,z-dz,x+dx,y,z+dz,x+dx*4.7,y+h,z+dz*4.7);
+    for (const f of [.32,.41,.94]) colors.push(c.r*f,c.g*f,c.b*f);
+    tips.push(0,0,1);
   }
   const geo = new BufferGeometry();
   geo.setAttribute('position',new Float32BufferAttribute(positions,3));
@@ -57,57 +57,81 @@ function grass() {
     shader.vertexShader = 'attribute float tip; uniform float wind, time;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       float wave = sin(time*3.7+position.x*.42-position.z*.57);
-      transformed.x += tip*(.045*wave+wind*(.24+.1*wave));
-      transformed.y -= tip*wind*.10;
+      transformed.x += tip*(.016*wave+wind*(.079+.029*wave));
+      transformed.y -= tip*wind*.036;
     `);
   };
   return { mesh: new Mesh(geo,material), wind, time };
 }
 
 
-const groundHeight = (x: number, z: number) =>
-  .28+smooth(4,18,Math.hypot(x,z))*(.27*Math.sin(x*.32+z*.45)+.18*Math.cos(x*.58-z*.29));
-
-function trees(atlas: Texture) {
-  const rng=random(903), position: number[] = [], uv: number[] = [], height: number[] = [], ids: number[] = [];
-  const rows = [[28,76],[49,125],[84,136],[143,173],[244,192]];
-  for (const [band,[radius,count]] of rows.entries()) for (let i=0; i<count; i++) {
-    const a=(i+rng())/count*Math.PI*2, r=radius*(.78+.46*rng());
-    const x=Math.sin(a)*r, z=Math.cos(a)*r;
-    // The illuminated clearing remains open towards the impact.
-    if (z>0 && Math.abs(x)<r*(.49-band*.06) && rng()<.92) continue;
-    const h=(1.4+rng()*2.65)*(1+radius/190), w=h*(.53+rng()*.40);
-    const y=groundHeight(x,z)+(band ? Math.sin(a*4+band)*r*.012 : 0)-.25;
-    const tree=Math.floor(rng()*4);
-    const u0=(tree+.020)/4, u1=(tree+.980)/4;
-    const dx=Math.cos(a)*w/2, dz=-Math.sin(a)*w/2;
-    const k=position.length/3;
-    position.push(x-dx,y,z-dz, x+dx,y,z+dz, x-dx,y+h,z-dz, x+dx,y+h,z+dz);
-    height.push(0,0,h,h);
-    uv.push(u0,.994,u1,.994,u0,.006,u1,.006);
-    ids.push(k,k+1,k+2,k+1,k+3,k+2);
-  }
-  const geometry=new BufferGeometry();
-  geometry.setAttribute('position',new Float32BufferAttribute(position,3));
-  geometry.setAttribute('uv',new Float32BufferAttribute(uv,2));
-  geometry.setAttribute('treeHeight',new Float32BufferAttribute(height,1));
-  geometry.setIndex(ids);
-  const time={ value: 0 };
-  const material=new MeshBasicMaterial({ map: atlas, alphaTest: .42, side: DoubleSide, color: 0x8e9772 });
-  material.onBeforeCompile = shader => {
-    shader.uniforms.shockTime=time;
-    shader.vertexShader='attribute float treeHeight; uniform float shockTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      vec2 away=position.xz-vec2(0.,8000.);
-      float age=shockTime-(12.+length(away)/1600.);
-      transformed.xz+=normalize(away)*treeHeight*.12*smoothstep(-.16,.15,age)*(1.-smoothstep(.27,1.8,age));
-    `);
-  };
-  return { mesh:new Mesh(geometry,material), time };
+function lightPatch(x: number, z: number) {
+  const broad=Math.sin(z*.12+x*.24+.76*Math.sin(z*.17))+.69*Math.cos(x*.31-z*.16);
+  return smooth(.12,1.04,broad+.38*Math.sin(x*.54+z*.40));
 }
 
-export function landscape(plate: Texture, mask: Texture, grassPhoto: Texture, atlas: Texture) {
-  const root=new Group(), sky=dome(plate), blades=grass(), forest=trees(atlas);
+function groundHeight(x: number, z: number) {
+  const r=Math.hypot(x,z);
+  const rise=.88*Math.sin(z*.15+x*.10)+.53*Math.cos(x*.194-z*.078);
+  const ridge=3.5*Math.sin(x*.068+z*.045)*Math.cos(z*.063-x*.038);
+  const clearing=smooth(3.5,40,r)*(z>0 ? 1.45+3.15*smooth(0,26,z) : 1.45);
+  return .28+smooth(2.1,16,r)*rise+smooth(12,61,r)*ridge-clearing-7.5*smooth(118,229,r);
+}
+
+function trees(atlas: Texture) {
+  const rng=random(903);
+  const crowns=new Builder(plain), trunks=new Builder(plain);
+  const cards: Parameters<typeof foliageCards>[1]=[];
+  // Counterpart groves frame the clearing at 15, 40 and 80 metres, with their gaps offset.
+  const clumps=[
+    [-9,13,4.9,15],[10,12,4.6,14],[-19,35,9,31],[20,34,10,29],[-32,73,17,48],[40,69,17,45],
+    [-10,-12,5.8,17],[13,-12,6.4,17],[-23,-32,11,27],[24,-35,11,27],[-33,-72,15,39],[31,-73,17,38],
+  ];
+  for (const [cx,cz,spread,count] of clumps) for (let i=0;i<count;i++) {
+    const a=rng()*Math.PI*2,r=spread*Math.sqrt(rng());
+    const x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r,y=groundHeight(x,z)-.08;
+    const bush=i%4===2 || i%6===5;
+    const h=bush ? .45+rng()*1.02 : 2.3+rng()*3.2;
+    const width=h*(bush ? 1.35 : .69+.38*rng());
+    const shade=.36+rng()*.21+.38*lightPatch(x,z);
+    if (Math.hypot(cx,cz)>23) {
+      cards.push({ x,y,z,width,height:h,picture:Math.floor(rng()*4),shade,crossed:Math.hypot(x,z)<34 });
+      continue;
+    }
+    if (!bush) trunks.rod(h*.019,h*.64,[x,y+h*.32,z],{ top:h*.011,sides:5,color:0x51402b });
+    const crop=Math.floor(rng()*4), spin=rng()*6.28;
+    for (let lobe=0;lobe<4;lobe++) {
+      const base=lobe<3 ? .75 : .93;
+      const angle=spin+lobe*2.094;
+      const offset=lobe<3 ? width*.22 : width*.04;
+      const px=x+offset*Math.cos(angle), pz=z+offset*Math.sin(angle);
+      crowns.surface(8,5,(u,v) => {
+        const t=u*Math.PI*2, q=v*Math.PI;
+        const ragged=1+.105*Math.sin(t*3.+q*6.+angle)+.075*Math.cos(t*5.-q*3.);
+        const rr=width*(lobe<3 ? .31 : .26)*Math.sin(q)*ragged;
+        return [px+Math.cos(t)*rr,y+h*(base+.25*Math.cos(q)),pz+Math.sin(t)*rr];
+      },{
+        uvAt:(u,v) => [(crop+.23+.54*u)/4,.18+.37*v],
+        tintAt:(u,v) => shade*(.48+.53*(1-v)+.19*Math.cos(u*6.28-.8)),
+      });
+    }
+  }
+  for (const [band,[radius,count]] of [[87,98],[128,147],[185,188],[252,210]].entries()) for (let i=0;i<count;i++) {
+    const a=(i+rng())/count*Math.PI*2, r=radius*(.79+.44*rng());
+    const x=Math.sin(a)*r,z=Math.cos(a)*r;
+    if (z>0 && Math.abs(x)<r*(.30-band*.052) && rng()<.85) continue;
+    const height=(2.1+rng()*3.8)*(1+radius/185);
+    const y=groundHeight(x,z)-.23;
+    cards.push({ x,y,z,height,width:height*(.55+.48*rng()),picture:Math.floor(rng()*4),shade:.42+.41*rng() });
+  }
+  const forest=foliageCards(atlas,cards,true);
+  const canopy=new Mesh(crowns.build(),new MeshBasicMaterial({ map:atlas,vertexColors:true,side:DoubleSide,fog:false }));
+  const bark=new Mesh(trunks.build(),new MeshBasicMaterial({ vertexColors:true,fog:false }));
+  return { ...forest,canopy,bark };
+}
+
+export function landscape(plate: Texture, upperClouds: Texture, mask: Texture, grassPhoto: Texture, atlas: Texture) {
+  const root=new Group(), sky=dome(plate,upperClouds), blades=grass(), forest=trees(atlas);
   const flash={ value:0 };
   const land=relief(strip(192,[431,452,487,544,622,756],(a,row,band) => {
     const r=[1470,950,420,188,65,5][band];
@@ -122,26 +146,43 @@ export function landscape(plate: Texture, mask: Texture, grassPhoto: Texture, at
   land.material.uniforms.distantSilhouette={ value:mask };
   land.material.fragmentShader='uniform sampler2D distantSilhouette;\n'+land.material.fragmentShader;
 
-  const floorGeometry=strip(96,[0,1,5,9,13,19],(a,r) => {
+  const floorGeometry=strip(72,[0,1,2.5,4,6,8,11,14,18,22,27,33,40,49,59,72,86,104,126,155,191,229],(a,r) => {
     const x=Math.sin(a)*r,z=Math.cos(a)*r;
-    return [x,groundHeight(x,z)-.018,z];
+    return [x,groundHeight(x,z),z];
   });
   const floor=relief(floorGeometry,grassPhoto,`
     vec2 p=point.xz;
-    vec3 grass=texture2D(plate,p*vec2(.27,.57)+vec2(p.y*.17,-p.x*.27)).rgb;
-    grass=mix(grass,texture2D(plate,p*vec2(-.19,.29)+vec2(.37,.31)).rgb,.36);
-    float gold=.45+.55*smoothstep(-.48,.72,p.y/(1.+length(p)));
-    vec3 tint=mix(vec3(.64,.95,.61),vec3(1.42,1.19,.65),gold);
-    grass*=.98+.10*sin(p.x*.59+cos(p.y*.79))*sin(p.y*1.17+p.x*.35);
-    gl_FragColor=vec4(grass*tint*(1.+animate*vec3(1.35,1.0,.50)),1.);
+    vec2 warp=vec2(sin(p.y*.45+p.x*.19),cos(p.x*.66-p.y*.23));
+    vec3 first=texture2D(plate,vec2(p.x*.81+p.y*.28,p.y*.91-p.x*.38)+warp*.4).rgb;
+    vec3 second=texture2D(plate,vec2(p.x*.35-p.y*.624,p.x*.53+p.y*.31)-warp*.16).rgb;
+    vec3 grass=mix(first,second,.45);
+    float broad=sin(p.y*.12+p.x*.24+.76*sin(p.y*.17))+.69*cos(p.x*.31-p.y*.16);
+    float gold=smoothstep(.12,1.04,broad+.38*sin(p.x*.54+p.y*.40));
+    vec3 normal=normalize(cross(dFdx(point),dFdy(point)));
+    float radiance=.72+.28*abs(dot(normal,vec3(-.44,.82,.37)));
+    vec3 green=grass*vec3(.55,.82,.58);
+    vec3 tawny=grass*vec3(2.02,1.26,.63);
+    vec3 turf=mix(green,tawny,gold*.86)*radiance;
+    float hollow=1.-smoothstep(-3.2,-.7,point.y+.61*sin(p.x*.09-p.y*.18));
+    float mist=hollow*smoothstep(20.,77.,length(p))*(.31+.22*cos(p.x*.13+p.y*.078));
+    turf=mix(turf,vec3(.071,.076,.070),mist);
+    float far=smoothstep(87.,209.,length(p));
+    float a=atan(-p.x,p.y);
+    vec3 distant=wrapPlate(meadowPlate,a,mix(.72,.86,far)).rgb;
+    turf=mix(turf,distant,far);
+    gl_FragColor=vec4(turf*(1.+animate*vec3(1.35,1.0,.50)),1.);
   `,flash);
-  root.add(sky.mesh,land,floor,forest.mesh,blades.mesh);
+  floor.material.uniforms.meadowPlate={ value:plate };
+  floor.material.fragmentShader='uniform sampler2D meadowPlate;\n'+floor.material.fragmentShader;
+  root.add(sky.mesh,land,floor,forest.mesh,forest.canopy,forest.bark,blades.mesh);
   return {
-    root, blades, trees:forest.time,
+    root, floor, blades, trees:forest.clock,
     brighten(value: number) {
       flash.value=sky.flash.value=value;
       blades.mesh.material.color.setRGB(.86+value*1.24,.87+value*.96,.66+value*.49);
-      forest.mesh.material.color.setRGB(.33+value*.91,.39+value*.56,.24+value*.20);
+      forest.flash.value=value;
+      forest.canopy.material.color.setRGB(.49+value*.88,.51+value*.58,.33+value*.31);
+      forest.bark.material.color.setRGB(.65+value*.65,.72+value*.44,.54+value*.18);
     },
   };
 }
