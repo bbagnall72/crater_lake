@@ -10,7 +10,8 @@ const page=await open('?area=dream&emulate&culling-pixels',1344,756);
 await page.click('#vr');
 await page.waitForFunction(() => game.renderer.xr.isPresenting && game.renderer.xr.getSession().__proj);
 await page.evaluate(async () => {
-  const { AdditiveBlending, Group, PerspectiveCamera, Vector3 }=await import('/node_modules/three/build/three.module.js');
+  const { AdditiveBlending, AmbientLight, Color, DirectionalLight, Group, PerspectiveCamera, Scene, Vector3, WebGLRenderer }=await import('/node_modules/three/build/three.module.js');
+  const { animals, paradeClock, sculpture }=await import('/src/areas/dream/paradeArt.ts');
   const { renderer, player, sound }=game;
   const area=game.area, timeline=area.find('dream_state');
   await sound.listener.context.suspend();
@@ -112,13 +113,18 @@ await page.evaluate(async () => {
       if (flat==='mammoth-right') camera.position.set(animal.position.x-8.9,animal.position.y+2.8,animal.position.z+.65);
       if (flat==='mammoth-front') camera.position.set(animal.position.x,animal.position.y+2.8,animal.position.z+8.9);
       if (flat==='mammoth-back') camera.position.set(animal.position.x,animal.position.y+2.8,animal.position.z-8.9);
-      if (flat==='mammoth') camera.position.set(animal.position.x+2.9,animal.position.y+2.0,animal.position.z+7.1);
-      camera.lookAt(animal.position.x,animal.position.y+2.2,animal.position.z+.16);
+      if (flat==='mammoth') camera.position.set(animal.position.x+2.75,animal.position.y+1.55,animal.position.z+7.9);
+      camera.lookAt(animal.position.x,animal.position.y+2.27,animal.position.z+.34);
+    } else if (flat.startsWith('canoe-')) {
+      const canoe=area.scene.getObjectByName(flat==='canoe-bev' ? 'Bev canoe' : 'Theo canoe');
+      const center=canoe.getWorldPosition(new Vector3());
+      camera.position.copy(canoe.localToWorld(new Vector3(3.05,1.7,3.55)));
+      camera.lookAt(center.add(new Vector3(0,.42,0)));
     } else if (flat==='knock') {
       camera.position.z-=.45;
       camera.lookAt(camera.position.x,1.56,camera.position.z+3.5);
     } else {
-      const lake=flat==='lake'||flat==='parade';
+      const lake=flat==='lake'||flat.startsWith('parade');
       camera.lookAt(camera.position.x,camera.position.y+((lake?412:445)-378)/820,camera.position.z+1);
     }
     const hidden=[player.rig];
@@ -159,7 +165,14 @@ await page.evaluate(async () => {
     ['meadow',()=>timeline.music>=10.77],
     ['impact',()=>timeline.music>=18],
     ['lake',()=>timeline.music>=24.3],
+    ['parade-26',()=>timeline.music>=26],
+    ['parade-33',()=>timeline.music>=33],
     ['parade',()=>timeline.music>=34],
+    ['parade-36',()=>timeline.music>=36],
+    ['canoe-bev',()=>timeline.music>=36],
+    ['canoe-theo',()=>timeline.music>=36],
+    ['parade-50',()=>timeline.music>=50],
+    ['parade-53',()=>timeline.music>=53],
     ...['mammoth-side','mammoth-right','mammoth-front','mammoth-back'].map(name=>[name,()=>time>=codaAt+180]),
     ['mammoth',()=>time>=codaAt+262],
   ]);
@@ -179,6 +192,39 @@ await page.evaluate(async () => {
       const picture=await new Promise((resolve,reject)=>capture={flat,resolve,reject});
       return {name,...picture};
     },
+    portraits() {
+      const scene=new Scene();
+      scene.background=new Color(0x60534d);
+      const key=new DirectionalLight(0xffe1bc,2.3);
+      key.position.set(-3,5,5);
+      const rim=new DirectionalLight(0xffcb85,2.5);
+      rim.position.set(1,3,-5);
+      scene.add(key,rim,new AmbientLight(0xffe9d9,.73));
+      const names=[...animals,'Pelican','Hummingbird'];
+      const studio=new WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
+      studio.setSize(900,506);
+      try {
+        return names.map((name,i)=>{
+          const clock=paradeClock();
+          clock.time.value=1.368;
+          const figure=sculpture(name,clock,i<animals.length-2 ? 'walk' : i<animals.length ? 'swim' : 'wing');
+          figure.geometry.computeBoundingBox();
+          const box=figure.geometry.boundingBox;
+          const center=box.getCenter(new Vector3());
+          const scale=box.getSize(new Vector3()).length();
+          scene.add(figure);
+          camera.position.set(scale*.90,scale*(i<animals.length ? .17 : .25),scale*.78).add(center);
+          camera.lookAt(center);
+          studio.render(scene,camera);
+          const jpg=studio.domElement.toDataURL('image/jpeg',.96);
+          scene.remove(figure);
+          figure.material.dispose();
+          return [name,jpg];
+        });
+      } finally {
+        studio.dispose();
+      }
+    },
     state:()=>({ errors:window.questErrors,rate:window.questRequestedRate,envelope,textures:[...textures.values()],seenEffects,codaAt:codaAt/72 }),
   };
 });
@@ -191,6 +237,9 @@ while (true) {
   if (photo) write(`${name}.jpg`,photo);
   counts.push({name,...record});
   if (record.scene==='campground' && name.startsWith('frame-') && await page.evaluate(()=>dreamReview.state().seenEffects.some(c=>c.effect==='dream_bugle'))) break;
+}
+for (const [name,photo] of await page.evaluate(()=>dreamReview.portraits())) {
+  fs.writeFileSync(`${folder}/${name}.jpg`,Buffer.from(photo.split(',')[1],'base64'));
 }
 const state=await page.evaluate(()=>dreamReview.state());
 const dream=counts.filter(c=>c.scene==='dream');

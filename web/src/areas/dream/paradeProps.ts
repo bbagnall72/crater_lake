@@ -1,4 +1,5 @@
 import { DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
+import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
 import { loadPictures } from '../../engine/art';
 import { Builder } from '../../engine/build';
 import { PLAIN, onSheet } from '../../objects/truckSheet';
@@ -20,6 +21,21 @@ import { clearView, faceLocal } from './paradeAir';
 const pictures = await loadPictures({ buildings, feathers, frames, truckPhoto });
 const photoSizes = [ .80,.75,.75,1.31,1.19,1.22,.79 ];
 const aim = new Vector3();
+
+// The flying pickup is only forty centimetres long. Keep the outer shape and painted details.
+const truckGeometry = await (async () => {
+  const { body, housings, glass, covers } = drawTruckShell(true);
+  const panels = new Builder(onSheet(PLAIN));
+  for (const front of [true,false]) door(panels,front);
+  const gate = new Builder(onSheet(PLAIN));
+  tailgate(gate);
+  body.join(housings).join(covers).join(glass).join(panels).join(panels,[0,0,0],[0,0,0],true).join(hood(),HOOD).join(gate);
+  const full = body.build();
+  const simplified = await new SimplifyModifier().modify(full,Math.floor(body.corners*.83));
+  full.dispose();
+  simplified.computeBoundingBox();
+  return simplified;
+})();
 
 export function snapshots(root: Group) {
   const paint = new MeshBasicMaterial({ map: pictures.frames, color: 0xf1d9b7, fog: false });
@@ -45,7 +61,7 @@ export function snapshots(root: Group) {
       frame.visible = age>=0 && age<8.1;
       if (!frame.visible) continue;
       const distance=24*Math.exp(-.63*age), pass=smooth(3.25,7.4,age);
-      frame.position.set(side*(2.35+.14*distance+4.5*pass),1.65+.12*distance+.44*Math.sin(i*2)+.85*pass,3.2+distance-19*pass);
+      frame.position.set(side*(2.75+.31*distance+4.5*pass),1.65+.12*distance+.44*Math.sin(i*2)+.85*pass,3.2+distance-19*pass);
       clearView(frame.position,head,2.15,side);
       faceLocal(frame,head);
       frame.rotateY(.67*Math.cos(age*.75+i)-.07);
@@ -63,16 +79,9 @@ export function paradeVehicles(root: Group) {
     return mesh;
   });
 
-  const { body, housings, glass, covers } = drawTruckShell(true);
-  const panels = new Builder(onSheet(PLAIN));
-  for (const front of [true,false]) door(panels,front);
-  const gate = new Builder(onSheet(PLAIN));
-  tailgate(gate);
-  body.join(housings).join(covers).join(glass).join(panels).join(panels,[0,0,0],[0,0,0],true).join(hood(),HOOD).join(gate);
-  const truck = new Mesh(body.build(),new MeshBasicMaterial({
+  const truck = new Mesh(truckGeometry,new MeshBasicMaterial({
     vertexColors: true,map: pictures.truckPhoto,color: 0xffceaa,fog: false,
   }));
-  truck.geometry.computeBoundingBox();
   const box = truck.geometry.boundingBox!;
   const tiny = .4/(box.max.z-box.min.z);
   const roof = ROOF*tiny;

@@ -189,5 +189,16 @@ for normal, horizontal, vertical, h, k in [
     total += weight
 save('moon-face', rgb / total[..., None], (640, 320), 94)
 
-mammoth = read('tuba mammoth')
-save('mammoth-wool', tile(mammoth[220:305, 172:272]), (128, 112), 91)
+# Keep only the fibres from the reference coats. The mesh paint supplies the
+# species colours and broad shading, including the pale throats and dark legs.
+def coat_detail(name, patch, size, blur, contrast):
+    grey = patch @ np.array([.24, .68, .08])
+    detail = grey - gaussian_filter(grey, blur)
+    detail = np.clip(127.5 + detail * contrast, 25, 230)
+    save(name, tile(np.repeat(detail[..., None], 3, axis=2)), size, 94)
+
+
+parade = read('animals.flying.past')
+coat_detail('parade-coat', parade[477:506, 339:365], (128, 128), 2.1, 8.)
+mammoth = read('tuba.mammoth.on.beach')
+coat_detail('mammoth-wool', mammoth[529:740, 553:694], (192, 256), 4.1, 5.)
