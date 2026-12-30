@@ -6,6 +6,9 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
+import dream_instruments as instruments
+from dream_instruments import BRASS, WOOD, HIDE, GOLD, LIP, DARK
+
 ART = Path('src/areas/dream/art')
 rng = random.Random(179)
 bpy.ops.object.select_all(action='SELECT')
@@ -17,8 +20,7 @@ paint = nodes.new('ShaderNodeVertexColor')
 paint.layer_name = 'Paint'
 material.node_tree.links.new(paint.outputs['Color'], nodes.get('Principled BSDF').inputs['Base Color'])
 
-FUR, BRASS, WOOD, HIDE, WOOL = .16, .36, .56, .76, .96
-GOLD, LIP, DARK = 0xc2924c, 0xe7bf73, 0x342819
+FUR, BELL, WOOL = .16, .42, .96
 CREAM, HOOF = 0xd3bba0, 0x37302a
 
 
@@ -138,14 +140,41 @@ def mix_color(a, b, t):
 
 # Half the body length, rib width, pelvis and shoulder depth, and free leg length.
 LAND = {
-    'Deer':     (.69, .192, .243, .253, .88, 0xaa7651, HOOF),
-    'Bear':     (.94, .398, .429, .507, .57, 0x645044, 0x392e29),
-    'Fox':      (.51, .148, .170, .185, .407, 0xc46737, 0x382f2b),
+    'Deer':     (.66, .177, .219, .241, .87, 0xa97951, HOOF),
+    'Bear':     (.93, .410, .399, .562, .73, 0x664b36, 0x34281f),
+    'Fox':      (.49, .151, .157, .176, .39, 0xb86732, 0x382f2b),
     'Rabbit':   (.32, .154, .205, .144, .165, 0x9c7b5e, 0x886d57),
     'Squirrel': (.255,.108, .134, .109, .147, 0x92644c, 0x835a44),
-    'Raccoon':  (.43, .181, .226, .206, .253, 0x827b70, 0x44403c),
+    'Raccoon':  (.42, .180, .205, .201, .26, 0x867662, 0x44403c),
     'Goat':     (.50, .189, .219, .239, .483, 0xdbd2bd, 0x5c5550),
-    'Moose':    (1.0, .308, .340, .428, 1.18, 0x624938, 0x352f2b),
+    'Moose':    (1.02, .328, .346, .489, 1.23, 0x775637, 0x352f2b),
+}
+
+
+REFERENCE_ANIMALS = ('Deer', 'Bear', 'Fox', 'Raccoon', 'Moose')
+
+
+def attach_head(shape, instrument, at, scale=1.):
+    start = len(shape.points)
+    instrument(shape)
+    x, y, z = at
+    for i in range(start, len(shape.points)):
+        a, b, c = shape.points[i]
+        shape.points[i] = (x+a*scale, b*scale-z, y+c*scale)
+        part, finish = shape.uv[i]
+        shape.uv[i] = (part or 7/8, finish)
+    return {'instrument': instrument.__name__.replace('_', ' '), 'headPivot': at}
+
+
+LAND_HEADS = {
+    'Deer': instruments.french_horn,
+    'Bear': instruments.bass_drum,
+    'Fox': instruments.trumpet,
+    'Rabbit': instruments.clarinet,
+    'Squirrel': instruments.violin,
+    'Raccoon': instruments.banjo,
+    'Goat': instruments.oboe,
+    'Moose': instruments.harp,
 }
 
 
@@ -154,7 +183,7 @@ def animal(name, proportions):
     s=Shape()
     y=leg+rump*.52
     long=name in ('Deer','Moose')
-    top=y+{'Deer':.61,'Moose':.57,'Bear':.105,'Fox':.25,'Rabbit':.215,
+    top=y+{'Deer':.61,'Moose':.58,'Bear':.24,'Fox':.22,'Rabbit':.215,
            'Squirrel':.18,'Raccoon':.14,'Goat':.26}[name]
     z=length*(.94 if long else 1.06)
     # Rump, flank, cage and throat share a single skin.
@@ -168,14 +197,26 @@ def animal(name, proportions):
            (0,y+(top-y)*.81,length*.85,width*.49,shoulder*.44),
            (0,top,z,width*.39,shoulder*.32),
            (0,top+.013,z+.11,.009,.011)]
+    if name == 'Bear':
+        trunk[5]=(0,y+.17,length*.47,width*1.13,shoulder)
+        trunk[6]=(0,y+.17,length*.70,width*.95,shoulder*.78)
+        trunk[7]=(0,top,length*.85,width*.69,shoulder*.56)
+    elif name == 'Moose':
+        trunk[5]=(0,y+.16,length*.47,width,shoulder)
+        trunk[6]=(0,y+.30,length*.69,width*.84,shoulder*.83)
     trunk=list(smooth_rows(trunk,2))
     def coat(j,a):
-        underside=math.sin(a)
-        flank=tint
-        if name in ('Deer','Fox','Rabbit','Squirrel'):
-            buff=0xe6d4b8 if name in ('Fox','Deer') else 0xc8ad8e
-            flank=mix_color(tint,buff,max(0.,(-underside-.25))**1.5*.93)
-        return flank,.99+.056*underside+.028*math.cos(j*.38+a*2)
+        up=math.sin(a)
+        if name in REFERENCE_ANIMALS:
+            belly={'Deer':0xe2caa6,'Fox':0xe8d1af,'Bear':0x8e7051,'Raccoon':0xbdab8e,'Moose':0xa7845b}[name]
+            flank=mix_color(tint,belly,min(1.,max(0.,(.02-up)*1.11)**1.2))
+            mane=.23 if name in ('Bear','Moose') else .13
+            flank=mix_color(flank,0x432d22,mane*max(0.,up)*min(1.,j/7+.28))
+        elif name in ('Rabbit','Squirrel'):
+            flank=mix_color(tint,0xc8ad8e,max(0.,(-up-.25))**1.5*.93)
+        else:
+            flank=tint
+        return flank,.99+.056*up+.028*math.cos(j*.38+a*2)
     s.tube(trunk,16,tint,marks=coat)
 
     fore,back=length*.45,-length*.64
@@ -188,6 +229,11 @@ def animal(name, proportions):
             pivots.extend((x,y0,along))
             part=len(pivots)//3
             r=width*(.72 if hind else .50)
+            if name == 'Bear':
+                r=width*(.75 if hind else .81)
+                if not hind:
+                    y0+=.12
+                    pivots[-2]=y0
             knee=along+length*(.17 if hind else .052)
             ankle=along-length*(.098 if hind else .055)
             toe=ankle+length*.06
@@ -199,9 +245,19 @@ def animal(name, proportions):
             if name in ('Rabbit','Squirrel') and hind:
                 knee+=length*.15
                 toe+=length*.38
-            rows=[(x*.71,y0+leg*.12,along,r*.47,r*.64),
-                  (x,y0,along,r,r*(1.17 if hind else 1.03)),
-                  (x*1.05,leg*.79,knee,r*.61,r*.77),
+            if name == 'Bear':
+                lower=r*.55
+                toe+=.10
+            elif name in ('Fox','Raccoon'):
+                lower=r*.47
+            upper=[(x*.71,y0+leg*.12,along,r*.47,r*.64),
+                   (x,y0,along,r,r*(1.17 if hind else 1.03)),
+                   (x*1.05,leg*.79,knee,r*.61,r*.77)]
+            if name in REFERENCE_ANIMALS:
+                upper=[(x*.58,y0+leg*.24,along,r*.51,r*.67),
+                       (x*.95,y0,along,r*.87,r*(1.08 if hind else .96)),
+                       (x*1.02,leg*.79,knee,r*.61,r*.73)]
+            rows=upper+[
                   (x*1.07,leg*.50,ankle,r*.45,r*.47),
                   (x*1.07,heel,ankle,lower,lower),
                   (x*1.07,heel*.45,(toe+ankle)*.5,lower*1.12,lower+abs(toe-ankle)*.68),
@@ -209,95 +265,23 @@ def animal(name, proportions):
                   (x*1.07,.011,(toe+ankle)*.5,.006,.007)]
             s.tube(list(smooth_rows(rows,2)),10,tint,part=part,axis=(0,0,1),
                    marks=lambda j,a:(mix_color(tint,feet,max(0,(j-4)/10)**.84),.99+.065*math.sin(a)))
-    z+=.075
-    if name == 'Bear':
-        # Steam-bent maple drum, calfskin, hoops and alternating tension cords.
-        s.tube([(0,top,z-.09,.13,.13),(0,top,z-.01,.27,.27),(0,top,z+.28,.27,.27),
-                (0,top,z+.30,.284,.284),(0,top,z+.34,.284,.284),(0,top,z+.35,.24,.24),
-                (0,top,z+.365,.001,.001)], 16, 0x9e4e32, WOOD,
-                marks=lambda j,a: (0xe7ce99 if j>=5 else 0x68432e if j in (1,3,4) else 0x9d5435, .88+.08*math.sin(a*5)))
-        for i in range(8):
-            a=i*math.tau/8
-            s.wire([(math.cos(a)*.275,top+math.sin(a)*.275,z),
-                    (math.cos(a+.32)*.276,top+math.sin(a+.32)*.276,z+.15),
-                    (math.cos(a)*.28,top+math.sin(a)*.28,z+.3)], .012,0xcbad79,4,HIDE)
-    elif name == 'Deer':
-        s.wire([(0,top-.09,z),(-.22,top-.04,z+.06),(-.30,top+.13,z+.12),
-                (-.20,top+.30,z+.18),(.02,top+.31,z+.23),(.19,top+.20,z+.24),
-                (.16,top+.035,z+.23),(-.09,top+.02,z+.23),(-.18,top+.14,z+.24),
-                (-.04,top+.19,z+.31),(.02,top+.10,z+.45)], .052,n=8)
-        s.bell((.02,top+.1,z+.38),(.08,top+.04,z+.78),.27,.050,16)
-        for i in range(3):
-            s.wire([(-.11+i*.083,top+.12,z+.19),(-.11+i*.083,top+.25,z+.21)],.022,LIP)
-    elif name == 'Fox':
-        s.bell((0,top+.11,z-.04),(0,top+.10,z+.55),.172,.038)
-        s.wire([(0,top+.11,z),(.04,top-.07,z+.05),(.04,top-.09,z+.36),(-.02,top-.06,z+.39),
-                (-.04,top+.055,z+.34),(-.04,top+.065,z+.04),(0,top+.08,z)],.032,n=8)
-        for i in range(3):
-            zz=z+.075+i*.084
-            s.wire([(0,top-.06,zz),(0,top+.185,zz)],.025)
-            s.wire([(0,top+.182,zz),(0,top+.20,zz)],.034,LIP)
-    elif name == 'Goat':
-        start=(0,top+.007,z-.065)
-        end=(0,top+.35,z+.275)
-        s.tube([(*start,.104,.095),(0,top+.11,z+.065,.074,.067),
-                (0,top+.25,z+.196,.048,.044),(*end,.049,.050)],
-               12,0x413733,WOOD)
-        s.bell((0,top+.26,z+.20),(0,top+.41,z+.35),.082,.044,12,tint=0x9e896a)
-        for side in (-1,1):
-            for j in range(3):
-                s.round((side*.05,top+.13+j*.065,z+.16+j*.051),(.019,.024,.018),
-                        0xc4b9a1,HIDE,n=6,rings=3)
-    elif name == 'Rabbit':
-        s.round((0,top+.025,z+.09),(.132,.128,.155),0x2e2725,WOOD,n=9,rings=6)
-        for side in (-1,1):
-            a=(side*.06,top+.03,z+.06)
-            b=(side*.132,top+.46,z+.155)
-            s.bell(a,b,.090,.024,9,tint=0x4b433c)
-            for k in range(3):
-                s.round((side*(.084+k*.011),top+.135+.066*k,z+.123+k*.013),(.019,.023,.018),0xc4b5a4,BRASS,n=5,rings=2)
-    elif name in ('Raccoon','Squirrel'):
-        violin = name == 'Squirrel'
-        h = .23 if violin else .19
-        widths = [.14,.205,.182,.104,.142,.161,.09] if violin else [.04,.122,.174,.178,.174,.122,.04]
-        mid = top+.09
-        def varnish(j,a):
-            return (0xb56c35 if violin else 0xe7ce9d) if math.sin(a)>-.01 else 0x6e3d29, .93+.07*math.cos(a*5+j)
-        s.tube([(0,mid+h*(j/8*2-1),z+.12,w,.078) for j,w in enumerate([.001,*widths,.001])],
-               12,0xbb703b,WOOD,axis=(0,0,1),marks=varnish)
-        s.box((0,mid+.28,z+.072),(.062,.35,.060),0x76482f,WOOD)
-        s.box((0,mid+.418,z+.082),(.092,.090,.073),0x57372b,WOOD)
-        s.box((0,mid-.084,z+.216),(.113,.025,.025),0xb98650,WOOD)
-        for i in range(4):
-            x=(i-1.5)*.017
-            s.wire([(x,mid-.133,z+.196),(x,mid-.084,z+.235),(x*.72,mid+.435,z+.112)],.0036,0xe7c794,4,HIDE)
-            s.wire([(-.06,mid+.314+i*.030,z+.082),(.06,mid+.314+i*.030,z+.082)],.012,0x967456,5,WOOD)
-        if violin:
-            for side in (-1,1):
-                s.wire([(side*.102,mid-.10,z+.183),(side*.082,mid-.05,z+.196),(side*.102,mid+.01,z+.183)],
-                       .010,0x44291d,4,WOOD)
-    else:
-        for side in (-1,1):
-            ps = [(side*.031,top-.05,z),(side*.25,top+.075,z+.025),(side*.49,top+.23,z+.01),
-                  (side*.64,top+.47,z-.015),(side*.62,top+.60,z-.036),(side*.50,top+.52,z-.045),
-                  (side*.39,top+.44,z-.041),(side*.29,top+.48,z-.045),(side*.16,top+.48,z-.04),
-                  (side*.09,top+.39,z-.035),(side*.031,top-.05,z)]
-            s.wire(ps,.041,0xa67b52,7,WOOD,axis=(0,0,1))
-            for i in range(6):
-                x=.12+i*.067
-                s.wire([(side*x,top+.44+max(0,x-.32)*.14,z-.028),
-                        (side*x,top+.01+x*x*1.15,z+.012)],.0045,0xe7c27b,4,HIDE,axis=(0,0,1))
-        s.round((0,top-.03,z+.104),(.133,.19,.126),0x98704b,WOOD)
+    head = attach_head(s, LAND_HEADS[name], (0,top,z+.065))
     if name in ('Fox','Squirrel','Raccoon'):
         if name == 'Squirrel':
             tail = [(0,y,-length,.062,.062),(0,y+.07,-length-.14,.09,.085),(0,y+.21,-length-.25,.13,.15),
                     (0,y+.39,-length-.27,.14,.15),(0,y+.55,-length-.20,.115,.13),(0,y+.64,-length-.12,.006,.009)]
+        elif name == 'Raccoon':
+            tail=[(0,y,-length,.070,.076),(0,y-.044,-length-.09,.074,.077),
+                  (.014,y-.085,-length-.17,.089,.082),(.035,y-.136,-length-.24,.092,.083),
+                  (.068,y-.176,-length-.31,.088,.077),(.099,y-.203,-length-.38,.071,.064),
+                  (.125,y-.224,-length-.45,.061,.055),(.151,y-.228,-length-.51,.044,.046),
+                  (.160,y-.222,-length-.55,.009,.010)]
         else:
             tail = [(0,y,-length,.064,.066),(0,y+.025,-length-.13,.10,.10),(0,y+.006,-length-.29,.114,.095),
                     (.035,y-.018,-length-.44,.086,.075),(.060,y-.062,-length-.58,.050,.047),(.069,y-.073,-length-.64,.007,.005)]
         def tail_coat(j,a):
             if name == 'Raccoon':
-                return (0x3d3931 if j % 2 else 0xa39b84),.93
+                return ([0x716250,0x564939,0x342d26,0xa59a83,0x43372b,0x9c8c75,0x3b3129,0x9b8d74,0x332921][j],.96)
             return (0xe4cba8 if name == 'Fox' and j>3 else tint),.94+.06*math.sin(a*7+j)
         s.tube(tail, 10, tint, part=5, axis=(1,0,0), marks=tail_coat)
     else:
@@ -305,7 +289,7 @@ def animal(name, proportions):
                'Bear':(.084,.066,.079),'Goat':(.072,.099,.095),'Rabbit':(.068,.079,.073)}
         s.round((0,y+.065,-length*.976),sizes[name],CREAM if name in ('Deer','Rabbit') else tint,n=9,rings=5)
     strides={'Deer':1.08,'Moose':1.29,'Bear':.96,'Fox':.79,'Rabbit':.62,'Squirrel':.53,'Raccoon':.64,'Goat':.81}
-    s.build(name,pivots=pivots,stride=strides[name])
+    s.build(name,pivots=pivots,stride=strides[name],**head)
 
 
 for name, proportions in LAND.items():
@@ -340,32 +324,25 @@ def fish(name, salmon):
         fin([(side*.10,-.08,.31*size),(side*.24,-.17,.09*size),(side*.29,-.15,-.12*size),
              (side*.12,-.08,.11*size)])
         fin([(side*.05,-.12,-.18*size),(side*.17,-.25,-.39*size),(side*.06,-.11,-.45*size)])
-    if salmon:
-        s.bell((0,.062,.39),(0,.09,1.20),.166,.037)
-        s.wire([(-.07,.055,.49),(-.10,-.09,.58),(-.10,-.12,.85),(.10,-.12,.85),(.10,-.11,.59),(.03,.04,.62)],.036)
-        # The U-shaped sliding sleeve and grip share one motion channel.
-        s.wire([(-.081,-.057,.67),(-.081,-.057,1.07),(-.067,-.058,1.139),(0,-.058,1.158),
-                (.067,-.058,1.139),(.081,-.057,1.07),(.081,-.057,.67)],.025,LIP,8,part=6)
-        s.wire([(-.082,-.057,.77),(.082,-.057,.77)],.022,GOLD,part=6)
-    else:
-        s.wire([(0,.01,.40),(0,-.18,.52),(0,-.24,.60),(0,-.22,.73),(0,-.11,.80),(0,.11,.83),(0,.25,.94)],.069,n=10)
-        s.bell((0,.10,.83),(0,.32,1.02),.152,.062)
-        for i in range(5):
-            z=.515+i*.062
-            s.round((.058,-.186,z),(.023,.026,.024),0xeed8aa,BRASS,n=7,rings=4)
-    s.build(name)
+    instrument = instruments.saxophone if salmon else instruments.trombone
+    head = attach_head(s, instrument, (0,0,size*.57), 1.16 if salmon else .94)
+    s.build(name,**head)
 
 
 fish('Trout', False)
 fish('Salmon', True)
 
 
-def hull(shape, length, beam, deep, tint, motor=False):
+def hull(shape, length, beam, deep, tint, motor=False, bird=False):
     # Outer planks, rolled gunwale and an open interior on a flared sheer line.
-    rings = 15 if motor else 20
+    rings = 15 if motor else 12 if bird else 20
     def hull_tint(j, a):
         if motor:
             return (0xe2c5a2 if j in (0,1,7,8,9) else 0x96522f if j in (2,3) else tint),.94+.06*math.cos(a*4)
+        if bird:
+            return ([0xb77d46,0x704528,0xa66a34,0x905227,0x75411f,0x905227,0xa66a34,0x704528,
+                     0xd1975b,0xd39854,0x976338,0x774a27,0x976338,0xd39854,0xb77d46][j],
+                     .93+.055*math.cos(a*5+j))
         return (0xe0a269 if j in (0,7,8,9) else tint), .87+.13*math.cos(a*5+j)
     for j,(angle,rise,w) in enumerate([(0,0,1),(.16,-.15,1),(.38,-.47,.94),(.72,-.83,.72),(1.57,-1,0),
                                         (2.42,-.83,-.72),(2.76,-.47,-.94),(2.98,-.15,-1),(3.14,0,-1),
@@ -378,7 +355,7 @@ def hull(shape, length, beam, deep, tint, motor=False):
                 width=math.sin(math.pi*(.31+.69*v))**.69
             else:
                 width=math.sin(math.pi*v)**.72
-            y=deep*(rise+.17*(2*v-1)**4)
+            y=deep*(rise+(.56 if bird else .17)*(2*v-1)**4)
             tint_at, shade=hull_tint(j,v*math.tau)
             shape.point((beam*w*max(.012,width),y,(v-.5)*length),tint_at,WOOD,shade=shade)
             if j and i:
@@ -398,32 +375,48 @@ def hull(shape, length, beam, deep, tint, motor=False):
                         w=math.sin(math.pi*(.31+.69*z))**.69
                         corners.append((x*beam*w,.052+.058*(1-x*x)+.065*(2*z-1)**4,(z-.5)*length))
                     shape.card(corners,tint,WOOD)
-    else:
+    elif not bird:
         for z in (-.23,.11):
             shape.box((0,-deep*.39,length*z),(beam*1.73,deep*.13,length*.094),0xa77044,WOOD)
 
 
 
-def wing(s, side, span, chord, tint, shade, pelican=False):
+def pelican_wing(s, side, span, chord, tint, shade):
     rows = [(0,.14,-.37),(.19,.18,-.58),(.39,.20,-.59),(.57,.13,-.49),
             (.73,-.01,-.43),(.88,-.16,-.43),(1.,-.35,-.35)]
-    if not pelican:
-        rows=[(0,.0,-.29),(.23,.14,-.40),(.53,.16,-.33),(.77,.075,-.23),(.93,-.025,-.17),(1.,-.09,-.10)]
     part=1 if side<0 else 2
     s.tube([(side*x*span,.05*x*x*span,(front+back)*.5*chord,.052*chord*(1.015-x),
              (front-back)*.5*chord) for x,front,back in rows],10,tint,HIDE,part,axis=(0,0,1),
            marks=lambda j,a:(shade if j>=len(rows)-2 else tint,1.+.07*math.sin(a)))
-    if pelican:
-        # The layered dark primaries fan and droop beyond the pale coverts.
-        for i in range(9):
-            t=i/8
-            x=(.355+.54*t)*span
-            z=(-.29+.17*t-.24*t*t)*chord
-            s.tube([(side*(x+span*dx),dy,(z+chord*dz),w*chord,h*chord)
-                    for dx,dy,dz,w,h in [(0,.01,0,.042,.014),(.079,.002,-.16,.044,.014),
-                    (.132,-.029,-.315,.034,.010),(.15,-.064,-.435,.005,.003)]],
-                   4,shade,HIDE,part,axis=(0,1,0),marks=lambda j,a:(shade,.94+.10*math.sin(a)))
+    # The layered dark primaries fan and droop beyond the pale coverts.
+    for i in range(9):
+        t=i/8
+        x=(.355+.54*t)*span
+        z=(-.29+.17*t-.24*t*t)*chord
+        s.tube([(side*(x+span*dx),dy,(z+chord*dz),w*chord,h*chord)
+                for dx,dy,dz,w,h in [(0,.01,0,.042,.014),(.079,.002,-.16,.044,.014),
+                (.132,-.029,-.315,.034,.010),(.15,-.064,-.435,.005,.003)]],
+               4,shade,HIDE,part,axis=(0,1,0),marks=lambda j,a:(shade,.94+.10*math.sin(a)))
 
+
+def wing_blur(s, side):
+    part=4 if side<0 else 5
+    # The surface follows the arc of a wingtip over an exposure. Taper opacity
+    # in both directions so the ends of the stroke dissolve into the air.
+    outline=[(.029,-.025,0),(.158,-.065,.28),(.280,-.092,.35),
+             (.342,-.045,0),(.248,.058,0),(.157,.055,.29)]
+    for j in range(11):
+        phase=j/10
+        a=(phase-.5)*1.78
+        strength=math.sin(math.pi*phase)**.78
+        start=len(s.points)
+        for r,z,opacity in outline:
+            s.point((side*r*math.cos(a),.035+r*math.sin(a),z-.052*math.sin(a)),
+                    0xa4bdad,.64+.24*opacity*strength,part)
+        if j:
+            for k in range(len(outline)-1):
+                i=start+k
+                s.faces.append((i-len(outline),i+1-len(outline),i+1,i))
 
 
 def bird(pelican):
@@ -449,29 +442,28 @@ def bird(pelican):
             s.tube([(side*w,y,z,.006,.011) for w,y,z in
                     [(.12,.624,.937),(.124,.620,1.16),(.101,.613,1.46),(.034,.604,1.88),(.005,.587,1.97)]],
                    5,0x735445,HIDE,axis=(0,1,0))
-            wing(s,side,2.61,1.45,0xe9dfc7,0x413936,True)
+            pelican_wing(s,side,2.61,1.45,0xe9dfc7,0x413936)
     else:
-        s.tube(list(smooth_rows([(0,-.009,-.225,.009,.011),(0,.003,-.166,.037,.026),
-                (0,.021,-.094,.067,.055),(0,.036,.021,.079,.074),(0,.064,.115,.059,.063),
-                (0,.086,.163,.053,.055),(0,.09,.199,.037,.036),(0,.091,.221,.010,.009)],2)),
-               12,0x3d7861,HIDE,marks=lambda j,a:(mix_color(0xd4c4a4,0x316b55,.53+.43*math.sin(a)),1.))
+        hull(s,.57,.086,.105,0x9b602c,bird=True)
         for side in (-1,1):
-            s.round((.048*side,.108,.173),(.010,.014,.014),0x241b1e,HIDE,n=6,rings=3)
-            wing(s,side,.224,.23,0x849c84,0x4b564b)
-            # Overlapping positions through a single stroke give a visible wing fan.
-            for k in range(8):
-                a=(k-3.5)*.235
-                t=(k-3.5)*.092
-                s.card([(side*.018,.018,-.043),
-                        (side*.203*math.cos(a),.203*math.sin(a),-.005+t),
-                        (side*.233*math.cos(a),.224*math.sin(a),-.067+t),
-                        (side*.136*math.cos(a),.123*math.sin(a),-.133+t)],
-                       0x9ebfb0,HIDE,4 if side<0 else 5)
-        s.tube([(0,.088,.202,.018,.014),(0,.083,.275,.011,.009),(0,.068,.36,.001,.002)],8,0x443831,HIDE)
+            points=[(side*math.sin(math.pi*j/12)**.72*.084,.008+.059*(j/6-1)**4,(j/12-.5)*.57)
+                    for j in range(13)]
+            s.wire(points,.005,0xd8ac6d,5,WOOD)
+        s.tube(list(smooth_rows([(0,.014,.088,.026,.026),(0,.055,.13,.053,.045),
+                    (0,.096,.167,.054,.050),(0,.103,.205,.050,.049),(0,.096,.235,.031,.029),
+                    (0,.091,.250,.013,.010)],2)),12,0x36785c,HIDE,part=7,
+               marks=lambda j,a:(mix_color(0x832c49,0x347459,.52+.43*math.sin(a)),1.))
+        for side in (-1,1):
+            s.round((.043*side,.113,.211),(.012,.014,.015),0x221b1e,HIDE,n=7,rings=4)
+            s.round((.052*side,.118,.215),(.003,.004,.005),0xbdb3aa,HIDE,n=5,rings=2)
+            wing_blur(s,side)
+        s.tube([(0,.091,.241,.014,.012),(0,.086,.315,.010,.007),(0,.080,.397,.001,.002)],8,0x43342c,HIDE,part=6)
         for i in range(-2,3):
-            s.card([(i*.012,-.006,-.141),(i*.029-.021,-.026,-.313),(i*.032,-.031,-.331),(i*.029+.019,-.025,-.307)],
-                   0x354d44,HIDE)
-    s.build('Pelican' if pelican else 'Hummingbird')
+            left=(i*.019-.018,.060+abs(i)*.013,-.372+abs(i)*.023)
+            tip=(i*.023,.079+abs(i)*.017,-.403+abs(i)*.024)
+            right=(i*.019+.016,.057+abs(i)*.013,-.366+abs(i)*.024)
+            s.card([(i*.010,.043,-.212),left,tip,right],0x365a61,HIDE,7)
+    s.build('Pelican' if pelican else 'CanoeBird')
 
 
 bird(False)
@@ -491,10 +483,10 @@ paddle.build('Paddle')
 
 def mammoth():
     body=Shape()
-    shade=0x604936
-    sections=[(0,2.34,-2.16,.025,.052),(0,2.42,-1.98,.54,.62),
-              (0,2.47,-1.59,.86,.93),(0,2.53,-.99,1.0,1.11),
-              (0,2.62,-.28,1.10,1.36),(0,2.81,.44,1.15,1.49),
+    shade=0x594438
+    sections=[(0,2.34,-2.16,.025,.052),(0,2.35,-1.98,.54,.64),
+              (0,2.42,-1.59,.86,.96),(0,2.53,-.99,1.0,1.11),
+              (0,2.62,-.28,1.10,1.36),(0,2.85,.44,1.15,1.46),
               (0,2.80,.99,1.04,1.34),(0,2.68,1.47,.78,1.08),
               (0,2.69,1.88,.52,.76),(0,2.74,2.14,.11,.29)]
     sections=list(smooth_rows(sections,3))
@@ -509,31 +501,39 @@ def mammoth():
                       16,shade,axis=(0,0,1),marks=lambda j,a:(0x5c493e if j>10 else shade,1.+.055*math.cos(a)))
             for i in range(3):
                 body.round((x+side*.06+(i-1)*.142,.108,z+.30),(.080,.076,.068),0x97846d,HIDE,n=7,rings=4)
-            for i in range(147):
+            for i in range(101):
                 a=rng.random()*math.tau
                 y=.42+1.74*rng.random()
                 w=.23+.098*y
                 normal=Vector((math.cos(a),0,math.sin(a)))
-                strand(body,x+math.cos(a)*w+side*.04,y,z+math.sin(a)*w,.24+rng.random()*.54,normal)
-    for i in range(1430):
+                strand(body,x+math.cos(a)*w+side*.04,y,z+math.sin(a)*w,.16+rng.random()*.45,normal)
+    for i in range(1310):
         ring=rng.randrange(2,len(sections)-2)
         u=rng.random()
         _,y,z,w,h=(a*(1-u)+b*u for a,b in zip(sections[ring],sections[ring+1]))
         a=rng.random()*math.tau
         normal=Vector((math.cos(a)/w,math.sin(a)/h,0)).normalized()
-        strand(body,w*math.cos(a),y+h*math.sin(a),z,.33+rng.random()*.94,normal)
-    body.wire([(0,2.4,-1.94),(0,2.02,-2.08),(.06,1.75,-2.19),(.159,1.45,-2.24)],.069,0x4a392e,9,FUR)
+        fringe=max(0.,-.8*math.sin(a)+.25)+.30*(z>1.)
+        strand(body,w*math.cos(a),y+h*math.sin(a),z,.16+rng.random()*(.36+.69*fringe),normal)
+    body.tube(list(smooth_rows([(0,2.56,-1.98,.095,.091),(.01,2.12,-2.08,.092,.078),
+         (.035,1.65,-2.17,.069,.065),(.094,1.23,-2.25,.078,.071),(.137,1.01,-2.29,.035,.038),
+         (.145,.93,-2.31,.007,.007)],2)),9,shade,axis=(1,0,0))
+    for i in range(24):
+        a=rng.random()*math.tau
+        strand(body,.105+.074*math.cos(a),1.23+rng.random()*.20,-2.24+.068*math.sin(a),
+               .16+rng.random()*.26,Vector((math.cos(a),0,math.sin(a))))
     body.build('MammothBody')
 
     # This local origin is the shoulder hinge. Ivory and the instrument lower together.
     head=Shape()
     for side in (-1,1):
         head.round((side*.63,-.18,.18),(.18,.38,.33),0x5a493d,n=11,rings=7)
-        ps=[(side*.49,-.38,.39),(side*.64,-.73,.57),(side*.76,-1.03,.79),(side*.91,-1.27,1.06),
-            (side*1.02,-1.32,1.37),(side*1.10,-1.22,1.67),(side*1.14,-1.03,1.90),
-            (side*1.15,-.77,2.04),(side*1.13,-.51,2.09),(side*1.06,-.31,2.06)]
-        head.tube([(*p,(.193*(1-i/9)**.74+.003),(.207*(1-i/9)**.70+.003)) for i,p in enumerate(ps)],15,
-                  0xc6ab81,HIDE,axis=(1,0,0),marks=lambda j,a:(0xb29b78 if j<4 else 0xcbb895,.85+.16*math.sin(a)+.06*math.sin(j*2+a*3)))
+        ps=[(side*.43,-.36,.43),(side*.55,-.66,.64),(side*.74,-1.00,.92),(side*.97,-1.25,1.23),
+            (side*1.13,-1.31,1.58),(side*1.27,-1.18,1.94),(side*1.31,-.94,2.20),
+            (side*1.29,-.64,2.39),(side*1.22,-.33,2.48),(side*1.10,-.13,2.47)]
+        sections=[(*p,.204*(1-i/9)**.77+.004,.231*(1-i/9)**.73+.004) for i,p in enumerate(ps)]
+        head.tube(list(smooth_rows(sections,2)),16,0xb59d78,HIDE,axis=(1,0,0),
+                  marks=lambda j,a:(0xad946e if j<5 else 0xc4ae8b,.91+.086*math.sin(a)+.04*math.sin(j*.8+a*3)))
     head.round((0,-.27,.19),(.64,.73,.71),shade,n=15,rings=9)
     for i in range(247):
         a=rng.random()*math.tau
@@ -542,20 +542,27 @@ def mammoth():
         normal=Vector((r*math.cos(a)/.64,r*math.sin(a)/.73,v/.71)).normalized()
         strand(head,.64*r*math.cos(a),-.27+.73*r*math.sin(a),.19+.71*v,rng.uniform(.24,.75),normal)
     tuba_bell(head)
-    u=[(0,.44,.61),(-.33,.25,.74),(-.60,.06,.79),(-.67,-.26,.84),(-.63,-.61,.92),
-       (-.43,-.88,.99),(-.17,-.93,1.04),(.21,-.91,1.09),(.50,-.74,1.08),(.58,-.40,1.03),(.45,-.09,1.01),(.19,.02,.99)]
-    head.wire(list(smooth_rows([(x,y,z+.27*min(1,i/3)) for i,(x,y,z) in enumerate(u)],3)),.111,0xb69c70,14)
+    # The large leadpipe curls down along one side of the face before coming back up.
+    lead=[(0,.42,.55),(-.29,.37,.63),(-.47,.24,.73),(-.55,.025,.84),(-.56,-.32,1.04),
+          (-.51,-.70,1.20),(-.38,-.99,1.30),(-.12,-1.10,1.34),(.13,-1.03,1.27),
+          (.35,-.86,1.06),(.43,-.61,.91),(.47,-.26,.86),(.43,.03,.86),(.28,.16,.78)]
+    head.wire(list(smooth_rows(lead,3)),.117,0x9b875b,13)
     for i in range(3):
-        x=.30-i*.18
-        valve=[(x,.10,1.37),(x,-.12,1.43),(x,-.56,1.44),(x-.049,-.68,1.48),(x-.148,-.64,1.47),
-               (x-.179,-.45,1.51),(x-.185,-.17,1.49),(x-.146,-.10,1.48),(x-.055,-.072,1.44)]
-        head.wire(list(smooth_rows(valve,2)),.041,0xb89b69,9)
-        head.wire([(x,.044,1.372),(x,.205,1.377)],.054,0xa0875c,11,axis=(0,0,1))
-        head.wire([(x,.205,1.377),(x,.225,1.377)],.072,0xc6ac75,11,axis=(0,0,1))
-    for x in (-.07,.32):
-        head.wire(list(smooth_rows([(x,.38,.72),(x+.19,.25,.82),(x+.21,.06,.94),
-                                   (x+.12,-.11,.98),(x,-.14,.99)],3)),.049,0xb7955d,10)
-    head.wire([(-.53,-.11,.88),(.49,-.11,1.00)],.025,0xccab73,9,axis=(0,0,1))
+        y=-.02-i*.22
+        z=1.33+i*.043
+        loop=[(-.36,y,z),(-.20,y+.07,z+.023),(.28,y+.047,z+.013),(.41,y+.021,z-.006),
+              (.44,y-.060,z-.017),(.36,y-.103,z+.008),(.11,y-.108,z+.052),(.01,y-.141,z+.064),
+              (-.005,y-.27,z+.062),(.021,y-.41,z+.040),(.115,y-.45,z+.027),
+              (.19,y-.39,z+.003),(.196,y-.24,z-.012)]
+        head.wire(list(smooth_rows(loop,2)),.031,0xb9a374,8)
+        head.wire([(i*.12-.10,y-.18,z+.049),(i*.12-.10,y+.02,z+.090)],.045,0x89764e,10,axis=(0,0,1))
+        head.wire([(i*.12-.10,y+.02,z+.090),(i*.12-.10,y+.047,z+.097)],.056,0xb7a483,10,axis=(0,0,1))
+    for x in (-.30,-.15,.00):
+        head.wire(list(smooth_rows([(x,.31,.74),(x+.07,.22,.93),(x+.08,.11,1.13),
+                                   (x+.025,-.11,1.25),(x-.01,-.43,1.29)],2)),.037,0x92845e,8)
+    for x,y,z in [(-.55,-.31,1.04),(-.51,-.70,1.20),(.43,-.61,.91)]:
+        head.wire([(x,y-.034,z-.016),(x,y+.034,z+.016)],.123,0xa89466,12)
+    head.wire([(-.49,-.43,1.00),(.43,-.43,1.04)],.021,0xae9c72,8,axis=(0,0,1))
     head.build('MammothHead')
 
 
@@ -579,11 +586,14 @@ def tuba_bell(s):
         z,_=profile[j]
         return z*(.016*math.sin(a*5+z) - .09*max(0.,math.cos(a+.93))**34 - .055*max(0.,math.cos(a-2.0))**26)
     marks.dent=dent
+    start=len(s.uv)
     s.tube([(*(base+(tip-base)*z),r,r) for z,r in profile],42,0xc09e64,BRASS,marks=marks,direction=(tip-base).normalized())
+    for i in range(start+lip*42,len(s.uv)):
+        s.uv[i]=(0,BELL)
 
 
 def strand(s, x, y, z, length, normal):
-    width=rng.uniform(.006,.017)
+    width=rng.uniform(.004,.013)
     angle=rng.uniform(0,math.tau)
     down=Vector((0,-1,-.07))
     fall=down-normal*min(0,down.dot(normal))
@@ -593,7 +603,7 @@ def strand(s, x, y, z, length, normal):
     cross=normal.cross(fall).normalized()
     drift=rng.uniform(-.15,.16)
     center=Vector((x,y,z))
-    tint=rng.choice([0x4e3b31,0x584135,0x624b3c,0x6c5445,0x715a49,0x564236])
+    tint=rng.choice([0x4e3b31,0x584135,0x5d493d,0x675142,0x655044,0x564236])
     previous=None
     for t in (0,.54,1):
         curl=math.sin(angle+t*5.5)*t
@@ -623,7 +633,7 @@ def lower_detail(name, level, ratio):
         bpy.ops.object.modifier_apply(modifier=simplify.name)
 
 for name in ('Deer','Bear','Fox','Rabbit','Squirrel','Raccoon','Moose','Goat','Trout','Salmon'):
-    lower_detail(name,'Mid',.24)
+    lower_detail(name,'Mid',.225 if name in REFERENCE_ANIMALS else .24)
     lower_detail(name,'Far',.062)
 lower_detail('Pelican','Far',.38)
 

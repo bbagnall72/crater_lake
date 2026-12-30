@@ -30,14 +30,15 @@ export function parade(hum: (bird: Object3D) => void) {
   root.name='Dream procession';
   const makeBatch = (figure: ReturnType<typeof sculpture>) => {
     const geometry=figure.geometry.clone();
-    const gait=new InstancedBufferAttribute(new Float32Array(12),1).setUsage(DynamicDrawUsage);
-    geometry.setAttribute('gaitDistance',gait);
-    const batch=new InstancedMesh(geometry,figure.material,gait.count);
+    const motion=new InstancedBufferAttribute(new Float32Array(12*2),2).setUsage(DynamicDrawUsage);
+    geometry.setAttribute('paradeMotion',motion);
+    const batch=new InstancedMesh(geometry,figure.material,motion.count);
     batch.name=figure.name;
+    batch.userData=figure.userData;
     batch.frustumCulled=false;
     batch.instanceMatrix.setUsage(DynamicDrawUsage);
     root.add(batch);
-    return { batch,gait };
+    return { batch,motion };
   };
   const near=animals.map((species,i) => makeBatch(sculpture(species,clock,i<animals.length-2 ? 'walk' : 'swim')));
   const mid=animals.map((species,i) => makeBatch(sculpture(`${species}Mid`,clock,i<animals.length-2 ? 'walk' : 'swim')));
@@ -51,9 +52,9 @@ export function parade(hum: (bird: Object3D) => void) {
 
   const title=titleArt();
   const canoes = heralds(clock);
-  const flyingHummers = Array.from({ length: 7 },(_,i) => {
-    const bird = sculpture('Hummingbird',clock,'wing');
-    bird.scale.setScalar(i<3 ? .57+i*.035 : .80+i*.023);
+  const canoeBirds = Array.from({ length: 7 },(_,i) => {
+    const bird = sculpture('CanoeBird',clock,'wing');
+    bird.scale.setScalar(i<3 ? .69+i*.035 : .88+i*.023);
     root.add(bird);
     return { bird, sounded: false, hovering: false, hover: new Vector3(), along: new Vector3(), across: new Vector3() };
   });
@@ -102,16 +103,22 @@ export function parade(hum: (bird: Object3D) => void) {
           standing.scale.setScalar(size);
           standing.updateMatrix();
           const distance=position.distanceToSquared(head);
+          const dx=head.x-position.x, dz=head.z-position.z;
+          const heading=Math.hypot(forward.x,forward.z);
+          const ahead=(dx*forward.x+dz*forward.z)/heading;
+          const across=(dx*forward.z-dz*forward.x)/heading;
+          const glance=MathUtils.clamp(Math.atan2(across,ahead),-.62,.62)
+            *smooth(-1,2,ahead)*(1-smooth(13**2,28**2,distance));
           const nearRange=animals[species]==='Deer' ? 14.4 : 11.5;
           const models=distance<nearRange**2 && position.z>head.z-1.5 ? near : distance<30**2 ? mid : far;
-          const {batch,gait}=models[species];
+          const {batch,motion}=models[species];
           batch.setMatrixAt(batch.count,standing.matrix);
-          gait.setX(batch.count++,fish ? travel*1.24+i*.17 : (106*phase+250*phase**3.42)/-size);
+          motion.setXY(batch.count++,fish ? travel*1.24+i*.17 : (106*phase+250*phase**3.42)/-size,glance);
         }
       }
-      for (const {batch,gait} of batches) if (batch.count) {
+      for (const {batch,motion} of batches) if (batch.count) {
         batch.instanceMatrix.needsUpdate=true;
-        gait.needsUpdate=true;
+        motion.needsUpdate=true;
       }
 
       dust.start();
@@ -138,7 +145,7 @@ export function parade(hum: (bird: Object3D) => void) {
         }
       }
 
-      for (const [i,entry] of flyingHummers.entries()) {
+      for (const [i,entry] of canoeBirds.entries()) {
         const { bird, hover, along, across }=entry;
         if (i>=3) {
           const age=t-26, side=i%2 ? 1 : -1;
@@ -168,8 +175,8 @@ export function parade(hum: (bird: Object3D) => void) {
         if (bird.position.distanceToSquared(head)<.66) {
           bird.position.sub(head).normalize().multiplyScalar(.82).add(head);
         }
-        faceLocal(bird,aim.copy(head).addScaledVector(across,side*4*depart));
-        bird.rotateZ(.12*Math.sin(age*14)+side*.75*depart);
+        faceLocal(bird,aim.copy(head).addScaledVector(across,side*(.76+4*depart)));
+        bird.rotateZ(.12*Math.sin(age*14)-side*.22+side*.75*depart);
         if (age>=.31 && !entry.sounded) {
           entry.sounded=true;
           hum(bird);

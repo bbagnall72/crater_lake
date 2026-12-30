@@ -1,18 +1,22 @@
 import {
-  CanvasTexture, DoubleSide, Mesh, MeshBasicMaterial, MeshPhongMaterial, PlaneGeometry, SRGBColorSpace, Vector3, Vector4,
+  CanvasTexture, DoubleSide, Mesh, MeshBasicMaterial, MeshPhongMaterial, PlaneGeometry, SRGBColorSpace, Vector2, Vector3, Vector4,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadPictures } from '../../engine/art';
 import fur from './art/parade-coat.webp?url';
 import wool from './art/mammoth-wool.webp?url';
+import mammothReference from './art/mammoth-projection.webp?url';
+import wildlifeReference from './art/wildlife-projection.webp?url';
+import { mammothColor, mammothProjection, wildlifeColor, wildlifeProjection } from './paradeProjection';
 import url from './art/parade.glb?url';
 
 export const animals = ['Deer','Bear','Fox','Rabbit','Squirrel','Raccoon','Moose','Goat','Trout','Salmon'] as const;
 export type Animal = typeof animals[number];
-type Sculpture = Animal | `${Animal}${'Mid' | 'Far'}` | 'Pelican' | 'PelicanFar' | 'Hummingbird' | 'Canoe' | 'Paddle' | 'MammothBody' | 'MammothHead';
+type Sculpture = Animal | `${Animal}${'Mid' | 'Far'}` | 'Pelican' | 'PelicanFar' | 'CanoeBird' | 'Canoe' | 'Paddle' | 'MammothBody' | 'MammothHead';
 type Motion = 'walk' | 'swim' | 'wing' | 'wool' | 'still';
 
-const [model,photos]=await Promise.all([new GLTFLoader().loadAsync(url),loadPictures({ fur,wool },['fur','wool'])]);
+const [model,photos]=await Promise.all([new GLTFLoader().loadAsync(url),loadPictures({ fur,wool,mammothReference,wildlifeReference },['fur','wool'])]);
+const references = ['Deer','Bear','Fox','Raccoon','Moose'];
 const uniform = (value = 0) => ({ value });
 export function paradeClock() {
   return { time: uniform(), beat: uniform(), light: uniform(1), gust: uniform(), fade: uniform() };
@@ -20,12 +24,16 @@ export function paradeClock() {
 
 export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>, motion: Motion = 'still') {
   const source = model.scene.getObjectByName(name) as Mesh;
-  const pelican=name==='Pelican' || name==='PelicanFar', hummingbird=name==='Hummingbird', mammoth=motion==='wool';
+  const pelican=name==='Pelican' || name==='PelicanFar', canoeBird=name==='CanoeBird', mammoth=motion==='wool';
+  const mammothHead=name==='MammothHead';
+  const instrument=source.userData.instrument;
+  const referenceIndex=references.findIndex(species=>name===species || name===species+'Mid');
+  const projected=referenceIndex>=0;
   const paint = new MeshPhongMaterial({
     vertexColors: true, side: DoubleSide, shininess: 31, fog: false,
     specular: mammoth ? 0x877962 : 0xa48e73,
   });
-  if (hummingbird) {
+  if (canoeBird) {
     paint.transparent=true;
     paint.forceSinglePass=true;
   }
@@ -63,13 +71,10 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
       }
       if (part==3.) { center=vec3(0.,.248,-1.403); roll=rot(dreamTime*78.); }
     ` : `
-      if (part==1. || part==2.) {
-        float side=part==1. ? -1. : 1.;
-        roll=rot(side*(.21+sin(dreamTime*145.)*.53));
-        yaw=rot(side*cos(dreamTime*145.)*.57);
-      } else if (part==4. || part==5.) {
+      if (part==4. || part==5.) {
         float side=part==4. ? -1. : 1.;
-        yaw=rot(side*(.30*sin(dreamTime*213.+position.y*3.)));
+        roll=rot(side*(.14+.17*sin(dreamTime*145.)));
+        yaw=rot(side*.25*cos(dreamTime*145.));
       }
     `,
     wool: `
@@ -78,29 +83,33 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
     still: '',
   }[motion];
 
-  paint.customProgramCacheKey = () => motion === 'wing' ? name : motion;
+  paint.customProgramCacheKey = () => motion === 'wing' || mammoth ? name : projected ? 'wildlife' : motion;
   paint.onBeforeCompile = shader => {
     shader.uniforms.coatPhoto={ value:mammoth ? photos.wool : photos.fur };
+    if (mammoth || projected) shader.uniforms.referencePhoto={ value:mammoth ? photos.mammothReference : photos.wildlifeReference };
+    if (projected) shader.uniforms.referenceTile={ value:new Vector2(referenceIndex%4,Math.floor(referenceIndex/4)) };
     shader.uniforms.dreamTime=clock.time;
     shader.uniforms.dreamBeat=clock.beat;
     shader.uniforms.dreamLight=clock.light;
     shader.uniforms.dreamGust=clock.gust;
     shader.uniforms.dreamFade=clock.fade;
     shader.uniforms.limbPivots={ value:limbPivots };
+    if (instrument) shader.uniforms.headPivot={ value:new Vector3().fromArray(source.userData.headPivot) };
     shader.uniforms.stride={ value:source.userData.stride ?? .83 };
     shader.uniforms.footfall={ value: bounding ? new Vector4(.06,0,.49,.44) : new Vector4(.25,.75,0,.5) };
     shader.uniforms.stance={ value:bounding ? .33 : heavy ? .70 : .64 };
     shader.uniforms.footLift={ value:bounding ? .67 : heavy ? .17 : .24 };
     shader.uniforms.boundLift={ value:bounding ? .055 : 0 };
     shader.vertexShader = `
-      varying vec3 sculpturePoint, sculptureWorldNormal;
+      varying vec3 sculpturePoint, sculptureWorldNormal, sculptureLocalNormal;
       varying float sculptureFinish, sculpturePart;
       uniform float dreamTime,dreamBeat,dreamGust,stride;
       uniform vec3 limbPivots[4];
       uniform vec4 footfall;
       uniform float stance,footLift,boundLift;
+      ${instrument ? 'uniform vec3 headPivot;' : ''}
       #ifdef USE_INSTANCING
-        attribute float gaitDistance;
+        attribute vec2 paradeMotion;
       #endif
       mat2 rot(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
     ` + shader.vertexShader.replace('#include <beginnormal_vertex>', `
@@ -108,11 +117,16 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
       float part=floor(uv.x*8.+.5), finish=1.-uv.y;
       float cycles=dreamTime*1.9;
       #ifdef USE_INSTANCING
-        cycles=gaitDistance/stride;
+        cycles=paradeMotion.x/stride;
       #endif
       vec3 center=vec3(0.),leap=vec3(0.);
       mat2 pitch=mat2(1.),yaw=mat2(1.),roll=mat2(1.);
       ${movement}
+      ${instrument ? `
+        #ifdef USE_INSTANCING
+          if (part>=6.) { center=headPivot; yaw=rot(-paradeMotion.y); }
+        #endif
+      ` : ''}
       objectNormal.yz=pitch*objectNormal.yz;
       objectNormal.xz=yaw*objectNormal.xz;
       objectNormal.xy=roll*objectNormal.xy;
@@ -130,14 +144,16 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
       transformed.xy=roll*transformed.xy;
       transformed+=center+leap;
       sculpturePoint=position;
+      sculptureLocalNormal=normal;
       sculptureFinish=finish;
       sculpturePart=part;
     `);
     shader.fragmentShader = `
-      varying vec3 sculpturePoint, sculptureWorldNormal;
+      varying vec3 sculpturePoint, sculptureWorldNormal, sculptureLocalNormal;
       varying float sculptureFinish, sculpturePart;
       uniform float dreamLight,dreamFade;
       uniform sampler2D coatPhoto;
+      ${mammoth ? mammothProjection : projected ? wildlifeProjection : ''}
     ` + shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
       if (dreamFade>0. && fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<dreamFade) discard;
@@ -160,41 +176,52 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
                    +.52*cos(p.z*13.-p.y*13.+sin(p.x*32.));
       diffuseColor.rgb *= (1.+(hair-.5)*${mammoth ? '.48' : '.42'}*fur+grain*.057*wood)*dreamLight;
       diffuseColor.rgb *= vec3(1.)-vec3(.24,.29,.36)*brass*smoothstep(.08,.8,tarnish);
-      ${mammoth ? `
-        diffuseColor.rgb *= mix(vec3(1.),vec3(.46,.51,.62),fur);
-        float radial=length(vec2(p.x,.974*(p.y-.42)-.228*(p.z-.49)));
-        float mouth=smoothstep(.17,.37,p.y)*smoothstep(.88,1.15,p.z);
-        float bore=mouth*(1.-smoothstep(.07,.47,radial));
-        vec3 patina=mix(vec3(.59,.65,.65),vec3(.94,.86,.73),smoothstep(-.47,.49,tarnish));
-        diffuseColor.rgb*=mix(vec3(1.),patina*(1.-.78*bore),brass);
-      ` : ''}
-      ${hummingbird ? `
+      ${mammoth ? mammothColor(mammothHead) : projected ? wildlifeColor : ''}
+      ${canoeBird ? `
+        float part=floor(sculpturePart+.5);
+        bool wingBlur=part==4. || part==5.;
         float sheen=.5+.5*sin(14.*normalize(sculptureWorldNormal).z-6.*normalize(sculptureWorldNormal).y);
-        if (sculpturePart>3.5) {
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.68,.58),.56);
-          diffuseColor.a=.19;
-        } else if (f>.65 && p.y>.003 && p.z<.212) {
-          vec3 feather=mix(vec3(.013,.256,.155),vec3(.025,.18,.33),sheen);
-          if (p.z>.104 && p.y<.079) feather=mix(vec3(.28,.016,.05),vec3(.61,.105,.068),sheen);
-          diffuseColor.rgb=mix(diffuseColor.rgb,feather,.78);
+        if (wingBlur) {
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.41,.61,.53),.34);
+          diffuseColor.a=clamp((f-.64)/.24,0.,.52);
+          if (diffuseColor.a<.004) discard;
+        } else if (part==7.) {
+          vec3 feather=mix(vec3(.010,.28,.153),vec3(.025,.19,.41),sheen);
+          if (p.z>.104 && p.y<.079) feather=mix(vec3(.26,.013,.055),vec3(.65,.083,.063),sheen);
+          diffuseColor.rgb=mix(diffuseColor.rgb,feather,.76);
         }
       ` : ''}
     `).replace('#include <specularmap_fragment>', `
       #include <specularmap_fragment>
-      specularStrength*=.037+brass*.94+wood*.18+step(.64,f)*(1.-step(.87,f))*${hummingbird ? '.57' : '.13'};
-      ${mammoth ? 'specularStrength*=1.-.93*brass*bore;' : ''}
+      specularStrength*=.037+brass*.94+wood*.18+step(.64,f)*(1.-step(.87,f))*${canoeBird ? '.57' : '.13'};
+      ${canoeBird ? 'if (wingBlur) specularStrength*=.08;' : ''}
+      ${mammoth ? 'specularStrength*=1.-.98*brass*bore;' : ''}
     `).replace('#include <emissivemap_fragment>', `
       #include <emissivemap_fragment>
       vec3 worldN=normalize(sculptureWorldNormal);
       float facing=abs(dot(normal,normalize(vViewPosition)));
       float edge=pow(1.-facing,2.2)*smoothstep(-.09,.71,dot(worldN,normalize(vec3(.02,.42,1.))));
-      totalEmissiveRadiance+=diffuseColor.rgb*vec3(${mammoth ? '.56,.52,.48' : '.32,.28,.23'});
-      totalEmissiveRadiance+=edge*vec3(${mammoth ? '.16,.096,.054' : '.34,.173,.066'})*dreamLight*(.38+.62*fur);
+      ${mammoth ? `
+        vec3 warmKey=mix(vec3(.97,.77,.60),vec3(.80,.68,.55),brass);
+        totalEmissiveRadiance+=diffuseColor.rgb*warmKey*(.48+.52*goldKey)*(1.-.76*bore);
+      ` : 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.32,.28,.23);'}
+      ${mammoth ? `
+        totalEmissiveRadiance+=edge*diffuseColor.rgb*vec3(.41,.25,.14)*dreamLight*(1.-bore);
+      ` : 'totalEmissiveRadiance+=edge*vec3(.34,.173,.066)*dreamLight*(.38+.62*fur);'}
+      ${instrument ? `
+        if (sculpturePart>=5.9) {
+          vec3 viewer=inverseTransformDirection(vViewPosition,viewMatrix);
+          vec3 bounce=normalize(normalize(vec3(-.43,.82,-.41))+viewer);
+          float gloss=pow(abs(dot(worldN,bounce)),9.);
+          totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.87,.66)*gloss*(.78*brass+.41*wood);
+        }
+      ` : ''}
     `);
   };
   const mesh=new Mesh(source.geometry,paint);
   mesh.name=name;
   mesh.userData.stride=source.userData.stride;
+  if (instrument) mesh.userData.instrument=instrument;
   return mesh;
 }
 

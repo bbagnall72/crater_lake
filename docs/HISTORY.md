@@ -99,3 +99,4 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-30 · The dream, round 2.** The parade (`dream/parade*.ts`, `web/tools/art/dream.py`): two lines of animals with instruments as heads, Bev and Theo in canoes, title card, photographs, trailers, crow with the truck, pelicans, tuba mammoth.
 - **2026-12-30 · The dream, round 3.** Skies, crater, island, meteor, mushroom and moon are made from Brian's pictures in layers.
 - **2026-12-30 · The dream, round 4.** Two lines of 40 animals each, the Blender Bev and Theo in the canoes, bright title.
+- **2026-12-30 · The dream, rounds 5 to 7.** Sky domes, groves, shore, projected fur and brass, ten species with instrument heads (tested), canoe birds.

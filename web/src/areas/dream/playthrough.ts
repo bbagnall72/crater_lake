@@ -1,6 +1,42 @@
-import { Group, Vector3 } from 'three';
+import { Group, InstancedMesh, Vector3 } from 'three';
 import type { Tester } from '../../../tests/tester';
 import type { Mechanism } from '../../engine/parts/mechanism';
+
+function checkInstrumentHeads(procession: Group) {
+  const instruments = {
+    Deer: 'french horn', Bear: 'bass drum', Fox: 'trumpet', Rabbit: 'clarinet',
+    Squirrel: 'violin', Raccoon: 'banjo', Moose: 'harp', Goat: 'oboe',
+    Trout: 'trombone', Salmon: 'saxophone',
+  };
+  for (const [species, instrument] of Object.entries(instruments)) {
+    let visible = 0;
+    for (const detail of ['', 'Mid', 'Far']) {
+      const name = species + detail;
+      const batch = procession.getObjectByName(name);
+      if (!(batch instanceof InstancedMesh) || batch.userData.instrument !== instrument) {
+        throw new Error(`${name} needs a ${instrument} head`);
+      }
+      const { uv, position } = batch.geometry.attributes;
+      let head = 0, headFront = -Infinity, bodyFront = -Infinity, headBack = Infinity;
+      for (let i = 0; i < position.count; i++) {
+        const part = Math.round(uv.getX(i)*8);
+        const z = position.getZ(i);
+        if (part >= 6) {
+          head++;
+          headFront = Math.max(z,headFront);
+          headBack = Math.min(z,headBack);
+        } else {
+          bodyFront = Math.max(z,bodyFront);
+        }
+      }
+      if (head < 6 || headFront <= bodyFront+.05 || (!detail && headBack > bodyFront)) {
+        throw new Error(`${name} is missing instrument geometry at the front of its body`);
+      }
+      visible += batch.count;
+    }
+    if (!visible) throw new Error(`${species} has no instances in the procession`);
+  }
+}
 
 export default async function dreamEvents(t: Tester) {
   const { game } = t;
@@ -39,6 +75,7 @@ export default async function dreamEvents(t: Tester) {
   render();
   for (const beat of [26,30,36,39,42,48,54]) {
     await t.until(`the lake procession reaches ${beat} s`,() => state.music >= beat,24);
+    if (beat === 30) checkInstrumentHeads(t.area.scene.getObjectByName('Dream procession') as Group);
     render();
   }
   if (!heard('dream_hum')) throw new Error('The canoe birds pass in silence');

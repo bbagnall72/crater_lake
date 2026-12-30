@@ -127,6 +127,8 @@ await page.evaluate(async () => {
       if (flat==='mammoth-back') camera.position.set(animal.position.x,animal.position.y+2.8,animal.position.z-8.9);
       if (flat==='mammoth') camera.position.set(animal.position.x+2.75,animal.position.y+1.55,animal.position.z+7.9);
       camera.lookAt(animal.position.x,animal.position.y+2.27,animal.position.z+.34);
+    } else if (flat==='canoe-bird') {
+      camera.lookAt(procession.children.find(bird=>bird.name==='CanoeBird' && bird.visible).getWorldPosition(new Vector3()));
     } else if (flat.startsWith('canoe-')) {
       const canoe=area.scene.getObjectByName(flat==='canoe-bev' ? 'Bev canoe' : 'Theo canoe');
       const center=canoe.getWorldPosition(new Vector3());
@@ -188,12 +190,15 @@ await page.evaluate(async () => {
     ['lake',()=>timeline.music>=24.3],
     ['lake-up',()=>timeline.music>=24.3],
     ['lake-back',()=>timeline.music>=24.3],
+    ['canoe-bird',()=>timeline.music>=25.68],
     ['parade-26',()=>timeline.music>=26],
+    ['parade-30',()=>timeline.music>=30],
     ['parade-33',()=>timeline.music>=33],
     ['parade',()=>timeline.music>=34],
     ['parade-36',()=>timeline.music>=36],
     ['canoe-bev',()=>timeline.music>=36],
     ['canoe-theo',()=>timeline.music>=36],
+    ['parade-44',()=>timeline.music>=44],
     ['parade-50',()=>timeline.music>=50],
     ['parade-53',()=>timeline.music>=53],
     ['finale-live',()=>timeline.music>=54],
@@ -228,7 +233,7 @@ await page.evaluate(async () => {
       const rim=new DirectionalLight(0xffcb85,2.5);
       rim.position.set(1,3,-5);
       scene.add(key,rim,new AmbientLight(0xffe9d9,.73));
-      const names=[...animals,'Pelican','Hummingbird'];
+      const names=[...animals,'Pelican','CanoeBird'];
       const studio=new WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
       studio.setSize(900,506);
       try {
@@ -241,7 +246,8 @@ await page.evaluate(async () => {
           const center=box.getCenter(new Vector3());
           const scale=box.getSize(new Vector3()).length();
           scene.add(figure);
-          camera.position.set(scale*.90,scale*(i<animals.length ? .17 : .25),scale*.78).add(center);
+          if (name==='CanoeBird') camera.position.set(scale*.68,scale*.37,scale*.39).add(center);
+          else camera.position.set(scale*.90,scale*(i<animals.length ? .17 : .25),scale*.78).add(center);
           camera.lookAt(center);
           studio.render(scene,camera);
           const jpg=studio.domElement.toDataURL('image/jpeg',.96);
