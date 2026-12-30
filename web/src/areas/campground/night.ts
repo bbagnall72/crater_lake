@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Material, MathUtils, Matrix4, Mesh, MeshBasicMaterial, PointLight, Points, PointsMaterial, ShaderChunk, Vector3, Vector4, type IUniform, type MeshLambertMaterial, type Object3D,
+  AdditiveBlending, Box3, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Material, MathUtils, Matrix4, Mesh, MeshBasicMaterial, PointLight, Points, PointsMaterial, ShaderChunk, Vector3, Vector4, type IUniform, type MeshLambertMaterial, type Object3D,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import type { Area, V3 } from '../../engine/area';
@@ -34,11 +34,14 @@ const OFFICE_LIGHT = `
 const NIGHT_LIGHT = `
   uniform sampler2D lampLight; uniform sampler2D lampSide; uniform vec4 lampPlace; uniform vec3 moon;
   uniform int glowCount; uniform vec4 glowAt[4]; uniform vec3 glowShine[4]; uniform vec4 glowRoom[4]; uniform vec3 beamAt; uniform vec3 beamWay; uniform float beamPower;
-  vec3 nightLight(vec3 place, vec3 way) {
+  vec3 nightFacing(vec3 place, vec3 way) {
     vec3 facing = normalize(way);
     #ifdef DOUBLE_SIDED
       facing *= dot(facing, cameraPosition - place) < 0.0 ? -1.0 : 1.0;
     #endif
+    return facing;
+  }
+  vec3 fixedNightLight(vec3 place, vec3 facing) {
     vec3 light = moon;
     vec2 spot = (place.xz + facing.xz * 0.3 - lampPlace.xy) * lampPlace.zw;
     if (place.y < 8.0 && spot.x > 0.0 && spot.y > 0.0 && spot.x < 1.0 && spot.y < 1.0) {
@@ -50,6 +53,10 @@ const NIGHT_LIGHT = `
         light += lamp * lamp * 1.4 * turned * smoothstep(8.0, 2.6, place.y);
       }
     }
+    return light;
+  }
+  vec3 liveNightLight(vec3 place, vec3 facing) {
+    vec3 light = vec3(0.0);
     int lamps = beamPower > 0.0 ? 1 : 0;
     for (int i = 0; i < glowCount; i++) {
       vec3 to = glowAt[i].xyz - place;
@@ -72,6 +79,10 @@ const NIGHT_LIGHT = `
       light += vec3(1.0, 0.94, 0.8) * beamPower * aimed * smoothstep(19.0, 6.0, away) / (1.0 + away * away * 0.07) * max(0.15, -dot(facing, out_ / away));
     }
     return light;
+  }
+  vec3 nightLight(vec3 place, vec3 way) {
+    vec3 facing = nightFacing(place, way);
+    return fixedNightLight(place, facing) + liveNightLight(place, facing);
   }`;
 
 /** A light that moves or flickers. `reach` is the distance at which it has faded out. */
@@ -85,6 +96,12 @@ export class Night {
   private glows: Glow[] = [];
   private glowCount = { value: 0 };
   private uniforms: Record<string, IUniform>;
+  private officeUniforms: Record<string, IUniform>;
+  private officeBounds: Box3;
+  private officeGlows = { value: 0 };
+  private officeAt: Vector4[] = [];
+  private officeShine: Color[] = [];
+  private officeRooms: Vector4[] = [];
   private done = new Set<Material>();
   private beam = { at: { value: new Vector3() }, way: { value: new Vector3() }, power: { value: 0 } };
   private office = officeLamp();
@@ -100,7 +117,15 @@ export class Night {
       moon: { value: MOON }, glowCount: this.glowCount, glowAt: { value: this.at }, glowShine: { value: this.shine }, glowRoom: { value: this.rooms }, beamAt: this.beam.at, beamWay: this.beam.way, beamPower: this.beam.power,
     };
     const [[ox, oz, turn]] = THINGS.office;
-    this.officeSpace.value.makeRotationY(turn * Math.PI / 180).setPosition(ox, 0, oz).invert();
+    const frame = this.officeSpace.value.makeRotationY(turn * Math.PI / 180).setPosition(ox, 0, oz);
+    const { outside: edge, ceiling } = OFFICE_ROOM;
+    // Includes the entire lining, including trim and the beams under the ceiling.
+    this.officeBounds = new Box3(new Vector3(-edge, 0, -edge), new Vector3(edge, ceiling + 0.15, edge)).applyMatrix4(frame);
+    frame.invert();
+    this.officeUniforms = {
+      ...this.uniforms, glowCount: this.officeGlows, glowAt: { value: this.officeAt },
+      glowShine: { value: this.officeShine }, glowRoom: { value: this.officeRooms },
+    };
     this.addSky();
     this.addLamps();
     this.followPlayer();
@@ -159,7 +184,6 @@ export class Night {
       if (!(object instanceof Mesh)) return;
       for (const material of [object.material].flat() as Material[]) {
         if (!(material instanceof MeshBasicMaterial) || !material.visible || material.blending === AdditiveBlending || material.userData.shines || this.done.has(material)) continue;
-        this.done.add(material);
         this.darken(material, object instanceof Panel ? 0.16 : 0);
       }
     };
@@ -167,26 +191,29 @@ export class Night {
   }
 
   /** `least` is light that is always there, for words that have to be read. */
-  darken(material: MeshBasicMaterial, least = 0) {
+  darken(material: MeshBasicMaterial, least = 0, officeLining = false) {
+    this.done.add(material);
     const [before, key] = [material.onBeforeCompile, material.customProgramCacheKey()];
     // Leaves lie in many layers over each other. For them the light is worked out at their corners, which costs far less.
     const coarse = material.alphaTest > 0 && material.side === DoubleSide;
     material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
       before.call(material, shader, renderer);
-      Object.assign(shader.uniforms, this.uniforms);
-      const passed = coarse ? 'varying vec3 nLight;' : 'varying vec3 nPlace; varying vec3 nFacing;';
-      shader.vertexShader = `${passed}\n${coarse ? NIGHT_LIGHT : ''}\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
+      Object.assign(shader.uniforms, officeLining ? this.officeUniforms : this.uniforms);
+      const passed = (coarse || officeLining ? 'varying vec3 nLight; ' : '') + (coarse ? '' : 'varying vec3 nPlace; varying vec3 nFacing;');
+      shader.vertexShader = `${passed}\n${coarse || officeLining ? NIGHT_LIGHT : ''}\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
         vec4 nWorld = vec4(transformed, 1.0);
         vec3 nWay = normal;
         #ifdef USE_INSTANCING
           nWorld = instanceMatrix * nWorld; nWay = mat3(instanceMatrix) * nWay;
         #endif
-        ${coarse ? 'nLight = nightLight((modelMatrix * nWorld).xyz, mat3(modelMatrix) * nWay);' : 'nPlace = (modelMatrix * nWorld).xyz; nFacing = mat3(modelMatrix) * nWay;'}`);
+        ${coarse ? 'nLight = nightLight((modelMatrix * nWorld).xyz, mat3(modelMatrix) * nWay);' : 'nPlace = (modelMatrix * nWorld).xyz; nFacing = mat3(modelMatrix) * nWay;'}
+        ${officeLining ? 'nLight = fixedNightLight(nPlace, nightFacing(nPlace, nFacing));' : ''}`);
+      const light = coarse ? 'nLight' : officeLining ? 'nLight + liveNightLight(nPlace, nightFacing(nPlace, nFacing))' : 'nightLight(nPlace, nFacing)';
       shader.fragmentShader = `${passed}\n${coarse ? '' : NIGHT_LIGHT}\n${shader.fragmentShader}`.replace(
-        '#include <opaque_fragment>', `outgoingLight *= ${coarse ? 'nLight' : 'nightLight(nPlace, nFacing)'} + ${least.toFixed(2)};\n#include <opaque_fragment>`,
+        '#include <opaque_fragment>', `outgoingLight *= ${light} + ${least.toFixed(2)};\n#include <opaque_fragment>`,
       );
     };
-    material.customProgramCacheKey = () => `${key} night ${coarse} ${least}`;
+    material.customProgramCacheKey = () => `${key} night ${coarse} ${officeLining} ${least}`;
     material.needsUpdate = true;
   }
 
@@ -195,12 +222,24 @@ export class Night {
     // The four that matter most from here.
     const shown = this.glows.filter((g) => g.power > 0.001).sort((a, b) => a.at.distanceTo(eyes) - a.reach - b.at.distanceTo(eyes) + b.reach).slice(0, 4);
     this.glowCount.value = shown.length;
+    this.officeGlows.value = 0;
     shown.forEach((g, i) => {
       this.at[i].set(g.at.x, g.at.y, g.at.z, 1 / g.reach);
       this.shine[i].copy(g.color).multiplyScalar(g.power);
       if (g.room) this.rooms[i].set(...g.room);
       else this.rooms[i].setScalar(0);
+      if (this.officeBounds.distanceToPoint(g.at) < g.reach) {
+        const slot = this.officeGlows.value++;
+        this.officeAt[slot] = this.at[i];
+        this.officeShine[slot] = this.shine[i];
+        this.officeRooms[slot] = this.rooms[i];
+      }
     });
+    for (let i = this.officeGlows.value; i < 4; i++) {
+      this.officeAt[i] = this.at[0];
+      this.officeShine[i] = this.shine[0];
+      this.officeRooms[i] = this.rooms[0];
+    }
     const { beam } = this.area;
     this.beam.power.value = beam.intensity > 0 ? 1.9 : 0;
     if (!beam.intensity) return;

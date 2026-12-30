@@ -36,17 +36,14 @@ export function buildingRooms(area: Area) {
     if (name !== 'office') return null;
     // The counter leaves a full-width opening above it and a passage beside it.
     const { outside: half, floor, ceiling } = OFFICE_ROOM;
-    const counter = -0.9;
-    const room = rooms.add([-half, floor, counter], [half, ceiling, half], frame);
-    const back = rooms.add([-half, floor, -half], [half, ceiling, counter], frame);
-    rooms.portal(room, back, [-half, floor, counter], [half, ceiling, counter], frame);
+    const room = rooms.add([-half, floor, -half], [half, ceiling, half], frame);
     const hole = (side: number, x0: number, x1: number, y0: number, y1: number, open?: () => boolean) => {
       const wall = wallOf(side, [half, half]);
       const a = wall.at(x0, y0, 0), b = wall.at(x1, y1, 0);
       const lo: V3 = [Math.min(a[0], b[0]), y0, Math.min(a[2], b[2])];
       const hi: V3 = [Math.max(a[0], b[0]), y1, Math.max(a[2], b[2])];
-      if (lo[2] <= counter) rooms.portal(back, rooms.outside, lo, hi, frame, open);
-      if (hi[2] >= counter) rooms.portal(room, rooms.outside, lo, hi, frame, open);
+      // Measured openings in the log shell, with space for trim and the back leaf's jamb.
+      rooms.portal(room, rooms.outside, lo, hi, frame, open);
     };
     WINDOWS.forEach((windows, side) => {
       for (const { from, to, low, high } of windows) hole(side, from, to, low, high);
@@ -55,6 +52,8 @@ export function buildingRooms(area: Area) {
     const { from, to, low, high } = BACK_DOOR;
     hole(2, from, to, low, high, open('office_back_door'));
     hole(2, from, to, low + 0.65, high); // Glazed upper part of the closed back door.
-    return { room, back };
+    // The closed leaf sits inside a larger rough opening.
+    for (const x of [from, to]) hole(2, x - 0.01, x + 0.025, low, high);
+    return { room };
   };
 }

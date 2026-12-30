@@ -70,7 +70,7 @@ export default function build(area: Area) {
   addLake(area, daylight, time, ring, dark);
   addForest(area, daylight, groundReader(), time, gust);
   addGroundSounds(area);
-  const placed = placeThings(area, daylight, dark);
+  const placed = placeThings(area, daylight, dark, night);
   const truck = parkTruck(area, [tx, 0, tz], turn, { daylight, sun: sunFor(turn), weather: WEATHER, detailsWithin: 10 }, !dark && !back);
   area.rooms.trackShell(truck);
   const officeScore = addWorkingThings(area, placed, daylight, wind, night);

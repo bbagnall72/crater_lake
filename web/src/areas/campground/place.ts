@@ -19,6 +19,7 @@ import { SHEETS } from './pictures';
 import { OBJECTS } from '../../objects/sheet';
 import { MUSIC } from './widowRoom';
 import { STORE } from '../../objects/store';
+import type { Night } from './night';
 
 import { MODELS as WASHROOM } from './models/washroom';
 
@@ -54,13 +55,16 @@ export function modelOf(name: string, turn = 0): Model {
 }
 
 /** Everything of things.json that does not move. Returns where each one stands, by its name and number: `hookup 0`. */
-export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
+export function placeThings(area: Area, daylight: Daylight, dark: boolean, night?: Night) {
   const paints = {
     fabric: daylight.paint({ map: SHEETS.fabric, gloss: true }),
     buildings: daylight.paint({ map: SHEETS.buildings, gloss: true, alphaTest: 0.4 }), gear: daylight.paint({ map: SHEETS.gear, gloss: true, alphaTest: 0.4 }),
     store: daylight.paint({ map: STORE, gloss: true }), objects: daylight.paint({ map: OBJECTS, gloss: true }),
     glass: daylight.paint({ map: SHEETS.buildings, gloss: true, transparent: true, opacity: 0.5, depthWrite: false }),
   };
+  // The night lining uses only opaque atlas regions. It can write depth without an alpha test.
+  const lining = night ? daylight.paint({ map: SHEETS.buildings, gloss: true }) : paints.buildings;
+  night?.darken(lining, 0, true);
   const pieces = new Map<string, { sheet: Sheet; drawing: Builder; small: boolean; outside: boolean }>();
   const places: Record<string, Group> = {};
   const rooms = buildingRooms(area);
@@ -74,9 +78,10 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
       const interior = rooms(name, i, place);
       if (interior && model.interior) {
         // Store the lining separately from the exterior chunk.
-        const mesh = new Mesh(model.interior.build(), paints.buildings);
+        const mesh = new Mesh(model.interior.build(), name === 'office' ? lining : paints.buildings);
+        if (name === 'office') mesh.renderOrder = -2;
         place.add(mesh);
-        area.rooms.track(mesh, interior.room, false, interior.back);
+        area.rooms.track(mesh, interior.room);
         tileSurface(area, mesh, 1.5, false);
       }
       if (model.outsideRoof) {
@@ -115,18 +120,19 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
   }
   const small: Mesh[] = [];
   const opaque = new Map<Sheet, { mesh: Mesh; drawing: Builder }[]>();
+  const shells = new Map<Sheet, { mesh: Mesh; drawing: Builder }[]>();
   for (const { sheet, drawing, small: nearby, outside } of pieces.values()) {
     const geometry = drawing.build();
     geometry.computeBoundingSphere();
     const mesh = new Mesh(geometry, paints[sheet]);
     if (sheet === 'glass') mesh.renderOrder = 13;
     area.scene.add(mesh);
-    if (!outside && sheet !== 'glass') tileSurface(area, mesh, 1.5, false);
     if (outside && !nearby) area.rooms.track(mesh, area.rooms.outside);
-    if (outside && sheet !== 'glass') {
-      const list = opaque.get(sheet) ?? [];
+    if (sheet !== 'glass') {
+      const batches = outside ? opaque : shells;
+      const list = batches.get(sheet) ?? [];
       list.push({ mesh, drawing });
-      opaque.set(sheet, list);
+      batches.set(sheet, list);
     }
     if (nearby) {
       small.push(mesh);
@@ -134,6 +140,8 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean) {
     }
   }
   for (const [sheet, pieces] of opaque) batchCells(area, paints[sheet], pieces, 4);
+  // Window reveals and trim share the shell, so they use the view frustum even indoors.
+  for (const [sheet, pieces] of shells) batchCells(area, paints[sheet], pieces, 1.5, 0, false);
   area.onUpdate(() => {
     const eyes = area.game.player.head();
     for (const mesh of small) mesh.visible = mesh.geometry.boundingSphere!.center.distanceToSquared(eyes) < SEEN ** 2;

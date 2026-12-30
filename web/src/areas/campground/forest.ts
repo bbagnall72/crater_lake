@@ -194,6 +194,7 @@ function addTrees(area: Area, daylight: Daylight, leafPaint: MeshBasicMaterial, 
   change(nearBark, 'camp near bark', {}, { varying: TREE_DITHER, after: `${LIGHT} ${TREE_DISTANCE}`, paint: fadeNear });
   const MOST = 34;
   const drawn = forms.map(({ wood, leaves }) => [wood, leaves].map((geometry, i) => {
+    geometry.computeBoundingBox();
     const mesh = new InstancedMesh(geometry, i ? nearLeaves : nearBark, MOST);
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.setColorAt(0, new Color());
@@ -241,8 +242,10 @@ function addTrees(area: Area, daylight: Daylight, leafPaint: MeshBasicMaterial, 
   const size = new Vector3();
   const placed = new Matrix4();
   const bounds = new Box3();
+  const boundsByStand = new Map(stands.map((stand) => [stand, drawn[stand.form].map((mesh, i) =>
+    mesh.geometry.boundingBox!.clone().applyMatrix4(stand.place).expandByScalar(i ? 0.4 : 0))]));
   const arrange = (throughRoom: boolean) => {
-    const counts = forms.map(() => 0);
+    const counts = forms.map(() => [0, 0]);
     const totals = [0, 0, 0];
     for (const s of stands) {
       if (throughRoom) {
@@ -251,13 +254,14 @@ function addTrees(area: Area, daylight: Daylight, leafPaint: MeshBasicMaterial, 
         bounds.max.set(s.at.x + half, s.tall * FRAME[1] + 0.3, s.at.z + half);
         if (!area.rooms.seesOutside(bounds)) continue;
       }
-      s.near = s.away < NEAR + 1.5 && counts[s.form] < MOST;
+      s.near = s.away < NEAR + 1.5 && counts[s.form].every((count) => count < MOST);
       if (s.near) {
         if (!view.sees(s.at.x, s.at.z, 5)) continue;
-        const i = counts[s.form]++;
-        for (const mesh of drawn[s.form]) {
-          mesh.setMatrixAt(i, s.place);
-          mesh.setColorAt(i, mesh === drawn[s.form][1] ? s.tint : WHITE);
+        for (const [i, mesh] of drawn[s.form].entries()) {
+          if (throughRoom && !area.rooms.seesOutside(boundsByStand.get(s)![i])) continue;
+          const slot = counts[s.form][i]++;
+          mesh.setMatrixAt(slot, s.place);
+          mesh.setColorAt(slot, i ? s.tint : WHITE);
         }
         if (s.away < NEAR - FADE - 1.5) continue;
       }
@@ -271,7 +275,11 @@ function addTrees(area: Area, daylight: Daylight, leafPaint: MeshBasicMaterial, 
         cell.setXY(count, s.form % 4 + (i === 2 ? 4 : 0), Math.floor(s.form / 4));
       }
     }
-    drawn.forEach((meshes, i) => { for (const mesh of meshes) { mesh.count = counts[i]; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; } });
+    drawn.forEach((meshes, i) => meshes.forEach((mesh, j) => {
+      mesh.count = counts[i][j];
+      mesh.visible = mesh.count > 0;
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
+    }));
     cards.forEach(({ mesh, cell }, i) => {
       mesh.count = totals[i];
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = cell.needsUpdate = true;

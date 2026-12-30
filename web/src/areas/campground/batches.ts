@@ -72,7 +72,7 @@ function partition(geometry: BufferGeometry, size: number, from: number, to: num
     b.fromBufferAttribute(position, indices[i + 1]);
     c.fromBufferAttribute(position, indices[i + 2]);
     if (ab.subVectors(b, a).cross(ac.subVectors(c, a)).lengthSq() === 0) continue;
-    const key = `${Math.floor((a.x + b.x + c.x) / (3 * size))} ${Math.floor((a.z + b.z + c.z) / (3 * size))}`;
+    const key = `${Math.floor((a.x + b.x + c.x) / (3 * size))} ${Math.floor((a.y + b.y + c.y) / (3 * size))} ${Math.floor((a.z + b.z + c.z) / (3 * size))}`;
     let cell = cells.get(key);
     if (!cell) cells.set(key, cell = { bounds: new Box3(), enabled, visible: false });
     for (const point of points) cell.bounds.expandByPoint(point);
@@ -91,7 +91,7 @@ export function tileSurface(area: Area, mesh: Mesh, size: number, outside = true
 }
 
 /** Merge static cells of the same material, with finer visibility tests for geometry that spans cells. */
-export function batchCells(area: Area, material: Material, pieces: { mesh: Mesh; drawing: Builder }[], size: number, padding = 0) {
+export function batchCells(area: Area, material: Material, pieces: { mesh: Mesh; drawing: Builder }[], size: number, padding = 0, outside = true) {
   if (!pieces.length) return;
   const all = new Builder();
   const ranges = pieces.map(({ mesh, drawing }) => {
@@ -121,5 +121,5 @@ export function batchCells(area: Area, material: Material, pieces: { mesh: Mesh;
   const joined = new Mesh(geometry, material);
   joined.renderOrder = originals[0].renderOrder;
   area.scene.add(joined);
-  drawCells(area, joined, cells, spans, originals, true);
+  drawCells(area, joined, cells, spans, originals, outside);
 }
