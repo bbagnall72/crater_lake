@@ -1,22 +1,23 @@
 import { DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { loadPictures } from '../../engine/art';
 import { Builder } from '../../engine/build';
-import { SHEET, PLAIN, onSheet } from '../../objects/truckSheet';
+import { PLAIN, onSheet } from '../../objects/truckSheet';
 import { tailgate } from '../../truck/bed';
 import { door } from '../../truck/doors';
 import { hood } from '../../truck/hood';
 import { drawTruckShell } from '../../truck/look';
 import { HOOD, ROOF } from '../../truck/shape';
-import buildings from '../campground/art/buildings.webp?url';
+import buildings from './art/dream-trailers.webp?url';
+import truckPhoto from './art/dream-truck.webp?url';
 import { MODELS } from '../campground/models/buildings';
-import feathers from '../lake-road/art/things.webp?url';
+import feathers from './art/dream-crow.webp?url';
 import { drawCrow } from '../lake-road/crowLook';
 import { crowWings } from '../lake-road/crowFlight';
 import frames from './art/parade-frames.webp?url';
 import { smooth } from './land';
 import { clearView, faceLocal } from './paradeAir';
 
-const pictures = await loadPictures({ buildings, feathers, frames });
+const pictures = await loadPictures({ buildings, feathers, frames, truckPhoto });
 const photoSizes = [ .80,.75,.75,1.31,1.19,1.22,.79 ];
 const aim = new Vector3();
 
@@ -69,7 +70,7 @@ export function paradeVehicles(root: Group) {
   tailgate(gate);
   body.join(housings).join(covers).join(glass).join(panels).join(panels,[0,0,0],[0,0,0],true).join(hood(),HOOD).join(gate);
   const truck = new Mesh(body.build(),new MeshBasicMaterial({
-    vertexColors: true,map: SHEET,color: 0xffceaa,fog: false,
+    vertexColors: true,map: pictures.truckPhoto,color: 0xffceaa,fog: false,
   }));
   truck.geometry.computeBoundingBox();
   const box = truck.geometry.boundingBox!;

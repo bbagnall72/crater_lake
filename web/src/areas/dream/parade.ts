@@ -6,7 +6,7 @@ import { heralds } from './paradeCanoes';
 import { paradeVehicles, snapshots } from './paradeProps';
 
 const line = (side: number) => new CatmullRomCurve3([
-  new Vector3(side*1.4,108,322), new Vector3(side*25,64,237),
+  new Vector3(side*1.4,87,322), new Vector3(side*25,64,237),
   new Vector3(side*32,34,159), new Vector3(side*21,12,80), new Vector3(side*9,3.1,29),
   new Vector3(side*4.35,.46,8), new Vector3(side*5.0,.52,-11), new Vector3(side*13,4.5,-35),
 ]);
@@ -25,14 +25,16 @@ function processionPhase(age: number) {
 
 export function parade(hum: (bird: Object3D) => void) {
   const root = new Group(), clock = paradeClock();
-  const batches = animals.map((species,i) => {
-    const figure = sculpture(species,clock,i<7 ? 'walk' : 'swim');
-    const batch = new InstancedMesh(figure.geometry,figure.material,12);
-    batch.frustumCulled = false;
+  const makeBatch = (figure: ReturnType<typeof sculpture>) => {
+    const batch=new InstancedMesh(figure.geometry,figure.material,12);
+    batch.frustumCulled=false;
     batch.instanceMatrix.setUsage(DynamicDrawUsage);
     root.add(batch);
     return batch;
-  });
+  };
+  const near=animals.map((species,i) => makeBatch(sculpture(species,clock,i<7 ? 'walk' : 'swim')));
+  const far=animals.map((species,i) => makeBatch(sculpture(`${species}Far`,clock,i<7 ? 'walk' : 'swim')));
+  const batches=[...near,...far];
   const cast = paths.map((_curve,side) => Array.from({ length: 26 },(_,i) => {
     const species = (i*[7,5][side]+side*4)%animals.length;
     return { species, size: .86+.27*Math.sin(i*27+side)**2 };
@@ -89,7 +91,7 @@ export function parade(hum: (bird: Object3D) => void) {
           if (fish) standing.rotateZ(.15*Math.sin(clock.beat.value*.73+i));
           standing.scale.setScalar(size);
           standing.updateMatrix();
-          const batch=batches[species];
+          const batch=(position.distanceToSquared(head)<46**2 ? near : far)[species];
           batch.setMatrixAt(batch.count++,standing.matrix);
         }
       }

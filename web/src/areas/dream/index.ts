@@ -1,30 +1,44 @@
 import {
-  DirectionalLight, InstancedMesh, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Vector3, WebGLRenderTarget,
+  DirectionalLight, InstancedMesh, LinearFilter, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Vector3, WebGLRenderTarget,
 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Area } from '../../engine/area';
 import { loadPictures } from '../../engine/art';
 import { DECK } from '../../objects/canvasTent';
-import gear from '../campground/art/gear.webp?url';
 import campsite from '../campground/things.json';
 import base from './art/base.webp?url';
 import cap from './art/cap.webp?url';
-import clouds from './art/clouds.webp?url';
-import moonURL from './art/moon.glb?url';
+import gear from './art/dream-canvas.webp?url';
+import meadowPlate from './art/meadow-matte.webp?url';
+import meadowMask from './art/meadow-mask.webp?url';
+import furniture from './art/dream-furniture.webp?url';
+import grass from './art/meadow-grass.webp?url';
+import trees from './art/dream-trees.webp?url';
+import lakeSky from './art/lake-sky.webp?url';
+import wall from './art/crater-wall.webp?url';
+import island from './art/island-relief.webp?url';
+import reflection from './art/lake-reflection.webp?url';
+import ripples from './art/lake-ripple.webp?url';
+import moonPlate from './art/moon-face.webp?url';
+import meteor from './art/meteor.webp?url';
 import pebbles from './art/pebbles.webp?url';
 import ring from './art/ring.webp?url';
 import stem from './art/stem.webp?url';
 import { beach } from './beach';
 import { mammoth } from './elephant';
 import { IMPACT, landscape, smooth } from './land';
+import { moonFace } from './moon';
 import { parade } from './parade';
 import { strike } from './strike';
 import { dreamTent } from './tent';
 
-const [pictures, model] = await Promise.all([
-  loadPictures({ gear, cap, ring, stem, base, pebbles, clouds }),
-  new GLTFLoader().loadAsync(moonURL),
-]);
+const pictures=await loadPictures({
+  gear,furniture,cap,ring,stem,base,pebbles,meadowPlate,meadowMask,grass,trees,lakeSky,wall,island,ripples,reflection,moonPlate,meteor,
+},['meadowMask']);
+for (const plate of [pictures.meadowPlate,pictures.lakeSky,pictures.meadowMask]) {
+  plate.generateMipmaps=false;
+  plate.minFilter=LinearFilter;
+  plate.anisotropy=1;
+}
 
 type Phase = 'opening' | 'turning' | 'reveal' | 'coda' | 'aim' | 'horn' | 'done';
 
@@ -43,24 +57,26 @@ export default function build(area: Area) {
   player.see(145000);
 
   const root = area.group([x,0,z]);
-  const tent = dreamTent(area,pictures.gear,x,z);
-  const meadow = landscape(false);
+  const tent = dreamTent(area,pictures.gear,pictures.furniture,x,z);
+  const meadow = landscape(pictures.meadowPlate,pictures.meadowMask,pictures.grass,pictures.trees);
   const impact = strike(pictures);
-  const paradise = beach(pictures.pebbles,pictures.clouds);
+  const paradise = beach(pictures.pebbles,pictures.lakeSky,pictures.wall,pictures.island,pictures.ripples,pictures.reflection);
   const procession = parade(bird => sound.play('dream_hum',bird,1,.40,2.8));
   const animal = mammoth();
   paradise.root.add(procession.root);
   root.add(meadow.root,impact.root,paradise.root);
   area.scene.add(animal.root);
 
-  const moon = model.scene.clone(true);
+  const face=moonFace(pictures.moonPlate);
+  const moon=face.root;
+  moon.name='Dream Moon';
   moon.position.set(0,1.62,3.50);
   root.add(moon);
-  const jaw = moon.getObjectByName('Jaw');
-  const eyes = ['EyeLeft','EyeRight'].map(name => moon.getObjectByName(name));
   const key = new DirectionalLight(0xbecbff,1.55);
   key.position.set(-4,7,-6);
-  area.scene.add(key);
+  const rim=new DirectionalLight(0xffc386,0);
+  rim.position.set(2,5,8);
+  area.scene.add(key,rim);
 
   const veil = new Mesh(new PlaneGeometry(2,2), new ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false,
@@ -198,8 +214,7 @@ export default function build(area: Area) {
     }
     if (state.phase === 'turning') {
       moon.rotation.y = Math.PI*smooth(0,4,elapsed);
-      for (const eye of eyes) eye?.lookAt(head);
-      if (jaw) jaw.rotation.x = -.27*dialogue.loudness(area.time) * smooth(3.8,4.1,elapsed);
+      face.expression(smooth(2.80,5.06,elapsed),dialogue.loudness(area.time)*smooth(3.8,4.1,elapsed));
     }
     if (state.phase === 'reveal') {
       if (!clock && elapsed < .55) clock = song.set(.84);
@@ -209,22 +224,24 @@ export default function build(area: Area) {
       moon.position.set(-380*away,1.62+185*rise+230*away,3.5+133*rise+525*away);
       moon.scale.setScalar(1+1.48*away);
       moon.visible = time < 23;
-      if (jaw) jaw.rotation.x = 0;
+      face.expression(1);
       impact.root.visible = meadow.root.visible = time < 23;
       paradise.root.visible = time >= 23;
       if (time < 23) {
+        if (time>=16.2) song.set(.84-.38*smooth(16.2,17,time)*(1-smooth(19.5,22,time)));
         const flash = impact.update(time,localHead.copy(head).sub(origin));
         const shock = smooth(15.8,17.1,time)*(1-smooth(17.5,20.5,time));
-        meadow.brighten(flash,0);
+        meadow.brighten(flash);
         meadow.blades.time.value = time;
         meadow.trees.value = time;
         meadow.blades.wind.value = .22+1.06*(1-smooth(0,2.7,time))+2.45*shock;
         if (time >= 17 && !rumble) {
           rumble = true;
-          sound.play('dream_impact',impactSound,1,.97,8200);
+          sound.play('dream_impact',impactSound,1,.73,8200);
         }
       } else {
         paradise.update(time,0);
+        rim.intensity=.78;
         player.camera.getWorldDirection(direction);
         procession.update(time,localHead.copy(head).sub(origin),direction);
       }
@@ -237,7 +254,7 @@ export default function build(area: Area) {
         song.stop(0);
         sound.play('dream_scratch');
         dialogue.shout(area,'behind');
-        drone.set(.5);
+        drone.set(.36);
         player.camera.getWorldDirection(direction).setY(0);
         if (direction.lengthSq() < .001) direction.set(0,0,1);
         animal.root.position.copy(feet).addScaledVector(direction.normalize(),-4.03);
@@ -252,7 +269,8 @@ export default function build(area: Area) {
       paradise.update(60,dim);
       procession.update(60,localHead.copy(head).sub(origin),direction,dim);
       animal.breathe(area.time);
-      key.intensity = 1.55*(1-.57*dim);
+      key.intensity = 1.55*(1-.39*dim);
+      rim.intensity=.78+.66*dim;
       if (area.time-lastWarning >= 12) {
         dialogue.shout(area,'behind');
         lastWarning = area.time;
@@ -287,7 +305,7 @@ export default function build(area: Area) {
       if (elapsed >= 4.64 && !thump) {
         thump = true;
         dropSound.position.copy(dropAt).y+=.9;
-        sound.play('dream_drop',dropSound,1,1,3);
+        sound.play('dream_drop',dropSound,1,.68,3);
       }
       veil.material.uniforms.white.value = 0;
       veil.material.uniforms.amount.value = smooth(4.55,4.68,elapsed);

@@ -97,3 +97,4 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-29 · Campfire radio and bugle.** `campground/radio.ts` plays three own instrumentals until Wally falls asleep; first morning Bev plays Reveille (`bev.ts`) and walks to the office; fires are out.
 - **2026-12-30 · The dream, round 1.** `web/src/areas/dream/`, an interlude between campground night and morning (`INTERLUDES` in `story.ts`), driven by the clock of Pipe Organ Guitars; the parade has stand-ins.
 - **2026-12-30 · The dream, round 2.** The parade (`dream/parade*.ts`, `web/tools/art/dream.py`): two lines of animals with instruments as heads, Bev and Theo in canoes, title card, photographs, trailers, crow with the truck, pelicans, tuba mammoth.
+- **2026-12-30 · The dream, round 3.** Skies, crater, island, meteor, mushroom and moon are made from Brian's pictures in layers.

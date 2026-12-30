@@ -442,7 +442,7 @@ def mammoth():
         x=cx+w*r*math.cos(a)
         y=cy+h*r*math.sin(a)
         z=cz+l*v
-        strand(body,x,y,z,.14+rng.random()*.56)
+        strand(body,x,y,z,.18+rng.random()*.75)
     body.wire([(0,2.4,-1.94),(0,2.02,-2.08),(.06,1.75,-2.19),(.159,1.45,-2.24)],.069,0x4a392e,9,FUR)
     body.build('MammothBody')
 
@@ -460,7 +460,7 @@ def mammoth():
         a=rng.random()*math.tau
         v=rng.uniform(-1,.9)
         r=math.sqrt(1-v*v)
-        strand(head,.64*r*math.cos(a),-.27+.73*r*math.sin(a),.19+.71*v,rng.uniform(.11,.41))
+        strand(head,.64*r*math.cos(a),-.27+.73*r*math.sin(a),.19+.71*v,rng.uniform(.12,.49))
     head.bell((0,.42,.49),(0,.74,1.86),.73,.153,34,patina=True,tint=0xaa9266)
     u=[(0,.44,.61),(-.33,.25,.74),(-.60,.06,.79),(-.67,-.26,.84),(-.63,-.61,.92),
        (-.43,-.88,.99),(-.17,-.93,1.04),(.21,-.91,1.09),(.50,-.74,1.08),(.58,-.40,1.03),(.45,-.09,1.01),(.19,.02,.99)]
@@ -475,16 +475,23 @@ def mammoth():
 
 
 def strand(s, x, y, z, length):
-    width=rng.uniform(.019,.063)
-    drift=rng.uniform(-.085,.085)
+    width=rng.uniform(.018,.054)
+    drift=rng.uniform(-.13,.13)
+    angle=rng.uniform(0,math.tau)
     n=Vector((x,0,z*.52)).normalized()
     cross=Vector((-n.z,0,n.x))
     center=Vector((x,y,z))
-    a=center+cross*width
-    b=center-cross*width
-    c=center+Vector((drift,-length,-.073))+n*.105
-    d=(b+c)*.5+Vector((drift,-length*.23,-.023))
-    s.card([a,b,d,c],rng.choice([0x4b3c32,0x594437,0x625044,0x705a48,0x786553,0x503e35]),WOOL)
+    tint=rng.choice([0x46332b,0x594034,0x635043,0x725748,0x796350,0x48372d])
+    previous=None
+    for t in (0,.32,.66,.88,1):
+        curl=.035*math.sin(angle+t*5.5)*t
+        middle=center+Vector((drift*t,-length*t,-.081*t))+n*(.035+.135*t+curl)
+        spread=width*(1-.91*t*t)
+        row=[s.point(middle+side*cross*spread,tint,WOOL,shade=.83+.30*t+.07*side)
+             for side in (-1,1)]
+        if previous is not None:
+            s.faces.append((previous[0],previous[1],row[1],row[0]))
+        previous=row
 
 
 mammoth()
@@ -524,5 +531,18 @@ def title():
 
 
 title()
+
+for name in ('Deer','Bear','Fox','Rabbit','Squirrel','Raccoon','Moose','Trout','Salmon'):
+    original=bpy.data.objects[name]
+    distant=original.copy()
+    distant.data=original.data.copy()
+    distant.name=f'{name}Far'
+    bpy.context.collection.objects.link(distant)
+    simplify=distant.modifiers.new('Distant silhouette','DECIMATE')
+    simplify.ratio=.27
+    simplify.use_collapse_triangulate=True
+    with bpy.context.temp_override(object=distant):
+        bpy.ops.object.modifier_apply(modifier=simplify.name)
+
 bpy.ops.export_scene.gltf(filepath=str(ART/'parade.glb'), export_format='GLB',
                           export_extras=True, export_materials='EXPORT', export_vertex_color='ACTIVE')

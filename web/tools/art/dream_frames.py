@@ -28,4 +28,4 @@ for i,(name,bounds) in enumerate(prints):
         image = panel
     tile = image.resize((250,250),Image.Resampling.LANCZOS)
     atlas.paste(tile,(i%4*256+3,i//4*256+3))
-atlas.save('src/areas/dream/art/parade-frames.webp',quality=88,method=6)
+atlas.resize((640, 320), Image.Resampling.LANCZOS).save('src/areas/dream/art/parade-frames.webp',quality=88,method=6)

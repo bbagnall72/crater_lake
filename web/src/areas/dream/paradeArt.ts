@@ -1,13 +1,15 @@
 import { DoubleSide, Mesh, MeshPhongMaterial, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadPictures } from '../../engine/art';
+import fur from './art/mammoth-wool.webp?url';
 import url from './art/parade.glb?url';
 
 export const animals = ['Deer','Bear','Fox','Rabbit','Squirrel','Raccoon','Moose','Trout','Salmon'] as const;
 export type Animal = typeof animals[number];
-type Sculpture = Animal | 'Pelican' | 'Hummingbird' | 'Canoe' | 'Paddle' | 'MammothBody' | 'MammothHead';
+type Sculpture = Animal | `${Animal}Far` | 'Pelican' | 'Hummingbird' | 'Canoe' | 'Paddle' | 'MammothBody' | 'MammothHead';
 type Motion = 'walk' | 'swim' | 'wing' | 'wool' | 'still';
 
-const model = await new GLTFLoader().loadAsync(url);
+const [model,wool]=await Promise.all([new GLTFLoader().loadAsync(url),loadPictures({ fur })]);
 const uniform = (value = 0) => ({ value });
 export function paradeClock() {
   return { time: uniform(), beat: uniform(), light: uniform(1), gust: uniform() };
@@ -40,12 +42,13 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
       if (part==3.) { center=vec3(0.,.248,-1.403); roll=rot(dreamTime*78.); }
     `,
     wool: `
-      if (finish>.89) leap.xz=vec2(.045,.08)*dreamGust*sin(position.y*6.+position.z*8.+dreamTime*15.);
+      if (finish>.89) leap.xz=vec2(.031,.051)*(.27+dreamGust)*sin(position.y*6.+position.z*8.+dreamTime*7.);
     `,
     still: '',
   }[motion];
   paint.customProgramCacheKey = () => motion === 'wing' ? name : motion;
   paint.onBeforeCompile = shader => {
+    if (motion==='wool') shader.uniforms.woolPhoto={ value:wool.fur };
     shader.uniforms.dreamTime = clock.time;
     shader.uniforms.dreamBeat = clock.beat;
     shader.uniforms.dreamLight = clock.light;
@@ -80,6 +83,7 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
       varying vec3 sculpturePoint;
       varying float sculptureFinish;
       uniform float dreamLight;
+      ${motion==='wool' ? 'uniform sampler2D woolPhoto;' : ''}
     ` + shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
       vec3 p=sculpturePoint;
@@ -93,6 +97,14 @@ export function sculpture(name: Sculpture, clock: ReturnType<typeof paradeClock>
       float fur=1.-step(.23,f)+step(.89,f);
       diffuseColor.rgb *= (1.+(hair*.19+clump*.19)*fur+grain*.075*wood)*dreamLight;
       diffuseColor.rgb *= 1.-.29*brass*smoothstep(.35,.91,tarnish);
+      ${motion==='wool' ? `
+        vec2 locks=vec2((p.x+.74*p.z)*2.05+.047*sin(p.y*6.+p.z*7.),p.y*.92);
+        vec3 textile=texture2D(woolPhoto,locks).rgb;
+        float fibres=sin((p.x+.71*p.z)*271.+sin(p.y*7.1+p.z*13.)*1.75);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.53)+textile*2.35+fibres*.075,fur);
+        float patina=smoothstep(.06,.59,.65*tarnish+.35*sin(p.y*24.+p.z*14.));
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.35,.64,.59),patina*brass*.55);
+      ` : ''}
     `).replace('#include <specularmap_fragment>', `
       #include <specularmap_fragment>
       specularStrength*=.055+brass*.84+step(.64,f)*(1.-step(.87,f))*.16;

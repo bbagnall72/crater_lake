@@ -1,166 +1,111 @@
-import {
-  BackSide, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry,
-  type Texture,
-} from 'three';
+import { Group, Mesh, MeshPhongMaterial, type Texture } from 'three';
 import { Builder } from '../../engine/build';
 import { plain } from '../../objects/furniturePaint';
-import { noise, random, smooth } from './land';
+import { random, smooth } from './land';
+import { dome, eye, focal, lakeHorizon, projectionRoundness, relief, strip } from './matte';
 
-const ISLAND = 287;
-const WATER = -1.9;
-const SUN = .33;
-const vertex = `
-  varying vec3 point;
-  void main() {
-    point = position;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-  }
-`;
+const LEVEL=-1.24;
+const edge=(x: number) => 10.6+1.55*Math.sin(x*.105)+.56*Math.cos(x*.28);
+const shore=(x: number,z: number) => .24-2.35*smooth(edge(x)-6,edge(x)+3.6,z);
 
-export function beach(pebbles: Texture, clouds: Texture) {
-  const root = new Group();
-  const dim = { value: 0 };
-  const time = { value: 0 };
-  const sky = new Mesh(new SphereGeometry(3700, 36, 18), new ShaderMaterial({
-    side: BackSide, depthWrite: false, uniforms: { clouds: { value: clouds }, dim, sun: { value: SUN } }, vertexShader: vertex,
-    fragmentShader: `
-      varying vec3 point;
-      uniform sampler2D clouds;
-      uniform float dim, sun;
-      ${noise}
-      void main() {
-        vec3 d=normalize(point);
-        float a=atan(d.x,d.z), h=d.y;
-        vec2 q=vec2(a*3.8,h*9.);
-        float f=cloud(q)+.045*noise(q*25.);
-        vec3 orange=mix(vec3(.37,.09,.06),vec3(1.,.57,.28),smoothstep(.31,.71,f));
-        orange=mix(orange,vec3(.98,.64,.35),1.-smoothstep(.0,.22,h));
-        orange=mix(orange,vec3(.255,.13,.155),smoothstep(.49,.95,h)*.86);
-        float u=.5+tan(clamp(a,-1.,1.))*.65;
-        float v=(sun-h)*2.25+.87;
-        float photo=smoothstep(.01,.15,u)*(1.-smoothstep(.85,.99,u))*(1.-smoothstep(.67,1.,v))*smoothstep(-.07,.10,v);
-        vec3 fire=pow(texture2D(clouds,clamp(vec2(u,v),.002,.998)).rgb,vec3(.68));
-        orange=mix(orange,fire,photo*.98);
-        vec2 p=vec2(a,h-sun);
-        float r=length(p), angle=atan(p.x,p.y);
-        float rays=pow(.5+.5*cos(angle*8.+.6),15.)*exp(-r*5.)*.55;
-        float halo=exp(-r*12.)*.85+exp(-r*32.)*.8;
-        orange+=vec3(1.,.76,.38)*(rays+halo);
-        orange=mix(orange,vec3(1.,.995,.94),1.-smoothstep(.012,.023,r));
-        gl_FragColor=vec4(mix(orange,orange*vec3(.18,.24,.34),dim),1.);
-      }
-    `,
-  }));
-  sky.renderOrder = -5;
-  sky.frustumCulled = false;
-  root.add(sky);
+export function beach(pebbles: Texture, skyPhoto: Texture, wallPhoto: Texture, islandPhoto: Texture, ripples: Texture, reflection: Texture) {
+  const root=new Group(), dim={ value:0 }, clock={ value:0 };
+  const sky=dome(skyPhoto,true);
+  const wall=relief(strip(160,[178,191,211,232,256,284,315,343,371,396,416,434],(a,row) => {
+    const r=830+54*Math.sin(a*7+row*.035)+22*Math.sin(a*19-row*.08);
+    const z=r*projectionRoundness(a);
+    return [-Math.sin(a)*r,eye+(lakeHorizon-row)*z/focal,Math.cos(a)*r];
+  }),wallPhoto,`
+    vec4 col=wrapSilhouette(plate,painted.x,clamp((painted.y-178.)/256.,.002,.997));
+    if(col.a<.40) discard;
+    gl_FragColor=vec4(col.rgb*(1.-animate*.75),1.);
+  `,dim);
 
-  const lakeGeometry = new PlaneGeometry(2400, 2400);
-  lakeGeometry.rotateX(-Math.PI / 2);
-  const lake = new Mesh(lakeGeometry, new ShaderMaterial({
-    uniforms: { dim, time }, vertexShader: vertex,
-    fragmentShader: `
-      varying vec3 point;
-      uniform float dim,time;
-      ${noise}
-      void main() {
-        vec2 p=point.xz;
-        float dist=length(vec2(p.x,p.y+900.));
-        float z=p.y+900.;
-        float fade=1./(1.+dist*.012);
-        float longWaves=cloud(vec2(p.x*.24,z*.82-time*.65));
-        float ripples=noise(vec2(p.x*1.9,z*7.6-time*1.4))-.5;
-        float slope=sin(z*2.7+p.x*.4-time*1.5+longWaves*5.)*.5+.5;
-        float strip=exp(-pow(p.x/(.78+z*.146)+(.5-longWaves)*.31,2.)*2.);
-        float glint=strip*(.18+.75*smoothstep(.22,.88,longWaves+.27*slope));
-        vec3 blue=mix(vec3(.27,.31,.36),vec3(.45,.47,.49),longWaves);
-        blue+=vec3(.17,.15,.12)*(ripples*fade+(slope-.5)*.32);
-        vec3 gold=vec3(1.,.79,.50)+vec3(.10,.15,.26)*slope;
-        vec3 color=mix(blue,gold,glint);
-        gl_FragColor=vec4(mix(color,color*vec3(.16,.21,.30),dim),1.);
-      }
-    `,
-  }));
-  lake.position.set(0, WATER, 900);
-  root.add(lake);
-
-  const rock = new Builder(plain);
-  const ash = new Color(0x3b3438), stone = new Color(0x9b7f6d), snow = new Color(0xffebd5);
-  const greenery = new Color(0x484637), moss = new Color(0x77704b);
-  const rough = (a: number) => Math.sin(a*13.0)*.45+Math.sin(a*29.0+1)*.25+Math.cos(a*65.0)*.19+Math.sin(a*127)*.11;
-  const localRng = random(133);
-  const paintSurface = (across: number, up: number, point: Parameters<Builder['surface']>[2], paint: (u: number, v: number) => Color) => {
-    const first = rock.colors.length;
-    rock.surface(across, up, point);
-    for (let j=0; j<=up; j++) for (let i=0; i<=across; i++) {
-      const c = paint(i/across,j/up);
-      const k = first+3*(j*(across+1)+i);
-      rock.colors[k] = c.r;
-      rock.colors[k+1] = c.g;
-      rock.colors[k+2] = c.b;
-    }
-  };
-  paintSurface(110, 18, (u,v) => {
-    const a = (1-u)*Math.PI*2;
-    const scale = (1-v)**1.26*(1+.10*rough(a));
-    return [Math.cos(a)*78*scale+2*v, WATER+45*v**1.04+6*Math.sin(a*8)*v*(1-v), ISLAND+Math.sin(a)*57*scale];
-  }, (u,v) => greenery.clone().lerp(moss,.28+.34*localRng()+.18*Math.sin(u*99+v*12)).multiplyScalar(.65+.34*v));
-  const ridge = (a: number) => 113+36*Math.sin(a*3.0+1.4)-48*Math.sin(a*1.9+.25)+61*rough(a)+105*Math.exp(-(((a-.52)*3)**2));
-  for (const side of [0, 1]) paintSurface(260, 17, (u,v) => {
-    const a=(u-.5)*Math.PI*2;
-    const creases = rough(a);
-    const radius=side ? 760+233*v : 570+190*v;
-    const h=side ? ridge(a)*(1-v) : ridge(a)*v**.83;
-    return [Math.sin(a)*(radius+29*creases), WATER+h+v*(1-v)*25*Math.sin(a*69), 410+Math.cos(a)*(radius+29*creases)];
-  }, (u,v) => {
-    const a=(u-.5)*Math.PI*2;
-    const y=side ? 1-v : v;
-    const seams=.5+.5*rough(a+.014*Math.sin(v*7));
-    const cliff=ash.clone().lerp(stone,.32+.43*seams+.16*localRng());
-    const dust=smooth(.65,.85,y+(seams-.5)*.60+.12*Math.sin(u*442+v*7));
-    const drift=smooth(.10,0,y)*smooth(.31,.59,seams)*.80;
-    return cliff.lerp(snow, Math.max(dust*.91, drift)).lerp(stone,.15);
+  const islandGeometry=strip(64,Array.from({length:17},(_,i) => 305+i*133/16),(a,row) => {
+    const u=a/(Math.PI*2)+.5;
+    const arch=Math.sin(Math.PI*u);
+    const z=269-46*arch*Math.sin(Math.PI*(row-305)/133)+1.8*Math.sin(u*53.)*arch;
+    return [-(259+614*u-672)*z/focal,eye+(lakeHorizon-row)*z/focal,z];
   });
-  const mountains = new Mesh(rock.build(), new MeshBasicMaterial({ vertexColors: true, fog: false, side: DoubleSide }));
-  mountains.material.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec3 crag;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n crag=position;');
-    shader.fragmentShader = 'varying vec3 crag;\n'+noise+shader.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      float ravine=noise(crag.xz*.29+vec2(crag.y*.072,crag.y*.094));
-      float rockGrain=noise(crag.xz*1.02+crag.y*.54);
-      float cliff=cloud(crag.xz*.078+crag.y*vec2(.039,.025));
-      diffuseColor.rgb*=.43+.43*smoothstep(.22,.68,ravine)+.40*cliff+.25*rockGrain;
-    `);
-  };
-  root.add(mountains);
+  const island=relief(islandGeometry,islandPhoto,`
+    vec4 col=texture2D(plate,vec2(painted.x/6.283185+.5,clamp((painted.y-305.)/133.,.002,.997)));
+    if(col.a<.38) discard;
+    gl_FragColor=vec4(col.rgb*(1.-animate*.61),1.);
+  `,dim);
 
-  const edge = (x: number) => 7.4+1.65*Math.sin(x*.09)+.7*Math.cos(x*.28);
-  const ground = new Builder(plain);
-  ground.surface(88,20, (u,v) => {
-    const x = (u-.5)*300;
-    const z = edge(x)+ (v-.70)* (v > .7 ? 26 : 130);
-    return [x, .28-2.9*smooth(edge(x)-3.8,edge(x)+3.1,z), z];
-  }, { uv: p => [p.x*.51+p.z*.23, p.z*.67-p.x*.19], color: 0xffffff });
-  const gravel = new Mesh(ground.build(), new MeshBasicMaterial({ map: pebbles, side: DoubleSide, fog: false }));
-  root.add(gravel);
-  const stones = new Builder(plain);
-  const rng = random(172);
-  const colors = [0x4d4039,0x6f5c4b,0x776150,0x464349,0x9b8170,0x745d56];
-  for (let i=0; i<640; i++) {
-    const x=(rng()-.5)*88, z=-32+rng()*42;
-    if (z>edge(x)+1.6) continue;
-    const size=.024+rng()**4*.22;
-    const y=.28-2.9*smooth(edge(x)-3.8,edge(x)+3.1,z);
-    stones.ball(size,[x,y,z],{ sides: 5, scale: [1+rng()*.35,.44+rng()*.20,.82+rng()*.35], turn: [0,rng()*180,0], color: colors[i%colors.length] });
+  const water=relief(strip(96,[.05,1200],(a,r) => [Math.sin(a)*r,LEVEL,Math.cos(a)*r]),ripples,`
+    vec2 p=point.xz;
+    float a=atan(-p.x,p.y);
+    float row=412.+(1.93+1.24)*820./max(1.,length(p)*roundness(a));
+    float crossWave=sin(p.x*.96+p.y*2.71-animate*1.45)*cos(p.x*1.29-p.y*.73);
+    vec2 uv=p*vec2(.24,.61);
+    vec3 ripple=texture2D(plate,uv+vec2(animate*.018,crossWave*.12-animate*.10)).rgb;
+    vec3 broad=texture2D(plate,uv*vec2(-.71,.53)+vec2(.31,crossWave*.145+animate*.09)).rgb;
+    float glint=smoothstep(.05,.30,.53*ripple.r+.47*broad.r);
+    vec3 paintedWater=wrapPlate(reflection,a+crossWave*.0013,clamp((row-425.+crossWave*.63)/227.,.004,.996)).rgb;
+    vec3 looseRipples=mix(ripple,broad,.48);
+    float closeWater=smoothstep(605.,665.,row);
+    float sunPath=exp(-pow(p.x/(1.7+length(p)*.041),2.));
+    vec3 nearWater=mix(looseRipples,looseRipples*vec3(2.6,2.15,1.46),sunPath*(.36+.42*glint));
+    vec3 water=mix(paintedWater,nearWater,.15+.32*smoothstep(.6,1.55,abs(a))+.53*closeWater)*(.87+.22*glint);
+    float bank=10.6+1.55*sin(p.x*.105)+.56*cos(p.x*.28);
+    float wave=bank+.69+.23*sin(animate*1.8+p.x*.22)+.11*sin(p.x*2.4+animate);
+    float foam=exp(-abs(p.y-wave)*11.)*(.26+.74*glint);
+    water=mix(water,vec3(.68,.67,.58),foam*.37);
+    gl_FragColor=vec4(water*(1.-dim*.76),1.);
+  `,clock);
+  water.material.uniforms.dim=dim;
+  water.material.uniforms.reflection={ value:reflection };
+  water.material.fragmentShader='uniform float dim; uniform sampler2D reflection;\n'+water.material.fragmentShader;
+
+  const ground=new Builder(plain);
+  ground.surface(56,25,(u,v) => {
+    const x=(u-.5)*330;
+    const z=edge(x)+(v-.74)*(v>.74 ? 19 : 310);
+    const rise=13+8*Math.sin(x*.029)+7*Math.cos(x*.064-z*.063);
+    const inland=smooth(25,110,-z)*rise;
+    return [x,shore(x,z)+inland,z];
+  });
+  const gravel=relief(ground.build(),pebbles,`
+    vec2 p=point.xz;
+    vec2 warped=p+vec2(.46*sin(p.y*.79)+.34*cos(p.x*.66),.49*sin(p.x*1.21)+.29*cos(p.y*.88));
+    vec3 stones=texture2D(plate,vec2(warped.x*.51+warped.y*.18,warped.y*1.20-warped.x*.49)).rgb;
+    vec3 sand=texture2D(plate,vec2(p.x*.19-p.y*.17,p.y*.77+p.x*.22)).rgb;
+    float bank=10.6+1.55*sin(p.x*.105)+.56*cos(p.x*.28);
+    float wet=smoothstep(-2.4,.2,p.y-bank+.19*sin(animate*1.85+p.x*.22));
+    float patches=.49+.21*sin(p.x*.75+cos(p.y*.67)*2.8)+.18*cos(p.y*.78+sin(p.x*.64)*2.4);
+    vec3 color=mix(stones,sand,.17+.29*wet+.51*patches);
+    float inland=smoothstep(22.,70.,-p.y);
+    float growth=.68+.22*sin(p.x*.23+cos(p.y*.31)*2.7);
+    color=mix(color,color*vec3(.61,.68,.50)+vec3(.005,.013,.004),inland*growth);
+    vec3 glaze=mix(vec3(.105,.113,.129),vec3(.38,.258,.12),exp(-pow(abs(p.x)/2.4,2.)));
+    color=mix(color,color*.58+glaze*wet*.21,wet);
+    float crest=bank+.06+.20*sin(animate*1.8+p.x*.22)+.065*sin(p.x*4.8);
+    color=mix(color,vec3(.52,.51,.43),exp(-abs(p.y-crest)*23.)*wet*.23);
+    gl_FragColor=vec4(color*(1.-dim*.65),1.);
+  `,clock);
+  gravel.material.uniforms.dim=dim;
+  gravel.material.fragmentShader='uniform float dim;\n'+gravel.material.fragmentShader;
+
+  const stones=new Builder(plain);
+  const rng=random(172);
+  const colors=[0x5b514d,0x76634f,0x8c7966,0x4e5056,0x9b8778,0x645951];
+  for (let i=0;i<282;i++) {
+    const x=(rng()-.5)*43, z=-16+rng()*28;
+    if (z>edge(x)+.6) continue;
+    const size=.023+rng()**4*.175;
+    stones.ball(size,[x,shore(x,z)-.018,z],{ sides: size>.095 ? 6 : 4, scale: [1+rng()*.47,.44+rng()*.26,.68+rng()*.53], turn: [rng()*30,rng()*180,0], color: colors[i%colors.length] });
   }
-  const foreground = new Mesh(stones.build(), new MeshBasicMaterial({ vertexColors: true, fog: false }));
-  root.add(foreground);
+  const rocks=new Mesh(stones.build(),new MeshPhongMaterial({
+    vertexColors:true, fog:false, shininess:27, specular:0x544737, emissive:0x242127,
+  }));
+  root.add(sky.mesh,wall,island,water,gravel,rocks);
   return {
     root,
-    update(seconds: number, darkness: number) {
-      time.value = seconds;
-      dim.value = darkness;
-      for (const mesh of [mountains, gravel, foreground]) mesh.material.color.setScalar(1-.81*darkness);
+    update(seconds: number,darkness: number) {
+      clock.value=sky.time.value=seconds;
+      dim.value=sky.dim.value=darkness;
+      rocks.material.color.setScalar(1-.62*darkness);
     },
   };
 }

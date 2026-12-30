@@ -29,9 +29,9 @@ export function mammoth() {
       uniform float force,time;
       void main() {
         float r=length(p);
-        float wave=sin(67.*r-35.*time+sin(15.*p.x+time*3.)*1.75);
+        float wave=sin(36.*r-11.*time+sin(15.*p.x+time*3.)*1.75);
         float rim=(1.-smoothstep(.55,.99,r))*smoothstep(.01,.39,r);
-        gl_FragColor=vec4(.91,.74,.59,rim*force*(.018+.082*pow(max(0.,wave),4.)));
+        gl_FragColor=vec4(.91,.74,.59,rim*force*(.008+.033*pow(max(0.,wave),4.)));
       }
     `,
   }));
@@ -77,7 +77,7 @@ export function mammoth() {
         p.set(seed*(.33+age*2.7),.035+age*(i%7)*.058,z);
         vapor.add(p,.025+.066*age,note*(1-age)*(.14+.09*Math.abs(seed)),.44);
       }
-      vapor.finish(.6);
+      vapor.finish(.83);
     },
   };
 }

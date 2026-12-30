@@ -1,0 +1,207 @@
+// Play the dream in the emulated headset. The fixed 72 Hz story clock makes each
+// stereo exposure reproducible, and leaves the normal WebXR frame loop running.
+import fs from 'node:fs';
+import { launch } from './lib.mjs';
+
+const folder=process.argv[2] || 'tests/out/dream-review';
+fs.mkdirSync(folder,{ recursive:true });
+const { open, check, finish }=await launch(5278);
+const page=await open('?area=dream&emulate&culling-pixels',1344,756);
+await page.click('#vr');
+await page.waitForFunction(() => game.renderer.xr.isPresenting && game.renderer.xr.getSession().__proj);
+await page.evaluate(async () => {
+  const { AdditiveBlending, Group, PerspectiveCamera, Vector3 }=await import('/node_modules/three/build/three.module.js');
+  const { renderer, player, sound }=game;
+  const area=game.area, timeline=area.find('dream_state');
+  await sound.listener.context.suspend();
+  const update=game.update.bind(game);
+  game.update=()=>{};
+  const load=game.load.bind(game);
+  let loading;
+  game.load=(...args) => loading=load(...args).finally(()=>{ loading=undefined; });
+  const draw=renderer.render.bind(renderer);
+  const camera=new PerspectiveCamera(2*Math.atan(378/820)*180/Math.PI,16/9,.05,145000);
+  let capture, grip, hand, turnAt, codaAt, time=0, ticks=0;
+  let envelope={ draws:0, triangles:0, additive:0, drift:0 };
+  const seenEffects=[];
+  let totalEffects=0;
+  const textures=new Map();
+  player.placeAt(player.feet(),180);
+  xrDevice.controllers.left.position.set(-.25,1.0,.15);
+  xrDevice.controllers.right.position.set(.25,1.0,.15);
+  const start=player.rig.position.clone();
+
+  const texture=value => {
+    if (value?.isTexture && value.image?.width && !textures.has(value.id)) {
+      const { width, height, src }=value.image;
+      textures.set(value.id,{width,height,src,mipmaps:value.generateMipmaps});
+    }
+  };
+  area.scene.traverse(obj => {
+    for (const material of [].concat(obj.material || [])) {
+      Object.values(material).forEach(texture);
+      Object.values(material.uniforms || {}).forEach(entry=>texture(entry.value));
+    }
+  });
+
+  const frame=async () => {
+    time++;
+    if (!grip && timeline.phase==='opening' && sound.played.filter(effect=>effect==='dream_knock').length>=2) {
+      const flap=area.find('dream_flap_2');
+      hand=new Group();
+      hand.position.copy(flap.part.getWorldPosition(new Vector3()));
+      grip={ handle:flap.grab(hand), frames:0 };
+    }
+    if (grip && grip.frames++<30) {
+      hand.position.x+=.018;
+      grip.handle.update(1/72);
+    } else if (grip && grip.frames===31) {
+      grip.handle.release();
+    }
+    if (timeline.phase==='coda' && codaAt===undefined) codaAt=time;
+    if (time===codaAt+180) xrDevice.quaternion.set(0,1,0,0);
+    update(1/72);
+    if (timeline.phase==='turning' && turnAt===undefined) turnAt=time;
+    if (sound.played.length>totalEffects) {
+      for (const effect of sound.played.slice(totalEffects)) seenEffects.push({effect,time:time/72,music:timeline.music});
+      totalEffects=sound.played.length;
+    }
+    await Promise.resolve();
+    await Promise.resolve();
+    if (game.area===area) {
+      let draws=0, triangles=0, additive=0;
+      area.scene.traverseVisible(obj => {
+        if (!obj.geometry || (!obj.isMesh && !obj.isLine && !obj.isPoints)) return;
+        const instanced=obj.isInstancedMesh ? obj.count : 1;
+        if (!instanced) return;
+        for (const material of [].concat(obj.material || [])) {
+          if (material.visible===false) continue;
+          const passes=material.transparent && material.side===2 && !material.forceSinglePass ? 2 : 1;
+          draws+=passes;
+          if (material.blending===AdditiveBlending) additive+=passes;
+        }
+        if (obj.isMesh) {
+          const geometry=obj.geometry;
+          triangles+=Math.min(geometry.drawRange.count,geometry.index?.count ?? geometry.attributes.position.count)*instanced/3;
+        }
+      });
+      envelope.draws=Math.max(envelope.draws,draws);
+      envelope.triangles=Math.max(envelope.triangles,Math.ceil(triangles));
+      envelope.additive=Math.max(envelope.additive,additive);
+      const { x,z }=player.rig.position;
+      envelope.drift=Math.max(envelope.drift,Math.hypot(x-start.x,z-start.z));
+    }
+    await loading;
+    if(time%48===0) await new Promise(resolve=>setTimeout(resolve,0));
+  };
+
+  function matched(scene, flat) {
+    player.camera.getWorldPosition(camera.position);
+    camera.up.set(0,1,0);
+    if (flat.startsWith('moon')) {
+      const moon=area.scene.getObjectByName('Dream Moon');
+      const center=moon.getWorldPosition(new Vector3());
+      const offset={moon:[0,0,-3.85],'moon-back':[0,0,3.85],'moon-left':[-3.85,0,0],
+        'moon-right':[3.85,0,0],'moon-top':[0,3.85,0],'moon-bottom':[0,-3.85,0]}[flat];
+      if (offset[1]) camera.up.set(0,0,offset[1]>0 ? 1 : -1);
+      camera.position.set(...offset).add(center);
+      camera.lookAt(center);
+    } else if (flat.startsWith('mammoth')) {
+      const animal=area.scene.getObjectByName('Tuba mammoth');
+      if (flat==='mammoth-side') camera.position.set(animal.position.x+8.9,animal.position.y+2.8,animal.position.z+.65);
+      if (flat==='mammoth-right') camera.position.set(animal.position.x-8.9,animal.position.y+2.8,animal.position.z+.65);
+      if (flat==='mammoth-front') camera.position.set(animal.position.x,animal.position.y+2.8,animal.position.z+8.9);
+      if (flat==='mammoth-back') camera.position.set(animal.position.x,animal.position.y+2.8,animal.position.z-8.9);
+      if (flat==='mammoth') camera.position.set(animal.position.x+2.9,animal.position.y+2.0,animal.position.z+7.1);
+      camera.lookAt(animal.position.x,animal.position.y+2.2,animal.position.z+.16);
+    } else if (flat==='knock') {
+      camera.position.z-=.45;
+      camera.lookAt(camera.position.x,1.56,camera.position.z+3.5);
+    } else {
+      const lake=flat==='lake'||flat==='parade';
+      camera.lookAt(camera.position.x,camera.position.y+((lake?412:445)-378)/820,camera.position.z+1);
+    }
+    const hidden=[player.rig];
+    if (flat.startsWith('moon')) hidden.push(area.scene.getObjectByName('Dream tent'));
+    const was=hidden.map(obj=>obj.visible), target=renderer.getRenderTarget();
+    renderer.xr.enabled=false;
+    renderer.setRenderTarget(null);
+    hidden.forEach(obj=>obj.visible=false);
+    try {
+      draw(scene,camera);
+      return renderer.domElement.toDataURL('image/jpeg',.95);
+    } finally {
+      renderer.xr.enabled=true;
+      renderer.setRenderTarget(target);
+      hidden.forEach((obj,i)=>obj.visible=was[i]);
+    }
+  }
+
+  renderer.render=(scene,cam) => {
+    if (!capture) {
+      if (++ticks%12===0) draw(scene,cam);
+      return;
+    }
+    const {flat,resolve,reject}=capture;
+    capture=undefined;
+    try {
+      draw(scene,cam);
+      const stereo=renderer.xr.getSession().__proj.picture();
+      const render={ ...renderer.info.render };
+      const photo=flat ? matched(scene,flat) : undefined;
+      resolve({ stereo, photo, render, scene:game.area.id, phase:timeline.phase, music:timeline.music, time:time/72 });
+    } catch (error) { reject(error); }
+  };
+
+  const marks=new Map([
+    ['knock',()=>time>=117],
+    ...['moon','moon-back','moon-left','moon-right','moon-top','moon-bottom'].map(name=>[name,()=>time>=turnAt+299]),
+    ['meadow',()=>timeline.music>=10.77],
+    ['impact',()=>timeline.music>=18],
+    ['lake',()=>timeline.music>=24.3],
+    ['parade',()=>timeline.music>=34],
+    ...['mammoth-side','mammoth-right','mammoth-front','mammoth-back'].map(name=>[name,()=>time>=codaAt+180]),
+    ['mammoth',()=>time>=codaAt+262],
+  ]);
+  const queue=[];
+  window.dreamReview={
+    async next() {
+      while (!queue.length) {
+        await frame();
+        for (const [flat,ready] of marks) if (ready()) {
+          queue.push({ name:flat,flat });
+          marks.delete(flat);
+        }
+        if (time%216===0) queue.push({ name:`frame-${String(time/72).padStart(3,'0')}` });
+        if (time>7300) throw new Error(`Dream stuck at ${timeline.phase} / ${timeline.music} / ${time/72}`);
+      }
+      const { name,flat }=queue.shift();
+      const picture=await new Promise((resolve,reject)=>capture={flat,resolve,reject});
+      return {name,...picture};
+    },
+    state:()=>({ errors:window.questErrors,rate:window.questRequestedRate,envelope,textures:[...textures.values()],seenEffects,codaAt:codaAt/72 }),
+  };
+});
+
+const counts=[];
+while (true) {
+  const { name,stereo,photo,...record }=await page.evaluate(()=>dreamReview.next());
+  const write=(file,data)=>fs.writeFileSync(`${folder}/${file}`,Buffer.from(data.split(',')[1],'base64'));
+  write(`${name}.png`,stereo);
+  if (photo) write(`${name}.jpg`,photo);
+  counts.push({name,...record});
+  if (record.scene==='campground' && name.startsWith('frame-') && await page.evaluate(()=>dreamReview.state().seenEffects.some(c=>c.effect==='dream_bugle'))) break;
+}
+const state=await page.evaluate(()=>dreamReview.state());
+const dream=counts.filter(c=>c.scene==='dream');
+const peak={draws:Math.max(...dream.map(c=>c.render.calls)), triangles:Math.max(...dream.map(c=>c.render.triangles))};
+fs.writeFileSync(`${folder}/frames.json`,JSON.stringify({peak,state,counts},null,2)+'\n');
+check('emulated Quest reaches campground',counts.at(-1).scene==='campground');
+check('dream stereo frame budgets',peak.draws<=200&&peak.triangles<=180000,JSON.stringify(peak));
+check('all dream simulation steps within stereo budgets',state.envelope.draws*2<=200&&state.envelope.triangles*2<=180000&&state.envelope.additive<=2,JSON.stringify(state.envelope));
+const cue=name=>state.seenEffects.find(entry=>entry.effect===name);
+check('delayed strike and record scratch meet score marks',Math.abs(cue('dream_impact')?.music-17)<1/72&&cue('dream_scratch')?.music===60);
+check('the horn waits for the headset turn without forced walking',cue('dream_horn')?.time>=state.codaAt+5&&state.envelope.drift<.02);
+check('the morning bugle follows the tent drop',cue('dream_bugle')?.time>cue('dream_drop')?.time);
+check('WebXR framebuffer and target rate',!state.errors?.length && state.rate===72,JSON.stringify({rate:state.rate,errors:state.errors??[]}));
+await finish();
