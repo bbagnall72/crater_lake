@@ -37,8 +37,11 @@ export default async function dreamEvents(t: Tester) {
     if (calls > 200 || triangles > 180000) throw new Error(`Dream budget exceeded at ${state.music.toFixed(1)} s: ${calls} draws and ${triangles} triangles`);
   };
   render();
-  await t.until('the lake procession',() => state.music >= 39,24);
-  render();
+  for (const beat of [26,30,36,39,42,48,54]) {
+    await t.until(`the lake procession reaches ${beat} s`,() => state.music >= beat,24);
+    render();
+  }
+  if (!heard('dream_hum')) throw new Error('The canoe birds pass in silence');
   await t.until('the music stops',phase('coda'),24);
   if (!heard('dream_scratch') || state.music !== 60) throw new Error('The record scratch misses the end of the score');
   await t.run(11.95);
@@ -49,6 +52,8 @@ export default async function dreamEvents(t: Tester) {
   await t.until('the mammoth aims its horn',phase('aim'),2);
   render();
   await t.until('the mammoth plays',phase('horn'),3);
-  await t.until('the tent falls and Wally wakes',phase('done'),3);
+  const noteAt = t.area.time;
+  await t.until('the tent falls and Wally wakes',phase('done'),6);
+  if (Math.abs(t.area.time-noteAt-4.68) > .12) throw new Error('The fade misses the last second of the tuba note');
   if (!heard('dream_horn') || !heard('dream_drop') || !game.progress.marked('dream.woke')) throw new Error('The dream did not complete its wake sequence');
 }

@@ -40,7 +40,7 @@ export function flightBird(at: Vector3, size: number, i: number, roll: () => num
   };
 }
 
-export function crowFlight(area: Area, count: number, body: ReturnType<typeof dressFlight>, paint: MeshBasicMaterial, look: FeatherUV) {
+export function crowWings(look: FeatherUV) {
   const arm = new Builder();
   const hand = new Builder();
   section(arm, 1, [[0, 0.062, -0.096], [0.083, 0.059, -0.109], [0.175, 0.027, -0.079]], look);
@@ -57,11 +57,16 @@ export function crowFlight(area: Area, count: number, body: ReturnType<typeof dr
       ];
     }, { uvAt: (u, v) => look(505 + 59 * u + i * 3, 512 + 45 * u + 5 * Math.cos(v * Math.PI * 2)) });
   }
+  return [arm.build(),hand.build()] as const;
+}
+
+export function crowFlight(area: Area, count: number, body: ReturnType<typeof dressFlight>, paint: MeshBasicMaterial, look: FeatherUV) {
+  const [arm,hand] = crowWings(look);
   // One geometry per joint, mirrored by a half turn about the bird's forward axis.
   const group = new Group();
   const bodies = new InstancedMesh(body, paint, count);
-  const uppers = new InstancedMesh(arm.build(), paint, count * 2);
-  const tips = new InstancedMesh(hand.build(), paint, count * 2);
+  const uppers = new InstancedMesh(arm, paint, count * 2);
+  const tips = new InstancedMesh(hand, paint, count * 2);
   group.add(bodies, uppers, tips);
   for (const mesh of [bodies, uppers, tips]) { mesh.count = 0; mesh.frustumCulled = false; }
   area.scene.add(group);

@@ -51,10 +51,28 @@ def drone(t,n,p,s):
     return (s(43,40)*.17+s(47,49)*.12+n(12,160)*.09)*p(0,.50,65)
 
 def horn(t,n,p,s):
-    phase = 2*np.pi*(82.4*t + .008*np.sin(t*23))
-    brass = sum(np.sin(i*phase+.07*i*i)/(i**.86) for i in range(1,16))
-    envelope = (1-np.exp(-t/.068))*np.clip((3.18-t)/.14,0,1)
-    return (brass*.42+n(250,1050)*.024)*envelope
+    # Tuba and two bass trombones form a single open fifth. Early reflections and a diffused tail follow the attack.
+    choir = np.zeros_like(t)
+    for base, level, formant in [(41.203,.37,240),(61.735,.17,370),(82.407,.24,515)]:
+        for detune, pan in [(-.13,.52),(.11,.48)]:
+            phase = 2*np.pi*((base+detune)*t+.003*np.sin(t*11+base))
+            for harmonic in range(1,22):
+                f = harmonic*base
+                bloom = .6 + .95*np.exp(-((f-formant)/(formant*.73))**2)
+                choir += level*pan*bloom*np.sin(harmonic*phase+.12*harmonic**2)/(harmonic**.96)
+    held = (1-np.exp(-t/.105))*np.clip((5.40-t)/.56,0,1)
+    direct = .82*(choir+.020*n(120,1300))*held
+    wet = np.zeros_like(t)
+    room = np.random.default_rng(821)
+    for delay in np.r_[.061,.117,.183,.252,.341,room.uniform(.093,1.47,74)]:
+        lag = round(delay*rate)
+        wet[lag:] += direct[:-lag]*np.exp(-delay*2.65)*room.uniform(-.093,.096)
+    return direct+wet*np.clip((6.05-t)/.48,0,1)
+
+def hum(t,n,p,s):
+    phase = 2*np.pi*(51*t+14*t*t+1.6*t**3+.035*np.sin(t*26))
+    wings = sum(np.sin(i*phase+.18*i*i)*(.65 if i%2 else 1)/i for i in range(1,9))
+    return (.24*wings+.035*n(140,2250))*(1-np.exp(-t/.12))*np.clip((1.29-t)/.42,0,1)
 
 def bugle(t,n,p,s):
     track = np.zeros_like(t)
@@ -70,6 +88,6 @@ def drop(t,n,p,s):
     return n(130,2500)*.19*p(0,.08,.54)+(n(45,720)*.46+s(95,44)*.49)*p(.26,.006,.14)
 
 for name,duration,effect in [('knock',.32,knock),('slam',.63,slam),('lift',2.25,lift),
-        ('yell',.78,yell),('impact',8,blast),('scratch',.48,scratch),('drone',45,drone),('drop',1,drop),('horn',3.18,horn),('bugle',1.15,bugle)]:
+        ('yell',.78,yell),('impact',8,blast),('scratch',.48,scratch),('drone',45,drone),('drop',1,drop),('horn',6.05,horn),('hum',1.29,hum),('bugle',1.15,bugle)]:
     if not sys.argv[1:] or name in sys.argv[1:]:
         render(name,duration,effect)

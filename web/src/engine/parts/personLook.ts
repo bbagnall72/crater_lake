@@ -769,6 +769,37 @@ export class PersonLook {
     this.update(0, 0, { walking: 0, speaking: false, dormant: false });
   }
 
+  /** Hold the paddle by its handle and shaft. Targets are in the seated rider's space. */
+  paddle(top: Vector3, shaft: Vector3, side: number, lean: number) {
+    const { bones, at, size } = this;
+    bones.thighL.rotation.set(-1.45,0,.12);
+    bones.thighR.rotation.set(-1.45,0,-.12);
+    bones.shinL.rotation.x = bones.shinR.rotation.x = 1.40;
+    bones.trunk.rotation.set(.05+lean*.11,side*lean*.21,-side*.04);
+    bones.fingers.rotation.z = .95;
+    bones.tips.rotation.z = 1.15;
+
+    for (const hand of [1,-1]) {
+      const name = hand > 0 ? 'L' : 'R';
+      const arm = bones[`arm${name}`], fore = bones[`fore${name}`];
+      const upper = at[`fore${name}`];
+      const palm = new Vector3(hand*.25*size,.81*size,.012).sub(at.trunk).sub(at[`arm${name}`]).sub(upper);
+      const target = (hand === side ? shaft : top).clone().sub(at.trunk);
+      target.applyQuaternion(bones.trunk.quaternion.clone().invert()).sub(arm.position);
+
+      const a = upper.length(), b = palm.length();
+      const distance = MathUtils.clamp(target.length(),Math.abs(a-b)+.001,a+b-.001);
+      const along = target.normalize();
+      const bend = new Vector3(hand,.26,-.15);
+      bend.addScaledVector(along,-along.dot(bend)).normalize();
+      const reach = (distance*distance+a*a-b*b)/(2*distance);
+      const elbow = along.clone().multiplyScalar(reach).addScaledVector(bend,Math.sqrt(a*a-reach*reach));
+      arm.quaternion.setFromUnitVectors(upper.clone().normalize(),elbow.clone().normalize());
+      const pull = along.multiplyScalar(distance).sub(elbow).normalize().applyQuaternion(arm.quaternion.clone().invert());
+      fore.quaternion.setFromUnitVectors(palm.normalize(),pull);
+    }
+  }
+
   update(dt: number, time: number, { walking, speaking, dormant }: Doing) {
     const { bones, at, own, look, size } = this;
     const soft = Math.min(1, dt * 8);

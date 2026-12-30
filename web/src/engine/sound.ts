@@ -119,7 +119,7 @@ const EFFECTS = {
  */
 const LOCAL = [
   'dream_score', 'dream_knock', 'dream_slam', 'dream_lift', 'dream_yell',
-  'dream_impact', 'dream_scratch', 'dream_drone', 'dream_horn', 'dream_drop',
+  'dream_impact', 'dream_scratch', 'dream_drone', 'dream_hum', 'dream_horn', 'dream_drop',
   'water_lap_1', 'water_lap_2', 'water_lap_3', 'water_lap_4', 'water_lap_5', 'water_lap_6', 'water_lap_7', 'water_lap_8', 'water_lap_9', 'water_lap_10', 'water_lap_11',
   'fire_pop_1', 'fire_pop_2', 'fire_pop_3', 'fire_pop_4', 'fire_pop_5', 'fire_pop_6', 'fire_pop_7', 'fire_pop_8', 'fire_pop_9', 'fire_pop_10',
   'frog_green_1', 'frog_green_2', 'frog_green_3', 'frog_green_4', 'frog_green_5', 'frog_green_6', 'frog_green_7', 'frog_leopard_1', 'frog_leopard_2', 'frog_leopard_3', 'frog_gray_1', 'frog_peeper_1', 'frog_peeper_2', 'frog_peeper_3', 'frog_peeper_4', 'frog_peeper_5', 'frog_toad_1', 'frog_toad_2', 'frog_toad_3',

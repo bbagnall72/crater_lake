@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, Mesh, PlaneGeometry, ShaderMaterial, Vector3,
+  DirectionalLight, InstancedMesh, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Vector3, WebGLRenderTarget,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Area } from '../../engine/area';
@@ -47,7 +47,7 @@ export default function build(area: Area) {
   const meadow = landscape(false);
   const impact = strike(pictures);
   const paradise = beach(pictures.pebbles,pictures.clouds);
-  const procession = parade();
+  const procession = parade(bird => sound.play('dream_hum',bird,1,.40,2.8));
   const animal = mammoth();
   paradise.root.add(procession.root);
   root.add(meadow.root,impact.root,paradise.root);
@@ -71,8 +71,44 @@ export default function build(area: Area) {
   veil.frustumCulled = false;
   veil.renderOrder = 90;
   area.scene.add(veil);
-  // Compile both landscapes, the canvas, and the creature while the opening is still dark.
-  if (!revisiting) void player.renderer.compileAsync(area.scene,player.camera).catch(() => {});
+  // Upload the hidden sets and the first copy of each instanced animal during the tent opening.
+  if (!revisiting) {
+    const { renderer, camera } = player;
+    const target = new WebGLRenderTarget(4,4);
+    const previous = renderer.getRenderTarget();
+    const xr = renderer.xr.enabled;
+    renderer.xr.enabled = false;
+    renderer.setRenderTarget(target);
+    const offscreen = renderer.compileAsync(area.scene,camera);
+    renderer.setRenderTarget(previous);
+    renderer.xr.enabled = xr;
+    void Promise.all([offscreen,renderer.compileAsync(area.scene,camera)]).then(() => {
+      if (game.area!==area || state.phase!=='opening') return;
+      const restore: (() => void)[] = [];
+      const warm = (object: Object3D) => {
+        const { visible, frustumCulled } = object;
+        restore.push(() => { object.visible=visible; object.frustumCulled=frustumCulled; });
+        object.visible=true;
+        object.frustumCulled=false;
+        if (object instanceof InstancedMesh) {
+          const { count } = object;
+          restore.push(() => { object.count=count; });
+          object.count=1;
+        }
+      };
+      const shown = renderer.getRenderTarget(), presenting = renderer.xr.enabled;
+      try {
+        for (const set of [meadow.root,impact.root,paradise.root,animal.root]) set.traverse(warm);
+        renderer.xr.enabled=false;
+        renderer.setRenderTarget(target);
+        renderer.render(area.scene,camera);
+      } finally {
+        renderer.setRenderTarget(shown);
+        renderer.xr.enabled=presenting;
+        for (const reset of restore) reset();
+      }
+    }).catch(() => {}).finally(() => target.dispose());
+  }
   meadow.root.visible = impact.root.visible = paradise.root.visible = animal.root.visible = veil.visible = false;
 
   const song = sound.song('dream_score');
@@ -189,7 +225,8 @@ export default function build(area: Area) {
         }
       } else {
         paradise.update(time,0);
-        procession.update(time);
+        player.camera.getWorldDirection(direction);
+        procession.update(time,localHead.copy(head).sub(origin),direction);
       }
       veil.material.uniforms.amount.value = smooth(20,22.95,time)*(1-smooth(23,24,time));
       veil.visible = time >= 20 && time < 24;
@@ -203,7 +240,7 @@ export default function build(area: Area) {
         drone.set(.5);
         player.camera.getWorldDirection(direction).setY(0);
         if (direction.lengthSq() < .001) direction.set(0,0,1);
-        animal.root.position.copy(feet).addScaledVector(direction.normalize(),-4.7);
+        animal.root.position.copy(feet).addScaledVector(direction.normalize(),-4.03);
         animal.root.visible = true;
         animal.face(head);
         animal.pitch(head,0);
@@ -213,7 +250,8 @@ export default function build(area: Area) {
     if (state.phase === 'coda') {
       const dim = smooth(0,1.65,elapsed);
       paradise.update(60,dim);
-      procession.update(60);
+      procession.update(60,localHead.copy(head).sub(origin),direction,dim);
+      animal.breathe(area.time);
       key.intensity = 1.55*(1-.57*dim);
       if (area.time-lastWarning >= 12) {
         dialogue.shout(area,'behind');
@@ -229,27 +267,32 @@ export default function build(area: Area) {
     if (state.phase === 'aim') {
       paradise.update(60,1);
       animal.face(head);
-      animal.pitch(head,smooth(0,2.35,elapsed));
-      if (elapsed >= 2.35) {
+      animal.pitch(head,smooth(0,2.28,elapsed));
+      animal.breathe(area.time);
+      if (elapsed >= 2.70) {
         enter('horn');
         elapsed = 0;
         drone.set(0);
         // The bell is aimed at the listener. Its single sustained note carries across the area change.
-        sound.play('dream_horn',undefined,1,.97);
+        sound.play('dream_horn');
       }
     }
-    if (state.phase === 'horn' && elapsed >= 1) {
+    if (state.phase === 'horn') {
+      animal.pitch(head,1);
+      animal.breathe(area.time,smooth(0,.14,elapsed));
+    }
+    if (state.phase === 'horn' && elapsed >= 3.99) {
       dropAt ??= feet.clone();
-      tent.drop(dropAt.x,dropAt.y,dropAt.z,elapsed-1);
-      if (elapsed >= 1.65 && !thump) {
+      tent.drop(dropAt.x,dropAt.y,dropAt.z,elapsed-3.99);
+      if (elapsed >= 4.64 && !thump) {
         thump = true;
         dropSound.position.copy(dropAt).y+=.9;
         sound.play('dream_drop',dropSound,1,1,3);
       }
       veil.material.uniforms.white.value = 0;
-      veil.material.uniforms.amount.value = smooth(1.56,1.82,elapsed);
+      veil.material.uniforms.amount.value = smooth(4.55,4.68,elapsed);
       veil.visible = true;
-      if (elapsed >= 1.82) wake(true);
+      if (elapsed >= 4.68) wake(true);
     }
   });
 }
