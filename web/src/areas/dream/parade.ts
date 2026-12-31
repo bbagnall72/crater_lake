@@ -2,14 +2,28 @@ import { DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, MathU
 import { CUE } from './cues';
 import { smooth } from './land';
 import { air, clearView, faceLocal } from './paradeAir';
-import { animals, paradeClock, sculpture, titleArt } from './paradeArt';
+import { type Animal, animals, gait, paradeClock, sculpture, titleArt } from './paradeArt';
 import { heraldCanoe } from './paradeCanoes';
 import { paradeVehicles } from './paradeProps';
 
 const position=new Vector3(), aim=new Vector3(), forward=new Vector3();
 const puff=new Vector3();
 const standing=new Object3D();
-const lineLength=40;
+const lineLength=40, wrap=350;
+
+// The passage of time, in metres behind the head of each line. The two giants
+// change places between the lines, so the player has one of each beside them.
+const ages: [Animal, number][][] = [0,1].map(line => [
+  [line ? 'Salmon' : 'Trout',0],[line ? 'Trout' : 'Salmon',1.9],[line ? 'Salmon' : 'Trout',3.8],[line ? 'Trout' : 'Salmon',5.7],
+  ['Turtle',8.2],['Snake',11.6],['Crocodile',15.6],
+  ...(line ? [['Pterodactyl',17.5],['Longneck',25.5],['Triceratops',36]] : [['Pterodactyl',17.5],['Triceratops',22.6],['Longneck',35.4]]) as [Animal, number][],
+  ['Heron',42.6],['Owl',44.2],['Heron',45.8],
+]);
+const mammals: Animal[]=['Squirrel','Raccoon','Rabbit','Goat','Deer','Bear','Fox','Moose'];
+/** How far out of the line, and how high above the ground, the big and the flying ones go. */
+const berth: Partial<Record<Animal, [number, number]>> = {
+  Triceratops: [3.7,0], Longneck: [4,0], Pterodactyl: [2.8,6.1], Owl: [0,1.75],
+};
 
 function track(z: number, side: number, at: Vector3) {
   const d=Math.max(0,z);
@@ -41,15 +55,15 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
     root.add(batch);
     return { batch,motion };
   };
-  const near=animals.map((species,i) => makeBatch(sculpture(species,clock,i<animals.length-2 ? 'walk' : 'swim')));
-  const mid=animals.map((species,i) => makeBatch(sculpture(`${species}Mid`,clock,i<animals.length-2 ? 'walk' : 'swim')));
-  const far=animals.map((species,i) => makeBatch(sculpture(`${species}Far`,clock,i<animals.length-2 ? 'walk' : 'swim')));
+  const near=animals.map((species,i) => makeBatch(sculpture(species,clock,gait(species))));
+  const mid=animals.map((species,i) => makeBatch(sculpture(`${species}Mid`,clock,gait(species))));
+  const far=animals.map((species,i) => makeBatch(sculpture(`${species}Far`,clock,gait(species))));
   const batches=[...near,...mid,...far];
   const cast = [1,-1].map((side,line) => Array.from({ length:lineLength },(_,i) => {
-    // The passage of time: the fish come first, then the birds and beasts that followed them.
-    const fish=animals.length-2, order=[4,3,5,7,0,1,2,6];
-    const species=i<8 ? fish+(i+line)%2 : order[(i+line*2)%order.length];
-    return { species,side,size:.90+.16*Math.sin(i*27+side)**2 };
+    const past=ages[line], late=i-past.length;
+    const [name,behind]=late<0 ? past[i] : [mammals[(late+line*2)%mammals.length],48+late*2.7+late*late*.07] as const;
+    const [out,high]=berth[name] ?? [0,0];
+    return { name,behind,out,high,species:animals.indexOf(name),side,size:.90+.16*Math.sin(i*27+side)**2 };
   }));
 
   const title=titleArt();
@@ -95,15 +109,17 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
       const travel=t-CUE.animals;
       for (const {batch} of batches) batch.count=0;
       if (t>=CUE.animals) for (const [line,animalsInLine] of cast.entries()) {
-        for (const [i,{ species,size,side }] of animalsInLine.entries()) {
-          const z=MathUtils.euclideanModulo(49+i*2.7+i*i*.07+line*1.1-travel*1.13,350)-16;
+        for (const [i,{ name,behind,out,high,species,size,side }] of animalsInLine.entries()) {
+          const z=MathUtils.euclideanModulo(42+behind+line*1.1-travel*1.13,wrap)-16;
           track(z,side,position);
           track(z-.1,side,aim);
           forward.subVectors(aim,position);
           position.y+=climb*(.74+3.1*smooth(0,47,position.z)-2.5*smooth(70,180,position.z)
             +.42*Math.sin(position.z*.15+side));
-          const fish=species>=animals.length-2;
+          position.x+=side*out;
+          const fish=gait(name)==='swim';
           if (fish) position.y+=.67+.22*Math.sin(t*3.1+i);
+          if (high) position.y+=high+.16*Math.sin(t*.8+i);
           clearView(position,head,4.15,side);
           standing.position.copy(position);
           if (!fish) forward.y*=.18;
@@ -118,8 +134,9 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
           const across=(dx*forward.z-dz*forward.x)/heading;
           const glance=MathUtils.clamp(Math.atan2(across,ahead),-.62,.62)
             *smooth(-1,2,ahead)*(1-smooth(13**2,28**2,distance));
-          const nearRange=animals[species]==='Deer' ? 14.4 : 11.5;
-          const models=distance<nearRange**2 && position.z>head.z-1.5 ? near : distance<30**2 ? mid : far;
+          const nearRange=name==='Triceratops' || name==='Longneck' ? 15 : name==='Deer' ? 11
+            : name==='Rabbit' || name==='Squirrel' ? 6.5 : 8.4;
+          const models=distance<nearRange**2 && position.z>head.z-1.5 ? near : distance<(nearRange+11)**2 && position.z>head.z-7 ? mid : far;
           const {batch,motion}=models[species];
           batch.setMatrixAt(batch.count,standing.matrix);
           motion.setXY(batch.count++,fish ? travel*1.24+i*.17 : -z/size,glance);

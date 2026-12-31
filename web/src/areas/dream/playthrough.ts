@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Vector3 } from 'three';
+import { Group, InstancedMesh, Matrix4, Vector3 } from 'three';
 import type { Tester } from '../../../tests/tester';
 import type { Mechanism } from '../../engine/parts/mechanism';
 import { moonRadius, nightMoonAt } from '../../nature/moon';
@@ -9,6 +9,8 @@ function checkInstrumentHeads(procession: Group) {
     Deer: 'french horn', Bear: 'bass drum', Fox: 'trumpet', Rabbit: 'clarinet',
     Squirrel: 'violin', Raccoon: 'banjo', Moose: 'harp', Goat: 'oboe',
     Trout: 'trombone', Salmon: 'saxophone',
+    Turtle: 'concertina', Snake: 'flute', Crocodile: 'accordion', Triceratops: 'french horns', Longneck: 'alphorn',
+    Pterodactyl: 'bagpipe', Heron: 'heron oboe', Owl: 'ocarina',
   };
   for (const [species, instrument] of Object.entries(instruments)) {
     let visible = 0;
@@ -145,10 +147,18 @@ export default async function dreamEvents(t: Tester) {
 
   const crow = named('Dream crow'), pickup = named('Dream pickup');
   let secondsInView = 0;
+  const giants = ['Triceratops','Longneck'].flatMap(name => ['','Mid','Far'].map(detail => named(name+detail) as InstancedMesh));
   while (state.music < CUE.crow+14) {
     const head = game.player.head();
     const delta = crow.getWorldPosition(new Vector3()).sub(head);
     if (crow.visible && delta.length() < 38 && delta.z > 0 && Math.abs(delta.x) < 5) secondsInView+=.25;
+    const crowAt = crow.getWorldPosition(new Vector3());
+    if (crow.visible) for (const giant of giants) for (let i=0; i<giant.count; i++) {
+      const place = new Matrix4();
+      giant.getMatrixAt(i,place);
+      const beside = new Vector3().setFromMatrixPosition(place).sub(crowAt);
+      if (Math.abs(beside.z) < 4 && Math.abs(beside.x) < 3 && crowAt.y < 7) throw new Error(`The crow flies through a ${giant.name}`);
+    }
     if (state.music >= 108 && state.music < 108.25) {
       const truck = pickup.getWorldPosition(new Vector3()).sub(head);
       if (!pickup.visible || Math.abs(truck.y) > .4 || truck.length() < 6 || truck.length() > 8) {

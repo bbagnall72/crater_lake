@@ -11,7 +11,7 @@ await page.click('#vr');
 await page.waitForFunction(() => game.renderer.xr.isPresenting && game.renderer.xr.getSession().__proj);
 await page.evaluate(async () => {
   const { AdditiveBlending, AmbientLight, Color, DirectionalLight, Group, PerspectiveCamera, Scene, Vector3, WebGLRenderer }=await import('/node_modules/three/build/three.module.js');
-  const { animals, paradeClock, sculpture }=await import('/src/areas/dream/paradeArt.ts');
+  const { animals, gait, paradeClock, sculpture }=await import('/src/areas/dream/paradeArt.ts');
   const { CUE }=await import('/src/areas/dream/cues.ts');
   const { renderer, player, sound }=game;
   let closedAt;
@@ -103,7 +103,7 @@ await page.evaluate(async () => {
         }
       });
       envelope.draws=Math.max(envelope.draws,draws);
-      envelope.triangles=Math.max(envelope.triangles,Math.ceil(triangles));
+      if (triangles>envelope.triangles) Object.assign(envelope,{ triangles:Math.ceil(triangles), busiest:timeline.music });
       envelope.additive=Math.max(envelope.additive,additive);
       const { x,z }=player.rig.position;
       envelope.drift=Math.max(envelope.drift,Math.hypot(x-start.x,z-start.z));
@@ -218,9 +218,11 @@ await page.evaluate(async () => {
     ['title-80',()=>timeline.music>=80],
     ['canoe-bev',()=>timeline.music>=80],
     ['canoe-theo',()=>timeline.music>=80],
+    ['parade-85',()=>timeline.music>=85],
     ['parade-90',()=>timeline.music>=90],
     ['parade-100',()=>timeline.music>=100],
     ['crow-108',()=>timeline.music>=108],
+    ['crow-111',()=>timeline.music>=111],
     ['crow-114',()=>timeline.music>=114],
     ['finale-live',()=>timeline.music>=122],
     ['finale-scratch',()=>timeline.phase==='coda'],
@@ -261,7 +263,7 @@ await page.evaluate(async () => {
         return names.map((name,i)=>{
           const clock=paradeClock();
           clock.time.value=1.368;
-          const figure=sculpture(name,clock,i<animals.length-2 ? 'walk' : i<animals.length ? 'swim' : 'wing');
+          const figure=sculpture(name,clock,i<animals.length ? gait(name) : 'wing');
           figure.geometry.computeBoundingBox();
           const box=figure.geometry.boundingBox;
           const center=box.getCenter(new Vector3());

@@ -134,9 +134,10 @@ export function paradeVehicles(root: Group, sound: CrowSound) {
   return {
     update(t: number, head: Vector3, direction: Vector3) {
       [...trailers,desk].forEach((prop,i) => {
+        // High enough to sail over the longest neck.
         const age=t-CUE.furniture-i*1.55, u=smooth(0,7.8-i*1.5,age), side=i===1 ? -1 : 1;
         prop.visible = age>=0 && age<7.85-i*1.5;
-        prop.position.set(side*(5.6+4.6*u+i),3.6+u-i*.48,23-24*u);
+        prop.position.set(side*(5.6+4.6*u+i),8.9+u-i*.25,23-24*u);
         prop.rotation.set(.09*Math.sin(u*5+i),side*(1.58+.55*u),side*(.05+.07*Math.sin(u*5)));
       });
       const age=t-CUE.crow;
