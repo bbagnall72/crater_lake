@@ -104,7 +104,7 @@ export default async function dreamEvents(t: Tester) {
   const elevations: number[] = [];
   const meteor = named('Dream meteorite');
   const course: Vector3[] = [];
-  for (const beat of [5,20,21,24,26,29,32,33,CUE.shock,40,45,58,59.5,60,61,70,72,72.5,73,73.5,74,74.5,80]) {
+  for (const beat of [5,20,21,24,26,29,32,33,CUE.shock,40,45,58,59.5,60,61,63,70,72,72.5,73,73.5,74,74.5,80]) {
     await at(beat);
     if (beat > CUE.meteor && beat < CUE.impact) course.push(meteor.position.clone());
     if ([5,20,40].includes(beat)) elevations.push(Math.asin(direction().y));
@@ -119,6 +119,15 @@ export default async function dreamEvents(t: Tester) {
       }
       if (beat >= 60 && (moon.getWorldPosition(new Vector3()).distanceTo(goal) > .001 ||
         Math.abs(moon.scale.y*1.49-moonRadius) > .001)) throw new Error('The moon misses the campground distance or size');
+    }
+    if (beat === 63) {
+      const head = game.player.head();
+      const place = new Matrix4();
+      for (const batch of named('Dream procession').children) if (batch instanceof InstancedMesh) for (let i=0; i<batch.count; i++) {
+        batch.getMatrixAt(i,place);
+        if (new Vector3().setFromMatrixPosition(place).distanceTo(head) < 100) throw new Error(`${batch.name} starts too near to come out of the distance`);
+      }
+      if (named('Title and canoes').position.distanceTo(head) < 150) throw new Error('The title starts too near');
     }
     if (beat === 70) checkInstrumentHeads(named('Dream procession') as Group);
     if (beat >= 72) checkPaddlers();
@@ -142,7 +151,8 @@ export default async function dreamEvents(t: Tester) {
       throw new Error('The canoes drift relative to the title card');
     }
   }
-  if (Math.abs(step.length()-1.15) > .04) throw new Error('The title and canoes pass too quickly');
+  if (first[1].distanceTo(first[2]) < 4) throw new Error('The two canoes are not apart');
+  if (step.z >= 0 || step.length() > 2.6) throw new Error('The title and canoes pass too quickly');
   for (const beat of [90,96,101,104.2]) { await at(beat); render(); }
 
   const crow = named('Dream crow'), pickup = named('Dream pickup');

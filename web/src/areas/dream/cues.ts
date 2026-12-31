@@ -8,6 +8,8 @@ export const CUE = {
   white: 48.27,
   beach: 53,
   animals: 60,
+  /** The title card and its canoes come into sight, a speck in the sky. */
+  flight: 62,
   title: 71.96,
   furniture: 96.02,
   crow: 104.18,

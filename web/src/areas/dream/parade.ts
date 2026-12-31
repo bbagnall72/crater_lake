@@ -3,7 +3,7 @@ import { CUE } from './cues';
 import { smooth } from './land';
 import { air, clearView, faceLocal } from './paradeAir';
 import { type Animal, animals, gait, paradeClock, sculpture, titleArt } from './paradeArt';
-import { heraldCanoe } from './paradeCanoes';
+import { heraldCanoes } from './paradeCanoes';
 import { paradeVehicles } from './paradeProps';
 
 const position=new Vector3(), aim=new Vector3(), forward=new Vector3();
@@ -24,6 +24,16 @@ const mammals: Animal[]=['Squirrel','Raccoon','Rabbit','Goat','Deer','Bear','Fox
 const berth: Partial<Record<Animal, [number, number]>> = {
   Triceratops: [3.7,0], Longneck: [4,0], Pterodactyl: [2.8,6.1], Owl: [0,1.75],
 };
+
+// Everything comes from so far off that nobody can tell yet what it is.
+const [distance0,stroll,hurry,arrives]=[150,1.6,7.7,26];
+/** Metres that the lines have come nearer: quick while they are specks, at a stroll once they can be recognized. */
+function covered(travel: number) {
+  const u=Math.min(1,travel/arrives);
+  return stroll*travel+hurry*arrives*(u-u**3+u**4/2);
+}
+/** Seconds that the title takes from a speck to its place, and how far off it is then and at first. */
+const [approach,close,remote]=[24,12,250];
 
 function track(z: number, side: number, at: Vector3) {
   const d=Math.max(0,z);
@@ -69,12 +79,13 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
   const title=titleArt();
   title.material.depthTest=true;
 
-  const canoe = heraldCanoe(clock);
-  canoe.root.position.set(0,-3.15,-4.25);
-  canoe.root.scale.setScalar(1.28);
+  const canoes = heraldCanoes(clock);
+  canoes.root.position.set(0,-3.15,-4.25);
+  canoes.root.scale.setScalar(1.28);
   const titles=new Group();
   titles.name='Title and canoes';
-  titles.add(title,canoe.root);
+  titles.add(title,canoes.root);
+  title.scale.setScalar(.95*Math.hypot(close,.285*close));
   titles.visible=false;
   const canoeBirds = Array.from({ length: 7 },(_,i) => {
     const bird = sculpture('CanoeBird',clock,'wing');
@@ -110,7 +121,7 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
       for (const {batch} of batches) batch.count=0;
       if (t>=CUE.animals) for (const [line,animalsInLine] of cast.entries()) {
         for (const [i,{ name,behind,out,high,species,size,side }] of animalsInLine.entries()) {
-          const z=MathUtils.euclideanModulo(42+behind+line*1.1-travel*1.13,wrap)-16;
+          const z=MathUtils.euclideanModulo(16+distance0+behind+line*1.1-covered(travel),wrap)-16;
           track(z,side,position);
           track(z-.1,side,aim);
           forward.subVectors(aim,position);
@@ -125,7 +136,7 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
           if (!fish) forward.y*=.18;
           standing.lookAt(aim.copy(position).add(forward));
           if (fish) standing.rotateZ(.12*Math.sin(clock.beat.value*.73+i));
-          standing.scale.setScalar(size);
+          standing.scale.setScalar(size*smooth(0,2,travel-i*.05));
           standing.updateMatrix();
           const distance=position.distanceToSquared(head);
           const dx=head.x-position.x, dz=head.z-position.z;
@@ -139,7 +150,7 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
           const models=distance<nearRange**2 && position.z>head.z-1.5 ? near : distance<(nearRange+11)**2 && position.z>head.z-7 ? mid : far;
           const {batch,motion}=models[species];
           batch.setMatrixAt(batch.count,standing.matrix);
-          motion.setXY(batch.count++,fish ? travel*1.24+i*.17 : -z/size,glance);
+          motion.setXY(batch.count++,fish ? travel*1.24+i*.17 : (stroll*travel-behind)/size,glance);
         }
       }
       for (const {batch,motion} of batches) if (batch.count) {
@@ -148,16 +159,17 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
       }
 
       dust.start();
-      titles.visible=t>=CUE.title && t<CUE.furniture;
+      titles.visible=t>=CUE.flight && t<CUE.furniture;
       if (titles.visible) {
-        const age=t-CUE.title;
-        const depth=24-1.15*age+12*smooth(13,24,age);
-        titles.position.set(0,5.1+3.5*smooth(19,24,age),depth);
-        title.scale.setScalar(.95*Math.hypot(depth,titles.position.y-head.y));
-        title.material.opacity=smooth(0,.85,age)*(1-smooth(22.8,24,age));
+        const age=t-CUE.flight, leaves=CUE.furniture-t;
+        // It grows evenly to the eye, always equally high in the sky, and slows down as it arrives.
+        const left=Math.max(0,1-age/approach)**1.5;
+        const depth=close*(remote/close)**left+6*(1-smooth(0,8,leaves));
+        titles.position.set(0,head.y+.285*depth+3.5*(1-smooth(0,6,leaves)),depth);
+        title.material.opacity=smooth(0,3,age)*smooth(0,1.4,leaves);
         faceLocal(title,aim.copy(head).sub(titles.position));
-        canoe.update(t);
-        for (const [i,{ splash,power }] of canoe.paddlers.entries()) {
+        canoes.update(t);
+        for (const [i,{ splash,power }] of canoes.paddlers.entries()) {
           for (let j=0;j<16;j++) {
             const age=(t*2.2+j/16)%1;
             const angle=j*2.39996+i;
@@ -176,13 +188,13 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
           const age=t-CUE.animals-1.7, side=i%2 ? 1 : -1;
           bird.visible=age>=0 && t<CUE.crow-1.5;
           if (!bird.visible) continue;
-          const z=5.8+(i-3)*1.89+2.65*Math.sin(age*.48+i*1.52);
-          bird.position.set(side*(2.55+(i-3)*.52+1.19*Math.cos(age*.51+i)),1.02+.27*i+.49*Math.sin(age*1.7+i),z);
+          const z=5.8+(i-3)*1.89+2.65*Math.sin(age*.48+i*1.52)+95*(1-smooth(0,17,age));
+          bird.position.set(side*(2.55+(i-3)*.52+1.19*Math.cos(age*.51+i)),1.02+.27*i+.49*Math.sin(age*1.7+i)+22*(1-smooth(0,17,age)),z);
           faceLocal(bird,aim.copy(bird.position).add(forward.set(side*Math.sin(age*.51+i),.14*Math.cos(age*1.7+i),-.63)));
           bird.rotateZ(.24*Math.sin(age*.94+i));
           continue;
         }
-        const side=i===1 ? 1 : -1, age=t-(CUE.animals+3.4+i*2.1);
+        const side=i===1 ? 1 : -1, age=t-(CUE.animals+17.4+i*2.1);
         bird.visible=age>=0 && age<1.64;
         if (!bird.visible) continue;
         const close=smooth(0,.50,age), depart=smooth(1.11,1.64,age);
