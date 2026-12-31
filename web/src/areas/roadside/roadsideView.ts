@@ -15,5 +15,6 @@ function buildView(game: Game): View {
   area.scene.updateMatrixWorld(true);
   const view = takeView(area);
   area.dispose();
+  keptView(); // leaving the area kept a second view, of the now empty place: the next drive must not start in that
   return view;
 }
