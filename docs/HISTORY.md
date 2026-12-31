@@ -106,3 +106,4 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-30 · People round 6, golf carts.** Finer faces, tapered shoulders, no painted hands; Brian's two golf carts replace those in town; culling test's flickering pixel repaired.
 - **2026-12-30 · The dream, round 9.** Crow and little truck fly past 4 m away, large title behind the canoe, tent tugs and lifts corner first, meteorite clear of the moon.
 - **2026-12-30 · Loading on the drive, rounds 7 and 8.** Own processor time while the campground loads fell from 137 to about 40 ms at the worst; limits of 4 and 8 ms not reached yet (`web/tests/ROUND2.md`).
+- **2026-12-31 · Truck in scene 2.** The cab was thinned to a fifth of its detail while seated (removed). What lies in cab and bed is held by its place while the truck moves; before, small errors pushed it through dashboard and glove box. Test `cargo`.

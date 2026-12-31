@@ -1,6 +1,7 @@
+import RAPIER from '@dimforge/rapier3d-compat';
 import { AUTO_CONTROL, type TruckScreen } from '../../truck/screen';
 import { DECK } from '../../truck/console';
-import { MathUtils, Matrix4, Mesh, MeshBasicMaterial, MultiplyBlending, PlaneGeometry, Quaternion, Vector3, type Group } from 'three';
+import { MathUtils, Matrix4, Mesh, MeshBasicMaterial, MultiplyBlending, PlaneGeometry, Quaternion, Vector3, type Group, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Button, Crank, Hinge, Latch } from '../../engine/parts';
@@ -17,6 +18,7 @@ import { LOCK, STEERING } from '../../truck/cab';
 import { FRONT_SIDES, frontDoor, frontDoorAccess, groundBeside, type FrontSide } from '../../truck/doorWalk';
 import { angle, CAB_SCALE as ROOMY, Driving, REVERSE_SPEED, TOP_SPEED, TURN_RADIUS, WHEELBASE, type FitsRoad, type Manoeuvre, type Pose } from '../../truck/driving';
 import { addCabinContents } from '../../truck/cabinStorage';
+import { CABIN_CONTENTS } from '../../objects/cabinContents';
 import { DriveLever, FORWARD_DETENT, REVERSE_DETENT } from '../../truck/driveLever';
 import { RoadWheels } from '../../truck/roadWheels';
 import { returnToRoad } from '../../truck/returnToRoad';
@@ -374,8 +376,7 @@ export class Pickup {
   private place(pose: Pose, dt: number, moved: number) {
     const { group, motion, chassis } = this;
     group.updateMatrixWorld();
-    const before = group.matrixWorld.clone();
-    const load = this.area.physics.props.filter((prop) => !prop.held && this.area.game.things.onTruck(prop));
+    this.stow();
     const { x, z, heading } = pose;
     const c = Math.cos(heading), s = Math.sin(heading);
     const ground = (side: number, along: number) => groundAt(x + side * c + along * s, z - side * s + along * c);
@@ -399,7 +400,8 @@ export class Pickup {
     this.wheels.update(wheelMetres, Math.atan(WHEELBASE * motion.steer / TURN_RADIUS));
     group.updateMatrixWorld();
     this.area.game.player.followVehicle();
-    this.takeAlong(load, group.matrixWorld.clone().multiply(before.invert()));
+    this.carryStowed();
+    this.rolledAt = this.area.time;
     this.dustWait = Math.max(0, this.dustWait - dt);
     if (motion.slip && !this.dustWait) {
       this.dustWait = 0.09;
@@ -411,7 +413,56 @@ export class Pickup {
     }
   }
 
-  /** Loose cargo follows the truck in both the bed and the cab. */
+  /**
+   * What lies in the bed or the cab, by its place in there. On the move nothing can push it and small errors cannot add up,
+   * so it never wanders through the dashboard or a lid.
+   */
+  private readonly stowed = new Map<Prop, { inside: Object3D; at: Vector3; turn: Quaternion }>();
+  private rolledAt = -Infinity;
+
+  /** Puts back what an earlier drive has pushed into the dashboard or out of its compartment. */
+  private tidy() {
+    const { physics, game } = this.area;
+    for (const prop of physics.props) {
+      if (prop.held || !prop.body.isEnabled() || game.things.containerOf(prop) !== this.cab) continue;
+      const own = CABIN_CONTENTS.find(({ name }) => name === prop.tag);
+      const at = this.cab.worldToLocal(prop.mesh.position.clone());
+      if (own && prop.stuck) physics.moveTo(prop, this.cab.localToWorld(new Vector3(...own.at)));
+      else if (!prop.stuck && at.z < -0.72) physics.moveTo(prop, this.cab.localToWorld(at.set(0.4, 1, -0.15)));
+    }
+  }
+  private tidied = false;
+
+  private stow() {
+    const { physics, game } = this.area;
+    for (const prop of physics.props) {
+      if (prop.held || this.stowed.has(prop) || !prop.body.isEnabled()) continue;
+      const inside = game.things.containerOf(prop);
+      if (!inside) continue;
+      const turn = inside.getWorldQuaternion(new Quaternion()).invert().multiply(prop.mesh.quaternion);
+      this.stowed.set(prop, { inside, at: inside.worldToLocal(prop.mesh.position.clone()), turn });
+      if (!prop.stuck) prop.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+    }
+  }
+
+  private carryStowed() {
+    this.dropGrabbed();
+    for (const [prop, { inside, at, turn }] of this.stowed) {
+      this.area.physics.moveTo(prop, inside.localToWorld(at.clone()), inside.getWorldQuaternion(new Quaternion()).multiply(turn));
+    }
+  }
+
+  /** Lets go of what a hand has taken, or of everything once the truck has stood still for a moment. */
+  private dropGrabbed(all = false) {
+    for (const prop of this.stowed.keys()) {
+      const gone = !this.area.physics.props.includes(prop);
+      if (!all && !prop.held && !gone) continue;
+      if (!prop.stuck && !gone) prop.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+      this.stowed.delete(prop);
+    }
+  }
+
+  /** Loose cargo keeps its place when the cab changes its size. */
   private takeAlong(load: Prop[], moved: Matrix4) {
     const { area } = this;
     const turned = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(moved));
@@ -419,6 +470,7 @@ export class Pickup {
   }
 
   private resizeCab(scale: number) {
+    this.dropGrabbed(true);
     const { area, cab } = this;
     cab.updateWorldMatrix(true, false);
     const before = cab.matrixWorld.clone().invert();
@@ -439,6 +491,9 @@ export class Pickup {
   /** Puts the player back on the seat after they stand up or move too far away. */
   carry(dt: number) {
     this.park();
+    if (!this.tidied) this.tidy();
+    this.tidied = true;
+    this.dropGrabbed(this.area.time - this.rolledAt > 0.3);
     const { player } = this.area.game;
     if (!this.riding) return;
     const away = player.head().sub(this.seat.getWorldPosition(new Vector3()));
