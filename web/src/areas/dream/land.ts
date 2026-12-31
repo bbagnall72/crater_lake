@@ -136,7 +136,7 @@ export function landscape(plate: Texture, upperClouds: Texture, mask: Texture, g
   const flash={ value:0 }, wave={ value:-1200 };
   const waveLight=`
     float falloff=max(.006,.021-.00001*max(0.,8000.-wave));
-    float front=exp(-abs(length(point.xz-vec2(0.,8000.))-wave)*falloff);
+    float front=exp(-abs(length(point.xz-vec2(${IMPACT.x.toFixed(1)},${IMPACT.z.toFixed(1)}))-wave)*falloff);
     vec3 shockLight=vec3(.52,.39,.25)*front;
   `;
   const land=relief(strip(192,[431,452,487,544,622,756],(a,row,band) => {
@@ -188,10 +188,11 @@ export function landscape(plate: Texture, upperClouds: Texture, mask: Texture, g
   return {
     root, floor, blades, trees:forest.clock,
     wave(time: number) {
+      const distance=Math.hypot(IMPACT.x,IMPACT.z);
       // The front decelerates from the strike to the near meadow, where it crosses the listener.
       const travel=Math.max(0,(time-CUE.impact-1)/(CUE.shock-CUE.impact-1));
-      wave.value=IMPACT.z*(2*travel-travel*travel*.94)/1.06;
-      if (travel>1) wave.value=IMPACT.z+700*(time-CUE.shock);
+      wave.value=distance*(2*travel-travel*travel*.94)/1.06;
+      if (travel>1) wave.value=distance+700*(time-CUE.shock);
     },
     brighten(value: number) {
       flash.value=sky.flash.value=value;
@@ -203,4 +204,4 @@ export function landscape(plate: Texture, upperClouds: Texture, mask: Texture, g
   };
 }
 
-export const IMPACT=new Vector3(0,0,8000);
+export const IMPACT=new Vector3(-2220,0,8000);

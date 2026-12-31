@@ -33,12 +33,14 @@ function campgroundPaddler(scene: Group) {
       upperAxis:lower.position.clone().normalize(),lowerAxis:hand.position.clone().normalize(),
     };
   });
+  const shins=['shinR','shinL'].map(name => person.getObjectByName(name)!);
   const mixer=new AnimationMixer(person);
   mixer.clipAction(seated).play();
   return {
     person,
     pose(t: number, side: number, highGrip: Vector3, lowGrip: Vector3) {
       mixer.setTime(t*.63);
+      for (const shin of shins) shin.rotateX(-.95);
       person.updateWorldMatrix(true,true);
       for (const [i,{upper,lower,hand,first,second,upperAxis,lowerAxis}] of arms.entries()) {
         const outward=i ? 1 : -1;
@@ -62,38 +64,47 @@ function campgroundPaddler(scene: Group) {
   };
 }
 
-export function heralds(clock: ReturnType<typeof paradeClock>) {
-  return [bevModel,theoModel].map((model,i) => {
-    const root=new Group();
-    root.name=i ? 'Theo canoe' : 'Bev canoe';
-    const paddle=sculpture('Paddle',clock);
+export function heraldCanoe(clock: ReturnType<typeof paradeClock>) {
+  const root=new Group();
+  const hull=sculpture('Canoe',clock);
+  hull.scale.y=1.22;
+  root.add(hull);
+  const paddlers=[bevModel,theoModel].map((model,i) => {
+    const frame=new Group(), seat=new Group(), paddle=sculpture('Paddle',clock);
+    frame.name=i ? 'Theo canoe' : 'Bev canoe';
     const rider=campgroundPaddler(model.scene);
     // The seated clip puts the hips 0.447 m up and just aft of the model origin.
-    const seatZ=i ? .50 : -.89;
-    rider.person.position.set(0,-.524,seatZ);
-    root.add(sculpture('Canoe',clock),rider.person,paddle);
-    const side=i ? -1 : 1;
-    const splash=new Vector3();
-    root.position.set(side*2.4,-1.26,-3.8);
-    const canoe = {
-      root, splash,
-      update(t: number) {
-        const cycle=(t-CUE.title)*Math.PI*2/2.5+i*1.22;
-        const pull=Math.cos(cycle), power=Math.sin(cycle);
-        root.rotation.set(0,Math.PI,side*.042*power);
+    rider.person.position.set(0,-.524,0);
+    seat.position.z=i ? .72 : -.79;
+    seat.add(rider.person,paddle);
+    frame.add(seat);
+    root.add(frame);
+    return { frame, seat, rider, paddle, side:i ? -1 : 1, splash:new Vector3(), power:0 };
+  });
+
+  const canoe = {
+    root, paddlers,
+    update(t: number) {
+      const cycle=(t-CUE.title)*Math.PI*2/2.5;
+      // Rock the hull and crew about the same point while the canoe translates with the title.
+      hull.rotation.set(.025*Math.cos(cycle),Math.PI+1.03,.026*Math.sin(cycle));
+      root.updateMatrix();
+      for (const [i,entry] of paddlers.entries()) {
+        const { frame, seat, rider, paddle, side, splash }=entry;
+        frame.quaternion.copy(hull.quaternion);
+        const pull=Math.cos(cycle+i*1.22), power=Math.sin(cycle+i*1.22);
         shaft.set(-side*(.62+.075*pull),1,-.41*pull).normalize();
-        top.set(-side*.075,.67-.135*power,seatZ+.39+.16*pull);
+        top.set(-side*.075,.67-.135*power,.39+.16*pull);
         paddle.quaternion.setFromUnitVectors(up,shaft);
         paddle.position.copy(top).addScaledVector(shaft,-.68);
         grip.copy(top).addScaledVector(shaft,-.52);
         rider.pose(t,side,top,grip);
         splash.copy(blade).applyQuaternion(paddle.quaternion).add(paddle.position);
-        root.updateMatrix();
-        splash.applyMatrix4(root.matrix);
-        return Math.max(0,power);
-      },
-    };
-    canoe.update(CUE.title);
-    return canoe;
-  });
+        splash.add(seat.position).applyQuaternion(frame.quaternion).applyMatrix4(root.matrix);
+        entry.power=Math.max(0,power);
+      }
+    },
+  };
+  canoe.update(CUE.title);
+  return canoe;
 }

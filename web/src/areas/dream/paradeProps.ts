@@ -15,13 +15,14 @@ import { MODELS } from '../campground/models/buildings';
 import feathers from './art/dream-crow.webp?url';
 import { drawCrow } from '../lake-road/crowLook';
 import { crowWings } from '../lake-road/crowFlight';
+import { crowShadow } from './crowShadow';
 import { CUE } from './cues';
 import { smooth } from './land';
 
 const pictures = await loadPictures({ buildings, feathers, truckPhoto });
 const aim = new Vector3();
 
-// The flying pickup is half a metre long. Keep the outer shape and painted details.
+// Keep the pickup’s outer shape and painted details in a single shell.
 const truckGeometry = await (async () => {
   const { body, housings, glass, covers } = drawTruckShell(true,false,true);
   const panels = new Builder(onSheet(PLAIN));
@@ -46,7 +47,9 @@ const wheelGeometry = (() => {
   return wheels.build();
 })();
 
-export function paradeVehicles(root: Group) {
+type CrowSound = (bird: Group, effect: 'crow_1' | 'crow_3' | 'wings') => void;
+
+export function paradeVehicles(root: Group, sound: CrowSound) {
   const paint = new MeshBasicMaterial({ map: pictures.buildings, vertexColors: true, color: 0xf9d2ac, fog: false });
   const trailers = [MODELS.trailer_a(),MODELS.trailer_b()].map(({ looks }) => {
     const mesh = new Mesh(looks.buildings!.build(),paint);
@@ -64,27 +67,38 @@ export function paradeVehicles(root: Group) {
     vertexColors: true,map: pictures.truckPhoto,color: 0xffceaa,fog: false,
   }));
   const box = truck.geometry.boundingBox!;
-  const tiny = .52/(box.max.z-box.min.z);
+  const tiny = 1.6/(box.max.z-box.min.z);
   const roof = ROOF*tiny;
   truck.scale.setScalar(tiny);
-  truck.name = "Dream pickup";
+  const load = new Group();
+  load.name = "Dream pickup";
   const wheels = new Mesh(wheelGeometry,truck.material);
   truck.add(wheels);
-  root.add(truck);
+  truck.position.z=.32*tiny;
+  load.add(truck);
+  root.add(load);
 
   const bird = new Group();
   bird.name = "Dream crow";
   const { head, flying, look } = drawCrow();
   const crowPaint = new MeshBasicMaterial({ vertexColors: true, map: pictures.feathers, color: 0xf6d1ac, fog: false });
-  // Use the road crow's extended feet while it grips the roof.
+  const feet = new Builder();
   const snatch = new Builder();
+  const claw = { sides: 4, uv: () => look(470,500), color: 0xb5a9a0 };
   for (const side of [-1,1]) {
-    snatch.pipe([[0,.086,side*.028],[.013,.048,side*.036],[.021,.005,side*.036],
-      [.045,0,side*.036],[.056,.008,side*.036]],.006,{ sides: 5,uv: () => look(470,500) });
+    feet.pipe([[0,.086,side*.028],[.010,.041,side*.036],[.014,.015,side*.036]],.007,claw);
+    for (const toe of [-1,0,1]) {
+      const z=side*.036+toe*.013;
+      snatch.pipe([[.013,.015,side*.036],[.037,.009,z],[.054,.002,z],[.058,-.006,z]],.0046,claw);
+    }
+    snatch.pipe([[.013,.015,side*.036],[-.015,.008,side*.038],[-.027,-.006,side*.039]],.0046,claw);
   }
+  const talons = new Group();
   const toes = new Mesh(snatch.build(),crowPaint);
-  const flight = new Mesh(flying,crowPaint);
-  bird.add(flight,new Mesh(head.build(),crowPaint),toes);
+  toes.geometry.translate(-.013,-.015,0);
+  toes.position.set(.013,.015,0);
+  talons.add(new Mesh(feet.build(),crowPaint),toes);
+  bird.add(new Mesh(flying,crowPaint),new Mesh(head.build(),crowPaint),talons);
   const [arm,hand] = crowWings(look);
   const wings = [-1,1].map(side => {
     const shoulder = new Group();
@@ -98,23 +112,27 @@ export function paradeVehicles(root: Group) {
     bird.add(shoulder);
     return { shoulder,wrist,side };
   });
-  root.add(bird);
-  bird.scale.setScalar(1.18);
-  const pickup = new Vector3(1.8,1.92,7.15);
+  const shadow=crowShadow();
+  root.add(bird,shadow.mesh);
+  bird.scale.setScalar(4/(2*(.042+.153+.231)));
+  const pickup = new Vector3(1.25,1.92,6.95);
   const perch = pickup.clone().add(new Vector3(0,roof,0));
+  const wingPhase=2*Math.PI*1.7;
+  const bearing=new Vector3(), roofOffset=new Vector3();
+  let caws=0, lastBeat=-1;
   const curve = (...points: number[][]) => new CatmullRomCurve3(points.map(point=>new Vector3(...point)));
   const approach = curve(
-    [-1,6,27],[.85,4,14],[4.05,3.5,10],[.85,3.2,6.8],[-2.35,3,10],
-    [.85,2.85,13.2],[2,2.4,10],perch.toArray(),
+    [-7,7,38],[-4.8,5.7,22],[-3.9,4.6,12],[.6,4.4,10.1],[4.45,3.8,7.3],
+    [3.7,3.3,4.8],[.4,3,4.6],[-.5,2.65,8.2],perch.toArray(),
   );
   const escape = curve(
-    perch.toArray(),[1.55,2.65,5.3],[2.3,3.45,2.5],[2.4,5.1,.45],
-    [2.3,7.2,1.6],[1.6,11,10],[.5,18,30],
+    perch.toArray(),[1.53,2.37,6.35],[2.42,2.79,5.05],[3.75,3.08,2.0],
+    [4.65,3.7,1.3],[4.72,4.85,4.45],[4,6.5,11],[1.0,10,24],[.1,15,42],
   );
   const landing = approach.getTangent(1), takeoff = escape.getTangent(0);
   const landed = 3.7, lifted = landed+1;
   return {
-    update(t: number) {
+    update(t: number, head: Vector3, direction: Vector3) {
       [...trailers,desk].forEach((prop,i) => {
         const age=t-CUE.furniture-i*1.55, u=smooth(0,7.8-i*1.5,age), side=i===1 ? -1 : 1;
         prop.visible = age>=0 && age<7.85-i*1.5;
@@ -122,7 +140,8 @@ export function paradeVehicles(root: Group) {
         prop.rotation.set(.09*Math.sin(u*5+i),side*(1.58+.55*u),side*(.05+.07*Math.sin(u*5)));
       });
       const age=t-CUE.crow;
-      truck.visible = bird.visible = age>=0 && age<14;
+      load.visible = bird.visible = age>=0 && age<14;
+      shadow.mesh.visible=false;
       if (!bird.visible) return;
 
       if (age<landed) {
@@ -134,28 +153,50 @@ export function paradeVehicles(root: Group) {
         aim.copy(landing).lerp(takeoff,smooth(landed,lifted,age));
       } else {
         const u=(age-lifted)/(14-lifted);
-        const progress=.78*u+.22*u*u;
+        const progress=smooth(0,.18,u)*.08+.50*u+.42*u*u;
         escape.getPoint(progress,bird.position);
         escape.getTangent(progress,aim);
       }
 
-      const grip=smooth(landed,landed+.76,age);
+      const grip=smooth(landed,lifted,age);
       const climb=Math.max(0,age-lifted);
-      const bank=.19*Math.sin(age*4)*(1-smooth(landed-.4,landed,age))-.12*smooth(0,1,climb);
-      bird.rotation.set(bank,Math.atan2(-aim.z,aim.x),.15*aim.y,'YXZ');
-      const strokes=1-.88*smooth(landed-.45,landed+.12,age)*(1-smooth(lifted-.18,lifted+.45,age));
-      const flap=Math.sin(age*22)*.74*strokes+.17*(1-strokes);
+      const landingBrake=smooth(landed-.55,landed,age);
+      const airborne=smooth(lifted-.39,lifted+.45,age);
+      const rock=smooth(0,.45,climb);
+      const phase=(age-lifted)*wingPhase+.7;
+      const beat=Math.sin(phase), effort=airborne*(1-.45*smooth(3.7,7.2,climb));
+      bird.position.y+=.15*rock*beat;
+      const bank=.30*Math.sin(age*3)*(1-landingBrake)-.14*rock+.04*rock*Math.sin(phase);
+      const pitch=.15*aim.y-.40*(1-landingBrake)-.43*rock+.18*airborne*Math.exp(-.7*climb)-.09*rock*beat;
+      bird.rotation.set(bank,Math.atan2(-aim.z,aim.x),pitch,'YXZ');
+      const glide=(1-landingBrake)*(.37+.26*Math.sin(age*12.2));
+      const flap=glide+effort*(.14+.93*beat);
+      const fold=landingBrake*(1-airborne);
       for (const { shoulder,wrist,side } of wings) {
-        shoulder.rotation.x = side*flap;
-        wrist.rotation.x = side*.35*Math.cos(age*22)*strokes;
+        shoulder.rotation.set(side*(flap+.12*fold),-side*.90*fold,0);
+        wrist.rotation.set(side*(.25*Math.cos(phase)*effort-.22*fold),-side*.72*fold,0);
       }
-      toes.visible = age>landed-.65;
-      toes.rotation.z=-.35*grip;
-      truck.position.copy(age<lifted ? pickup : bird.position);
-      if (age>=lifted) truck.position.y-=roof;
-      wheels.position.y=-.16*smooth(0,.28,climb);
-      truck.rotation.set(.14*Math.sin(climb*4)*smooth(0,.6,climb),-.77+.2*smooth(0,1,climb),
-        .12*Math.sin(climb*3)*smooth(0,.6,climb));
+      talons.visible=age>landed-.69;
+      talons.position.y=.045*(1-smooth(landed-.65,landed,age));
+      toes.rotation.z=.54-.99*grip;
+      wheels.position.y=-.31*smooth(0,.4,climb);
+      load.rotation.set(.21*Math.sin(climb*3.7)*rock,1.36+.52*Math.sin(climb*1.09)*rock,
+        .24*Math.sin(climb*2.8)*rock);
+      load.position.copy(pickup);
+      if (age>=lifted) load.position.copy(bird.position).sub(roofOffset.set(0,roof,0).applyEuler(load.rotation));
+      shadow.update(bird.position,bird.rotation.y,flap);
+
+      const away=bearing.copy(bird.position).sub(head).normalize().dot(direction)<.58;
+      if ((caws===0 && age>=.65) || (caws===1 && age>=2.5 && (away || age>=3.45)) ||
+          (caws===2 && age>=lifted+.75 && (away || age>=9))) {
+        sound(bird,caws===1 ? 'crow_3' : 'crow_1');
+        caws++;
+      }
+      const stroke=Math.floor((phase+Math.PI*.55)/(2*Math.PI));
+      if (effort>.36 && climb<3.8 && stroke>lastBeat) {
+        lastBeat=stroke;
+        sound(bird,'wings');
+      }
     },
   };
 }

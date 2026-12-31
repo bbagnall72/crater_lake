@@ -71,7 +71,10 @@ export default function build(area: Area) {
   const impact = strike(pictures);
   const paradise = beach(pictures.pebbles,pictures.lakeSky,pictures.upperClouds,pictures.wall,pictures.island,
     pictures.ripples,pictures.reflection,pictures.sand,pictures.pines);
-  const procession = parade(bird => sound.play('dream_hum',bird,1,.40,2.8));
+  const procession = parade(
+    bird => sound.play('dream_hum',bird,1,.40,2.8),
+    (bird,effect) => sound.play(effect,bird,effect==='wings' ? .72 : .89,effect==='wings' ? .58 : .94,18),
+  );
   const animal = mammoth();
   paradise.root.add(procession.root);
   root.add(meadow.root,impact.root,paradise.root);
@@ -285,7 +288,7 @@ export default function build(area: Area) {
         meadow.blades.wind.value = .22+1.06*(1-smooth(0,8,time))+2.45*shock;
         if (time >= CUE.shock && !rumble) {
           rumble = true;
-          sound.play('dream_impact',impactSound,1,.73,8200);
+          sound.play('dream_impact',impactSound,1,.73,Math.hypot(IMPACT.x,IMPACT.z)+200);
         }
       } else {
         if (!beachCollider.isEnabled()) {

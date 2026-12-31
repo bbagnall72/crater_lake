@@ -3,7 +3,7 @@ import { CUE } from './cues';
 import { smooth } from './land';
 import { air, clearView, faceLocal } from './paradeAir';
 import { animals, paradeClock, sculpture, titleArt } from './paradeArt';
-import { heralds } from './paradeCanoes';
+import { heraldCanoe } from './paradeCanoes';
 import { paradeVehicles } from './paradeProps';
 
 const position=new Vector3(), aim=new Vector3(), forward=new Vector3();
@@ -25,7 +25,7 @@ const flock=[
   [-.31,.244,19],[-.19,.295,10],[-.065,.331,0],[.067,.308,13],[.204,.264,27],
 ];
 
-export function parade(hum: (bird: Object3D) => void) {
+export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof paradeVehicles>[1]) {
   const root = new Group(), clock = paradeClock();
   root.name='Dream procession';
   const makeBatch = (figure: ReturnType<typeof sculpture>) => {
@@ -53,12 +53,13 @@ export function parade(hum: (bird: Object3D) => void) {
 
   const title=titleArt();
   title.material.depthTest=true;
-  title.scale.setScalar(11);
-  title.position.y=.51;
-  const canoes = heralds(clock);
+
+  const canoe = heraldCanoe(clock);
+  canoe.root.position.set(0,-3.15,-4.25);
+  canoe.root.scale.setScalar(1.28);
   const titles=new Group();
   titles.name='Title and canoes';
-  titles.add(title,...canoes.map(c=>c.root));
+  titles.add(title,canoe.root);
   titles.visible=false;
   const canoeBirds = Array.from({ length: 7 },(_,i) => {
     const bird = sculpture('CanoeBird',clock,'wing');
@@ -72,7 +73,7 @@ export function parade(hum: (bird: Object3D) => void) {
     root.add(bird,distant);
     return {bird,distant};
   });
-  const vehicles = paradeVehicles(root);
+  const vehicles = paradeVehicles(root,crow);
   const dust = air(280);
   root.add(titles,dust.mesh);
   let previousDescent=0;
@@ -137,12 +138,13 @@ export function parade(hum: (bird: Object3D) => void) {
       titles.visible=t>=CUE.title && t<CUE.furniture;
       if (titles.visible) {
         const age=t-CUE.title;
-        titles.position.set(0,3.95+4.4*smooth(16,24,age),25-1.15*age);
+        const depth=24-1.15*age+12*smooth(13,24,age);
+        titles.position.set(0,5.1+3.5*smooth(19,24,age),depth);
+        title.scale.setScalar(.95*Math.hypot(depth,titles.position.y-head.y));
         title.material.opacity=smooth(0,.85,age)*(1-smooth(22.8,24,age));
-        faceLocal(title,aim.set(0,1.93-titles.position.y,-titles.position.z));
-        for (const [i,canoe] of canoes.entries()) {
-          const dive=canoe.update(t);
-          const splash=canoe.splash;
+        faceLocal(title,aim.copy(head).sub(titles.position));
+        canoe.update(t);
+        for (const [i,{ splash,power }] of canoe.paddlers.entries()) {
           for (let j=0;j<16;j++) {
             const age=(t*2.2+j/16)%1;
             const angle=j*2.39996+i;
@@ -150,7 +152,7 @@ export function parade(hum: (bird: Object3D) => void) {
             puff.x+=age*.65*Math.cos(angle);
             puff.y+=age*.44*(1-age);
             puff.z+=age*(.65+.25*Math.sin(angle));
-            dust.add(puff,.037+.036*age,.68*(1-age)*dive,0);
+            dust.add(puff,.037+.036*age,.68*(1-age)*power,0);
           }
         }
       }
@@ -193,7 +195,7 @@ export function parade(hum: (bird: Object3D) => void) {
         }
       }
 
-      vehicles.update(t);
+      vehicles.update(t,head,direction);
       for (const [i,{bird,distant}] of pelicans.entries()) {
         pelicanTrack(i,t,position);
         bird.visible=t>=CUE.animals && position.distanceToSquared(head)<64**2;

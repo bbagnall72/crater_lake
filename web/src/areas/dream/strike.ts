@@ -72,11 +72,12 @@ export function strike(pictures: Record<(typeof parts)[number]['name']|'meteor',
         // Keep the fireball in the front sky as it descends toward the strike.
         const remaining=Math.max(0,-age/(CUE.impact-CUE.meteor));
         const depth=IMPACT.z+32000*remaining;
-        const across=.50*remaining**2.5-.43*Math.sin(Math.PI*remaining)**1.6;
+        const across=.50*remaining**2.5-.43*Math.sin(Math.PI*remaining)**1.6
+          +IMPACT.x/IMPACT.z*(1-smooth(0,.49,remaining));
         head.position.set(across*depth,.58*remaining*depth,depth);
         const distance=head.position.distanceTo(eyes);
         head.lookAt(root.localToWorld(target.copy(eyes)));
-        head.rotateZ(-.52-.43*(1-remaining)**2);
+        head.rotateZ(-.52-.77*(1-remaining)**2);
         const flare=.012+.988*smooth(CUE.meteor,CUE.meteor+6,time);
         head.scale.set(distance*.99*flare,distance*.31*flare*(.58+.42*trail),1);
         meteor.material.uniforms.time.value=time;
@@ -84,7 +85,7 @@ export function strike(pictures: Record<(typeof parts)[number]['name']|'meteor',
       }
       mushroom.visible=age>=0;
       if (mushroom.visible) {
-        mushroom.rotation.y=Math.atan2(eyes.x,eyes.z-IMPACT.z)-Math.PI;
+        mushroom.rotation.y=Math.atan2(eyes.x-IMPACT.x,eyes.z-IMPACT.z)-Math.PI;
         for (const {mesh,x,y,z,part} of cards) {
           const growth=smooth(part.delay,part.delay+part.span*14/5.9,age);
           const w=.22+.78*growth;
