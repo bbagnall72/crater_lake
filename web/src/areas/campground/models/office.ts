@@ -77,6 +77,7 @@ export const OFFICE_BINS = [
   { kind: 'garbage', at: [4.23, 0.02, 4.52], turn: 92 },
   { kind: 'bin', at: [4.24, 0.02, 5.29], turn: 84 },
 ] as const;
+export const OFFICE_BIN_LEAF: { at: V3; box: V3 } = { box: [0.621, 0.068, 0.673], at: [0, 0.034, 0.339] };
 /** The place of something that stands on a board: metres along the wall and out from it. `turn` is where its front looks. */
 export function onShelf(shelf: number, board: number, along: number, out: number): { at: V3; turn: number } {
   const { wall, from, boards } = SHELVES[shelf];

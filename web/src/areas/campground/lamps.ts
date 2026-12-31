@@ -1,4 +1,4 @@
-import { CanvasTexture, Color, CylinderGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, SRGBColorSpace, TorusGeometry, Vector3, type MeshPhongMaterial, Vector4, type Object3D } from 'three';
+import { Color, CylinderGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, TorusGeometry, Vector3, type MeshPhongMaterial, Vector4, type Object3D } from 'three';
 import { haloes } from '../../engine/haloes';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
@@ -10,6 +10,7 @@ import { wear } from './camp';
 import { LAYOUT, THINGS } from './layout';
 import { DECK, POLE_END } from './models/camping';
 import type { Glow, Night } from './night';
+import { PICTURES } from './pictures';
 import type { Placed } from './place';
 
 const HIGH = 0.34;
@@ -36,24 +37,8 @@ export function* addPostLights(area: Area, night: boolean) {
 }
 
 /** A label round the foot of a lamp, on its front and on its back. */
-function decal(site: number, night: boolean) {
-  const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [256, 128];
-  const pen = canvas.getContext('2d')!;
-  pen.fillStyle = '#f1e6c6';
-  pen.fillRect(0, 0, 256, 128);
-  pen.strokeStyle = pen.fillStyle = '#7d1f1a';
-  pen.lineWidth = 7;
-  pen.strokeRect(9, 9, 238, 110);
-  pen.textAlign = 'center';
-  pen.textBaseline = 'middle';
-  pen.font = '700 42px sans-serif';
-  pen.fillText('SITE', 78, 68);
-  pen.font = '700 96px sans-serif';
-  pen.fillText(String(site), 186, 70);
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 4;
+function decal(site: 1 | 9, night: boolean) {
+  const map = site === 1 ? PICTURES.label1 : PICTURES.label9;
   const paint = new MeshBasicMaterial({ map, color: night ? 0xb9a27c : 0xe8e8e8 });
   paint.userData.shines = true;
   const half = 0.42;

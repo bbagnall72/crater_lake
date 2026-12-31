@@ -159,11 +159,12 @@ export function* placeThings(area: Area, daylight: Daylight, dark: boolean, nigh
     for (const mesh of small) mesh.visible = mesh.geometry.boundingSphere!.center.distanceToSquared(eyes) < reach ** 2;
   });
   /** Something that moves: a door, a swing. */
-  const shared = new Map<Builder, ReturnType<Builder['build']>>();
+  const shared = new Map<Drawing, ReturnType<Builder['build']>>();
   const loose = (name: string, turn = 0) => {
     const group = new Group();
-    for (const [sheet, look] of Object.entries(modelOf(name, turn).looks) as [Sheet, Builder][]) {
-      const geometry = shared.get(look) ?? look.build();
+    const model = prepared?.get(modelKey(name, turn)) ?? modelOf(name, turn);
+    for (const [sheet, look] of Object.entries(model.looks) as [Sheet, Drawing][]) {
+      const geometry = shared.get(look) ?? drawingGeometry(look);
       shared.set(look, geometry);
       group.add(new Mesh(geometry, paints[sheet]));
     }

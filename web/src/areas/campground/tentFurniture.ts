@@ -6,7 +6,7 @@ import { Builder } from '../../engine/build';
 import { table, tabletop, TOP } from '../../objects/canvasFurniture';
 import { cot } from '../../objects/cot';
 import { furniturePaint, plain } from '../../objects/furniturePaint';
-import { tileSurface } from './batches';
+import { tileSurfaceSteps } from './batches';
 import type { Placed } from './place';
 
 const COT: V3 = [0, 0, -1.23];
@@ -24,9 +24,10 @@ function bedding(guest: number) {
   return b.build();
 }
 
-export function addTentFurniture(area: Area, places: Placed['places']) {
+export function* addTentFurniture(area: Area, places: Placed['places']) {
   const pieces = [];
   for (let i = 0; i < 3; i++) {
+    yield;
     const parent = places[`tent_canvas ${i}`];
     const floor = area.group([0, 0.28, 0], 0, parent);
     floor.updateWorldMatrix(true, false);
@@ -34,7 +35,9 @@ export function addTentFurniture(area: Area, places: Placed['places']) {
     const side = i === 2 ? -1 : 1;
     const [x, z] = [side * 0.63, -0.56];
     table(b, x, z);
+    yield;
     tabletop(b, x, z, i);
+    yield;
     const surface = area.surface;
     area.surface = 'wood';
     area.block({ parent: floor, box: [0.61, 0.032, 0.428], at: [x, TOP - 0.016, z] });
@@ -45,19 +48,23 @@ export function addTentFurniture(area: Area, places: Placed['places']) {
     pieces.push(b.build().applyMatrix4(floor.matrixWorld));
     if (i) {
       const bed = area.group(COT, i === 1 ? 180 : 0, floor);
+      yield;
       const look = cot();
       bed.updateWorldMatrix(true, false);
       pieces.push(look.geometry.clone().applyMatrix4(bed.matrixWorld));
       look.material.dispose();
+      yield;
       pieces.push(bedding(i).applyMatrix4(bed.matrixWorld));
       area.block({ parent: bed, box: [1.91, 0.045, 0.616], at: [0, 0.405, 0] });
       area.examine({ name: `guest_cot_${i}`, label: 'Look at the cot', parent: bed,
         at: [0, 0.42, 0], box: [1.91, 0.1, 0.65], lines: ['guest_cot'], range: 3.2 });
     }
   }
+  yield;
   const paint = furniturePaint();
   paint.side = DoubleSide;
   const mesh = new Mesh(mergeGeometries(pieces)!, paint);
   area.scene.add(mesh);
-  tileSurface(area, mesh, 2);
+  yield* tileSurfaceSteps(area, mesh, 2);
+  for (const piece of pieces) piece.dispose();
 }

@@ -12,10 +12,12 @@ const bikes = [
   [-23.6, 4.45, 82, 0x139d94], [-36.1, -32.7, -12, 0xff6515],
 ];
 
-export function addBikes(area: Area, dark: boolean) {
+export function* addBikes(area: Area, dark: boolean) {
   const metal = litPaint(undefined, dark ? 0.06 : 0.8);
   const chassis = frame().build();
+  yield 'bike frame';
   const tyre = wheel().build();
+  yield 'bike wheels';
   const enamel = chassis.attributes.gloss;
   for (const [x, z, turn, tint] of bikes) {
     // Share every buffer except the paint colours.
@@ -82,6 +84,7 @@ export function addBikes(area: Area, dark: boolean) {
         spin[i] = Math.abs(spin[i]) < 0.03 ? 0 : spin[i] * Math.exp(-dt * 2);
       });
     });
+    yield 'parked bike';
   }
 }
 

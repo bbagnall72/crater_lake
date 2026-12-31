@@ -1,6 +1,6 @@
 import { addStove } from '../../objects/stove';
 import { addChair } from '../../objects/chair';
-import { CylinderGeometry, Mesh, Vector3, type Object3D } from 'three';
+import { CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type Object3D } from 'three';
 import type { Area } from '../../engine/area';
 import type { Daylight } from '../../engine/paint';
 import { turnOf } from '../../engine/shapes';
@@ -10,15 +10,18 @@ import { addDesk } from './desk';
 import { addAppliances } from './appliances';
 import { addOfficeBins } from './officeBins';
 import { addFlags } from './flags';
+import type { Fires } from './fire';
 import { addGoods } from './goods';
 import { addPrints } from './prints';
 import { addHorseshoes } from './horseshoes';
 import { THINGS } from './layout';
 import { SWING_BAR } from './models/camping';
+import type { PreparedModels } from './models/prepare';
 import { TAPS, TAP_TURNS, WOOD_SIGN } from './models/lakeside';
 import { BACK_KNOBS, FLOOR, FRONT_GRIPS, OFFICE_BACK_DOOR, OFFICE_DOOR, OFFICE_ROOM, OFFICE_STOVE } from './models/office';
 import type { Night } from './night';
 import { watchOffice } from './officeScore';
+import { PICTURES } from './pictures';
 import type { Placed } from './place';
 import { addWashroom } from './washroom';
 
@@ -26,7 +29,7 @@ import { addWashroom } from './washroom';
 const SEEN = 26;
 
 /** What a campground needs besides its looks: a door and a front desk, running water, swings, horseshoes, a flag and signs. */
-export function* addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, night?: Night) {
+export function* addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, night?: Night, afterExit?: Generator[], prepared?: PreparedModels) {
   const small: { thing: Object3D; at: Vector3 }[] = [];
   const nearby = (thing: Object3D) => { small.push({ thing, at: thing.getWorldPosition(new Vector3()) }); };
   area.onPreview(() => {
@@ -35,21 +38,18 @@ export function* addWorkingThings(area: Area, { places, loose }: Placed, dayligh
     for (const { thing, at } of small) thing.visible = at.distanceToSquared(eyes) < reach ** 2;
   });
   const opening = addOffice(area, places['office 0'], loose, night);
-  yield 'office appliances';
-  addAppliances(area, places['office 0'], opening, night);
   yield 'cottage doors';
-  addCottageDoors(area, places, daylight);
-  yield 'office shelves';
+  yield* addCottageDoors(area, places, daylight);
+  yield 'office porch';
   addOfficeBins(area, places['office 0'], daylight);
   addPrints(area, { places, loose }, daylight);
-  yield 'washroom';
-  yield* addWashroom(area, places['washroom 0'], daylight, night);
-  yield 'front desk';
-  const desk = yield* addDesk(area, places['office 0'], loose, daylight, night);
-  yield 'office goods';
-  const firstGood = area.physics.props.length;
-  addGoods(area, places['office 0'], night);
-  const goods = area.physics.props.slice(firstGood);
+  let score: ReturnType<typeof watchOffice> | undefined;
+  const interior = furnish();
+  if (afterExit) {
+    yield 'washroom doors';
+    yield* addWashroom(area, places['washroom 0'], daylight, night, afterExit, prepared);
+    afterExit.push(interior);
+  } else yield* interior;
   yield 'campground fixtures';
   yield* addTaps(area, places, loose, daylight, nearby);
   addSwings(area, places['swing_frame 0'], loose, wind);
@@ -58,16 +58,32 @@ export function* addWorkingThings(area: Area, { places, loose }: Placed, dayligh
   yield 'flags';
   yield* addFlags(area, places['flagpole 0'], daylight, wind);
   yield 'signs';
-  const board = (i: number, text: string) => {
+  [PICTURES.board0, PICTURES.board1, PICTURES.board2, PICTURES.board3].forEach((map, i) => {
     const { wide, high, y, front } = WOOD_SIGN;
-    const sign = area.sign({ parent: places[`wood_sign ${i}`], at: [0, y, front + 0.004], width: wide - 0.08, height: high - 0.08, ink: '#3a2110', paper: '#c89c68', line: 0.085, centred: true }, text);
+    const sign = new Mesh(new PlaneGeometry(wide - 0.08, high - 0.08), new MeshBasicMaterial({ map, side: DoubleSide }));
+    sign.position.set(0, y, front + 0.004);
+    places[`wood_sign ${i}`].add(sign);
     nearby(sign);
+  });
+  return (fires: Fires) => {
+    if (!score) for (const _ of interior) { /* Finish before an immediate scripted visit. */ }
+    return score!(fires);
   };
-  board(0, 'MAIN STREET\n↑');
-  board(1, '← BOAT LAUNCH');
-  board(2, '↑ TENT SITES\n1 to 10');
-  board(3, 'BEACH\nand dock');
-  return watchOffice(area, desk, goods);
+
+  function* furnish() {
+    yield 'office appliances';
+    addAppliances(area, places['office 0'], opening, night);
+    if (!afterExit) {
+      yield 'washroom';
+      yield* addWashroom(area, places['washroom 0'], daylight, night);
+    }
+    yield 'front desk';
+    const desk = yield* addDesk(area, places['office 0'], loose, daylight, night);
+    yield 'office goods';
+    const firstGood = area.physics.props.length;
+    addGoods(area, places['office 0'], night);
+    score = watchOffice(area, desk, area.physics.props.slice(firstGood));
+  }
 }
 
 function addOffice(area: Area, office: Object3D, loose: Placed['loose'], night?: Night) {

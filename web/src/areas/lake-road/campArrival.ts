@@ -1,37 +1,51 @@
 import type { PreparedModels } from '../campground/models/prepare';
-import { Material, Mesh, Object3D, Texture } from 'three';
+import { BackSide, DoubleSide, FrontSide, Light, Material, Mesh, Object3D, Scene, Texture } from 'three';
 import type { Area } from '../../engine/area';
 import type { Hinge } from '../../engine/parts/mechanism';
 import { shaderTextures } from '../../engine/shaders';
 import { prepareTruckGeometry } from '../../truck/prepareGeometry';
-import { CAMP_ORIGIN, CAMPGROUND_TURN, ENTRY_Z } from './shoreRoute';
-import type { ImageRequest } from './campTextures.worker';
+import { CAMP_ORIGIN, ENTRY_Z } from './shoreRoute';
+import { CampBuffers } from './campBuffers';
+import { uploadCampTextures } from './campUploads';
 import type { Pickup } from './truck';
 
 type Build = typeof import('../campground').buildSteps;
 type Camp = ReturnType<Build> extends Generator<unknown, infer Result> ? Result : never;
-const START_BUILDING = CAMPGROUND_TURN - 490;
+const START_BUILDING = -10;
+const FRAME_BUDGET = 3;
+const STEP_MARGIN = 1;
 const PARTS = ['glove_box', 'console_lid', 'tailgate', 'toolbox', ...['front_left', 'front_right', 'rear_left', 'rear_right'].map((door) => `truck_door_${door}`)];
 
 export class CampArrival {
   readonly timing = { steps: 0, worst: 0, slowestStep: 0, stepMs: 0, phase: '', uploaded: 0, compiled: 0 };
   private staged?: Area;
-  private steps?: Generator<string | void, Camp>;
+  private steps?: Generator<string | void, Camp | undefined>;
+  private readonly retirement: Generator[] = [];
   private camp?: Camp;
   private loading = false;
   private leaving = false;
   private joined = false;
+  private readonly buffers: CampBuffers;
   private phase = 'ground';
 
   constructor(private road: Area) {
+    const { renderer, camera } = road.game.player;
+    this.buffers = new CampBuffers(renderer, camera);
     road.register('camp_stream', this.timing);
     road.onLeave(() => {
       this.leaving = true;
+      this.steps?.return(undefined);
+      this.buffers.dispose();
+      for (const job of this.retirement) road.game.retireScenery(job);
+      this.retirement.length = 0;
+      this.steps = undefined;
       if (this.staged && !this.joined) road.game.retire(this.staged);
     });
   }
 
   get ready() { return !!this.camp; }
+
+  retire(job: Generator) { this.retirement.push(job); }
 
   update(at: number) {
     const { road } = this;
@@ -51,8 +65,14 @@ export class CampArrival {
         this.steps = this.prepare(buildSteps(area, ENTRY_Z, terrain, truck, models), area);
       });
     }
-    if (!this.steps) return;
     const start = performance.now();
+    const until = start + FRAME_BUDGET;
+    // Release a few old objects over successive frames. Preparation and
+    // retirement share the same deadline, including time spent in WebGL.
+    for (let i = 0; i < 2 && this.retirement.length && performance.now() + STEP_MARGIN < until; i++) {
+      if (this.retirement[0].next().done) this.retirement.shift();
+    }
+    if (!this.steps || performance.now() + STEP_MARGIN >= until) return;
     do {
       const before = performance.now();
       const step = this.steps.next();
@@ -65,12 +85,12 @@ export class CampArrival {
       }
       if (!step.done) {
         if (step.value) this.phase = step.value;
-        if (this.phase === 'decoding textures' || this.phase.startsWith('uploading textures') || this.phase === 'compiling shaders') break;
+        if (this.phase === 'decoding textures' || this.phase.startsWith('uploading') || this.phase === 'compiling shaders') break;
       } else {
         this.steps = undefined;
         this.camp = step.value;
       }
-    } while (this.steps && performance.now() - start < 0.75);
+    } while (this.steps && performance.now() + STEP_MARGIN < until);
     this.timing.worst = Math.max(this.timing.worst, performance.now() - start);
   }
 
@@ -96,12 +116,14 @@ export class CampArrival {
     const textures = new Set<Texture>();
     const variants = new Map<string, Mesh>();
     const materials = new Set<Material>();
+    const meshes: Mesh[] = [];
     const nodes = [...area.scene.children];
     for (let i = 0; i < nodes.length; i++) {
       if (i % 24 === 0) yield 'collecting render assets';
       const object = nodes[i];
       for (const child of object.children) nodes.push(child);
       if (!(object instanceof Mesh)) continue;
+      meshes.push(object);
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
         if (!materials.has(material)) {
           materials.add(material);
@@ -121,36 +143,50 @@ export class CampArrival {
         }
       }
     }
-    const uploads = [...textures].filter((texture) => !renderer.properties.has(texture));
-    yield 'decoding textures';
-    let images: Map<Texture, ImageBitmap> | undefined;
-    void decodeForUpload(uploads).then((bitmaps) => {
-      if (this.leaving) for (const bitmap of bitmaps.values()) bitmap.close();
-      images = bitmaps;
-    });
-    while (!images) yield;
-    for (const texture of uploads) {
-      const bitmap = images.get(texture);
-      if (bitmap) texture.image = bitmap;
-      const image = texture.image as { width?: number; height?: number } | undefined;
-      yield `uploading textures (${image?.width ?? '?'} × ${image?.height ?? '?'})`;
-      renderer.initTexture(texture);
-      this.timing.uploaded++;
+    for (const phase of uploadCampTextures(renderer, textures)) {
+      yield phase;
+      if (phase.startsWith('uploading texture')) this.timing.uploaded++;
     }
+    yield 'uploading geometry';
+    yield* this.buffers.upload(meshes);
     yield 'compiling shaders';
+    // Three looks for lights by traversing its target scene on every compile.
+    // Only lights and the scene properties affect these program keys.
+    const lighting = new Scene();
+    lighting.fog = area.scene.fog;
+    lighting.environment = area.scene.environment;
+    area.scene.traverseVisible((object) => {
+      if (object instanceof Light) lighting.add(object.clone(false));
+    });
+    yield;
     const batch = new Object3D();
     let pending = 0;
     for (const mesh of variants.values()) {
-      batch.add(mesh);
-      compile();
-      yield;
+      const material = mesh.material as Material;
+      if (material.transparent && material.side === DoubleSide && !material.forceSinglePass) {
+        yield* compile(mesh, material, BackSide);
+        yield* compile(mesh, material, FrontSide);
+      } else yield* compile(mesh, material, material.side);
     }
     while (pending) yield;
 
-    function compile() {
+    function* compile(mesh: Mesh, material: Material, side: Material['side']) {
+      // compileAsync tracks the current program per material. A second side
+      // must wait for the first before replacing it on that material.
+      const original = material.side;
+      const split = original !== side;
+      if (split) material.side = side;
+      batch.add(mesh);
       pending++;
-      void renderer.compileAsync(batch, camera, area.scene).finally(() => pending--);
-      batch.clear();
+      let ready = false;
+      try {
+        void renderer.compileAsync(batch, camera, lighting).finally(() => { pending--; ready = true; });
+      } finally {
+        material.side = original;
+        batch.clear();
+      }
+      yield;
+      while (split && !ready) yield;
     }
     this.timing.compiled = variants.size;
     return camp;
@@ -178,32 +214,4 @@ export class CampArrival {
       game.things.save();
     });
   }
-}
-
-async function decodeForUpload(textures: Texture[]) {
-  const images = new Map<Texture, ImageBitmap>();
-  const sources = new Set<Texture['source']>();
-  const requests: ImageRequest[] = [];
-  const targets: Texture[] = [];
-  for (const texture of textures) {
-    const image = texture.image;
-    if (!(image instanceof HTMLImageElement) || !image.currentSrc || sources.has(texture.source)) continue;
-    sources.add(texture.source);
-    targets.push(texture);
-    requests.push({ url: image.currentSrc, flipY: texture.flipY, premultiplyAlpha: texture.premultiplyAlpha });
-  }
-  if (!requests.length) return images;
-  return new Promise<Map<Texture, ImageBitmap>>((resolve) => {
-    const worker = new Worker(new URL('./campTextures.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = ({ data }: MessageEvent<(ImageBitmap | null)[]>) => {
-      for (const [i, bitmap] of data.entries()) if (bitmap) images.set(targets[i], bitmap);
-      worker.terminate();
-      resolve(images);
-    };
-    worker.onerror = () => {
-      worker.terminate();
-      resolve(images);
-    };
-    worker.postMessage(requests);
-  });
 }

@@ -1,4 +1,4 @@
-import { DirectionalLight, MathUtils, Vector2, Vector3, type Fog } from 'three';
+import { BufferGeometry, DirectionalLight, MathUtils, Mesh, Vector2, Vector3, type Fog } from 'three';
 import type { Area } from '../../engine/area';
 import { trimDrivingCab } from '../../truck';
 import { roadMirrors } from '../../engine/mirror';
@@ -223,7 +223,7 @@ function buildRoad(area: Area) {
       if (!released && (station ?? 0) > SHORE_RELEASE + (truck.riding ? 0.55 : 0)) {
         released = true;
         approach.closeRear();
-        for (const release of shoreScenery.splice(0)) area.game.retireScenery(release());
+        for (const release of shoreScenery.splice(0)) camp.retire(release());
         gorgeObstacles.length = 0;
         events.length = 0;
         fields = undefined;
@@ -401,5 +401,48 @@ function buildRoad(area: Area) {
   wavingMan(area, paints, truck, () => state.speed);
   const shoreScenery = [releaseShore, releaseLandscape, releaseRoadside, endGorge()];
 
+  warmRoad(area);
   void area.wait(1).then(() => area.say('seated'));
+}
+
+/** Give the road's existing meshes their buffers and programs while still at the shack. */
+function warmRoad(area: Area) {
+  const { renderer, camera } = area.game.player;
+  const previous = renderer.getRenderTarget();
+  const xr = renderer.xr.enabled;
+  const autoClear = renderer.autoClear;
+  const background = area.scene.background;
+  const restore: (() => void)[] = [];
+  const ranges = new Map<BufferGeometry, number>();
+  area.scene.traverse((object) => {
+    if (!object.visible) {
+      object.visible = true;
+      restore.push(() => { object.visible = false; });
+    }
+    if (!(object instanceof Mesh)) return;
+    if (object.frustumCulled) {
+      object.frustumCulled = false;
+      restore.push(() => { object.frustumCulled = true; });
+    }
+    // The renderer still initializes geometry, samplers and programs for zero-count draws.
+    const { geometry } = object;
+    if (!ranges.has(geometry)) {
+      ranges.set(geometry, geometry.drawRange.count);
+      geometry.drawRange.count = 0;
+    }
+  });
+  try {
+    renderer.xr.enabled = false;
+    renderer.autoClear = false;
+    area.scene.background = null;
+    renderer.setRenderTarget(null);
+    renderer.render(area.scene, camera);
+  } finally {
+    renderer.setRenderTarget(previous);
+    renderer.xr.enabled = xr;
+    renderer.autoClear = autoClear;
+    area.scene.background = background;
+    for (const [geometry, count] of ranges) geometry.drawRange.count = count;
+    for (const undo of restore) undo();
+  }
 }

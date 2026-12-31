@@ -1,4 +1,4 @@
-import { CanvasTexture, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { CanvasTexture, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Texture } from 'three';
 
 export interface PanelLook {
   /** Metres. */
@@ -36,26 +36,31 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[
 
 /** A flat piece of text in the world. Line breaks in the text are kept, long lines are wrapped, and long texts shrink to fit. */
 export class Panel extends Mesh<PlaneGeometry, MeshBasicMaterial> {
-  private canvas = document.createElement('canvas');
-  private texture = new CanvasTexture(this.canvas);
+  private canvas?: HTMLCanvasElement;
   private shown: string | null = null;
 
-  constructor(private look: PanelLook, text = '') {
+  constructor(private look: PanelLook, text: string | Texture = '') {
     super(new PlaneGeometry(look.width, look.height));
-    const scale = Math.min(PIXELS_PER_METRE, MOST_PIXELS / Math.max(look.width, look.height));
-    this.canvas.width = Math.round(look.width * scale);
-    this.canvas.height = Math.round(look.height * scale);
-    this.texture.colorSpace = SRGBColorSpace;
     this.material = new MeshBasicMaterial({
-      map: this.texture, transparent: !look.paper || !!look.onTop, side: DoubleSide, fog: !look.onTop, depthWrite: !look.onTop,
+      map: typeof text === 'string' ? null : text, transparent: !look.paper || !!look.onTop, side: DoubleSide, fog: !look.onTop, depthWrite: !look.onTop,
     });
     if (look.onTop) this.renderOrder = 1000;
-    this.write(text);
+    if (typeof text === 'string') this.write(text);
   }
 
   write(text: string) {
     if (text === this.shown) return;
     this.shown = text;
+    if (!this.canvas) {
+      const { width, height } = this.look;
+      const scale = Math.min(PIXELS_PER_METRE, MOST_PIXELS / Math.max(width, height));
+      this.canvas = document.createElement('canvas');
+      this.canvas.width = Math.round(width * scale);
+      this.canvas.height = Math.round(height * scale);
+      this.material.map = new CanvasTexture(this.canvas);
+      this.material.map.colorSpace = SRGBColorSpace;
+      this.material.needsUpdate = true;
+    }
     const { width, height } = this.canvas;
     const g = this.canvas.getContext('2d')!;
     const { ink = '#f3f1e4', paper, line = 0.05, handwritten, centred } = this.look;
@@ -77,11 +82,11 @@ export class Panel extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     g.textAlign = centred ? 'center' : 'left';
     const top = centred || rows.length === 1 ? (height - rows.length * size) / 2 : Math.min(margin, (height - rows.length * size) / 2);
     rows.forEach((row, i) => g.fillText(row, centred ? width / 2 : margin, top + (i + 0.5) * size, width - margin));
-    this.texture.needsUpdate = true;
+    this.material.map!.needsUpdate = true;
   }
 
   dispose() {
-    this.texture.dispose();
+    if (this.canvas) this.material.map?.dispose();
     this.geometry.dispose();
     this.material.dispose();
   }

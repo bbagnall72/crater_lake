@@ -37,11 +37,19 @@ export class Tester {
 
   /** Lets time pass. Spoken lines are skipped quickly. */
   async run(seconds: number, until: () => boolean = () => false) {
-    for (let i = 0; i < seconds / FRAME; i++) {
-      if (until()) return;
-      if (i % 20 === 19) this.game.dialogue.skip();
-      this.game.update(FRAME);
-      await new Promise((done) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = done; port2.postMessage(0); });
+    const { port1, port2 } = new MessageChannel();
+    let tick: () => void;
+    port1.onmessage = () => tick();
+    try {
+      for (let i = 0; i < seconds / FRAME; i++) {
+        if (until()) return;
+        if (i % 20 === 19) this.game.dialogue.skip();
+        this.game.update(FRAME);
+        await new Promise<void>((done) => { tick = done; port2.postMessage(0); });
+      }
+    } finally {
+      port1.close();
+      port2.close();
     }
   }
 

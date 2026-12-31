@@ -549,3 +549,46 @@ The table ranks ten loading work groups by their before peaks across AUTO and ma
 AUTO's worst preparation slice was in bicycle setup and included about 104 ms of GC in the containing update. Manual's worst slice was a 2,048 × 2,048 upload, and its longest whole update contained about 129 ms of GC samples. Some work still exceeds 4 ms on the main thread, including the first clearance and lawn updates, interactive fixture setup, and atomic Rapier calls. The build, lake-road and campground playthroughs, and all non-timing driving checks passed. Both original driving timing assertions failed in both modes with and without profiling. With profiling disabled, the worst preparation slice and whole update were 135.3 and 136.8 ms in AUTO and 76.2 and 111.8 ms in manual.
 
 [Side-by-side captures](out/round6-comparison.jpg) show the straight, gate, parking bay, and the entrance on foot. The first three pairs matched pixel for pixel. The entrance differed by a mean of 0.03 per RGB channel on a 0–255 scale, mostly in the grass and along the lit door edge.
+
+## Campground arrival budgets
+
+Run `node tests/driving.mjs --pictures --inventory` from `web/`. The 4 ms preparation and 8 ms whole-update limits apply to elapsed main-thread time outside wrapped WebGL calls. That includes JavaScript, Rapier, GC, and any scheduling pauses outside WebGL. The wrapper reports time inside WebGL on ANGLE SwiftShader separately. This includes browser and driver work and does not predict Quest 3 frame time. Each measured update and each stereo station render are checked for at most 512 KiB of submitted texture and buffer data in total and one `linkProgram` call. The four headings at each station are individual render probes. Forced `finish()` calls have their own peak and are excluded from update timing. GPU allocation without data and GPU-generated mipmaps submit no source bytes.
+
+Campground preparation and shore retirement share a 3 ms deadline. The deadline is checked before taking another step. A running JavaScript, Rapier, or WebGL call can still overrun it. The terrain sampling and static model geometry run in workers. The pine atlas and both campsite lamp labels are lossless prebuilt WebPs (27,636, 750, and 1,324 bytes). Campground texture fetch and decode use a worker with up to four images in flight, and large images are uploaded in strips of up to 512 KiB. Transparent shader variants are split by side and use `compileAsync`, which polls `KHR_parallel_shader_compile` when supported. The limit on staging work does not bound lazy uploads and links caused by rendering a new part of the road.
+
+The texture inventory reports source dimensions and estimated uncompressed RGBA base-level bytes, plus mesh, triangle, geometry buffer, material, body, and collider counts. Triangle totals count full instancing before scene culling. The nature atlas objects can be reused between the road and campground. The parked truck shares model recipes and textures, but requires its own baked lighting, interactive state, and physics objects. The road and campground use different terrain geometry and painted ground. Their sky and lighting are authored separately for the transition. Static campground geometry could be baked to GLB ahead of time with its lighting attributes, leaving dynamic doors, lights, and colliders as separate entities. Office furniture, the till, washroom fixtures, and campground ambient sounds start after the handoff. Cottage door shells, tent furnishings and the check-in setup still build during arrival. Generated signs and page graphics still rasterize on the main thread.
+
+The inventory records the scene at the on-foot reveal, by which time some deferred work has run. It includes invisible and culled objects, shared texture references, and instanced triangles. Buffer sizes count unique backing allocations. The RGBA estimate counts each texture object at its base level, including different samplers of the same image. The per-image list with dimensions is written to [camp-arrival-inventory.json](out/camp-arrival-inventory.json).
+
+| Resource at the AUTO reveal | Count and size |
+| --- | ---: |
+| Meshes and fully expanded triangles | 594 and 2,848,542 |
+| Geometries and backing buffers | 436 and 18,182,921 bytes |
+| Materials | 218 |
+| Texture objects and base-level estimate | 54 and 173,453,764 bytes |
+| Named WebP sources | 26 files, 6,398,014 bytes on disk |
+| Canvas, bitmap and raw pixel sources | 20, 7 and 1 |
+| Rapier bodies and colliders | 168 and 1,288 |
+
+The largest sources are the prints, object and ground atlases. The four shared nature textures cover bark, canopy, foliage and forest. Office and building atlases are used by visible shells and exterior props. Office-only items, audio and washroom fixtures can wait while the exterior doors, porch bins and map stay available at the reveal. Prebaking the remaining sign and page art, baking static geometry and lighting to GLB, and splitting the largest atlases by first use would reduce work at arrival. Compressed GPU-native textures would reduce submitted bytes as well as decoded texture memory.
+
+The [first comparison](out/arrival-first-comparison.jpg) checked the road ruts, forest silhouettes, timber gate and sign, parking screen, office cladding and entrance light from the same viewpoints. The second pass showed that moving the office bin lids and printed map to the deferred queue left them late at the reveal. They moved back to arrival. The [final comparison](out/arrival-comparison.jpg) matches the straight pixel for pixel. Mean absolute channel differences on a 0–255 scale are 0.02 at the gate and 0.04 at the reveal. The parking screen retains visible wood slats where the reference is almost black, with a mean difference of 1.19 across the frame.
+
+| Peak (AUTO / manual) | Round 6 wall time | Before Round 2 |
+| --- | ---: | ---: |
+| Preparation time | 135.3 / 76.2 ms | 33.2 / 21.1 ms outside WebGL |
+| Whole-update time | 136.8 / 111.8 ms | 50.2 / 76.5 ms outside WebGL |
+| WebGL time in an update | — | 8.3 / 5.1 ms |
+| WebGL time in a station render | — | 379.2 / 723.8 ms |
+| Upload bytes per update | — | 524,288 / 524,288 |
+| Upload bytes per station render | — | 18,238,536 / 15,495,582 |
+| Links per update | — | 1 / 1 |
+| Links per station render | — | 14 / 8 |
+
+The Round 6 wall-time column includes WebGL. Both modes exceeded both CPU budgets, and first-visible textures, mesh buffers, and shaders in the station renders exceeded both GPU submission limits. The staged uploads and links fit those limits in both modes. Quest 3 frame pacing remains unmeasured.
+
+## Round 2
+
+The [drive profiles](ROUND2.md) list every sampled update over 8 ms for both drives, including garbage collection, and record five repetitions of selected preparation steps. Run `DRIVE_PROFILE=round2 node tests/driving.mjs --pictures` from `web/` to capture timing, positions, CPU samples, and station views.
+
+The preparation limit is under 4 ms and the whole-update limit is 8 ms, both excluding time inside the measured WebGL calls. The GPU submission limits are 512 KiB of texture and buffer data combined and one program link per measured frame. These limits apply to the live updates and diagnostic station renders. Both drives reached the campground. Preparation and update CPU peaks and diagnostic station uploads and links still exceeded the limits.

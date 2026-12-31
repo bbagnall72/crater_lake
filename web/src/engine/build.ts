@@ -50,8 +50,10 @@ export class Builder {
       P.fromBufferAttribute(position, i);
       N.fromBufferAttribute(normal, i);
       this.uvs.push(...uv(Q.copy(P).multiply(size), N));
-      this.positions.push(...P.applyMatrix4(place).toArray());
-      this.normals.push(...N.applyMatrix3(turned).normalize().toArray());
+      P.applyMatrix4(place);
+      N.applyMatrix3(turned).normalize();
+      this.positions.push(P.x, P.y, P.z);
+      this.normals.push(N.x, N.y, N.z);
       this.colors.push(color.r, color.g, color.b);
       this.gloss.push(gloss);
     }

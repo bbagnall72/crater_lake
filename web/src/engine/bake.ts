@@ -25,6 +25,7 @@ export interface Weather { sun: Color; sky: Color; ground: Color }
 export class Baker {
   private blockers: Blocker[] = [];
   private sun: Vector3;
+  private readonly from = new Vector3();
 
   constructor(sun: V3, private look: Weather) {
     this.sun = new Vector3(...sun).normalize();
@@ -56,7 +57,7 @@ export class Baker {
 
   /** 0 to 1: how much of the sky and the ground around can be seen from here. */
   open = (at: Vector3, normal: Vector3, reach = 2): number => {
-    const from = at.clone().addScaledVector(normal, 0.012);
+    const from = this.from.copy(at).addScaledVector(normal, 0.012);
     let [seen, all] = [0, 0];
     for (const way of ALL) {
       const weight = way.dot(normal);
@@ -69,7 +70,7 @@ export class Baker {
 
   /** The light on a surface here. */
   light = (at: Vector3, normal: Vector3): Color => {
-    const from = at.clone().addScaledVector(normal, 0.012);
+    const from = this.from.copy(at).addScaledVector(normal, 0.012);
     const out = new Color(0, 0, 0);
     let all = 0;
     for (const way of ALL) {

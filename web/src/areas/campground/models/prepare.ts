@@ -8,9 +8,11 @@ import { MODELS as LAKESIDE } from './lakeside';
 import { lightModelSteps } from './light';
 import type { Model, Models, Sheet } from './model';
 import { MODELS as OFFICE } from './office';
-import { MODELS as WASHROOM } from './washroom';
+import { entrance, MODELS as WASHROOM } from './washroom';
 
-const ALL: Models = { ...BAGS, ...BUILDINGS, ...CAMPER, ...CAMPING, ...LAKESIDE, ...OFFICE, ...WASHROOM };
+const ALL: Models = { ...BAGS, ...BUILDINGS, ...CAMPER, ...CAMPING, ...LAKESIDE, ...OFFICE, ...WASHROOM,
+  washroom_door_women: () => entrance(true), washroom_door_men: () => entrance(false),
+};
 const lit = new Map<string, Model>();
 
 export type PreparedModel = {

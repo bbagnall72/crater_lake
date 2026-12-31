@@ -1,8 +1,9 @@
-import { CanvasTexture, SRGBColorSpace, DoubleSide, Mesh, MeshBasicMaterial } from 'three';
+import { DoubleSide, Mesh, MeshBasicMaterial } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import { tileSurfaceSteps } from './batches';
 import { dice, WATER } from './layout';
+import { PICTURES } from './pictures';
 
 /** Looking south from the beach, east is on the left. */
 export function* addShore(area: Area, night: boolean) {
@@ -121,34 +122,8 @@ export function* addShore(area: Area, night: boolean) {
   const hills = new Mesh(land.build(), paint);
   area.scene.add(hills);
   yield* tileSurfaceSteps(area, hills, 24);
-  const needles = new MeshBasicMaterial({ map: pineSheet(), vertexColors: true, side: DoubleSide, alphaTest: 0.32, fog: false });
+  const needles = new MeshBasicMaterial({ map: PICTURES.shorePines, vertexColors: true, side: DoubleSide, alphaTest: 0.32, fog: false });
   const forestLine = new Mesh(trees.build(), needles);
   area.scene.add(forestLine);
   yield* tileSurfaceSteps(area, forestLine, 16);
-}
-// Four cutouts share one small sheet. Branches droop further down the trunk.
-function pineSheet() {
-  const random = dice(853);
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
-  const ink = canvas.getContext('2d')!;
-  for (let i = 0; i < 4; i++) {
-    const x = i * 128 + 64;
-    ink.fillStyle = '#857266';
-    ink.fillRect(x - 2, 8, 4, 248);
-    for (let j = 0; j < 205; j++) {
-      const y = 225 - j * 1.08;
-      const span = (j % 2 ? 1 : -1) * (0.1 + random() * 0.9) * (4 + 54 * (y / 225) ** 1.14);
-      const shade = 80 + random() * 94 + (span > 0 ? 42 : 0);
-      ink.fillStyle = `rgb(${shade},${shade},${shade})`;
-      for (let k = 0; k < 19; k++) {
-        const t = k / 19;
-        ink.fillRect(x + span * t - 2, y + t * Math.abs(span) * 0.39 - random() * 8, 5, 5 + random() * 8);
-      }
-    }
-  }
-  const sheet = new CanvasTexture(canvas);
-  sheet.colorSpace = SRGBColorSpace;
-  return sheet;
 }

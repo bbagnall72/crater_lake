@@ -1,7 +1,7 @@
 import { Rooms } from './rooms';
 import {
   BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Light, Line, Matrix4, Mesh, MeshBasicMaterial, Object3D,
-  PointLight, Quaternion, Scene, SpotLight, Sprite, Vector3, type BufferGeometry, type ColorRepresentation,
+  PointLight, Quaternion, Scene, SpotLight, Sprite, Vector3, type BufferGeometry, type ColorRepresentation, type Texture,
 } from 'three';
 import type { Collider } from '@dimforge/rapier3d-compat';
 import { Palms } from './palms';
@@ -127,6 +127,7 @@ export class Area {
   private named = new Map<string, unknown>();
   private trackNewProps = false;
   private updaters: ((dt: number) => void)[] = [];
+  private runningUpdaters?: ((dt: number) => void)[];
   private ownedLooks = new Set<Mesh>();
   private endings = new Map<Prop, (() => void)[]>();
   private farewells: (() => void)[] = [];
@@ -201,10 +202,15 @@ export class Area {
   shelter({ parent, at, box: size, closed = () => 1 }: { parent?: Object3D; at: V3; box: V3; closed?: () => number }) {
     if (!this.shelters.length) {
       const eyes = new Vector3();
-      this.onUpdate(() => this.sound.shelter(Math.max(0, ...this.shelters.map(({ place, half, closed }) => {
-        place.worldToLocal(eyes.copy(this.game.player.head()));
-        return Math.abs(eyes.x) < half.x && Math.abs(eyes.y) < half.y && Math.abs(eyes.z) < half.z ? closed() : 0;
-      }))));
+      this.onUpdate(() => {
+        const head = this.game.player.head();
+        let cover = 0;
+        for (const { place, half, closed } of this.shelters) {
+          place.worldToLocal(eyes.copy(head));
+          if (Math.abs(eyes.x) < half.x && Math.abs(eyes.y) < half.y && Math.abs(eyes.z) < half.z) cover = Math.max(cover, closed());
+        }
+        this.sound.shelter(cover);
+      });
       this.onLeave(() => this.sound.shelter(0));
     }
     this.shelters.push({ place: this.unlist(this.place(at, undefined, parent)), half: new Vector3(...size).multiplyScalar(0.5), closed });
@@ -365,7 +371,7 @@ export class Area {
   }
 
   /** Text on a board, a page or a wall. */
-  sign({ at, turn = 0, parent, ...look }: Omit<PanelLook, 'onTop'> & { at: V3; turn?: number; parent?: Object3D }, text: string): Panel {
+  sign({ at, turn = 0, parent, ...look }: Omit<PanelLook, 'onTop'> & { at: V3; turn?: number; parent?: Object3D }, text: string | Texture): Panel {
     const panel = new Panel(look, text);
     panel.position.set(...at);
     panel.rotation.y = (turn * Math.PI) / 180;
@@ -616,6 +622,7 @@ export class Area {
 
   /** Calls back every frame. Returns what stops it. */
   onUpdate(update: (dt: number) => void): () => void {
+    if (this.updaters === this.runningUpdaters) this.updaters = [...this.updaters];
     this.updaters.push(update);
     return () => { this.updaters = this.updaters.filter((u) => u !== update); };
   }
@@ -640,9 +647,9 @@ export class Area {
   async animate(seconds: number, frame: (part: number) => void) {
     const start = this.time;
     const step = () => { if (this.time <= start + seconds) frame((this.time - start) / seconds); };
-    this.updaters.push(step);
+    const stop = this.onUpdate(step);
     await this.wait(seconds);
-    this.updaters.splice(this.updaters.indexOf(step), 1);
+    stop();
     frame(1);
   }
 
@@ -664,12 +671,28 @@ export class Area {
 
   update(dt: number) {
     this.time += dt;
-    for (const update of [...this.updaters]) update(dt);
+    const previous = this.runningUpdaters;
+    this.runningUpdaters = this.updaters;
+    try {
+      for (const update of this.runningUpdaters) update(dt);
+    } finally {
+      this.runningUpdaters = previous;
+    }
     this.palms.update(dt);
     this.physics.update(dt);
-    const ready = this.waiting.filter((w) => w.ready());
-    this.waiting = this.waiting.filter((w) => !ready.includes(w));
-    for (const { done } of ready) done();
+    const waiting = this.waiting;
+    const count = waiting.length;
+    let kept = 0;
+    for (let i = 0; i < count; i++) {
+      const wait = waiting[i];
+      if (wait.ready()) wait.done();
+      else waiting[kept++] = wait;
+    }
+    // Keep any wait added from inside a predicate for the next update.
+    if (kept < count) {
+      waiting.copyWithin(kept, count);
+      waiting.length -= count - kept;
+    }
   }
 
   stop() {

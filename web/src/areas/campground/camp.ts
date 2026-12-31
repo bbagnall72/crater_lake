@@ -8,6 +8,7 @@ import mom from '../../objects/marshmallow_woman.glb?url';
 import camping from '../../objects/camping.glb?url';
 import low from './peopleLod.json';
 import type { Placed } from './place';
+import { PICTURES } from './pictures';
 
 const LOG = { density: 500, bounce: 0.1, friction: 0.8 };
 const FULL = { density: 250, bounce: 0.05, friction: 0.8 };
@@ -22,7 +23,7 @@ export function addCamp(area: Area, loose: Placed['loose'], night: boolean, fire
   const gone = area.has('town.explored');
   const [tent] = THINGS.tent_small;
   const [large] = THINGS.tent_large;
-  area.sign({ at: [tent[0] + 1.4, 0.75, tent[1] + 1.9], turn: 20, width: 0.7, height: 0.2, paper: '#2d5a3c', line: 0.075, centred: true }, "THEO'S\n(sorry)");
+  area.sign({ at: [tent[0] + 1.4, 0.75, tent[1] + 1.9], turn: 20, width: 0.7, height: 0.2, paper: '#2d5a3c' }, PICTURES.theoSign);
   area.decor({ box: [0.73, 0.23, 0.015], at: [tent[0] + 1.396, 0.75, tent[1] + 1.889], turn: [0, 20, 0], color: 0x8a6a48 });
   area.solid({ box: [0.05, 0.7, 0.05], at: [tent[0] + 1.38, 0.33, tent[1] + 1.855], color: 0x8a6a48 });
   // His things lie about (camper.ts). The tent of the Peabodys is perfectly empty.
@@ -91,7 +92,7 @@ function addLocker(area: Area, loose: Placed['loose'], night: boolean) {
   area.solid({ parent: latch.part, box: [0.18, 0.04, 0.03], at: [0, 0, 0.025], color: 0xc9a25a });
 
   area.solid({ box: [0.08, 2, 0.08], at: here(-0.75, 1, -5.1), color: 0x8a6a48 });
-  area.sign({ at: here(-0.85, 1.75, -5.03), width: 0.9, height: 0.5, paper: '#d8cdb0', ink: '#3a2a18', line: 0.085, centred: true }, 'BEAR-PROOF LOCKER\n1. Load the plate.\n2. Twist. 3. Lift.\nBears: no leaning.');
+  area.sign({ at: here(-0.85, 1.75, -5.03), width: 0.9, height: 0.5, paper: '#d8cdb0' }, PICTURES.lockerSign);
 
   area.solid({ box: [0.94, 0.54, 0.02], at: here(-0.85, 1.75, -5.045), color: 0x8a6a48 });
 

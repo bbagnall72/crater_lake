@@ -438,13 +438,12 @@ function addLawn(area: Area, daylight: Daylight, read: GroundReader, time: IUnif
   lawn.frustumCulled = false;
   lawn.renderOrder = 4;
   area.scene.add(lawn);
-  const known = new Map<string, { place: Matrix4; tint: Color } | null>();
+  const known = new Map<number, Map<number, { place: Matrix4; tint: Color } | null>>();
   const tents = [...(THINGS.tent_large ?? []), ...(THINGS.tent_canvas ?? []), ...(THINGS.office ?? [])];
   const [position, scale, turn] = [new Vector3(), new Vector3(), new Quaternion()];
   const chance = (i: number, j: number, k: number) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
-  const tuftAt = (i: number, j: number) => {
-    const key = `${i} ${j}`;
-    let made = known.get(key);
+  const tuftAt = (row: Map<number, { place: Matrix4; tint: Color } | null>, i: number, j: number) => {
+    let made = row.get(j);
     if (made !== undefined) return made;
     const [x, z] = [(i + chance(i, j, 1)) * STEP, (j + chance(i, j, 2)) * STEP];
     const { light, green } = read(x, z);
@@ -456,7 +455,7 @@ function addLawn(area: Area, daylight: Daylight, read: GroundReader, time: IUnif
         tint: new Color().setScalar(Math.min(1.35, light * 0.98) * (0.88 + 0.24 * chance(i, j, 5))),
       };
     }
-    known.set(key, made);
+    row.set(j, made);
     return made;
   };
   const view = new View(area, 0.5);
@@ -469,12 +468,18 @@ function addLawn(area: Area, daylight: Daylight, read: GroundReader, time: IUnif
     let count = 0;
     const reach = atCampReveal(eye) ? 4.5 : REACH;
     const [ci, cj, r] = [Math.round(eye.x / STEP), Math.round(eye.z / STEP), Math.ceil(reach / STEP)];
-    for (let i = -r; i <= r; i++) for (let j = -r; j <= r && count < MOST; j++) {
-      if (i * i + j * j > r * r || (saving && (i + j) % 2 !== 0)) continue;
-      const made = tuftAt(ci + i, cj + j);
-      if (!made || !view.sees((ci + i) * STEP, (cj + j) * STEP, 1)) continue;
-      lawn.setMatrixAt(count, made.place);
-      lawn.setColorAt(count++, made.tint);
+    for (let i = -r; i <= r && count < MOST; i++) {
+      const cell = ci + i;
+      let row = known.get(cell);
+      if (!row) known.set(cell, row = new Map());
+      for (let j = -r; j <= r && count < MOST; j++) {
+        if (i * i + j * j > r * r || (saving && (i + j) % 2 !== 0)) continue;
+        if (!view.sees(cell * STEP, (cj + j) * STEP, 1)) continue;
+        const made = tuftAt(row, cell, cj + j);
+        if (!made) continue;
+        lawn.setMatrixAt(count, made.place);
+        lawn.setColorAt(count++, made.tint);
+      }
     }
     lawn.count = count;
     lawn.instanceMatrix.needsUpdate = lawn.instanceColor!.needsUpdate = true;

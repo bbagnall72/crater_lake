@@ -51,12 +51,12 @@ export function addParking(area: Area, parent: Group, paint: Paint, driving = fa
     const long = Math.max(wide, deep);
     // The wood pile has staggered courses and flat ends facing the gate.
     const acrossX = wide > deep;
-    timber.box([acrossX ? wide : 0.25, 2.4, acrossX ? 0.25 : deep], [x, 1.2, z], { color: 0x47382c });
+    timber.box([acrossX ? wide : 0.25, 2.4, acrossX ? 0.25 : deep], [x, 1.2, z], { color: 0x23231e });
     for (let row = 0; row < 10; row++) {
       const y = 0.13 + row * 0.24;
       const ends = [-long / 2, (roll() - 0.5) * long * 0.48, long / 2];
       for (let part = 0; part < 2; part++) {
-        const color = [0x816951, 0x695441, 0x765e49, 0x8b7055][Math.floor(roll() * 4)];
+        const color = [0x302a23, 0x2a261f, 0x2d2821, 0x322c24][Math.floor(roll() * 4)];
         const start = ends[part];
         const end = ends[part + 1] - 0.035 - roll() * 0.1;
         timber.surface(1, 8, (u, v) => {
@@ -65,8 +65,14 @@ export function addParking(area: Area, parent: Group, paint: Paint, driving = fa
           const reach = 0.16 * Math.cos(angle);
           const height = y - 0.16 * Math.sin(angle);
           return acrossX ? [x + length, height, z - reach] : [x + reach, height, z + length];
-        }, { color, tintAt: (_, v) => 0.64 - 0.32 * Math.sin(v * Math.PI * 2) });
+        }, { color, tintAt: (_, v) => 0.83 - 0.09 * Math.sin(v * Math.PI * 2) });
       }
+    }
+    // Only the joints on the side facing the parked truck catch the lantern.
+    for (let row = 1; row < 10; row++) {
+      const y = row * 0.24 + 0.01;
+      const at: V3 = acrossX ? [x, y, z - Math.sign(z + 15) * 0.129] : [x + 0.129, y, z];
+      glow.box(acrossX ? [long - 0.18, 0.006, 0.002] : [0.002, 0.006, long - 0.18], at, { color: 0x282119 });
     }
     const solid = area.group([x, 1.32, z], 0, parent);
     area.makeSolid(solid, { box: [wide, 2.64, deep] });

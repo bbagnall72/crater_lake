@@ -1,12 +1,14 @@
 import { DynamicDrawUsage, Matrix3, Matrix4, Mesh, Vector3, type BufferAttribute, type Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
-import type { Builder } from '../../engine/build';
+import { drawingGeometry, type Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import type { Effect } from '../../engine/sound';
 import { bounced, newSheet } from './models/buildings';
 import { lightModelSteps } from './models/light';
+import { modelKey, modelSteps, type PreparedModels } from './models/prepare';
+import { THINGS } from './layout';
 import {
-  basin, ceilingLamp, CERAMIC, CHROME, entrance, FLOOR, FRONT, lining, partition, toiletBody, toiletries, urinalBody, washroomBulb, WASHROOM_KNOBS,
+  basin, ceilingLamp, CERAMIC, CHROME, FLOOR, FRONT, lining, partition, toiletBody, toiletries, urinalBody, washroomBulb, WASHROOM_KNOBS,
 } from './models/washroom';
 import type { Night } from './night';
 import { SHEETS } from './pictures';
@@ -17,12 +19,12 @@ const FLUSH_URINAL: Effect = 'flush_urinal';
 const WATER = 0x92c1c2;
 type Draw = (thing: Object3D, draw: Builder) => void;
 
-export function* addWashroom(area: Area, house: Object3D, daylight: Daylight, night?: Night) {
+export function* addWashroom(area: Area, house: Object3D, daylight: Daylight, night?: Night, afterExit?: Generator[], prepared?: PreparedModels) {
   const paint = daylight.paint({ map: SHEETS.buildings, gloss: true, alphaTest: 0.4 });
   house.updateWorldMatrix(true, false);
   const origin = house.getWorldPosition(new Vector3());
   const local = house.matrixWorld.clone().invert();
-  const shell = modelOf('washroom').blocks;
+  const shell = (prepared?.get(modelKey('washroom', THINGS.washroom[0][2])) ?? modelOf('washroom')).blocks;
   for (const women of [true, false]) {
     const name = women ? 'women' : 'men';
     const x = women ? -1.2 : 1.2;
@@ -31,64 +33,70 @@ export function* addWashroom(area: Area, house: Object3D, daylight: Daylight, ni
       axis: 'y', degrees: -102, returns: true, ghost: 'open', knobs: WASHROOM_KNOBS,
       sounds: { start: 'screen_door_open', close: 'screen_door_shut_1' },
     });
-    const doorModel = yield* lightModelSteps(entrance(women), 0);
-    door.part.add(new Mesh(doorModel.looks.buildings!.build(), paint));
+    const variant = `washroom_door_${name}`;
+    const doorModel = prepared?.get(modelKey(variant, 0)) ?? (yield* modelSteps(variant, 0));
+    door.part.add(new Mesh(drawingGeometry(doorModel.looks.buildings!), paint));
     area.block({ parent: door.part, box: [0.9, 2.02, 0.059], at: [0.45, 1.01, 0] });
     area.block({ parent: door.part, box: [0.073, 0.073, 0.18], at: [WASHROOM_KNOBS[0][0], WASHROOM_KNOBS[0][1], 0] });
-    const room = area.group([0, 0, 0], 0, house);
-    const b = roomPaint(women, !!night);
-    const batch = roomBatch(b, local);
-    lining(b, women);
-    ceilingLamp(b, women);
-    toiletries(b, women);
-    yield;
-    if (women) {
-      stall(area, room, b, batch.add, 'women_1', -2.05, -1.08);
-      stall(area, room, b, batch.add, 'women_2', -1.08, -0.105);
-    } else {
-      stall(area, room, b, batch.add, 'men', 1.075, 2.05);
-      urinal(area, room, b, batch.add);
-    }
-    sink(area, room, b, batch.add, name, women);
-    const geometry = yield* batch.build(() => lightModelSteps({ looks: { buildings: b }, blocks: shell }, 0));
-    const mesh = new Mesh(geometry, paint);
-    mesh.frustumCulled = false;
-    room.add(mesh);
-    area.shelter({ parent: house, at: [x, FLOOR + 1.15, 0], box: [2, 2.3, 3.1], closed: () => 0.8 - 0.35 * door.value });
-    const rooms = area.rooms;
-    const section = rooms.add([women ? -2.25 : 0, FLOOR, -FRONT], [women ? 0 : 2.25, 2.45, FRONT], house);
-    section.openShell = true; // Keep the outside visible through the joints around the partitions.
-    rooms.portal(section, rooms.outside, [x - 0.465, FLOOR, FRONT], [x + 0.465, 2.16, FRONT], house, () => door.value > 0);
-    rooms.portal(section, rooms.outside, [x - 0.465, FLOOR + 0.7, FRONT], [x + 0.465, 2.16, FRONT], house);
-    const wall = women ? -2.25 : 2.25;
-    const window = women ? -0.75 : 0.75;
-    rooms.portal(section, rooms.outside, [wall, 1.89, window - 0.31], [wall, 2.31, window + 0.31], house);
-    rooms.track(room, section);
-    let drawn = -1;
-    rooms.onDraw(room, () => {
-      if (drawn !== area.time) { drawn = area.time; batch.update(); }
-    });
-    room.name = `washroom interior ${name}`;
     house.name = 'washroom';
+    if (afterExit) afterExit.push(furnish());
+    else yield* furnish();
 
-    const bulb = night?.glow(house.localToWorld(new Vector3(...washroomBulb(women))).toArray(),
-      women ? 0xffdfad : 0xe4f5ef, 0, 3.5,
-      [origin.x + (women ? -2.074 : 0.083), origin.z - 1.572, origin.x + (women ? -0.083 : 2.074), origin.z + 1.572]);
-    let kept = false;
-    const feet = new Vector3();
-    area.onPreview(() => {
-      feet.copy(area.eyes()).applyMatrix4(local);
-      const near = Math.hypot(feet.x, feet.z);
-      room.visible = near <= 14;
-      if (bulb) bulb.power = near <= 6 ? (women ? 3.3 : 2.9) : 0;
-    });
-    area.onUpdate(() => {
-      feet.copy(area.game.player.feet()).applyMatrix4(local);
-      const inWay = door.value > 0.30 && !door.held && Math.abs(feet.x - x) < 0.64 && Math.abs(feet.z - FRONT) < 1.05;
-      if (inWay) door.moveTo(1);
-      else if (kept && !door.held) door.moveTo(0);
-      kept = inWay;
-    });
+    function* furnish() {
+      const room = area.group([0, 0, 0], 0, house);
+      const b = roomPaint(women, !!night);
+      const batch = roomBatch(b, local);
+      lining(b, women);
+      ceilingLamp(b, women);
+      toiletries(b, women);
+      yield;
+      if (women) {
+        stall(area, room, b, batch.add, 'women_1', -2.05, -1.08);
+        stall(area, room, b, batch.add, 'women_2', -1.08, -0.105);
+      } else {
+        stall(area, room, b, batch.add, 'men', 1.075, 2.05);
+        urinal(area, room, b, batch.add);
+      }
+      sink(area, room, b, batch.add, name, women);
+      const geometry = yield* batch.build(() => lightModelSteps({ looks: { buildings: b }, blocks: shell }, 0));
+      const mesh = new Mesh(geometry, paint);
+      mesh.frustumCulled = false;
+      room.add(mesh);
+      area.shelter({ parent: house, at: [x, FLOOR + 1.15, 0], box: [2, 2.3, 3.1], closed: () => 0.8 - 0.35 * door.value });
+      const rooms = area.rooms;
+      const section = rooms.add([women ? -2.25 : 0, FLOOR, -FRONT], [women ? 0 : 2.25, 2.45, FRONT], house);
+      section.openShell = true; // Keep the outside visible through the joints around the partitions.
+      rooms.portal(section, rooms.outside, [x - 0.465, FLOOR, FRONT], [x + 0.465, 2.16, FRONT], house, () => door.value > 0);
+      rooms.portal(section, rooms.outside, [x - 0.465, FLOOR + 0.7, FRONT], [x + 0.465, 2.16, FRONT], house);
+      const wall = women ? -2.25 : 2.25;
+      const window = women ? -0.75 : 0.75;
+      rooms.portal(section, rooms.outside, [wall, 1.89, window - 0.31], [wall, 2.31, window + 0.31], house);
+      rooms.track(room, section);
+      let drawn = -1;
+      rooms.onDraw(room, () => {
+        if (drawn !== area.time) { drawn = area.time; batch.update(); }
+      });
+      room.name = `washroom interior ${name}`;
+
+      const bulb = night?.glow(house.localToWorld(new Vector3(...washroomBulb(women))).toArray(),
+        women ? 0xffdfad : 0xe4f5ef, 0, 3.5,
+        [origin.x + (women ? -2.074 : 0.083), origin.z - 1.572, origin.x + (women ? -0.083 : 2.074), origin.z + 1.572]);
+      let kept = false;
+      const feet = new Vector3();
+      area.onPreview(() => {
+        feet.copy(area.eyes()).applyMatrix4(local);
+        const near = Math.hypot(feet.x, feet.z);
+        room.visible = near <= 14;
+        if (bulb) bulb.power = near <= 6 ? (women ? 3.3 : 2.9) : 0;
+      });
+      area.onUpdate(() => {
+        feet.copy(area.game.player.feet()).applyMatrix4(local);
+        const inWay = door.value > 0.30 && !door.held && Math.abs(feet.x - x) < 0.64 && Math.abs(feet.z - FRONT) < 1.05;
+        if (inWay) door.moveTo(1);
+        else if (kept && !door.held) door.moveTo(0);
+        kept = inWay;
+      });
+    }
   }
 }
 

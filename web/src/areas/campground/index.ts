@@ -91,7 +91,6 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
   addGroundSounds(area);
   yield 'buildings';
   const placed = yield* placeThings(area, daylight, dark, night, bakedModels);
-  bakedModels?.clear();
   yield 'parking';
   const parking = area.group([0, 0, 0]);
   addParking(area, parking, (options) => daylight.paint(options));
@@ -105,14 +104,15 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
   area.onUpdate((dt) => cabLight.update(dt));
   yield 'office';
   area.rooms.trackShell(truck);
-  const officeScore = yield* addWorkingThings(area, placed, daylight, wind, night);
+  const afterExit = joining ? [] as Generator[] : undefined;
+  const officeScore = yield* addWorkingThings(area, placed, daylight, wind, night, afterExit, bakedModels);
   yield 'campsites';
   const fires = new Fires(area, wind, night);
   const firelight = fires.add(THINGS.fire_stones[0].slice(0, 2) as Point);
   fires.add(THINGS.fire_stones[2].slice(0, 2) as Point, 0.8, false);
   addCamp(area, placed.loose, dark, firelight);
   yield 'bikes';
-  addBikes(area, dark);
+  yield* addBikes(area, dark);
   yield 'dumpster';
   const dumpster = addDumpster(area);
   addBags(area, placed, dumpster);
@@ -122,10 +122,13 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
   yield* addPostLights(area, dark);
   yield;
   yield* addCampLamps(area, placed, night);
+  yield 'campground radio';
+  const radio = dark ? addCampRadio(area) : undefined;
+  yield 'tent cot';
+  addBed(area, placed.loose, dark, radio);
+  bakedModels?.clear();
   yield 'tents';
-  addBed(area, placed.loose, dark, dark ? addCampRadio(area) : undefined);
-  yield;
-  addTentFurniture(area, placed.places);
+  yield* addTentFurniture(area, placed.places);
   yield 'tent doors';
   yield* addTentDoors(area, placed, daylight);
   yield;
@@ -159,7 +162,7 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
   addEdges(area);
   // The mammoth's note goes on into the morning. The birds begin after it, and Bev's bugle after them.
   if (wakeup && area.progress.marked('dream.woke')) void area.wait(1.8).then(() => addSounds(area, wind, dark));
-  else addSounds(area, wind, dark);
+  else if (!joining) addSounds(area, wind, dark);
   addWayOut(area, truck, dark);
   addExamined(area, placed.places['office 0'], dark);
   yield 'night lighting';
@@ -168,6 +171,14 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
   yield 'campground recordings';
   yield* area.recordingSteps('campground');
   return { truck, night, cabLight, start: () => {
+    if (afterExit) {
+      addSounds(area, wind, dark);
+      if (night) afterExit.push(night.fallSteps(area.game.player.rig));
+      const stop = area.onUpdate(() => {
+        if (afterExit.length && afterExit[0].next().done) afterExit.shift();
+        if (!afterExit.length) stop();
+      });
+    }
     if (dark) {
       area.note('checkin', 'Check in at the campground office.');
       void area.wait(3).then(() => area.remark('arrive'));

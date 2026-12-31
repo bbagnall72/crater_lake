@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { BufferAttribute, CanvasTexture, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
@@ -7,10 +7,10 @@ import { litPaint } from '../../engine/paint';
 import type { Effect } from '../../engine/sound';
 import { newStore, onStore, onTill, storePaint, TILL } from '../../objects/store';
 import type { Night } from './night';
+import { PICTURES } from './pictures';
 
-const [CREAM, BLACK, ORANGE, SILVER] = ['#eadcae', '#2f2b27', '#d8662a', '#cfccc4'];
 type Work = { dollars: number } | { tens: number } | { cents: number } | { drawer: 'sale' | 'none' };
-interface Key { text: string; paint: string; at: V3; work: Work }
+interface Key { text: string; at: V3; work: Work }
 
 /**
  * The keys, as on the machines of the National Cash Register Company: tens of cents in the upper row, cents in the lower one,
@@ -18,10 +18,10 @@ interface Key { text: string; paint: string; at: V3; work: Work }
  * opens the drawer without one.
  */
 const KEYS: Key[] = [
-  ...Array.from({ length: 10 }, (_, i): Key => ({ text: i < 9 ? `${i + 1}0` : '$5', paint: i > 0 && i < 5 ? CREAM : BLACK, at: keyAt(0.3 + i * 0.066, 0.455, 0.026), work: i < 9 ? { tens: i + 1 } : { dollars: 5 } })),
-  ...Array.from({ length: 10 }, (_, i): Key => ({ text: i < 9 ? `${i + 1}` : '$1', paint: i > 0 && i < 6 ? CREAM : BLACK, at: keyAt(0.275 + i * 0.066, 0.535, 0.048), work: i < 9 ? { cents: i + 1 } : { dollars: 1 } })),
-  { text: 'NO\nSALE', paint: SILVER, at: keyAt(0.075, 0.535, 0.048), work: { drawer: 'none' } },
-  { text: 'SALE', paint: ORANGE, at: keyAt(0.15, 0.535, 0.048), work: { drawer: 'sale' } },
+  ...Array.from({ length: 10 }, (_, i): Key => ({ text: i < 9 ? `${i + 1}0` : '$5', at: keyAt(0.3 + i * 0.066, 0.455, 0.026), work: i < 9 ? { tens: i + 1 } : { dollars: 5 } })),
+  ...Array.from({ length: 10 }, (_, i): Key => ({ text: i < 9 ? `${i + 1}` : '$1', at: keyAt(0.275 + i * 0.066, 0.535, 0.048), work: i < 9 ? { cents: i + 1 } : { dollars: 1 } })),
+  { text: 'NO\nSALE', at: keyAt(0.075, 0.535, 0.048), work: { drawer: 'none' } },
+  { text: 'SALE', at: keyAt(0.15, 0.535, 0.048), work: { drawer: 'sale' } },
 ];
 function keyAt(u: number, v: number, out: number): V3 { return [onTill.x(u), onTill.y(v), onTill.z(0.745) + out]; }
 /** Degrees that the keys look up from the front, metres that one goes down, and how near a finger has to be. */
@@ -31,33 +31,13 @@ const [OUT, LATER] = [0.2, 0.95];
 /** The front of the drawer: half its width, its lower and upper edge, and where it is when shut. */
 const FRONT = { x: 0.166, low: onTill.y(0.953), high: onTill.y(0.803), z: onTill.z(0.997) };
 
-/** A small canvas as a picture, with v going down. */
-function canvas(wide: number, high: number) {
-  const element = document.createElement('canvas');
-  [element.width, element.height] = [wide, high];
-  const map = new CanvasTexture(element);
-  map.colorSpace = SRGBColorSpace;
-  map.flipY = false;
-  map.anisotropy = 4;
-  return { map, pen: element.getContext('2d')! };
-}
-
 function drawKeys() {
   const [CELL, ACROSS, WIDE, HIGH] = [64, 8, 512, 192];
-  const { map, pen } = canvas(WIDE, HIGH);
   const b = new Builder();
   const face = new Vector3(0, 1, 0).applyAxisAngle(new Vector3(1, 0, 0), (TILT * Math.PI) / 180);
   const up = new Vector3(0, face.z, -face.y);
-  const parts = KEYS.map(({ text, paint, at: [x, y, z] }, i) => {
+  const parts = KEYS.map(({ at: [x, y, z] }, i) => {
     const [cx, cy] = [(i % ACROSS) * CELL, Math.floor(i / ACROSS) * CELL];
-    pen.fillStyle = paint;
-    pen.fillRect(cx, cy, CELL, CELL);
-    pen.fillStyle = paint === BLACK ? '#efe6cf' : '#241c16';
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    const lines = text.split('\n');
-    pen.font = `700 ${lines.length > 1 || text.length > 3 ? 19 : 34}px sans-serif`;
-    lines.forEach((line, k) => pen.fillText(line, cx + CELL / 2, cy + CELL / 2 + (k - (lines.length - 1) / 2) * 20));
     const from = b.corners;
     const plain = () => [(cx + 3) / WIDE, (cy + 3) / HIGH] as [number, number];
     b.box([0.0035, 0.03, 0.003], [x, y - 0.012, z - 0.4 * (z - onTill.z(0.745))], { color: 0x8a8782, gloss: 0.3, turn: [-35, 0, 0], uv: () => [(20 % ACROSS * CELL + 3) / WIDE, (2 * CELL + 3) / HIGH] });
@@ -67,7 +47,7 @@ function drawKeys() {
     b.quad([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], { gloss: 0.3, uvAt: (u, v) => [(cx + 5 + u * (CELL - 10)) / WIDE, (cy + 5 + (1 - v) * (CELL - 10)) / HIGH] });
     return { from, to: b.corners };
   });
-  const mesh = new Mesh(b.build(), litPaint(map, 0.2));
+  const mesh = new Mesh(b.build(), litPaint(PICTURES.tillKeys, 0.2));
   const rest = (mesh.geometry.attributes.position as BufferAttribute).array.slice();
   return {
     mesh,
@@ -105,45 +85,51 @@ function drawDrawer() {
   return b;
 }
 
-/** Both little windows at the top, for the clerk and for the customer. */
+/** Both windows share the baked backdrop, tabs and flags. Moving tabs are clipped by the window. */
 function drawWindows() {
-  const { map, pen } = canvas(256, 100);
-  const glass = (x0: number, x1: number, z: number, back: boolean) => {
-    const plane = new PlaneGeometry(Math.abs(x1 - x0), onTill.y(0.103) - onTill.y(0.208));
-    const uv = plane.attributes.uv as BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
-    if (back) plane.rotateY(Math.PI);
-    return plane.translate((x0 + x1) / 2, (onTill.y(0.103) + onTill.y(0.208)) / 2, z);
+  const windows = [
+    { first: 0.003, last: 0.139, z: onTill.z(0.333) + 0.0015, side: 1 },
+    { first: -0.022, last: -0.138, z: onTill.z(0.045) - 0.0015, side: -1 },
+  ];
+  const planes = windows.flatMap(({ side }) => Array.from({ length: 5 }, () => {
+    const plane = new PlaneGeometry(1, 1);
+    if (side < 0) plane.rotateY(Math.PI);
+    return plane;
+  }));
+  const geometry = mergeGeometries(planes);
+  for (const plane of planes) plane.dispose();
+  const { position, uv } = geometry.attributes;
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(position.count * 3).fill(1), 3));
+  geometry.setAttribute('gloss', new BufferAttribute(new Float32Array(position.count).fill(0.3), 1));
+  const mesh = new Mesh(geometry, litPaint(PICTURES.tillDisplay, 0.3));
+  const tile = (part: number, x: number, y: number, width: number, height: number, u: number, v: number) => {
+    const top = Math.min(100, Math.max(0, y));
+    const bottom = Math.min(100, Math.max(top, y + height));
+    const high = onTill.y(0.103);
+    const low = onTill.y(0.208);
+    for (const [eye, { first, last, z, side }] of windows.entries()) {
+      for (let corner = 0; corner < 4; corner++) {
+        const i = (eye * 5 + part) * 4 + corner;
+        const dx = (corner % 2) * width;
+        const sy = corner < 2 ? top : bottom;
+        position.setXYZ(i, first + (last - first) * ((x + dx) / 256), high + (low - high) * (sy / 100), z + (part > 0 ? side * 0.0001 : 0));
+        uv.setXY(i, (u + dx) / 512, (v + sy - y) / 256);
+      }
+    }
   };
-  const mesh = new Mesh(mergeGeometries([glass(0.003, 0.139, onTill.z(0.333) + 0.0015, false), glass(-0.138, -0.022, onTill.z(0.045) - 0.0015, true)]), litPaint(map, 0.3));
-  mesh.geometry.setAttribute('color', new BufferAttribute(new Float32Array(mesh.geometry.attributes.position.count * 3).fill(1), 3));
-  mesh.geometry.setAttribute('gloss', new BufferAttribute(new Float32Array(mesh.geometry.attributes.position.count).fill(0.3), 1));
-  return {
-    mesh,
-    /** `high` is how far each of the three tabs has come up, from 0 to 1. */
-    show(figures: number[], high: number[], sale: string) {
-      pen.fillStyle = '#17140f';
-      pen.fillRect(0, 0, 256, 100);
-      pen.textAlign = 'center';
-      pen.textBaseline = 'middle';
-      figures.forEach((figure, i) => {
-        const [x, y] = [[78, 152, 212][i], 50 + (1 - high[i]) * 70];
-        pen.fillStyle = '#26211a';
-        pen.fillRect(x - 27, y - 43, 54, 90);
-        pen.fillStyle = '#efe3c2';
-        pen.font = '700 74px serif';
-        pen.fillText(String(figure), x, y + 4);
-      });
-      pen.fillStyle = '#efe3c2';
-      pen.fillRect(111, 74, 9, 9);
-      pen.fillStyle = '#c8572a';
-      pen.fillRect(6, 14, 36, 72);
-      pen.fillStyle = '#f4e8cc';
-      pen.font = `700 ${sale.length > 1 ? 15 : 44}px serif`;
-      sale.split(' ').forEach((word, i, all) => pen.fillText(word, 24, 52 + (i - (all.length - 1) / 2) * 20));
-      map.needsUpdate = true;
-    },
+  tile(0, 0, 0, 256, 100, 0, 0);
+  const show = (figures: number[], high: number[], sale: string) => {
+    for (let i = 0; i < 3; i++) {
+      const digit = figures[i];
+      const u = digit < 8 ? 60 * digit : 264 + 60 * (digit - 8);
+      const v = digit < 8 ? 110 : 0;
+      tile(i + 1, [51, 125, 185][i], 7 + (1 - high[i]) * 70, 54, 90, u, v);
+    }
+    tile(4, 6, 14, 36, 72, sale === '$' ? 392 : 434, 0);
+    position.needsUpdate = uv.needsUpdate = true;
   };
+  show([0, 0, 0], [1, 1, 1], '$');
+  return { mesh, show };
 }
 
 /** What `area.find('till_works')` gives. */
@@ -197,7 +183,6 @@ export function addTill(area: Area, at: V3, turn: number, night?: Night) {
     [amount.dollars, amount.tens, amount.cents].forEach((n, k) => { if (n !== before[k]) lift[k] = 0; });
     show();
   };
-  show();
 
   const headset = () => area.game.player.renderer.xr.isPresenting;
   const unseen = new MeshBasicMaterial({ visible: false });

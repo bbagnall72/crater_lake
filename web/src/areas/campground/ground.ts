@@ -7,6 +7,7 @@ import { FAR, terrainForestFloor, terrainLand, terrainStones, terrainWater } fro
 import type { Terrain } from './terrain';
 import { tileSurfaceSteps } from './batches';
 import { PICTURES } from './pictures';
+import groundSample from './art/ground-sample.bin?url';
 
 const [X0, Z0, WIDE, DEEP] = LAYOUT.near;
 /** The land: the picture from above where people walk, and plain forest floor further away. */
@@ -44,20 +45,15 @@ export function* addGround(area: Area, daylight: Daylight, entrance = -FAR, terr
 export const groundReader = await sampleGround();
 
 async function sampleGround() {
-  const image = PICTURES.ground.image as CanvasImageSource;
   // This samples the broad colour under foliage. The terrain still uses the full picture.
   const [w, h] = [256, 192];
-  const sample = await createImageBitmap(image, { resizeWidth: w, resizeHeight: h }).catch(() => null);
-  const canvas = document.createElement('canvas');
-  Object.assign(canvas, { width: w, height: h });
-  const g = canvas.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' })!;
-  g.drawImage(sample ?? image, 0, 0, w, h);
-  sample?.close();
-  const { data } = g.getImageData(0, 0, w, h);
+  const response = await fetch(groundSample);
+  if (!response.ok) throw new Error(response.statusText);
+  const data = new Uint8Array(await response.arrayBuffer());
   return (x: number, z: number) => {
     const [i, j] = [Math.floor(((x - X0) / WIDE) * w), Math.floor(((z - Z0) / DEEP) * h)];
     if (i < 0 || j < 0 || i >= w || j >= h) return { light: 0.55, green: 0 };
-    const index = (j * w + i) * 4;
+    const index = (j * w + i) * 3;
     const r = data[index], gr = data[index + 1], b = data[index + 2];
     return { light: (r * 0.35 + gr * 0.5 + b * 0.15) / 122, green: (gr - r) / Math.max(1, gr) };
   };
@@ -123,5 +119,5 @@ export function* addLake(area: Area, daylight: Daylight, time: IUniform<number>,
   return lake;
 }
 
-// The canvas reads the picture as it is on the screen.
+// The ground picture and its baked colour samples are both sRGB.
 PICTURES.ground.colorSpace = SRGBColorSpace;

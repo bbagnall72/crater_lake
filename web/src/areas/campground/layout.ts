@@ -34,20 +34,26 @@ export function smooth(line: number[][], times: number): Point[] {
 /** The waterline from east to west. The land is north of it. */
 export const SHORE = smooth(layout.shore, 2);
 const RING: Point[] = [...SHORE, [-150, -300], [150, -300]];
+const EDGES = RING.map(([ax, az], i) => {
+  const [bx, bz] = RING[(i + 1) % RING.length];
+  const dx = bx - ax, dz = bz - az;
+  return { ax, az, bz, dx, dz, squared: dx * dx + dz * dz };
+});
 
 /** Metres from the water: above 0 on land. */
 export function inland(x: number, z: number): number {
   let near = Infinity;
   let inside = false;
-  RING.forEach((a, i) => {
-    const b = RING[(i + 1) % RING.length];
-    if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
-    if (i >= SHORE.length - 1) return;
-    const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
-    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
-    near = Math.min(near, Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz));
-  });
-  return inside ? near : -near;
+  for (let i = 0; i < EDGES.length; i++) {
+    const { ax, az, bz, dx, dz, squared } = EDGES[i];
+    const px = x - ax, pz = z - az;
+    if ((az > z) !== (bz > z) && x < (dx * pz) / dz + ax) inside = !inside;
+    if (i >= SHORE.length - 1) continue;
+    const t = Math.max(0, Math.min(1, (px * dx + pz * dz) / squared));
+    const nx = px - t * dx, nz = pz - t * dz;
+    near = Math.min(near, nx * nx + nz * nz);
+  }
+  return (inside ? 1 : -1) * Math.sqrt(near);
 }
 
 /** Where the light of the sun that falls on this place goes through the crown of a tree, and how much of it is left. */
@@ -62,8 +68,15 @@ export function throughTrees(near: typeof TREES, x: number, y: number, z: number
       const [dx, dy, dz] = [tx - x, tall * high - y, tz - z];
       const along = dx * SX + dy * SY + dz * SZ;
       if (along < 0) continue;
-      const off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - along * along)) / (tall * wide);
-      if (off < 1.1) left *= 1 - 0.55 * Math.min(1, (1.1 - off) * 2.2);
+      const radius = tall * wide;
+      const limit = radius * 1.1;
+      const offSquared = dx * dx + dy * dy + dz * dz - along * along;
+      if (offSquared >= limit * limit) continue;
+      const off = Math.sqrt(Math.max(0, offSquared)) / radius;
+      if (off < 1.1) {
+        left *= 1 - 0.55 * Math.min(1, (1.1 - off) * 2.2);
+        if (left <= 0.42) return 0.42;
+      }
     }
   }
   return Math.max(0.42, left);

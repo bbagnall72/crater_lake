@@ -553,14 +553,18 @@ export class Physics {
     const steps = Math.max(1, Math.round(dt * STEPS_PER_SECOND));
     this.world.timestep = dt / steps;
     for (let left = steps; left > 0; left--) {
-      for (const carry of [...this.carries]) this.pull(carry, left * this.world.timestep);
+      if (this.carries.length) for (const carry of [...this.carries]) this.pull(carry, left * this.world.timestep);
       for (const { object, body } of this.movers) {
         // Only what moves, because each of these calls costs time. After it stops, once more, so that it has no speed left.
-        const [at, turn] = [object.getWorldPosition(place), object.getWorldQuaternion(facing)];
+        const at = object.getWorldPosition(place);
+        const turn = object.getWorldQuaternion(facing);
         const last = this.lastPlaces.get(body);
-        if (last && last.at.equals(at) && last.turn.equals(turn)) {
-          if (last.settled) continue;
-          last.settled = true;
+        if (last) {
+          const settled = last.at.equals(at) && last.turn.equals(turn);
+          if (settled && last.settled) continue;
+          last.settled = settled;
+          last.at.copy(at);
+          last.turn.copy(turn);
         } else this.lastPlaces.set(body, { at: at.clone(), turn: turn.clone(), settled: false });
         body.setNextKinematicTranslation(at);
         body.setNextKinematicRotation(turn);

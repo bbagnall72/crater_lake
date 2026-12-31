@@ -4,6 +4,7 @@ Reads layout.json and things.json of the area, and writes trees.json there. Run 
 """
 import json
 import numpy as np
+from PIL import Image
 from ground import stones, straws, smooth
 from noise import Field, blur, linear, mix, save, srgb, step, tile_noise
 
@@ -363,8 +364,17 @@ def make(area, only_lamps=False):
     save(area / 'art/lampsides.webp', side, 92)
 
 
+
+def ground_sample(out):
+    # The forest samples a small sRGB copy of the finished ground.
+    with Image.open(out / 'ground.webp') as image:
+        sample = image.convert('RGB').resize((256, 192), Image.Resampling.BOX)
+        (out / 'ground-sample.bin').write_bytes(sample.tobytes())
+
+
 def pictures(area, l, things, trees):
     save(area / 'art/ground.webp', ground(l, things, trees), 86)
+    ground_sample(area / 'art')
     save(area / 'art/fine.webp', fine(np.random.default_rng(8)), 84)
     save(area / 'art/sky.webp', sky(np.random.default_rng(3)), 95)
     save(area / 'art/night.webp', night(np.random.default_rng(4)), 92)

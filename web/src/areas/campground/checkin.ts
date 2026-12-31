@@ -123,10 +123,12 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   let [ink, scratch] = [0, 0];
   const last = new Map<Prop, Vector3>();
   const tip = new Vector3();
-  const book = area.find<GuestBook>('guest_book_pages');
+  // A driver can arrive before the desk has been furnished. The book is
+  // available once somebody has brought it to the dock.
+  const guestBook = () => area.find<GuestBook>('guest_book_pages');
   const sign = async () => {
     signed = true;
-    book.write(1);
+    guestBook().write(1);
     page.locked = true;
     area.mark('checked_in');
     for (const id of ['checkin', 'no_clerk', 'ask_fire', 'washroom', 'bring_book']) area.check(id);
@@ -144,21 +146,21 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
       crate.worldToLocal(pen.mesh.localToWorld(tip.copy(pen.tip!)));
       const over = Math.abs(tip.x - 0.14) < 0.24 && Math.abs(tip.z) < 0.18 && tip.y > CRATE - 0.03 && tip.y < CRATE + 0.13;
       const from = last.get(pen);
-      if (!over || !book.open) { last.delete(pen); continue; }
+      if (!over || !guestBook().open) { last.delete(pen); continue; }
       if (from) {
         const moved = Math.min(0.05, from.distanceTo(tip));
         [ink, scratch] = [ink + moved, scratch + moved];
-        book.write(Math.min(1, ink / SIGNATURE));
+        guestBook().write(Math.min(1, ink / SIGNATURE));
         if (scratch > 0.05) { scratch = 0; area.sound.play('scribble', pen.mesh, 0.9 + Math.random() * 0.3, 0.5, 1.5); }
       }
       last.set(pen, tip.clone());
       if (ink > SIGNATURE) { void sign(); return; }
     }
   });
-  area.workSpots.push({ position: () => page.position(), takes: (prop) => prop.tag === 'pen' && !signed && !!page.prop && book.open, click: () => {
+  area.workSpots.push({ position: () => page.position(), takes: (prop) => prop.tag === 'pen' && !signed && !!page.prop && guestBook().open, click: () => {
     signed = true;
     area.sound.play('scribble', page.place);
-    void area.animate(1.6, (part) => book.write(part)).then(sign);
+    void area.animate(1.6, (part) => guestBook().write(part)).then(sign);
   } });
 }
 

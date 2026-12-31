@@ -19,8 +19,14 @@ self.onmessage = ({ data: dark }: MessageEvent<boolean>) => {
   for (const [name, spots] of Object.entries(THINGS)) for (const [i, [, , turn]] of spots.entries()) {
     const variant = placedModel(name, i, dark);
     const key = modelKey(variant, turn);
-    if (models.has(key)) continue;
-    const steps = modelSteps(variant, turn);
+    store(variant, turn, key);
+  }
+  for (const name of ['washroom_door_women', 'washroom_door_men', 'bed_cover']) store(name, 0, modelKey(name, 0));
+  self.postMessage(models, { transfer: buffers });
+
+  function store(name: string, turn: number, key: string) {
+    if (models.has(key)) return;
+    const steps = modelSteps(name, turn);
     let step = steps.next();
     while (!step.done) step = steps.next();
     const { looks, blocks, interior, outsideRoof } = step.value;
@@ -28,5 +34,4 @@ self.onmessage = ({ data: dark }: MessageEvent<boolean>) => {
     for (const [sheet, drawing] of Object.entries(looks) as [Sheet, Drawing][]) packed[sheet] = pack(drawing);
     models.set(key, { looks: packed, blocks, interior: interior && pack(interior), outsideRoof: outsideRoof && pack(outsideRoof) });
   }
-  self.postMessage(models, { transfer: buffers });
 };

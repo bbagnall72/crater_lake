@@ -7,7 +7,7 @@ import { SHEETS } from './pictures';
 import type { Placed } from './place';
 
 /** The cottage leaves share one draw. Each hinge has a simple box for the desktop ray and for collision. */
-export function addCottageDoors(area: Area, places: Placed['places'], daylight: Daylight) {
+export function* addCottageDoors(area: Area, places: Placed['places'], daylight: Daylight) {
   const names = Object.keys(THINGS).filter((name) => name.startsWith('cottage_'));
   const { at, wide, high, deep } = COTTAGE_LEAF;
   const leaves = new InstancedMesh(cottageLeaf().shade(() => 0.71).build(),
@@ -17,7 +17,9 @@ export function addCottageDoors(area: Area, places: Placed['places'], daylight: 
   const pickPaint = new MeshBasicMaterial({ visible: false });
   area.scene.add(leaves);
   area.surface = 'wood';
-  const doors = names.map((name, index) => {
+  const doors: { hinge: ReturnType<Area['hinge']>; angle: number }[] = [];
+  for (const [index, name] of names.entries()) {
+    yield;
     const parent = places[`${name} 0`];
     const hinge = area.hinge({
       name: `${name}_door`, parent, at, axis: 'y', degrees: 100, knobs: COTTAGE_KNOBS,
@@ -29,8 +31,8 @@ export function addCottageDoors(area: Area, places: Placed['places'], daylight: 
     hinge.part.updateWorldMatrix(true, false);
     leaves.setMatrixAt(index, hinge.part.matrixWorld);
     leaves.setColorAt(index, new Color(COTTAGE_DOORS[name] ?? 0xf2efe6));
-    return { hinge, angle: 0 };
-  });
+    doors.push({ hinge, angle: 0 });
+  }
   area.surface = 'earth';
   // Allow the leaves to swing beyond their closed bounds.
   leaves.computeBoundingSphere();

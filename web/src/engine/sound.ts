@@ -425,6 +425,7 @@ export class Sound {
   loop(effect: Effect, from?: Object3D, reach = REACH, fade?: number, rolloff = 1): Loop {
     let playing: { gain: GainNode; source: AudioBufferSourceNode; place?: PositionalAudio; filter?: BiquadFilterNode } | null = null;
     let stopped = false;
+    let lastGain = NaN, lastPitch = NaN, lastWall = NaN;
     const start = (wall: number) => {
       const clip = this.context.state === 'running' && this.seamless(effect);
       if (!clip) return null;
@@ -459,6 +460,7 @@ export class Sound {
       if (!playing) return;
       const { gain, source, place } = playing;
       playing = null;
+      lastGain = lastPitch = lastWall = NaN;
       gain.gain.setTargetAtTime(0, this.context.currentTime, fade ?? 0.15);
       source.stop(this.context.currentTime + (fade ? fade * 6 : 1));
       source.onended = () => { place?.disconnect(); place?.removeFromParent(); gain.disconnect(); };
@@ -467,9 +469,15 @@ export class Sound {
       set: (loud, pitch = 1, wall = 0) => {
         if (!stopped && lost(loud)) return end();
         if (stopped || !(playing ??= start(wall))) return;
-        playing.gain.gain.setTargetAtTime(loud * (1 - 0.76 * wall), this.context.currentTime, fade ?? 0.1);
-        playing.filter?.frequency.setTargetAtTime(this.throughWall(wall), this.context.currentTime, 0.09);
-        playing.source.playbackRate.setTargetAtTime(pitch, this.context.currentTime, 0.1);
+        const gain = loud * (1 - 0.76 * wall);
+        if (gain === lastGain && pitch === lastPitch && wall === lastWall) return;
+        const now = this.context.currentTime;
+        if (gain !== lastGain) playing.gain.gain.setTargetAtTime(gain, now, fade ?? 0.1);
+        if (wall !== lastWall) playing.filter?.frequency.setTargetAtTime(this.throughWall(wall), now, 0.09);
+        if (pitch !== lastPitch) playing.source.playbackRate.setTargetAtTime(pitch, now, 0.1);
+        lastGain = gain;
+        lastPitch = pitch;
+        lastWall = wall;
       },
       stop: () => {
         stopped = true;
@@ -487,13 +495,19 @@ export class Sound {
     const seam = Math.floor(Math.min(SEAM, clip.duration / 4) * clip.sampleRate);
     const long = clip.length - seam;
     const loop = this.context.createBuffer(clip.numberOfChannels, long, clip.sampleRate);
+    const angle = Math.PI / (2 * seam);
+    const sinStep = Math.sin(angle), cosStep = Math.cos(angle);
     for (let channel = 0; channel < clip.numberOfChannels; channel++) {
       const from = clip.getChannelData(channel);
       const to = loop.getChannelData(channel);
       to.set(from.subarray(0, long));
+      // Advance the equal-power fade by one sample with a fixed rotation.
+      let sin = 0, cos = 1;
       for (let i = 0; i < seam; i++) {
-        const turn = (i / seam) * (Math.PI / 2);
-        to[i] = from[i] * Math.sin(turn) + from[long + i] * Math.cos(turn);
+        to[i] = from[i] * sin + from[long + i] * cos;
+        const nextSin = sin * cosStep + cos * sinStep;
+        cos = cos * cosStep - sin * sinStep;
+        sin = nextSin;
       }
     }
     this.loops.set(effect, loop);
