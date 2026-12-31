@@ -1,4 +1,5 @@
 import bpy
+import numpy as np
 from mathutils import Vector, kdtree
 from pathlib import Path
 from motion import animate
@@ -8,6 +9,39 @@ scale = 1 / 360
 
 def point(x, y, d=0):
     return Vector((x, -d, 701 - y)) * scale
+
+
+# The turnaround sheets show raised arms in loose sleeves. These corrections, in the
+# same pixels, give the body that carries them once the arms hang down.
+INWARD, RAISED, HAND, HEAD = 11, 7, 1.15, 1.05
+WRIST = (215, 312)
+
+
+def fit_joint(x, y):
+    """An arm joint, moved with the arm."""
+    s = 1 if x > 0 else -1
+    if abs(x) > WRIST[0]:
+        x, y = s * (WRIST[0] + (abs(x) - WRIST[0]) * HAND), WRIST[1] + (y - WRIST[1]) * HAND
+    return x - s * INWARD, y - RAISED
+
+
+def fit(kind, bone, x, y, d, middle):
+    s = 1 if middle[0] > 0 else -1
+    if kind in ("hand", "finger"):
+        return s * (WRIST[0] + (abs(x) - WRIST[0]) * HAND - INWARD), WRIST[1] + (y - WRIST[1]) * HAND - RAISED, d * HAND
+    if kind == "sleeve":
+        # Slimmest at the elbow, with some of the cuff's width kept.
+        thick = np.interp(middle[1], [180, 192, 212, 251, 285, 312], [0.84, 0.90, 0.92, 0.80, 0.82, 0.92])
+        x, y, d = (m + (v - m) * thick for v, m in zip((x, y, d), middle))
+        return x - s * INWARD, y - RAISED, d
+    if kind == "shirt":
+        slim = np.interp(y, [146, 166, 212, 280, 330, 368], [1, 0.89, 0.89, 0.91, 0.95, 1])
+        # Level the slope from the collar to the point of the shoulder.
+        lift = RAISED * min(1, abs(x) / 62) * np.interp(y, [150, 162, 185, 230], [0, 1, 1, 0])
+        return x * slim, y - lift, d
+    if bone == "head":
+        return x * HEAD, 142 + (y - 142) * HEAD, d * HEAD
+    return x, y, d
 
 
 def smooth_joins(mesh, joins):
@@ -52,12 +86,12 @@ def build(name, parts, uv):
     bone("head", 0, 137, "neck")
     for s, side in [(-1, "R"), (1, "L")]:
         bone("shoulder" + side, 40 * s, 185, "chest")
-        bone("arm" + side, 78 * s, 195, "shoulder" + side)
-        bone("lower" + side, 147 * s, 251, "arm" + side)
-        bone("hand" + side, 215 * s, 312, "lower" + side)
+        bone("arm" + side, *fit_joint(80 * s, 193), "shoulder" + side)
+        bone("lower" + side, *fit_joint(147 * s, 251), "arm" + side)
+        bone("hand" + side, *fit_joint(215 * s, 312), "lower" + side)
         for g in ["digits", "index"]:
-            bone(g + side, 237 * s, 326, "hand" + side)
-        bone("tips" + side, 246 * s, 337, "digits" + side)
+            bone(g + side, *fit_joint(237 * s, 326), "hand" + side)
+        bone("tips" + side, *fit_joint(246 * s, 337), "digits" + side)
         bone("thigh" + side, 36 * s, 405, "hips")
         bone("shin" + side, 42 * s, 537, "thigh" + side)
         bone("foot" + side, 45 * s, 665, "shin" + side)
@@ -78,10 +112,10 @@ def build(name, parts, uv):
             for i, (x, y, d) in enumerate(ring):
                 # Keep the sleeve cap under the line from collar to deltoid.
                 if kind == "sleeve" and name != "bev":
-                    y = max(y, 144 + 0.46 * abs(x))
+                    y = max(y, 144 + 0.40 * abs(x))
                 if kind == "shirt" and y < 205:
                     y = max(y, 143 + 0.56 * abs(x))
-                p = point(x, y, d)
+                p = point(*fit(kind, b, x, y, d, ring.mean(axis=0)))
                 correct = max(0, 1 - abs(y - 182) / 28) if kind == "sleeve" and name != "bev" else 0
                 offset = Vector((0, 0, -0.012 * correct))
                 if kind == "sleeve" and j == 2 and name.startswith("marshmallow"):

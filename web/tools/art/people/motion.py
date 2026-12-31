@@ -104,16 +104,16 @@ def animate(rig, scene):
                 if name == "welcome" and side == "R":
                     lift = max(0, -cos(t)) ** 2
                 talk = reach * (0.6 + 0.25 * s * sin(3 * t)) if name == "talk" else 0
-                pitch = 0.31 * swing - 0.05 - 0.06 * sit - lift * 1.38 - talk * 0.6
-                spread = 0.79 - 0.11 * sit - 0.24 * lift
+                pitch = 0.31 * swing + 0.04 - 0.06 * sit - lift * 1.38 - talk * 0.6
+                spread = 0.755 - 0.075 * sit - 0.24 * lift
                 pose("arm" + side, pitch, s * spread)
                 pose(
                     "lower" + side,
-                    -0.12
-                    - 1.32 * sit
+                    -0.25
+                    - 1.19 * sit
                     - talk
                     - (1.32 * lift if name in ("wave", "welcome") else 0),
-                    s * 0.04,
+                    s * (0.12 - 0.08 * max(sit, lift)),
                 )
                 pose(
                     "hand" + side,
