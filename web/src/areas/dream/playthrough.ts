@@ -52,6 +52,13 @@ export default async function dreamEvents(t: Tester) {
   if (!heard('dream_knock')) throw new Error('No knock at the tent');
   await t.quiet();
 
+  const before = game.player.feet();
+  for (let i=0; i<60; i++) game.player.walk(0,-1,1/72);
+  if (game.player.feet().distanceTo(before) > .001) throw new Error('The thumbstick moves the player in the dream');
+  if (game.player.head().distanceTo(t.area.find<Mechanism>('dream_flap_2').part.getWorldPosition(new Vector3())) > 1.15) {
+    throw new Error('The flap is out of reach');
+  }
+
   const flap = t.area.find<Mechanism>('dream_flap_2');
   const hand = new Group();
   hand.position.copy(flap.part.getWorldPosition(new Vector3()));
@@ -93,8 +100,11 @@ export default async function dreamEvents(t: Tester) {
   const moon = named('Dream Moon');
   const direction = () => moon.getWorldPosition(new Vector3()).sub(game.player.head()).normalize();
   const elevations: number[] = [];
-  for (const beat of [5,20,26,33,CUE.shock,40,45,58,59.5,60,61,70,72,72.5,73,73.5,74,74.5,80]) {
+  const meteor = named('Dream meteorite');
+  const course: Vector3[] = [];
+  for (const beat of [5,20,21,24,26,29,32,33,CUE.shock,40,45,58,59.5,60,61,70,72,72.5,73,73.5,74,74.5,80]) {
     await at(beat);
+    if (beat > CUE.meteor && beat < CUE.impact) course.push(meteor.position.clone());
     if ([5,20,40].includes(beat)) elevations.push(Math.asin(direction().y));
     if (beat === CUE.shock && !heard('dream_impact')) throw new Error('The blast arrives at the wrong time');
     if (beat < CUE.shock && heard('dream_impact')) throw new Error('The blast sound overtakes the wave');
@@ -112,6 +122,8 @@ export default async function dreamEvents(t: Tester) {
     if (beat >= 72) checkPaddlers();
     render();
   }
+  const ways = course.slice(1).map((point,i) => point.clone().sub(course[i]).normalize());
+  if (ways.length < 4 || ways.some(way => way.dot(ways[0]) < .999999)) throw new Error('The meteorite leaves its straight course');
   const [low,middle,high] = elevations;
   if (Math.abs((middle-low)/15-(high-middle)/20) > .0001 || low >= middle || middle >= high) {
     throw new Error('The moon does not rise at a steady angular speed');
@@ -158,7 +170,7 @@ export default async function dreamEvents(t: Tester) {
   render();
   await t.until('the mammoth plays',phase('horn'),3);
   const noteAt = t.area.time;
-  await t.until('the tent falls and Wally wakes',phase('done'),6);
-  if (Math.abs(t.area.time-noteAt-4.68) > .12) throw new Error('The fade misses the last second of the tuba note');
+  await t.until('the tent falls and Wally wakes',phase('done'),8);
+  if (Math.abs(t.area.time-noteAt-6.39) > .12) throw new Error('The fade misses the last second of the tuba note');
   if (!heard('dream_horn') || !heard('dream_drop') || !game.progress.marked('dream.woke')) throw new Error('The dream did not complete its wake sequence');
 }

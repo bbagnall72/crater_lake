@@ -14,7 +14,7 @@ import truckPhoto from './art/dream-truck.webp?url';
 import { MODELS } from '../campground/models/buildings';
 import feathers from './art/dream-crow.webp?url';
 import { drawCrow } from '../lake-road/crowLook';
-import { crowWings } from '../lake-road/crowFlight';
+import { crowFace, dreamCrowWings } from './crowDetail';
 import { crowShadow } from './crowShadow';
 import { CUE } from './cues';
 import { smooth } from './land';
@@ -98,15 +98,15 @@ export function paradeVehicles(root: Group, sound: CrowSound) {
   toes.geometry.translate(-.013,-.015,0);
   toes.position.set(.013,.015,0);
   talons.add(new Mesh(feet.build(),crowPaint),toes);
-  bird.add(new Mesh(flying,crowPaint),new Mesh(head.build(),crowPaint),talons);
-  const [arm,hand] = crowWings(look);
+  bird.add(new Mesh(flying,crowPaint),new Mesh(crowFace(head),crowPaint),talons);
+  const [arm,hand] = dreamCrowWings(look);
   const wings = [-1,1].map(side => {
     const shoulder = new Group();
     shoulder.position.set(-.05,.17,side*.042);
     const wrist = new Group();
     wrist.position.set(0,0,side*.153);
     const upper = new Mesh(arm,crowPaint), tip = new Mesh(hand,crowPaint);
-    if (side<0) { upper.rotation.x=Math.PI; tip.rotation.x=Math.PI; }
+    if (side<0) { upper.scale.z=-1; tip.scale.z=-1; }
     shoulder.add(upper,wrist);
     wrist.add(tip);
     bird.add(shoulder);

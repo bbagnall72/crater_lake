@@ -1,52 +1,67 @@
-import { DoubleSide, Mesh, MeshBasicMaterial, Vector3, type Texture } from 'three';
+import { Color, DoubleSide, Mesh, MeshBasicMaterial, type Texture } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
-import { bedCover, table, tabletop } from '../../objects/canvasFurniture';
-import { canvas, DECK, FLAP, POLE_END, tentDoor } from '../../objects/canvasTent';
+import { bedCover, table } from '../../objects/canvasFurniture';
+import { canvas, DECK, FLAP, tentDoor } from '../../objects/canvasTent';
 import { cot } from '../../objects/cot';
 import { litPaint } from '../../engine/paint';
 import { plain } from '../../objects/furniturePaint';
-import { lantern } from '../../objects/lantern';
 import { smooth } from './land';
 import { tentRigging } from './tentRigging';
+
+/** Night as films show it: everything blue and low, but still to be made out. */
+const NIGHT=new Color(0x2f4273), DUSK=new Color(0xa39cae);
 
 export function dreamTent(area: Area, gear: Texture, furniturePhoto: Texture, x: number, z: number) {
   const root = area.group([x, 0, z]);
   root.name = 'Dream tent';
   const mover = area.mover(root);
-  const pinned=new Vector3(-1.96,0,-2.17), offset=new Vector3();
-  const paint = new MeshBasicMaterial({ map: gear, side: DoubleSide, vertexColors: true, color: 0xb1a9bb, alphaTest: .4, fog: false });
+  const deck = area.group([x,0,z]);
+  deck.name = 'Dream tent deck';
+  const support = area.mover(deck);
+  const paint = new MeshBasicMaterial({ map: gear, side: DoubleSide, vertexColors: true, color: NIGHT, alphaTest: .4, fog: false });
   const model = canvas();
   const shell=model.looks.gear!;
   const rigging=tentRigging(root,shell,x,z);
+  // The shared model batches the boards, step and rug below the canvas hems.
+  const platform: number[] = [], canvasFaces: number[] = [];
+  for (let i=0; i<shell.indices.length; i+=3) {
+    const face=shell.indices.slice(i,i+3);
+    const faces=face.every(v => shell.positions[v*3+1]<=DECK+.02) ? platform : canvasFaces;
+    faces.push(...face);
+  }
+  shell.indices=platform;
+  const deckPaint=paint.clone();
+  deck.add(new Mesh(shell.build(),deckPaint));
+  shell.indices=canvasFaces;
   root.add(new Mesh(shell.build(),paint));
-  for (const block of model.blocks) if (!block.shade) area.block({ ...block, parent: root });
+  for (const block of model.blocks) if (!block.shade) {
+    area.block({ ...block, parent: block.at[1]<DECK ? deck : root });
+  }
   const furnitureFinish=litPaint(furniturePhoto,.8);
-  const { lamp } = lantern();
-  lamp.traverse(obj => {
-    if (obj instanceof Mesh && obj.material.map) obj.material=furnitureFinish;
-  });
-  lamp.position.set(...POLE_END).y -= .29;
-  root.add(lamp);
   const cotMesh = cot();
   cotMesh.material=furnitureFinish.clone();
   cotMesh.material.onBeforeCompile=furnitureFinish.onBeforeCompile;
   cotMesh.material.side=DoubleSide;
   cotMesh.position.set(0, DECK, -1.23);
-  root.add(cotMesh);
-  area.block({ parent: root, box: [1.95,.414,.62], at: [0,DECK+.207,-1.23] });
-  area.block({ parent: root, box: [.61,.52,.43], at: [.63,DECK+.26,-.56] });
-  const cover = new Mesh(bedCover().looks.gear!.build(),paint);
+  deck.add(cotMesh);
+  area.block({ parent: deck, box: [1.95,.414,.62], at: [0,DECK+.207,-1.23] });
+  area.block({ parent: deck, box: [.61,.52,.43], at: [.63,DECK+.26,-.56] });
+  const cover = new Mesh(bedCover().looks.gear!.build(),deckPaint);
   cover.position.set(.90,DECK+.418,-1.23);
-  root.add(cover);
+  deck.add(cover);
   const furniture = new Builder(plain);
   table(furniture,.63,-.56);
-  tabletop(furniture,.63,-.56,0);
   furniture.add(new RoundedBoxGeometry(.29,.11,.54,2,.052),{ at: [-.74,.475,-1.23], color: 0xd8ceb4 });
-  const things = new Mesh(furniture.build(),new MeshBasicMaterial({ vertexColors: true, color: 0xa7a0ae, fog: false }));
+  const things = new Mesh(furniture.build(),new MeshBasicMaterial({ vertexColors: true, color: NIGHT, fog: false }));
   things.position.y = DECK;
-  root.add(things);
+  deck.add(things);
+
+  const dim=[deckPaint,things.material,cotMesh.material].map(material => {
+    if (material===cotMesh.material) material.color.copy(NIGHT).multiplyScalar(1.5);
+    return [material,material.color.clone()] as const;
+  });
 
   const { door, move } = tentDoor();
   const shadow={ value:0 }, cloth={ value:0 }, clothTime={ value:0 }, darkness={ value:1 };
@@ -110,7 +125,7 @@ export function dreamTent(area: Area, gear: Texture, furniturePhoto: Texture, x:
     knock() { hit=area.time; area.sound.play('dream_knock',place,1,.84,1.15); },
     shut() { shutAt=area.time; area.sound.play('dream_slam',place); },
     strain(seconds: number) {
-      darkness.value=1-.73*smooth(0,.55,seconds);
+      darkness.value=1-.3*smooth(0,.55,seconds);
       const tug=(at: number) => smooth(at,at+.13,seconds)*(1-smooth(at+.13,at+.49,seconds));
       clothTime.value=seconds;
       cloth.value=.012*Math.sin(seconds*2)+.068*tug(3)-.056*tug(4.5);
@@ -123,22 +138,37 @@ export function dreamTent(area: Area, gear: Texture, furniturePhoto: Texture, x:
     },
     fly(seconds: number) {
       if (!root.visible) return;
-      const tip=smooth(.02,1.15,seconds);
-      const lift=1.15*smooth(.71,2.38,seconds);
-      const swing=Math.sin(seconds*5.2)*smooth(.21,.72,seconds)*(1-smooth(2.1,4.5,seconds));
-      const travel=Math.max(0,(seconds-1.48)/6.52);
-      const distance=travel**3;
+      // It strains, hangs a hand's breadth above the boards, goes straight up past the player's head, and only then tumbles off.
+      const hang=.22*smooth(.1,.9,seconds)*(1+.25*Math.sin(seconds*7)*(1-smooth(1.2,2,seconds)));
+      const lift=hang+1.15*Math.max(0,seconds-1.5)**2;
+      const free=smooth(3.1,5.2,seconds), travel=Math.max(0,(seconds-3)/5), distance=travel**3;
+      const swing=Math.sin(seconds*5.2)*smooth(.15,.7,seconds)*(1-smooth(5,7,seconds));
       const shiver=.027*Math.sin(seconds*39)*(1-smooth(.07,.52,seconds));
       clothTime.value=seconds;
       cloth.value=shiver+.12*smooth(.08,.68,seconds)*(1-.56*smooth(2.18,4.7,seconds));
-      darkness.value=.27+.73*smooth(.12,1.72,seconds);
-      root.rotation.set(-.32*tip+.07*swing+.73*travel**2-.44*smooth(1.23,2.48,seconds),.13*tip+.82*travel**2,.43*tip+.12*swing-.32*travel**2);
-      offset.copy(pinned).applyEuler(root.rotation).negate().add(pinned);
-      root.position.set(x+offset.x-1.85*smooth(.72,2.67,seconds)-325*distance,offset.y+lift+410*distance,z+offset.z+1.8*smooth(.32,1.36,seconds)+2.4*smooth(.75,2.70,seconds)+575*distance);
+      darkness.value=.7+1.1*smooth(1.6,4,seconds);
+      // The gust parts the two loose curtains and exposes the roof lining from below.
+      const sweep=smooth(.18,.78,seconds);
+      move(0,sweep*(.83+.15*Math.sin(seconds*9)));
+      move(1,sweep*(.72+.23*Math.sin(seconds*8+1.1)));
+      root.rotation.set(-.55*free+.7*travel**2+.012*swing*(1+5*free),.9*travel**2,.03*swing*(1+3*free)+.4*free-.3*travel**2);
+      root.position.set(x-300*distance,lift+400*distance,z+3*free+560*distance);
+      // Free of the ground, the boards and the bed take on the light of the open land.
+      const open=smooth(1.6,5,seconds);
+      for (const [material,night] of dim) material.color.copy(night).lerp(DUSK,open);
       rigging(seconds);
       root.visible=seconds<8;
     },
+    clearDeck() {
+      deck.visible=false;
+      for (const collider of support.colliders) collider.setEnabled(false);
+    },
     drop(x: number,y: number,z: number,seconds: number) {
+      if (!root.visible) {
+        move(0,0);
+        move(1,0);
+        cloth.value=0;
+      }
       root.visible=true;
       root.rotation.set(0,0,0);
       root.position.set(x,y-DECK+34*(1-smooth(0,.65,seconds)),z);

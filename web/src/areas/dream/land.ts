@@ -42,6 +42,7 @@ function grass() {
     const y=groundHeight(x,z)-.013;
     c.copy(green).lerp(lit,.78*gold+.19*rng());
     const d=rng()*Math.PI*2, w=.003+rng()*.0055, h=.088+rng()*.123;
+    if (Math.abs(x)<2 && z> -2.25 && z<2.25) continue;
     const dx=Math.cos(d)*w, dz=Math.sin(d)*w;
     positions.push(x-dx,y,z-dz,x+dx,y,z+dz,x+dx*4.7,y+h,z+dz*4.7);
     for (const f of [.32,.41,.94]) colors.push(c.r*f,c.g*f,c.b*f);
@@ -76,7 +77,8 @@ function groundHeight(x: number, z: number) {
   const rise=.88*Math.sin(z*.15+x*.10)+.53*Math.cos(x*.194-z*.078);
   const ridge=3.5*Math.sin(x*.068+z*.045)*Math.cos(z*.063-x*.038);
   const clearing=smooth(3.5,40,r)*(z>0 ? 1.45+3.15*smooth(0,26,z) : 1.45);
-  return .28+smooth(2.1,16,r)*rise+smooth(12,61,r)*ridge-clearing-7.5*smooth(118,229,r);
+  const underDeck=.17*(1-smooth(3.05,4.2,r));
+  return .28+smooth(2.1,16,r)*rise+smooth(12,61,r)*ridge-clearing-7.5*smooth(118,229,r)-underDeck;
 }
 
 function trees(atlas: Texture) {

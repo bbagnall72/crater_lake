@@ -6,7 +6,7 @@ import type { BufferGeometry } from 'three';
 import type { Area } from '../../engine/area';
 import { loadPictures } from '../../engine/art';
 import { moonRadius, nightMoonAt } from '../../nature/moon';
-import { DECK } from '../../objects/canvasTent';
+import { DECK, FLAP } from '../../objects/canvasTent';
 import campsite from '../campground/things.json';
 import base from './art/base.webp?url';
 import cap from './art/cap.webp?url';
@@ -49,6 +49,9 @@ for (const plate of [pictures.meadowPlate,pictures.lakeSky,pictures.meadowMask])
   plate.anisotropy=1;
 }
 
+/** Seconds into the mammoth's note when the tent falls. The note is held for 7.4 s and rings on into the morning. */
+const DROP=5.7;
+
 type Phase = 'opening' | 'turning' | 'closed' | 'reveal' | 'coda' | 'aim' | 'horn' | 'done';
 
 export default function build(area: Area) {
@@ -61,7 +64,11 @@ export default function build(area: Area) {
   area.register('dream_state',state);
   area.recordings('dream');
   area.indoors({ dark: 0x141722, fog: 650, light: .47 });
-  area.start = { at: [x,DECK,z+.35], turn: 180 };
+  // An arm's length from the flap: nobody walks by thumbstick in this dream.
+  const byTheFlap=new Vector3(x,DECK,z+FLAP.z-.62);
+  area.start = { at: [byTheFlap.x,DECK,byTheFlap.z], turn: 180 };
+  player.rooted=true;
+  area.onLeave(() => { player.rooted=false; });
   area.block({ box: [420,1,420], at: [x,-3.5,z] });
   player.see(145000);
 
@@ -92,7 +99,8 @@ export default function build(area: Area) {
   moon.name='Dream Moon';
   moon.position.set(0,1.62,3.50);
   root.add(moon);
-  const key = new DirectionalLight(0xbecbff,1.55);
+  const NIGHT=.42, DAY=1.55;
+  const key = new DirectionalLight(0x8fa8ff,NIGHT);
   key.position.set(-4,7,-6);
   const rim=new DirectionalLight(0xffc386,0);
   rim.position.set(2,5,8);
@@ -236,7 +244,10 @@ export default function build(area: Area) {
     let elapsed = area.time-from;
     head.copy(player.head());
     feet.copy(player.feet());
-    if (state.phase === 'opening' && player.restingAt && standing()) player.leaveBed();
+    if (state.phase === 'opening' && player.restingAt && standing()) {
+      player.leaveBed();
+      void game.fade(() => player.placeFeet(byTheFlap));
+    }
     if (state.phase === 'opening' && heardTheKnock && tent.opened()) {
       dialogue.skip();
       enter('turning');
@@ -275,6 +286,7 @@ export default function build(area: Area) {
     if (state.phase === 'reveal') {
       const time = state.music = Math.min(CUE.end,clock ? (song.elapsed ?? 0) : elapsed);
       tent.fly(time);
+      key.intensity=NIGHT+(DAY-NIGHT)*smooth(1.5,6,time);
       followMoon(time);
       impact.root.visible = meadow.root.visible = time < CUE.beach;
       paradise.root.visible = time >= CUE.beach;
@@ -294,6 +306,7 @@ export default function build(area: Area) {
         if (!beachCollider.isEnabled()) {
           meadowCollider.setEnabled(false);
           beachCollider.setEnabled(true);
+          tent.clearDeck();
         }
         paradise.update(time,0);
         rim.intensity=.78;
@@ -327,7 +340,7 @@ export default function build(area: Area) {
       const dim=smooth(1,2.65,age);
       paradise.update(CUE.end,dim);
       procession.settle(age,dim);
-      key.intensity = 1.55*(1-.39*dim);
+      key.intensity = DAY*(1-.39*dim);
       rim.intensity=.78+.66*dim;
     }
     if (state.phase === 'coda') {
@@ -359,18 +372,18 @@ export default function build(area: Area) {
       animal.pitch(head,1);
       animal.breathe(area.time,smooth(0,.14,elapsed));
     }
-    if (state.phase === 'horn' && elapsed >= 3.99) {
+    if (state.phase === 'horn' && elapsed >= DROP) {
       dropAt ??= feet.clone();
-      tent.drop(dropAt.x,dropAt.y,dropAt.z,elapsed-3.99);
-      if (elapsed >= 4.64 && !thump) {
+      tent.drop(dropAt.x,dropAt.y,dropAt.z,elapsed-DROP);
+      if (elapsed >= DROP+.65 && !thump) {
         thump = true;
         dropSound.position.copy(dropAt).y+=.9;
         sound.play('dream_drop',dropSound,1,.68,3);
       }
       veil.material.uniforms.white.value = 0;
-      veil.material.uniforms.amount.value = smooth(4.55,4.68,elapsed);
+      veil.material.uniforms.amount.value = smooth(DROP+.56,DROP+.69,elapsed);
       veil.visible = true;
-      if (elapsed >= 4.68) wake(true);
+      if (elapsed >= DROP+.69) wake(true);
     }
   });
 }

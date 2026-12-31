@@ -46,8 +46,9 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
   const far=animals.map((species,i) => makeBatch(sculpture(`${species}Far`,clock,i<animals.length-2 ? 'walk' : 'swim')));
   const batches=[...near,...mid,...far];
   const cast = [1,-1].map((side,line) => Array.from({ length:lineLength },(_,i) => {
-    const order=[4,3,5,7,9,8,0,1,2,6];
-    const species=order[(i+line*2)%order.length];
+    // The passage of time: the fish come first, then the birds and beasts that followed them.
+    const fish=animals.length-2, order=[4,3,5,7,0,1,2,6];
+    const species=i<8 ? fish+(i+line)%2 : order[(i+line*2)%order.length];
     return { species,side,size:.90+.16*Math.sin(i*27+side)**2 };
   }));
 
@@ -78,14 +79,10 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
   root.add(titles,dust.mesh);
   let previousDescent=0;
 
-  function pickupLane(t: number) {
-    return smooth(CUE.crow-4,CUE.crow-1.5,t)*(1-smooth(CUE.crow+14,CUE.crow+17,t));
-  }
-
   function pelicanTrack(index: number, t: number, at: Vector3) {
     const [across,high,lag]=flock[index];
     const z=155+lag-2.4*(t-CUE.animals);
-    return at.set(z*across+3.1*Math.sin(t*.23)+Math.sign(across)*z*.63*pickupLane(t),3+z*high+1.1*Math.sin(t*.9-index*.46)
+    return at.set(z*across+3.1*Math.sin(t*.23),3+z*high+1.1*Math.sin(t*.9-index*.46)
       +2.2*smooth(118,123,t),z);
   }
 
@@ -94,7 +91,7 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
     update(t: number, head: Vector3, direction: Vector3) {
       clock.time.value=t;
       clock.beat.value=(t-13.18)*146.7/60*Math.PI*2;
-      const climb=smooth(118,123,t), lane=pickupLane(t);
+      const climb=smooth(118,123,t);
       const travel=t-CUE.animals;
       for (const {batch} of batches) batch.count=0;
       if (t>=CUE.animals) for (const [line,animalsInLine] of cast.entries()) {
@@ -103,7 +100,6 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
           track(z,side,position);
           track(z-.1,side,aim);
           forward.subVectors(aim,position);
-          position.x+=side*lane*(5+.28*Math.max(0,z));
           position.y+=climb*(.74+3.1*smooth(0,47,position.z)-2.5*smooth(70,180,position.z)
             +.42*Math.sin(position.z*.15+side));
           const fish=species>=animals.length-2;

@@ -1,7 +1,10 @@
-import { DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, type Texture } from 'three';
+import { DoubleSide, Group, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type Texture } from 'three';
 import { CUE } from './cues';
 import { IMPACT, noise, smooth } from './land';
 import { eye, focal, meadowHorizon } from './matte';
+
+/** From the place of the strike back to where the meteorite is first seen. */
+export const COURSE=new Vector3(-1700,8500,1500);
 
 const parts=[
   { name:'base', box:[348,365,972,500], delay:0, span:2.0, depth:90 },
@@ -46,8 +49,9 @@ function plume(plate: Texture, flame = false) {
 }
 
 export function strike(pictures: Record<(typeof parts)[number]['name']|'meteor',Texture>) {
-  const root=new Group(), target=new Vector3();
+  const root=new Group(), target=new Vector3(), tail=new Vector3(), turn=new Quaternion();
   const head=new Group();
+  head.name='Dream meteorite';
   const meteor=new Mesh(new PlaneGeometry(1,1),plume(pictures.meteor,true));
   meteor.position.x=-.386;
   head.add(meteor);
@@ -69,15 +73,13 @@ export function strike(pictures: Record<(typeof parts)[number]['name']|'meteor',
       const trail=1-smooth(0,1.45,age);
       head.visible=time>=CUE.meteor && trail>0;
       if (head.visible) {
-        // Keep the fireball in the front sky as it descends toward the strike.
+        // One straight line at one speed, from the first glint to the ground. It comes from the side away from the moon.
         const remaining=Math.max(0,-age/(CUE.impact-CUE.meteor));
-        const depth=IMPACT.z+32000*remaining;
-        const across=.50*remaining**2.5-.43*Math.sin(Math.PI*remaining)**1.6
-          +IMPACT.x/IMPACT.z*(1-smooth(0,.49,remaining));
-        head.position.set(across*depth,.58*remaining*depth,depth);
+        head.position.copy(IMPACT).addScaledVector(COURSE,remaining);
         const distance=head.position.distanceTo(eyes);
         head.lookAt(root.localToWorld(target.copy(eyes)));
-        head.rotateZ(-.52-.77*(1-remaining)**2);
+        tail.copy(COURSE).applyQuaternion(turn.copy(head.quaternion).invert());
+        head.rotateZ(Math.atan2(tail.y,tail.x)-Math.PI);
         const flare=.012+.988*smooth(CUE.meteor,CUE.meteor+6,time);
         head.scale.set(distance*.99*flare,distance*.31*flare*(.58+.42*trail),1);
         meteor.material.uniforms.time.value=time;
