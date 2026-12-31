@@ -36,6 +36,26 @@ export class Dialogue {
     return Math.min(1, Math.sqrt(energy / 128) * 9);
   }
 
+  /** Suppress lip opening during low, muffled voicing and the silence before a consonant burst. */
+  mouthOpening(time: number) {
+    const clip = this.voice;
+    if (!clip) return 0;
+    const samples = clip.getChannelData(0);
+    const lag = Math.max(1, Math.round(clip.sampleRate / 4800));
+    const start = Math.max(lag, Math.floor((time - this.started) * clip.sampleRate));
+    const end = Math.min(start + Math.round(clip.sampleRate * 0.012), samples.length);
+    let energy = 0, detail = 0, count = 0;
+    for (let i = start; i < end; i += lag) {
+      energy += samples[i] ** 2;
+      detail += (samples[i] - samples[i - lag]) ** 2;
+      count++;
+    }
+    if (!count || energy <= 1e-8) return 0;
+    const voice = Math.sqrt(energy / count) * 9;
+    const clear = Math.min(1, Math.max(0, (detail / energy - 0.045) / 0.13));
+    return Math.min(1, Math.max(0, (voice - 0.07) / 0.73)) * clear;
+  }
+
   speaker: Character | null = null;
   busy = false;
   /** Where somebody who is not here is heard from, such as a telephone, and the metres at which it is as loud as it gets. */

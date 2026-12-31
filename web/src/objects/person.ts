@@ -1,4 +1,4 @@
-import { AnimationMixer, Frustum, LoopOnce, Matrix4, MeshBasicMaterial, SkinnedMesh, Sphere, Vector3, type AnimationAction, type Bone, type Group, type Object3D, type PointLight } from 'three';
+import { AnimationMixer, LoopOnce, MeshBasicMaterial, SkinnedMesh, Sphere, Vector3, type AnimationAction, type Bone, type Group, type Object3D, type PointLight } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Area } from '../engine/area';
@@ -7,6 +7,8 @@ import { personDetail } from './personDetail';
 import actions from './people_actions.glb?url';
 
 const castSize = new WeakMap<Area, number>();
+const models = new WeakMap<Area, Promise<void>[]>();
+export const peopleReady = (area: Area) => Promise.all(models.get(area) ?? []);
 const loader = new GLTFLoader();
 const load = (url: string) => loader.loadAsync(url);
 const cache = new Map<string, ReturnType<typeof load>>();
@@ -38,7 +40,7 @@ export function person(area: Area, url: string, seated = false, night = false, o
     anchor.position.set(0, seated ? 1.11 : 1.64 * (options.scale ?? 1), seated ? -0.16 : 0);
     body.add(anchor);
     let tick: Figure['update'] | undefined;
-    void Promise.all([asset(url), asset(actions)]).then(([model, library]) => {
+    const ready = Promise.all([asset(url), asset(actions)]).then(([model, library]) => {
       const root = clone(model.scene);
       root.scale.setScalar(options.scale ?? 1);
       const pose = options.onReady?.(root);
@@ -59,28 +61,17 @@ export function person(area: Area, url: string, seated = false, night = false, o
         o.frustumCulled = false;
       });
       const detail = options.lowDetail && personDetail(skin, cloth, options.lowDetail);
-      root.visible = false;
       body.add(root);
-      const bounds = new Sphere(new Vector3(), options.reach ?? 1.15);
-      const view = new Frustum(), matrix = new Matrix4(), eyes = new Vector3();
-      if (detail) {
-        // Include the reach of animated arms and legs in the renderer's frustum test.
-        skin.boundingSphere = new Sphere(new Vector3(0, seated ? 0.7 : 0.9, 0), bounds.radius);
-        skin.frustumCulled = true;
-      }
+      const center = new Vector3(), eyes = new Vector3();
+      // The renderer tests both XR eyes. Include the reach of animated limbs.
+      skin.boundingSphere = new Sphere(new Vector3(0, seated ? 0.7 : 0.9, 0), options.reach ?? 1.15);
+      skin.frustumCulled = true;
       let current: AnimationAction | undefined;
-      let yaw = 0, pitch = 0;
+      let yaw = 0, pitch = 0, jaw = 0;
       tick = (dt, time, state) => {
         const camera = area.game.player.camera;
         camera.getWorldPosition(eyes);
-        body.getWorldPosition(bounds.center);
-        bounds.center.y += seated ? 0.7 : 0.9;
-        if (!detail) view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-        const distance = eyes.distanceToSquared(bounds.center);
-        // The renderer tests the bounds against both XR eyes. The flat camera's frustum can miss one of them.
-        root.visible = detail ? true : distance <= 1600 && view.intersectsSphere(bounds);
-        if (!root.visible) return;
-        detail && detail(Math.sqrt(distance));
+        if (detail) detail(eyes.distanceTo(body.getWorldPosition(center)));
         // The atlas already includes shading. Match the changing intensity of the nearby fire.
         if (options.firelight) {
           const light = options.firelight.intensity;
@@ -118,9 +109,14 @@ export function person(area: Area, url: string, seated = false, night = false, o
         const shapes = skin.morphTargetInfluences!, keys = skin.morphTargetDictionary!;
         shapes[keys.relax] = 1 - Math.min(1, Math.max(0, shoulder.position.y - restHeight) / 0.032);
         shapes[keys.blink] = Math.max(0, 1 - Math.abs((time + index * 1.31) % blinkPeriod - 2) * 11);
-        shapes[keys.mouth] = state.speaking ? area.game.dialogue.loudness(time) : 0;
+        const opening = state.speaking ? area.game.dialogue.mouthOpening(time) : 0;
+        jaw += (opening - jaw) * (1 - Math.exp(-(opening > jaw ? 42 : 70) * dt));
+        shapes[keys.mouth] = jaw < 0.015 ? 0 : jaw;
       };
     });
+    const waiting = models.get(area) ?? [];
+    waiting.push(ready);
+    models.set(area, waiting);
     return { update(dt, time, state) { tick?.(dt, time, state); } };
   }
   return { drawn, play(motion?: Motion) { requested = motion; } };

@@ -14,7 +14,6 @@ import { SHEETS } from './pictures';
 import { OBJECTS } from '../../objects/sheet';
 import { STORE } from '../../objects/store';
 import type { Night } from './night';
-import { atCampReveal } from './parking';
 /** Small batches close to the office and washrooms keep the building from sharing a draw with the yard. */
 const BUILDINGS = [...THINGS.office, ...THINGS.washroom];
 function square(x: number, z: number) {
@@ -24,7 +23,6 @@ function square(x: number, z: number) {
 }
 /** Small things with many corners. Beyond `SEEN` metres they are a few dots, so they are left out. */
 const SMALL = /chair|lantern|backpack|firewood|bicycle|hookup|horseshoe|locker|picnic|kayak|canoe|life_ring|pad_log|post_|swing|bins|line_pole/;
-const SEEN = 44;
 /** What sounds of wood or metal when something hits it. */
 const WOODEN = /office|cottage|washroom|dock|table|fence|post|board|log|sign|canvas/;
 const METAL = /trailer|locker|hookup|boat|bins/;
@@ -126,7 +124,6 @@ export function* placeThings(area: Area, daylight: Daylight, dark: boolean, nigh
       yield;
     }
   }
-  const small: Mesh[] = [];
   const opaque = new Map<Sheet, Mesh[]>();
   const shells = new Map<Sheet, Mesh[]>();
   for (const [key, { sheet, drawing, small: nearby, outside }] of pieces) {
@@ -145,7 +142,6 @@ export function* placeThings(area: Area, daylight: Daylight, dark: boolean, nigh
       batches.set(sheet, list);
     }
     if (nearby) {
-      small.push(mesh);
       area.rooms.occludable(mesh);
     }
     yield;
@@ -153,11 +149,6 @@ export function* placeThings(area: Area, daylight: Daylight, dark: boolean, nigh
   for (const [sheet, pieces] of opaque) yield* batchCells(area, paints[sheet], pieces, 4);
   // Window reveals and trim share the shell, so they use the view frustum even indoors.
   for (const [sheet, pieces] of shells) yield* batchCells(area, paints[sheet], pieces, 1.5, 0, false);
-  area.onPreview(() => {
-    const eyes = area.eyes();
-    const reach = area.scene.parent ? 14 : atCampReveal(eyes) ? 16 : SEEN;
-    for (const mesh of small) mesh.visible = mesh.geometry.boundingSphere!.center.distanceToSquared(eyes) < reach ** 2;
-  });
   /** Something that moves: a door, a swing. */
   const shared = new Map<Drawing, ReturnType<Builder['build']>>();
   const loose = (name: string, turn = 0) => {

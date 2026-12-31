@@ -3,7 +3,10 @@ import { BackSide, DoubleSide, FrontSide, Light, Material, Mesh, Object3D, Scene
 import type { Area } from '../../engine/area';
 import type { Hinge } from '../../engine/parts/mechanism';
 import { shaderTextures } from '../../engine/shaders';
+import { peopleReady } from '../../objects/person';
 import { prepareTruckGeometry } from '../../truck/prepareGeometry';
+import type { TruckScreen } from '../../truck/screen';
+import type { addSeats } from '../../truck/parkedSeats';
 import { CAMP_ORIGIN, ENTRY_Z } from './shoreRoute';
 import { CampBuffers } from './campBuffers';
 import { uploadCampTextures } from './campUploads';
@@ -85,7 +88,7 @@ export class CampArrival {
       }
       if (!step.done) {
         if (step.value) this.phase = step.value;
-        if (this.phase === 'decoding textures' || this.phase.startsWith('uploading') || this.phase === 'compiling shaders') break;
+        if (this.phase === 'decoding textures' || this.phase.startsWith('uploading') || this.phase === 'compiling shaders' || this.phase === 'loading people') break;
       } else {
         this.steps = undefined;
         this.camp = step.value;
@@ -112,6 +115,9 @@ export class CampArrival {
     const camp = yield* build;
     yield 'campground voices';
     yield* area.game.dialogue.preload(area);
+    let people = false;
+    void peopleReady(area).then(() => { people = true; });
+    while (!people) yield 'loading people';
     const { renderer, camera } = this.road.game.player;
     const textures = new Set<Texture>();
     const variants = new Map<string, Mesh>();
@@ -192,7 +198,7 @@ export class CampArrival {
     return camp;
   }
 
-  enter(pickup: Pickup, transferTruck = true) {
+  enter(pickup: Pickup, transferTruck = true, seated = false) {
     const { road, staged, camp } = this;
     if (!staged || !camp || this.joined) return;
     const { game } = road;
@@ -206,9 +212,12 @@ export class CampArrival {
           truck.quaternion.copy(pickup.group.quaternion);
           for (const name of PARTS) staged.find<Hinge>(name).setPosition(road.find<Hinge>(name).value);
           camp.cabLight.resume(pickup.cabLight.remaining);
+          camp.key?.setPosition(pickup.key.value);
+          staged.find<TruckScreen>('truck_screen').moveTo('arrive');
         }
         truck.visible = true;
-        game.player.placeFeet(feet);
+        if (seated) staged.find<ReturnType<typeof addSeats>>('truck_seats').arrive(-1, CAMP_ORIGIN.clone().negate());
+        else game.player.placeFeet(feet);
         camp.start();
       });
       game.things.save();

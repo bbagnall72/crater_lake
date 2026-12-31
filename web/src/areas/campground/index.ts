@@ -2,9 +2,10 @@ import type { PreparedModels } from './models/prepare';
 import { addBev } from './bev';
 import { addGroundSounds } from './footing';
 import { addExamined } from './examine';
-import { Color, DirectionalLight, Fog, Mesh, Vector3, Vector4, type Group, type IUniform } from 'three';
+import { Box3, Color, DirectionalLight, Fog, Mesh, Vector3, Vector4, type Group, type IUniform, type Object3D } from 'three';
 import type { Area } from '../../engine/area';
 import { Daylight } from '../../engine/paint';
+import { addIgnition } from '../../truck/ignition';
 import { CabLight } from '../../truck/cabLight';
 import { parkTruckSteps } from '../../truck';
 import type { TruckParts } from '../../truck/geometry';
@@ -26,25 +27,25 @@ import { HAZE, LAYOUT, SHORE, THINGS, TRUCK, type Point } from './layout';
 import { SUN, sunFor, WEATHER } from './models/light';
 import { Night, NIGHT_HAZE } from './night';
 import { addLitWindows } from './litWindows';
-import { addParking, atCampReveal } from './parking';
+import { addParking } from './parking';
 import { placeThings } from './place';
 import { addSky } from './sky';
 import { addSounds } from './sounds';
 import type { Terrain } from './terrain';
 import { addWorkingThings } from './working';
-
-/** Metres at which loose things are still drawn. */
-const SEEN = 24;
+import { peopleReady } from '../../objects/person';
 
 /**
  * Area 3, after Brian's map and pictures (docs/art_reference/03.*). The truck is parked behind the screen beside the entrance; the story is on
  * campsites 9 and 10. It is played twice: at night the owner
  * has to be found to check in, and after a night in the tent of site 1 it is morning. Theo's map is in the bear-proof locker, which opens only while the plate in front of it is loaded.
  */
-export default function build(area: Area) {
+export default async function build(area: Area) {
   const steps = buildSteps(area);
   let step = steps.next();
   while (!step.done) step = steps.next();
+  await peopleReady(area);
+  await area.game.player.renderer.compileAsync(area.scene, area.game.player.camera);
   step.value.start();
 }
 
@@ -83,7 +84,6 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
   yield* addSky(area, daylight, dark);
   yield 'ground';
   yield* addGround(area, daylight, entrance, terrain);
-  const base = new Set(area.scene.children);
   yield 'lake';
   yield* addLake(area, daylight, time, ring, dark, terrain);
   yield 'forest';
@@ -94,18 +94,26 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
   yield 'parking';
   const parking = area.group([0, 0, 0]);
   addParking(area, parking, (options) => daylight.paint(options));
-  base.add(parking);
   yield 'truck';
   const parkingLight = { daylight, sun: sunFor(turn), weather: WEATHER, detailsWithin: 5 };
   const truck = yield* parkTruckSteps(area, [tx, 0, tz], turn, parkingLight, joining || (!dark && !back), joining, bakedTruck);
-  truck.visible = !joining;
-  base.add(truck);
   const cabLight = new CabLight(truck);
+  const key = joining ? addIgnition(area, truck) : undefined;
   area.onUpdate((dt) => cabLight.update(dt));
   yield 'office';
   area.rooms.trackShell(truck);
-  const afterExit = joining ? [] as Generator[] : undefined;
-  const officeScore = yield* addWorkingThings(area, placed, daylight, wind, night, afterExit, bakedModels);
+  const officeScore = yield* addWorkingThings(area, placed, daylight, wind, night, bakedModels);
+  // Loose things are left out where they would be less than about a degree in size, which at night is less than a dot.
+  const reaches = new WeakMap<object, number>();
+  const reachOf = (mesh: Object3D) => {
+    let reach = reaches.get(mesh);
+    if (reach === undefined) reaches.set(mesh, reach = Math.min(60, Math.max(16, new Box3().setFromObject(mesh).getSize(new Vector3()).length() * 45)));
+    return reach;
+  };
+  area.onPreview(() => {
+    const eyes = area.eyes();
+    for (const { mesh, body } of area.physics.props) if (body.isEnabled()) mesh.visible = mesh.position.distanceToSquared(eyes) < reachOf(mesh) ** 2;
+  });
   yield 'campsites';
   const fires = new Fires(area, wind, night);
   const firelight = fires.add(THINGS.fire_stones[0].slice(0, 2) as Point);
@@ -142,23 +150,6 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
     area.register('office_score', score);
     addCheckIn(area, placed.loose, night, ring, score);
   } else addBev(area, undefined, wakeup ? TENT.at : undefined);
-  // Loose things are small. From across the road they are a few dots.
-  area.onPreview(() => {
-    const eyes = area.eyes();
-    const reach = atCampReveal(eyes) ? 10 : joining && area.scene.parent ? 12 : SEEN;
-    for (const { mesh, body } of area.physics.props) if (body.isEnabled()) mesh.visible = mesh.position.distanceToSquared(eyes) < reach ** 2;
-  });
-  let privateBay = false;
-  const backdrop = area.scene.children.filter((object) => !base.has(object) && object !== area.beam.target);
-  area.onPreview(() => {
-    const eye = area.eyes();
-    const insideScreen = eye.x > 27.5 && eye.x < 37.7 && eye.z < -8.6 && eye.z > -22 && eye.y < 2.5;
-    privateBay = insideScreen;
-    truck.visible = truck.position.distanceToSquared(eye) < 58 ** 2 && !atCampReveal(eye);
-  });
-  area.rooms.onDraw(parking, () => {
-    if (privateBay) for (const object of backdrop) area.rooms.suppress(object);
-  });
   addEdges(area);
   // The mammoth's note goes on into the morning. The birds begin after it, and Bev's bugle after them.
   if (wakeup && area.progress.marked('dream.woke')) void area.wait(1.8).then(() => addSounds(area, wind, dark));
@@ -170,15 +161,8 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
 
   yield 'campground recordings';
   yield* area.recordingSteps('campground');
-  return { truck, night, cabLight, start: () => {
-    if (afterExit) {
-      addSounds(area, wind, dark);
-      if (night) afterExit.push(night.fallSteps(area.game.player.rig));
-      const stop = area.onUpdate(() => {
-        if (afterExit.length && afterExit[0].next().done) afterExit.shift();
-        if (!afterExit.length) stop();
-      });
-    }
+  return { truck, night, cabLight, key, start: () => {
+    if (joining) addSounds(area, wind, dark);
     if (dark) {
       area.note('checkin', 'Check in at the campground office.');
       void area.wait(3).then(() => area.remark('arrive'));

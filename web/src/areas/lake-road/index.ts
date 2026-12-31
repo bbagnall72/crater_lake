@@ -121,7 +121,6 @@ function buildRoad(area: Area) {
   area.register('drive', state);
   area.register('pickup', truck);
   const camp = new CampArrival(area);
-  truck.onExit = () => { if (arriving) camp.enter(truck); };
 
   // --- One strange thing on every stretch ---------------------------------------------------------------------------
   const endRoadside = area.scenery();
@@ -297,7 +296,7 @@ function buildRoad(area: Area) {
       return;
     }
     if (arriving || !cleared || position.z >= FORK_Z) return;
-    if (truck.riding && !state.engine && truck.key.value < 0.01 && state.speed === 0 && inCampLot(position.x, position.z) && camp.ready) {
+    if (truck.riding && state.speed === 0 && inCampLot(position.x, position.z) && camp.ready) {
       parkAtCampground();
       return;
     }
@@ -376,10 +375,10 @@ function buildRoad(area: Area) {
   function parkAtCampground() {
     arriving = true;
     halt();
-    truck.key.locked = true;
     area.set('town.reached');
     area.check('town');
     screen.moveTo('arrive');
+    camp.enter(truck, true, true);
   }
 
   addExamined(area, truck.group, () => !truck.riding, () => state.stopAt === AT_TREE);

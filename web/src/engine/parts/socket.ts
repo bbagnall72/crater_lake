@@ -1,5 +1,6 @@
 import { BoxGeometry, type BufferGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../area';
+import type { Effect } from '../sound';
 import type { Prop } from '../physics';
 import { turnOf } from '../shapes';
 
@@ -24,6 +25,7 @@ export interface SocketOptions {
   holds?: Prop;
   /** The object cannot be pulled out. */
   locked?: boolean;
+  sound?: { effect: Effect; pitch: number; volume: number };
   onFill?(prop: Prop): void;
   onEmpty?(prop: Prop): void;
   /** Someone let go of the wrong thing here. */
@@ -88,11 +90,12 @@ export class Socket {
       this.prop = null;
       this.refused = prop; // it must be taken away before it can snap back in
       prop.onFree = prop.onRefuse = undefined;
-      this.area.sound.play('click', prop.mesh);
+      if (!this.options.sound) this.area.sound.play('click', prop.mesh);
       this.options.onEmpty?.(prop);
     };
     if (silently) return;
-    this.area.sound.play('click', prop.mesh);
+    const { effect, pitch, volume } = this.options.sound ?? { effect: 'click' as const, pitch: 1, volume: 1 };
+    this.area.sound.play(effect, prop.mesh, pitch, volume);
     this.onSeat?.(prop);
     this.options.onFill?.(prop);
     // Keep hold of it, so that the same movement can start to screw it in.

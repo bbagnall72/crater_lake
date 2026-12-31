@@ -11,7 +11,8 @@ const ON_THE_ROAD = 240;
 
 /** Everything the player does in area 2: drive, get out, lever the tree off with a rock and a branch, drive on. */
 export default async function play(t: Tester, manual = false) {
-  const drive = () => t.area.find<{ stopped: boolean; speed: number; engine: boolean; stopAt: number }>('drive');
+  const road = t.area;
+  const drive = () => road.find<{ stopped: boolean; speed: number; engine: boolean; stopAt: number }>('drive');
   const screen = t.area.find<TruckScreen>('truck_screen');
   const radio = t.area.find<Radio>('truck_radio');
   const truck = t.area.find<Pickup>('pickup');
@@ -246,10 +247,18 @@ export default async function play(t: Tester, manual = false) {
     const { x, z } = truck.group.position;
     return inCampLot(x, z) && drive().speed === 0;
   }, 170);
+  if (t.area.id === 'campground') {
+    const { compiled, uploaded } = road.find<{ compiled: number; uploaded: number }>('camp_stream');
+    if (!compiled || !uploaded || !t.area.find('washroom_lid_men') || !t.area.find('store_tuna_5')
+      || !t.area.find<{ side: number }>('truck_seats').side) throw new Error('The complete camp must be ready before the driver gets out');
+  }
   await t.crank('ignition_key', 0);
   await t.flag('town.reached');
   checkMap('Arrived');
-  if (truck.cabLight.remaining <= 0) throw new Error('The cab light went out with the ignition');
+  if (t.area.id === 'campground') {
+    if (t.area.find<TruckScreen>('truck_screen').destination !== 'Arrived') throw new Error('The parked map has the wrong location');
+    if (!t.area.truck?.parent?.children.some((part) => 'isPointLight' in part && Number(Reflect.get(part, 'intensity')) > 0)) throw new Error('The cab light went out with the ignition');
+  } else if (truck.cabLight.remaining <= 0) throw new Error('The cab light went out with the ignition');
   await t.pullOpen('inner_handle_front_left', 'truck_door_front_left');
   faceDoor();
   await t.stick(0, -1, 0.5);

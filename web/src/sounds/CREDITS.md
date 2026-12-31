@@ -165,6 +165,7 @@
 - `campground/water_lap_5.mp3`, `campground/water_lap_6.mp3`: cut from ["Ammersee Sailboat Cabin ~ Gentle Lake Waves from Inside"](https://freesound.org/s/851577/) by myLoop on Freesound. Public domain (CC0 1.0).
 - `campground/bag_rustle.mp3`: cut from ["plastic bag.wav"](https://freesound.org/people/Hankof/sounds/655630/) by Hankof on Freesound. Public domain (CC0 1.0).
 - `campground/bag_thud.mp3`: ["bassy-thud.wav"](https://freesound.org/people/birdOfTheNorth/sounds/613290/) by birdOfTheNorth on Freesound. Public domain (CC0 1.0).
+- `campground/book_lift.mp3`: [“Paper Rustle”](https://freesound.org/people/BenjaminNelan/sounds/353125/) by BenjaminNelan on Freesound. Public domain (CC0 1.0). Trimmed and filtered for a soft book lift.
 - `campground/flush_toilet.mp3`: cut from ["toilet_flush_record20151219013345.mp3"](https://freesound.org/s/333034/) by growlerr on Freesound. Public domain (CC0 1.0).
 - `campground/flush_urinal.mp3`: cut from ["Urinal Flush.MP3"](https://freesound.org/s/254979/) by deleted_user_958643 on Freesound. Public domain (CC0 1.0).
 - `campground/frog_green_1.mp3` to `campground/frog_green_7.mp3`: cut from ["Green frog, croaking.wav"](https://freesound.org/s/188195/) by SpliceSound on Freesound. Public domain (CC0 1.0).

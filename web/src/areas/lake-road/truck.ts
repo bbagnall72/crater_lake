@@ -5,8 +5,7 @@ import { MathUtils, Matrix4, Mesh, MeshBasicMaterial, MultiplyBlending, PlaneGeo
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { Button, Crank, Hinge, Latch } from '../../engine/parts';
-import { objectPaint } from '../../objects/sheet';
-import { drawKey, drawLock } from '../../objects/truckParts';
+import { addIgnition } from '../../truck/ignition';
 import { type Outdoors, pickupBed, truckBody } from '../../truck';
 import { onSheet, PLAIN, SHEET } from '../../objects/truckSheet';
 import type { Prop } from '../../engine/physics';
@@ -14,7 +13,7 @@ import { phoneOnDash } from '../roadside/phone';
 import { dropAt, FOREST, groundAt, TREE } from './layout';
 import { FORK_Z, roadPoint, shorePosition } from './shoreRoute';
 import { FRONT_WHEEL, HOOD, REAR_WHEEL } from '../../truck/shape';
-import { LOCK, STEERING } from '../../truck/cab';
+import { STEERING } from '../../truck/cab';
 import { FRONT_SIDES, frontDoor, frontDoorAccess, groundBeside, type FrontSide } from '../../truck/doorWalk';
 import { angle, CAB_SCALE as ROOMY, Driving, REVERSE_SPEED, TOP_SPEED, TURN_RADIUS, WHEELBASE, type FitsRoad, type Manoeuvre, type Pose } from '../../truck/driving';
 import { addCabinContents } from '../../truck/cabinStorage';
@@ -101,12 +100,7 @@ export class Pickup {
       (side, entering) => { if (entering) void this.getIn(); else void this.getOut(side); });
 
     // The key, right of the wheel. Turn it clockwise as far as it goes; it springs back to where the engine stays on.
-    const lock = new Mesh(drawLock().build(), objectPaint());
-    lock.position.set(...LOCK);
-    cab.add(lock);
-    this.key = area.crank({ name: 'ignition_key', parent: cab, at: [LOCK[0], LOCK[1], LOCK[2] + 0.01], axis: 'z', turns: -0.25, stops: [0, 0.5], onOpen: onStart, onTurn: (value) => { if (value < KEY_OFF) onOff(); } });
-    this.key.part.add(new Mesh(drawKey().build(), objectPaint()));
-    area.block({ parent: this.key.part, box: [0.022, 0.048, 0.09], at: [0, 0, 0.042] });
+    this.key = addIgnition(area, cab, onStart, (value) => { if (value < KEY_OFF) onOff(); });
     phoneOnDash(area, [0, 0, 0], cab);
 
     const steel = place.daylight.paint({ map: SHEET, gloss: true });

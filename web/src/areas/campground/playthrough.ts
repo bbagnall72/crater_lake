@@ -1,8 +1,10 @@
 import { LOT_EXIT } from './parking';
 import { THINGS } from './layout';
-import { Quaternion, Vector3 } from 'three';
+import { Quaternion, SkinnedMesh, Vector3 } from 'three';
 import type { GuestBook } from './guestBook';
 import type { TillWorks } from './till';
+import { Builder } from '../../engine/build';
+import { tabletop, TOP } from '../../objects/canvasFurniture';
 import type { V3 } from '../../engine/area';
 import type { Selectable } from '../../engine/hands';
 import type { Mechanism } from '../../engine/parts/mechanism';
@@ -46,6 +48,27 @@ async function findTheOwner(t: Tester) {
   await t.until('the lights of the truck going off', () => !lights.on, 6);
   if (![1, 2, 3, 4, 5, 6, 7, 8].some((n) => played(t, `cooling_${n}`))) throw new Error('The truck does not tick while it cools');
   await t.quiet();
+
+  const area = t.area;
+  const meshes = new Set<number>();
+  area.scene.traverse((object) => {
+    if (object.type === 'Mesh' || object.type === 'SkinnedMesh') meshes.add(object.id);
+  });
+  for (let trip = 0; trip < 3; trip++) {
+    for (const [x, z] of LOT_EXIT) await t.walkTo(x, z);
+    for (const [x, z] of LOT_EXIT.slice(0, -1).reverse()) await t.walkTo(x, z);
+    await t.walkTo(33.8, -14.5);
+    for (const id of meshes) {
+      if (!area.scene.getObjectById(id)) throw new Error('A campground mesh disappeared on returning to the lot');
+    }
+  }
+  for (let tent = 0; tent < 3; tent++) {
+    const furniture = new Builder();
+    tabletop(furniture, 0, 0, tent);
+    if (tent === 0 && furniture.positions.length || furniture.positions.some((y, i) => i % 3 === 1 && y > TOP + 0.035)) {
+      throw new Error('A lantern is standing on the tent table');
+    }
+  }
 
   // Into the office. A hand comes down on the bell, and nobody comes.
   for (const [x, z] of LOT_EXIT) await t.walkTo(x, z);
@@ -130,7 +153,9 @@ async function findTheOwner(t: Tester) {
   const leftEdge = guestBook.mesh.localToWorld(new Vector3(-0.33, 0, 0));
   if (t.area.physics.nearest(leftEdge, 0.025) !== guestBook) throw new Error('The left half cannot be picked up');
   t.game.player.camera.rotation.y = (-119 * Math.PI) / 180; // out of the door with the book in front, as anybody would
+  const lifts = played(t, 'book_lift');
   await t.hold('guest_book');
+  if (played(t, 'book_lift') !== lifts + 1) throw new Error('Picking up the book should play its paper rustle once');
   await t.until('the guest book folding shut in hand', () => book.value === 0, 0.16);
   await t.run(0.4);
   await outOfOffice(t);
@@ -141,16 +166,35 @@ async function findTheOwner(t: Tester) {
   await t.walkTo(19.7, 30.2);
   await t.walkTo(21.4, 40.4);
   await t.quiet();
+  let mouthOpened = false;
+  const watchMouth = () => {
+    const dialogue = t.game.dialogue;
+    if (!dialogue.speaker) return;
+    dialogue.speaker.group.traverse((part) => {
+      if (!(part instanceof SkinnedMesh)) return;
+      const shape = part.morphTargetDictionary?.mouth;
+      if (shape === undefined) return;
+      const bite = part.morphTargetInfluences?.[shape] ?? 0;
+      mouthOpened ||= bite > 0.1;
+    });
+  };
+  t.area.onUpdate(watchMouth);
   const page = t.area.find<Socket>('crate_top');
   const landing = page.position();
   const above = landing.clone().add(new Vector3(0, 0.20, 0));
+  const thuds = played(t, 'bag_thud');
   const carried = t.take('guest_book');
   await t.reach(carried.mesh.position.clone().setY(Math.max(above.y, carried.mesh.position.y)));
   await t.reach(above);
   // Near its outline it lies down by itself, out of the hand, however it is held.
   await t.reach(landing.clone().add(new Vector3(0, 0.02, 0)), () => page.prop === carried);
   await t.until('the guest book opening on the crate', () => page.prop === carried && book.value === 1, 1.2);
+  const reader = t.game.player.feet().sub(landing).setY(0).normalize();
+  const bottom = new Vector3(0, 0, 1).applyQuaternion(carried.mesh.quaternion);
+  if (reader.dot(bottom) < 0.5) throw new Error('The guest book does not face the reader on land');
+  if (played(t, 'bag_thud') !== thuds + 1) throw new Error('The book should land with one soft thud');
   await t.quiet();
+  if (!mouthOpened) throw new Error('Bev’s voice did not open her mouth');
   // The pen is still in the office. Another trip would take a minute, so it flies.
   const pen = t.area.find<Prop>('pen_blue');
   t.area.physics.moveTo(pen, page.position().add(new Vector3(0, 0.12, 0.3)), new Quaternion());

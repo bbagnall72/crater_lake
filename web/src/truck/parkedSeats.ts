@@ -8,16 +8,27 @@ export function addSeats(area: Area, truck: Object3D, driveOff: () => boolean = 
   let on: FrontSide | 0 = 0;
   let busy = false;
   let off = 0;
-  const state = { get side() { return on; } };
+  let arriving = false;
+  const arrivedHead = new Vector3();
+  const state = {
+    get side() { return on; },
+    arrive(side: FrontSide, shift: Vector3) {
+      on = side;
+      player.rig.position.add(shift);
+      arrivedHead.copy(truck.worldToLocal(player.head()));
+      arriving = true;
+      player.ride(seatOf(side), settle);
+    },
+  };
   area.register('truck_seats', state);
   const seats = FRONT_SIDES.map((side) => area.group([side * 0.42, 1.47, -0.4], 0, truck));
   for (const seat of seats) seat.userData.windshield = true;
   const seatOf = (side: FrontSide) => seats[side < 0 ? 0 : 1];
-  const turn = MathUtils.radToDeg(truck.rotation.y);
+  const turn = () => MathUtils.radToDeg(truck.rotation.y);
   const settle = () => {
     if (!on) return;
     const seat = seatOf(on);
-    player.placeHead(seat.getWorldPosition(new Vector3()), turn);
+    player.placeHead(seat.getWorldPosition(new Vector3()), turn());
     player.ride(seat, settle);
     off = 0;
   };
@@ -32,19 +43,27 @@ export function addSeats(area: Area, truck: Object3D, driveOff: () => boolean = 
       void move(() => { on = side; settle(); });
       return;
     }
-    const ground = groundBeside(area, truck, side, 1.5, -0.2);
+    const ground = groundBeside(area, truck, side, arriving ? 1.95 : 1.5, arriving ? -0.35 : -0.2);
     if (!ground) return;
+    if (arriving) {
+      arriving = false;
+      on = 0;
+      player.ride(null);
+      player.placeAt(ground, turn());
+      return;
+    }
     void move(() => {
       on = 0;
       player.ride(null);
-      player.placeAt(ground, turn + side * 80);
+      player.placeAt(ground, turn() + side * 80);
     });
   });
   area.onUpdate((dt) => {
     if (busy || !on) return;
-    const away = player.head().sub(seatOf(on).getWorldPosition(new Vector3()));
+    const head = arriving ? truck.localToWorld(arrivedHead.clone()) : seatOf(on).getWorldPosition(new Vector3());
+    const away = player.head().sub(head);
     off = !player.crouched && (Math.abs(away.y) > 0.26 || Math.hypot(away.x, away.z) > 0.6) ? off + dt : 0;
-    if (off > 0.8) void move(settle);
+    if (off > 0.8) { arriving = false; void move(settle); }
   });
   return state;
 }

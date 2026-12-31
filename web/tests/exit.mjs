@@ -209,7 +209,8 @@ for (const [index, scenario] of cases.entries()) {
         await t.flag('town.reached', 3);
         player.camera.rotation.y = truck.heading - scenario.side * Math.PI / 2;
         await t.select(`open_inner_${name}`);
-        await t.until('door opens in the lot', () => door.value > 0.65, 3);
+        const parkedDoor = game.area.find(`truck_door_${name}`);
+        await t.until('door opens in the lot', () => parkedDoor.value > 0.65, 3);
         await t.stick(0, -1, 0.65);
         await t.until('arrival at the campground', () => game.area.id === 'campground' && game.darkness === 0, 4);
       }

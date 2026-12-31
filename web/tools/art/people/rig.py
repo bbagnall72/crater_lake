@@ -66,9 +66,14 @@ def build(name, parts, uv):
     verts, faces, coords, weights = [], [], [], []
     joins = {}
     blink, mouth, relaxed = [], [], []
+    has_beard = any(kind == "beard" for kind, _, _ in parts)
     for (kind, r, b), panel in zip(parts, uv):
         n = r.shape[1]
         base = len(verts)
+        slit = kind in ("head", "beard")
+        lip_y = 126.4 if name == "marshmallow_woman" else 130
+        seam = min(range(len(r)), key=lambda j: abs(r[j, 0, 1] - lip_y))
+        first_face = len(faces)
         for j, ring in enumerate(r):
             for i, (x, y, d) in enumerate(ring):
                 # Keep the sleeve cap under the line from collar to deltoid.
@@ -129,12 +134,53 @@ def build(name, parts, uv):
                 face = d > 25 and kind in ["head", "beard"]
                 lid = kind == "head" and face and 5 < abs(x) < 24 and 99 <= y <= 104
                 blink.append(p + Vector((0, 0, (y - 104) * scale if lid else 0)))
-                mouth.append(p + Vector((0, 0, -0.012 if face and y >= 130 and abs(x) < 17 else 0)))
+                jaw = max(0, 1 - abs(x) / 28) * max(0, 1 - max(0, y - lip_y - 3) / 26)
+                mouth.append(p + Vector((0, 0, -0.010 * jaw if slit and face and j > seam else 0)))
                 if j:
                     a = base + j * n + i
                     c = base + j * n + (i + 1) % n
                     faces.append((a - n, a, c, c - n))
                     coords.extend([panel[j - 1][i], panel[j][i], panel[j][i + 1], panel[j - 1][i + 1]])
+        if not slit:
+            continue
+        # Split the front seam only. Its fixed ends are shared with the cheeks.
+        upper = [base + seam * n + i % n for i in range(-2, 3)]
+        lower = upper.copy()
+        for column in range(1, 4):
+            i = upper[column]
+            lower[column] = len(verts)
+            joins[lower[column]] = "lower_lip"
+            verts.append(verts[i])
+            weights.append(weights[i])
+            relaxed.append(relaxed[i])
+            blink.append(blink[i])
+            mouth.append(verts[i] + Vector((0, 0, -0.012 * (1 - 0.25 * abs(column - 2)))))
+        split = dict(zip(upper, lower))
+        for i in range(first_face + seam * n, first_face + (seam + 1) * n):
+            a, b, c, d = faces[i]
+            faces[i] = (split.get(a, a), b, c, split.get(d, d))
+        if kind == "head" and has_beard:
+            continue
+        # These lining strips fold into the closed seam. The teeth sit behind
+        # the top lip and the tongue follows the lower jaw.
+        rows = [upper]
+        for depth in (0.09, 0.22, 0.62, 0.84):
+            row = []
+            for i, j in zip(upper, lower):
+                row.append(len(verts))
+                p = verts[i]
+                verts.append(p)
+                weights.append(weights[i])
+                relaxed.append(p)
+                blink.append(p)
+                mouth.append(p.lerp(mouth[j], depth) + Vector((0, 0.0025, 0)) if i != j else p)
+            rows.append(row)
+        rows.append(lower)
+        for band, (top, bottom) in enumerate(zip(rows, rows[1:])):
+            for i in range(4):
+                faces.append((top[i], bottom[i], bottom[i + 1], top[i + 1]))
+                swatch = band if i in (1, 2) else 0
+                coords.extend([((20 + 20 * swatch) / 1024, 6 / 1024)] * 4)
     print("Triangles", len(faces) * 2)
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)

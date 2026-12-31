@@ -184,5 +184,8 @@ def bake(parts, path, centres, project=None):
     name = {288: "bev", 293: "camping", 236: "fisherman", 287: "marshmallow_man", 289: "marshmallow_woman"}[
         front
     ]
+    for band, color in enumerate(((34, 15, 14), (134, 107, 89), (37, 15, 15), (87, 41, 42), (41, 18, 18))):
+        left = 12 + band * 20
+        atlas.paste(color, (left, 1011, left + 16, 1024))
     atlas.save(f"tests/out/atlas-{name}.png")
     return uv

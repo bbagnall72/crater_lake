@@ -1,7 +1,7 @@
 import { addBev } from './bev';
 import { BULB, lantern as drawLantern } from '../../objects/lantern';
 import { cot, cotWidth } from '../../objects/cot';
-import { Vector3, type IUniform, type Vector4 } from 'three';
+import { Vector3, Vector4, type IUniform } from 'three';
 import { BOOK, type GuestBook } from './guestBook';
 import type { Area, V3 } from '../../engine/area';
 import { isBuilt } from '../../engine/game';
@@ -86,7 +86,9 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   const { lamp: lantern } = drawLantern(true);
   lantern.position.set(-0.3, CRATE, -0.05);
   crate.add(lantern);
-  night.glow(dock(-0.66, DECK + CRATE + BULB, 10.5), 0xffc070, 0.75, 7);
+  const wick = dock(-0.66, DECK + CRATE + BULB, 10.5);
+  night.glow(wick, 0xffc070, 0.75, 7);
+  night.follow(new Vector4(...wick, 0.42));
   area.block({ parent: crate, box: [0.16, 0.34, 0.16], at: [-0.3, CRATE + 0.17, -0.05] });
 
   let signed = area.marked('checked_in');
@@ -94,7 +96,8 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   let greeting: Promise<void> | undefined;
   const greet = () => greeting ??= greetOffice(area, score());
   const page = area.socket({
-    name: 'crate_top', parent: crate, at: [0.14, CRATE + BOOK[1] / 4 + 0.001, 0], accepts: 'guest_book', reach: 0.3, outline: [BOOK[0], BOOK[2]],
+    name: 'crate_top', parent: crate, at: [0.14, CRATE + BOOK[1] / 4 + 0.001, 0], turn: [0, 180, 0], accepts: 'guest_book', reach: 0.3, outline: [BOOK[0], BOOK[2]],
+    sound: { effect: 'bag_thud', pitch: 0.93, volume: 0.23 },
     onFill: () => {
       if (signed) return;
       if (met) area.remark('bev_book');
@@ -123,8 +126,6 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   let [ink, scratch] = [0, 0];
   const last = new Map<Prop, Vector3>();
   const tip = new Vector3();
-  // A driver can arrive before the desk has been furnished. The book is
-  // available once somebody has brought it to the dock.
   const guestBook = () => area.find<GuestBook>('guest_book_pages');
   const sign = async () => {
     signed = true;
@@ -143,8 +144,8 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
     if (signed || !page.prop) return;
     for (const pen of area.physics.props) {
       if (pen.tag !== 'pen' || !pen.held) { last.delete(pen); continue; }
-      crate.worldToLocal(pen.mesh.localToWorld(tip.copy(pen.tip!)));
-      const over = Math.abs(tip.x - 0.14) < 0.24 && Math.abs(tip.z) < 0.18 && tip.y > CRATE - 0.03 && tip.y < CRATE + 0.13;
+      page.place.worldToLocal(pen.mesh.localToWorld(tip.copy(pen.tip!)));
+      const over = Math.abs(tip.x) < BOOK[0] / 2 + 0.02 && Math.abs(tip.z) < BOOK[2] / 2 + 0.02 && tip.y > -0.045 && tip.y < 0.11;
       const from = last.get(pen);
       if (!over || !guestBook().open) { last.delete(pen); continue; }
       if (from) {

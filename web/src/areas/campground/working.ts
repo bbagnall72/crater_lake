@@ -10,7 +10,6 @@ import { addDesk } from './desk';
 import { addAppliances } from './appliances';
 import { addOfficeBins } from './officeBins';
 import { addFlags } from './flags';
-import type { Fires } from './fire';
 import { addGoods } from './goods';
 import { addPrints } from './prints';
 import { addHorseshoes } from './horseshoes';
@@ -25,33 +24,17 @@ import { PICTURES } from './pictures';
 import type { Placed } from './place';
 import { addWashroom } from './washroom';
 
-/** Small things are only drawn within so many metres. */
-const SEEN = 26;
-
 /** What a campground needs besides its looks: a door and a front desk, running water, swings, horseshoes, a flag and signs. */
-export function* addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, night?: Night, afterExit?: Generator[], prepared?: PreparedModels) {
-  const small: { thing: Object3D; at: Vector3 }[] = [];
-  const nearby = (thing: Object3D) => { small.push({ thing, at: thing.getWorldPosition(new Vector3()) }); };
-  area.onPreview(() => {
-    const eyes = area.eyes();
-    const reach = area.scene.parent ? 12 : SEEN;
-    for (const { thing, at } of small) thing.visible = at.distanceToSquared(eyes) < reach ** 2;
-  });
+export function* addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, night?: Night, prepared?: PreparedModels) {
   const opening = addOffice(area, places['office 0'], loose, night);
   yield 'cottage doors';
   yield* addCottageDoors(area, places, daylight);
   yield 'office porch';
   addOfficeBins(area, places['office 0'], daylight);
   addPrints(area, { places, loose }, daylight);
-  let score: ReturnType<typeof watchOffice> | undefined;
-  const interior = furnish();
-  if (afterExit) {
-    yield 'washroom doors';
-    yield* addWashroom(area, places['washroom 0'], daylight, night, afterExit, prepared);
-    afterExit.push(interior);
-  } else yield* interior;
+  const score = yield* furnish();
   yield 'campground fixtures';
-  yield* addTaps(area, places, loose, daylight, nearby);
+  yield* addTaps(area, places, loose, daylight);
   addSwings(area, places['swing_frame 0'], loose, wind);
   yield;
   addHorseshoes(area, loose, daylight);
@@ -63,26 +46,20 @@ export function* addWorkingThings(area: Area, { places, loose }: Placed, dayligh
     const sign = new Mesh(new PlaneGeometry(wide - 0.08, high - 0.08), new MeshBasicMaterial({ map, side: DoubleSide }));
     sign.position.set(0, y, front + 0.004);
     places[`wood_sign ${i}`].add(sign);
-    nearby(sign);
   });
-  return (fires: Fires) => {
-    if (!score) for (const _ of interior) { /* Finish before an immediate scripted visit. */ }
-    return score!(fires);
-  };
+  return score;
 
   function* furnish() {
     yield 'office appliances';
     addAppliances(area, places['office 0'], opening, night);
-    if (!afterExit) {
-      yield 'washroom';
-      yield* addWashroom(area, places['washroom 0'], daylight, night);
-    }
+    yield 'washroom';
+    yield* addWashroom(area, places['washroom 0'], daylight, night, prepared);
     yield 'front desk';
     const desk = yield* addDesk(area, places['office 0'], loose, daylight, night);
     yield 'office goods';
     const firstGood = area.physics.props.length;
     addGoods(area, places['office 0'], night);
-    score = watchOffice(area, desk, area.physics.props.slice(firstGood));
+    return watchOffice(area, desk, area.physics.props.slice(firstGood));
   }
 }
 
@@ -121,7 +98,7 @@ function addOffice(area: Area, office: Object3D, loose: Placed['loose'], night?:
 }
 
 /** Each hookup has a tap that runs. */
-function* addTaps(area: Area, places: Placed['places'], loose: Placed['loose'], daylight: Daylight, nearby: (thing: Object3D) => void) {
+function* addTaps(area: Area, places: Placed['places'], loose: Placed['loose'], daylight: Daylight) {
   const water = daylight.paint({ color: 0xc4dbe4, transparent: true, opacity: 0.55, vertexColors: false });
   const stream = new CylinderGeometry(0.009, 0.013, 1, 6).translate(0, -0.5, 0);
   for (const i of THINGS.hookup.keys()) {
@@ -131,7 +108,6 @@ function* addTaps(area: Area, places: Placed['places'], loose: Placed['loose'], 
       const wheel = loose('tap_handle');
       if (!side) {
         stem.add(wheel);
-        nearby(wheel);
         area.rooms.track(wheel, area.rooms.outside);
         return;
       }
@@ -150,7 +126,6 @@ function* addTaps(area: Area, places: Placed['places'], loose: Placed['loose'], 
         },
       });
       tap.part.add(wheel);
-      nearby(wheel);
       area.rooms.track(wheel, area.rooms.outside, true);
       area.block({ parent: tap.part, box: [0.075, 0.075, 0.016], at: [0, 0, 0] });
     });

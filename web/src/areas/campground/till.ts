@@ -212,7 +212,6 @@ export function addTill(area: Area, at: V3, turn: number, night?: Night) {
   });
   area.onUpdate((dt) => {
     const near = prop.mesh.visible && prop.mesh.position.distanceTo(area.game.player.head()) < 1.8;
-    for (const part of [keys.mesh, windows.mesh, drawer]) part.visible = prop.mesh.position.distanceTo(area.game.player.head()) < 14;
     let changed = false;
     lift.forEach((part, k) => { if (part < 1) { lift[k] = Math.min(1, part + dt * 7); changed = true; } });
     if (changed) show();

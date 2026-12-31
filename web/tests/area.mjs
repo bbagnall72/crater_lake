@@ -40,10 +40,11 @@ async function checkArea(id) {
       out.draws = Math.max(out.draws, renderer.info.render.calls);
     }
 
-    const restarting = game.restart();
-    await t.run(1.5);
-    await restarting;
     try {
+      let restarted = false;
+      const restarting = game.restart().finally(() => { restarted = true; });
+      await t.until('the area restarting', () => restarted, 30);
+      await restarting;
       const play = (await import(`/src/areas/${id}/playthrough.ts`)).default;
       await play(t);
       await t.run(1);

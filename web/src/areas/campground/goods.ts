@@ -7,7 +7,6 @@ import { CEREAL, OATS, WHISKEY, WINE } from '../../objects/store';
 import { THINGS } from './layout';
 import { onShelf } from './models/office';
 import type { Night } from './night';
-import { atCampReveal } from './parking';
 
 const BOX: Stuff = { density: 110, bounce: 0.1, friction: 0.7 };
 const GLASS: Stuff = { density: 900, bounce: 0.1, friction: 0.5 };
@@ -33,12 +32,11 @@ const ROWS: Row[] = [
   { kind: 'wine', shelf: 0, board: 3, from: 1.12, step: 0, count: 1, out: 0.19 },
   { kind: 'cereal', shelf: 1, board: 0, from: 0.22, step: 0.53, count: 3, out: 0.25 },
   { kind: 'ham', shelf: 1, board: 1, from: 0.12, step: 0.20, count: 2, out: 0.26 },
-  { kind: 'tuna', shelf: 1, board: 1, from: 0.47, step: 0.123, count: 5, out: 0.20 },
+  { kind: 'tuna', shelf: 1, board: 1, from: 0.46, step: 0.118, count: 5, out: 0.185 },
   { kind: 'corn', shelf: 1, board: 1, from: 1.09, step: 0.105, count: 4, out: 0.26 },
   { kind: 'oats', shelf: 1, board: 2, from: 0.18, step: 0.42, count: 2, out: 0.2 },
   { kind: 'beans', shelf: 1, board: 2, from: 0.83, step: 0.107, count: 6, out: 0.22 },
 ];
-const SEEN = 26;
 /** Keeps the shape for the hands, and draws nothing. */
 const UNSEEN = new MeshBasicMaterial({ visible: false });
 
@@ -68,7 +66,6 @@ export function addGoods(area: Area, office: Object3D, night?: Night) {
   });
   const group = new Group();
   area.scene.add(group);
-  const middle = new Vector3().setFromMatrixPosition(office.matrixWorld);
   for (const [kind, props] of stock) {
     const first = props[0].mesh as Mesh;
     const paint = first.material as Material;
@@ -89,6 +86,7 @@ export function addGoods(area: Area, office: Object3D, night?: Night) {
       return { prop, mesh, individual, pose: mesh.matrix.clone() };
     });
     shelf.computeBoundingSphere();
+    area.rooms.sort(shelf);
     const release = (i: number) => {
       if (i < 0) return;
       const { mesh, individual } = resting[i];
@@ -105,13 +103,9 @@ export function addGoods(area: Area, office: Object3D, night?: Night) {
     area.onUpdate(() => {
       for (let i = resting.length - 1; i >= 0; i--) {
         const { prop, mesh } = resting[i];
-        if (prop.held || !prop.body.isEnabled() || mesh.position.distanceToSquared(prop.home) >= 0.004 ** 2
-          || mesh.quaternion.angleTo(prop.homeTurn) >= 0.02) release(i);
+        if (prop.held || !prop.body.isEnabled() || mesh.position.distanceToSquared(prop.home) >= 0.012 ** 2
+          || 1 - Math.min(1, Math.abs(mesh.quaternion.dot(prop.homeTurn)) / mesh.quaternion.length()) >= 0.0002) release(i);
       }
     });
   }
-  area.onPreview(() => {
-    const eyes = area.eyes();
-    group.visible = !atCampReveal(eyes) && eyes.distanceToSquared(middle) < SEEN ** 2;
-  });
 }

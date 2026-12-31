@@ -16,6 +16,7 @@ const SOUNDS = {
   bar: { wood: ['hit_wood', 1, 0.9], metal: ['clang', 1.2, 0.9], tin: ['clang', 1.6, 0.8], earth: ['tool', 0.6, 0.9] },
   /** A wrench, a spark plug, a flashlight. */
   tool: { wood: ['tool', 0.8, 0.6], metal: ['clang', 1.7, 0.6], tin: ['can', 1.3, 0.7], earth: ['tool', 1, 0.8] },
+  book: { wood: ['bag_thud', 0.93, 0.28], metal: ['bag_thud', 1, 0.28], tin: ['bag_thud', 1, 0.28], earth: ['bag_thud', 0.85, 0.23] },
   board: { wood: ['boards', 1, 1], metal: ['boards', 1.1, 0.9], tin: ['boards', 1.1, 0.9], earth: ['boards', 0.85, 0.7] },
   chair: { wood: ['chair_drop', 0.96, 0.88], metal: ['chair_drop', 1.04, 0.82], tin: ['chair_drop', 1.06, 0.82], earth: ['chair_drop', 0.91, 0.76] },
   log: { wood: ['boards', 0.72, 0.9], metal: ['boards', 0.8, 0.9], tin: ['boards', 0.8, 0.9], earth: ['boards', 0.65, 0.6] },

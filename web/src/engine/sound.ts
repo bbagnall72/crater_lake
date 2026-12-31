@@ -124,7 +124,7 @@ const LOCAL = [
   'fire_pop_1', 'fire_pop_2', 'fire_pop_3', 'fire_pop_4', 'fire_pop_5', 'fire_pop_6', 'fire_pop_7', 'fire_pop_8', 'fire_pop_9', 'fire_pop_10',
   'frog_green_1', 'frog_green_2', 'frog_green_3', 'frog_green_4', 'frog_green_5', 'frog_green_6', 'frog_green_7', 'frog_leopard_1', 'frog_leopard_2', 'frog_leopard_3', 'frog_gray_1', 'frog_peeper_1', 'frog_peeper_2', 'frog_peeper_3', 'frog_peeper_4', 'frog_peeper_5', 'frog_toad_1', 'frog_toad_2', 'frog_toad_3',
   'stove_latch', 'stove_door',
-  'bag_rustle', 'bag_thud', 'bulb_tink',
+  'bag_rustle', 'bag_thud', 'book_lift', 'bulb_tink',
   'flush_toilet', 'flush_urinal', 'dock_creak_1', 'dock_creak_2', 'dock_creak_3', 'dock_creak_4', 'dock_creak_5',
   'till_key_1', 'till_key_2', 'till_key_3', 'till_open', 'till_shut', 'camper_song', 'valleys_promise', 'chickadee_2', 'chickadee_3', 'chickadee_4', 'chipmunk_3', 'chipmunk_4', 'chipmunk_5', 'chipmunk_6',
   'cooling_1', 'cooling_2', 'cooling_3', 'cooling_4', 'cooling_5', 'cooling_6', 'cooling_7', 'cooling_8', 'coyote_1',

@@ -1,4 +1,3 @@
-import { settings } from '../../engine/settings';
 import {
   Box3, Color, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3,
   type BufferGeometry, type IUniform, type MeshBasicMaterial,
@@ -11,7 +10,6 @@ import { barkAt } from '../../nature/bark';
 import { change } from '../../engine/shaders';
 import { batchCells, tileSurfaceSteps } from './batches';
 import type { GroundReader } from './ground';
-import { atCampReveal } from './parking';
 import { dice, inland, THINGS, TREES, type TreeKind } from './layout';
 import { SUN } from './models/light';
 import { PICTURES } from './pictures';
@@ -162,7 +160,6 @@ export function* addForest(area: Area, daylight: Daylight, read: GroundReader, t
   yield;
   yield* addUndergrowth(area, leafPaint, read);
   yield;
-  addLawn(area, daylight, read, time, gust);
   yield* addWall(area, daylight);
 }
 
@@ -308,20 +305,13 @@ function* addTrees(area: Area, daylight: Daylight,
     filtered = throughRoom;
     changed = false;
   };
-  area.rooms.onDraw(cards[1].mesh, () => {
-    const joining = area.scene.parent !== null;
-    const range = joining ? 10 : atCampReveal(view.at) ? 7 : NEAR;
-    changed ||= range !== nearRange.value;
-    nearRange.value = range;
-    draw(joining || area.rooms.lookingThroughPortals);
-  });
+  area.rooms.onDraw(cards[1].mesh, () => draw(area.rooms.lookingThroughPortals));
   area.onPreview(() => { if (area.scene.parent) changed = view.changed() || changed; });
 }
 const WHITE = new Color(1, 1, 1);
 const NO_TURN = new Quaternion();
 
-const PIECE = 18; // metres: what grows on the ground is drawn piece by piece, and only near the player
-const SEEN = 46;
+const PIECE = 18; // metres: what grows on the ground is drawn piece by piece
 
 /** Ferns, bushes, tall grass and dead wood: thick at the edge of the forest, and round the foot of trees and posts. */
 function* addUndergrowth(area: Area, paint: MeshBasicMaterial, read: GroundReader) {
@@ -383,108 +373,26 @@ function* addUndergrowth(area: Area, paint: MeshBasicMaterial, read: GroundReade
       if (read(px, pz).green > 0.04) plant('grass', px, pz, 0.26, 0.14 + roll() * 0.16, 3, 0xd4ec9c, 0.4);
     }
   }
-  const meshes: { mesh: Mesh; x: number; z: number }[] = [];
-  for (const [key, piece] of pieces) {
-    pieces.delete(key);
+  // Scattered short tufts share the same cells as the taller plants.
+  const tents = [...THINGS.tent_large, ...THINGS.tent_canvas, ...THINGS.office];
+  for (let i = 0; i < 2900; i++) {
+    if (i % 100 === 0) yield;
+    const [x, z] = [-62 + roll() * 102, -39 + roll() * 79];
+    if (read(x, z).green < 0.08 || inland(x, z) < 0.65 || tents.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 3)) continue;
+    plant('grass', x, z, 0.15 + roll() * 0.1, 0.065 + roll() * 0.08, 2, 0xd4ec9c, 0.4);
+  }
+  const meshes: Mesh[] = [];
+  for (const piece of pieces.values()) {
     const mesh = new Mesh(piece.build(), paint);
-    const [x, z] = key.split(' ').map((n) => (Number(n) + 0.5) * PIECE);
     mesh.renderOrder = 4;
     area.scene.add(mesh);
     area.rooms.occludable(mesh, 0.3);
-    meshes.push({ mesh, x, z });
+    meshes.push(mesh);
     yield;
   }
-  yield* batchCells(area, paint, meshes.map(({ mesh }) => mesh), 5, 0.3);
-  area.onPreview(() => {
-    const eye = area.eyes();
-    const reach = area.scene.parent ? 24 : atCampReveal(eye) ? 27 : SEEN;
-    for (const { mesh, x, z } of meshes) mesh.visible = (eye.x - x) ** 2 + (eye.z - z) ** 2 < reach ** 2;
-  });
+  yield* batchCells(area, paint, meshes, 5, 0.3);
 }
 const UP = new Vector3(0, 1, 0);
-
-/** Short grass round the player, wherever the ground is green. It goes along: every tuft has its own place on a grid. */
-function addLawn(area: Area, daylight: Daylight, read: GroundReader, time: IUniform<number>, gust: IUniform<number>) {
-  const [STEP, REACH, MOST] = [0.2, 7.5, 4600];
-  // Five blades that lean out, each a single triangle.
-  const tuft = new Builder();
-  const roll = dice(77);
-  for (let i = 0; i < 5; i++) {
-    const a = i * 1.26 + roll() * 0.7;
-    const [out, side, high] = [new Vector3(Math.cos(a), 0, Math.sin(a)), new Vector3(-Math.sin(a), 0, Math.cos(a)), 0.07 + roll() * 0.07];
-    const foot = out.clone().multiplyScalar(0.012 + roll() * 0.05);
-    const first = tuft.corners;
-    for (const [s, up] of [[-1, 0], [1, 0], [0, 1]]) {
-      const at = foot.clone().addScaledVector(side, s * 0.0055).addScaledVector(out, up * (0.02 + roll() * 0.055));
-      tuft.positions.push(at.x, up ? high : -0.014, at.z);
-      tuft.normals.push(0, 1, 0);
-      tuft.uvs.push(0, 0);
-      const light = up ? 1.3 : 0.62;
-      tuft.colors.push(0.21 * light, 0.31 * light, 0.075 * light);
-      tuft.gloss.push(up * 0.012);
-    }
-    tuft.indices.push(first, first + 1, first + 2);
-  }
-  const paint = daylight.paint({ side: DoubleSide });
-  change(paint, 'camp lawn', { time, gust }, {
-    head: 'attribute float gloss; uniform float time; uniform float gust;',
-    // It grows out of the ground as the player comes nearer, so that nothing pops up.
-    place: `transformed *= smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.62).toFixed(1)}, distance(cameraPosition.xz, (modelMatrix * instanceMatrix[3]).xz)); ${SWAY}`,
-  });
-  const lawn = new InstancedMesh(tuft.build(), paint, MOST);
-  lawn.count = 0;
-  lawn.instanceMatrix.setUsage(DynamicDrawUsage);
-  lawn.setColorAt(0, new Color());
-  lawn.frustumCulled = false;
-  lawn.renderOrder = 4;
-  area.scene.add(lawn);
-  const known = new Map<number, Map<number, { place: Matrix4; tint: Color } | null>>();
-  const tents = [...(THINGS.tent_large ?? []), ...(THINGS.tent_canvas ?? []), ...(THINGS.office ?? [])];
-  const [position, scale, turn] = [new Vector3(), new Vector3(), new Quaternion()];
-  const chance = (i: number, j: number, k: number) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
-  const tuftAt = (row: Map<number, { place: Matrix4; tint: Color } | null>, i: number, j: number) => {
-    let made = row.get(j);
-    if (made !== undefined) return made;
-    const [x, z] = [(i + chance(i, j, 1)) * STEP, (j + chance(i, j, 2)) * STEP];
-    const { light, green } = read(x, z);
-    made = null;
-    if (green > 0.055 && inland(x, z) > 0.6 && !tents.some(([tx, tz], k) => Math.hypot(x - tx, z - tz) < (k === 0 ? 2.9 : 3))) {
-      const size = (0.55 + 0.75 * chance(i, j, 3)) * Math.min(1, 0.5 + green * 3);
-      made = {
-        place: new Matrix4().compose(position.set(x, 0, z), turn.setFromAxisAngle(UP, chance(i, j, 4) * 6.28), scale.set(1.1, size, 1.1)),
-        tint: new Color().setScalar(Math.min(1.35, light * 0.98) * (0.88 + 0.24 * chance(i, j, 5))),
-      };
-    }
-    row.set(j, made);
-    return made;
-  };
-  const view = new View(area, 0.5);
-  let saving = settings.batterySaver;
-  area.onUpdate(() => {
-    const moved = view.changed();
-    if (!moved && saving === settings.batterySaver) return;
-    saving = settings.batterySaver;
-    const eye = view.at;
-    let count = 0;
-    const reach = atCampReveal(eye) ? 4.5 : REACH;
-    const [ci, cj, r] = [Math.round(eye.x / STEP), Math.round(eye.z / STEP), Math.ceil(reach / STEP)];
-    for (let i = -r; i <= r && count < MOST; i++) {
-      const cell = ci + i;
-      let row = known.get(cell);
-      if (!row) known.set(cell, row = new Map());
-      for (let j = -r; j <= r && count < MOST; j++) {
-        if (i * i + j * j > r * r || (saving && (i + j) % 2 !== 0)) continue;
-        if (!view.sees(cell * STEP, (cj + j) * STEP, 1)) continue;
-        const made = tuftAt(row, cell, cj + j);
-        if (!made) continue;
-        lawn.setMatrixAt(count, made.place);
-        lawn.setColorAt(count++, made.tint);
-      }
-    }
-    lawn.count = count;
-    lawn.instanceMatrix.needsUpdate = lawn.instanceColor!.needsUpdate = true;
-  });
-}
 
 /** Behind the last trees the forest is a picture that stands upright. */
 function* addWall(area: Area, daylight: Daylight) {

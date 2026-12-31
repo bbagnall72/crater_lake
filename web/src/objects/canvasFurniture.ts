@@ -26,19 +26,8 @@ export function table(b: Builder, x: number, z: number) {
 }
 
 export function tabletop(b: Builder, x: number, z: number, tent: number) {
+  if (tent === 0) return;
   const at = (y: number): V3 => [x - 0.13, TOP + y, z - 0.07];
-  if (tent === 0) {
-    const paint = { color: 0x8c453a, gloss: 0.38, sides: 10 };
-    b.lathe([[0, 0], [0.067, 0], [0.071, 0.016], [0.063, 0.049], [0.045, 0.057]], at(0), paint);
-    b.lathe([[0.044, 0], [0.052, 0.031], [0.039, 0.096]], at(0.052), { color: 0xbfb6a0, gloss: 0.6, sides: 10 });
-    b.lathe([[0.052, 0], [0.052, 0.012], [0.031, 0.025], [0, 0.025]], at(0.143), paint);
-    const [a, h, c] = at(0.154);
-    for (const side of [-1, 1]) {
-      b.pipe([[a + side * 0.041, h - 0.009, c], [a + side * 0.068, h - 0.033, c], [a + side * 0.063, h - 0.107, c]], 0.005, paint);
-    }
-    b.pipe([[a - 0.03, h + 0.005, c], [a - 0.025, h + 0.042, c], [a + 0.025, h + 0.042, c], [a + 0.03, h + 0.005, c]], 0.003, { color: 0x6e665a });
-    return;
-  }
   const size: V3 = tent === 1 ? [0.15, 0.024, 0.205] : [0.115, 0.016, 0.165];
   const turn: V3 = [0, tent === 1 ? 13 : -18, 0];
   const color = tent === 1 ? 0x586552 : 0x8f5440;

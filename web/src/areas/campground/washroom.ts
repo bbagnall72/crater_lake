@@ -19,7 +19,7 @@ const FLUSH_URINAL: Effect = 'flush_urinal';
 const WATER = 0x92c1c2;
 type Draw = (thing: Object3D, draw: Builder) => void;
 
-export function* addWashroom(area: Area, house: Object3D, daylight: Daylight, night?: Night, afterExit?: Generator[], prepared?: PreparedModels) {
+export function* addWashroom(area: Area, house: Object3D, daylight: Daylight, night?: Night, prepared?: PreparedModels) {
   const paint = daylight.paint({ map: SHEETS.buildings, gloss: true, alphaTest: 0.4 });
   house.updateWorldMatrix(true, false);
   const origin = house.getWorldPosition(new Vector3());
@@ -39,8 +39,7 @@ export function* addWashroom(area: Area, house: Object3D, daylight: Daylight, ni
     area.block({ parent: door.part, box: [0.9, 2.02, 0.059], at: [0.45, 1.01, 0] });
     area.block({ parent: door.part, box: [0.073, 0.073, 0.18], at: [WASHROOM_KNOBS[0][0], WASHROOM_KNOBS[0][1], 0] });
     house.name = 'washroom';
-    if (afterExit) afterExit.push(furnish());
-    else yield* furnish();
+    yield* furnish();
 
     function* furnish() {
       const room = area.group([0, 0, 0], 0, house);

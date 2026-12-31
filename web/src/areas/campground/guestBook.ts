@@ -71,7 +71,7 @@ export interface GuestBook {
 
 /** The guest book. It opens on a level surface and folds shut when picked up. */
 export function addGuestBook(area: Area, at: V3, turn: number, night?: Night) {
-  const prop = area.prop({ name: 'guest_book', tag: 'guest_book', pinch: 'bottom', box: [WIDE, THICK / 2, HIGH], at: [at[0], at[1] - THICK / 4, at[2]], turn: [0, turn, 0], color: 0x6b3d22, material: { density: 500, bounce: 0.05, friction: 0.7 }, knocks: 'board' });
+  const prop = area.prop({ name: 'guest_book', tag: 'guest_book', pinch: 'bottom', box: [WIDE, THICK / 2, HIGH], at: [at[0], at[1] - THICK / 4, at[2]], turn: [0, turn, 0], color: 0x6b3d22, material: { density: 500, bounce: 0.05, friction: 0.7 }, knocks: 'book' });
   prop.grip = new Vector3(0, THICK / 4, HIGH / 2);
   prop.slip = 1.2; // doors swing shut on it
   const paint = litPaint(PICTURES.sheet, 0.16);
@@ -146,6 +146,7 @@ export function addGuestBook(area: Area, at: V3, turn: number, night?: Night) {
   };
   area.register('guest_book_pages', book);
   prop.onGrab = () => {
+    area.sound.play('book_lift', prop.mesh, 1, 0.24);
     still = retry = 0;
     if (!read && night) area.remark('book');
     read = true;
@@ -171,7 +172,6 @@ export function addGuestBook(area: Area, at: V3, turn: number, night?: Night) {
     }
     if (next === value) return;
     if (next > value && value === 0) area.sound.play('pillow', prop.mesh, 1.5, 0.25);
-    if (next === 0) area.sound.play('boards', prop.mesh, 1.25, 0.7);
     value = next;
     show(value);
   });
