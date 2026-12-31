@@ -3,7 +3,7 @@ import { Game, isBuilt } from './engine/game';
 import { loadPhysics } from './engine/physics';
 import { restWhatIsStill, skipDarkLamps } from './engine/stillness';
 import { VrStart } from './engine/vrStart';
-import { STORY, type AreaId } from './story';
+import { INTERLUDES, STORY, type AreaId } from './story';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const start = element('start');
@@ -39,6 +39,10 @@ function fillAreaList(game: Game) {
   };
   add('', 'Go on where I left off');
   for (const { id, number, title } of STORY) add(id, `${number}. ${title}${isBuilt(id) ? '' : ' (not built yet)'}`, !isBuilt(id));
+  for (const { id, after, title } of INTERLUDES) {
+    const before = [...areaList.options].findIndex((option) => option.value === after);
+    areaList.add(new Option(`     ${title}`, id), before + 1);
+  }
   add('test-room', 'Physics test room');
   areaList.onchange = () => {
     if (areaList.value) void game.jump(areaList.value as AreaId);
