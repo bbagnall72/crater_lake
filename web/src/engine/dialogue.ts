@@ -17,6 +17,8 @@ export const clipName = (node: string, index: number, who: string) => `VO_${who}
 
 const clipUrls = import.meta.glob<string>('../areas/*/voice/*.mp3', { eager: true, query: '?url', import: 'default' });
 
+type Voices = { clips: Map<string, AudioBuffer>; loading: Set<string> };
+
 /** Speaks an area's lines with subtitles and voice clips, one conversation at a time. */
 export class Dialogue {
   /** Shown under the player's view. Empty when nobody speaks. */
@@ -42,6 +44,7 @@ export class Dialogue {
   private silence: () => void = () => {};
   private clips = new Map<string, AudioBuffer>();
   private loading = new Set<string>();
+  private voices = new WeakMap<Area, Voices>();
 
   /** From now on this voice comes out of a thing in the area. */
   hearFrom(who: Who, object: Object3D, reach: number) { this.devices.set(who, { object, reach }); }
@@ -50,17 +53,27 @@ export class Dialogue {
   prepare(area: Area) {
     this.stop();
     this.devices.clear();
-    this.clips.clear();
-    this.loading.clear();
+    for (const _ of this.preload(area)) { void _; }
+    const { clips, loading } = this.voices.get(area)!;
+    this.clips = clips;
+    this.loading = loading;
+  }
+
+  /** Lets a neighboring area start downloads individually before the handoff. */
+  *preload(area: Area) {
+    if (this.voices.has(area)) return;
+    const clips = new Map<string, AudioBuffer>(), loading = new Set<string>();
+    this.voices.set(area, { clips, loading });
+    const base = `../areas/${area.id}/voice/`;
     for (const [path, url] of Object.entries(clipUrls)) {
-      const [, id, name] = path.match(/areas\/([^/]+)\/voice\/(.+)\.mp3$/)!;
-      if (id !== area.id) continue;
-      this.loading.add(name);
+      if (!path.startsWith(base)) continue;
+      const name = path.slice(base.length, -4);
+      loading.add(name);
       void area.sound.load(url).then((clip) => {
-        if (area.game.area !== area) return;
-        this.loading.delete(name);
-        if (clip) this.clips.set(name, clip);
+        loading.delete(name);
+        if (clip) clips.set(name, clip);
       });
+      yield;
     }
   }
 

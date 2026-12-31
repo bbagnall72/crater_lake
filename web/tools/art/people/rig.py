@@ -1,5 +1,5 @@
 import bpy
-from mathutils import Vector
+from mathutils import Vector, kdtree
 from pathlib import Path
 from motion import animate
 
@@ -8,6 +8,25 @@ scale = 1 / 360
 
 def point(x, y, d=0):
     return Vector((x, -d, 701 - y)) * scale
+
+
+def smooth_joins(mesh, joins):
+    # Filter normals in rest space across the separate skinned panels.
+    tree = kdtree.KDTree(len(joins))
+    for i in joins:
+        tree.insert(mesh.vertices[i].co, i)
+    tree.balance()
+    normals = [v.normal.copy() for v in mesh.vertices]
+    result = normals.copy()
+    radius = 22 * scale
+    for i in joins:
+        nearby = tree.find_range(mesh.vertices[i].co, radius)
+        if any(joins[j] != joins[i] for _, j, _ in nearby):
+            average = Vector()
+            for _, j, dist in nearby:
+                average += normals[j] * (1 - dist / radius) ** 2
+            result[i] = average.normalized()
+    mesh.normals_split_custom_set_from_vertices(result)
 
 
 def build(name, parts, uv):
@@ -45,6 +64,7 @@ def build(name, parts, uv):
         bone("toe" + side, 45 * s, 688, "foot" + side, 38)
     bpy.ops.object.mode_set(mode="OBJECT")
     verts, faces, coords, weights = [], [], [], []
+    joins = {}
     blink, mouth, relaxed = [], [], []
     for (kind, r, b), panel in zip(parts, uv):
         n = r.shape[1]
@@ -52,17 +72,19 @@ def build(name, parts, uv):
         for j, ring in enumerate(r):
             for i, (x, y, d) in enumerate(ring):
                 # Keep the sleeve cap under the line from collar to deltoid.
-                if kind == "sleeve":
+                if kind == "sleeve" and name != "bev":
                     y = max(y, 144 + 0.46 * abs(x))
                 if kind == "shirt" and y < 205:
                     y = max(y, 143 + 0.56 * abs(x))
                 p = point(x, y, d)
-                correct = max(0, 1 - abs(y - 182) / 28) if kind == "sleeve" else 0
+                correct = max(0, 1 - abs(y - 182) / 28) if kind == "sleeve" and name != "bev" else 0
                 offset = Vector((0, 0, -0.012 * correct))
-                if kind == "sleeve" and j == 2 and (name == "bev" or name.startswith("marshmallow")):
+                if kind == "sleeve" and j == 2 and name.startswith("marshmallow"):
                     # Restore the cap diameter lost to the shoulder/arm blend.
                     offset.x = (x - ring[:, 0].mean()) * 0.37 * scale
                 relaxed.append(p + offset)
+                if kind in ("neck", "shirt", "sleeve", "head") and 110 < y < 244:
+                    joins[len(verts)] = kind
                 verts.append(p)
                 side = b[-1]
                 w = {b: 1}
@@ -116,6 +138,8 @@ def build(name, parts, uv):
     print("Triangles", len(faces) * 2)
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
+    mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
+    smooth_joins(mesh, joins)
     obj = bpy.data.objects.new(name, mesh)
     scene.collection.objects.link(obj)
     obj.parent = rig
@@ -139,20 +163,23 @@ def build(name, parts, uv):
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
     tex = nodes.new("ShaderNodeTexImage")
-    tex.image = bpy.data.images.load(str(Path("tests/out/atlas.png").resolve()))
+    tex.image = bpy.data.images.load(str(Path(f"tests/out/atlas-{name}.png").resolve()))
     mat.node_tree.links.new(tex.outputs[0], nodes.get("Principled BSDF").inputs[0])
     mesh.materials.append(mat)
 
     def export(file, **options):
         bpy.ops.export_scene.gltf(
             filepath=str(Path("src/objects", file + ".glb").resolve()),
-            export_normals=False,
+            export_normals=True,
+            export_morph_normal=False,
             export_image_format="WEBP",
             export_image_quality=94,
-            **options
+            **options,
         )
 
     export(name, export_animations=False)
+    if name != "camping":
+        return
     bpy.data.objects.remove(obj, do_unlink=True)
     animate(rig, scene)
     export(

@@ -62,19 +62,22 @@ export class Builder {
   }
 
   /** Adds everything another builder has made. */
-  join(other: Builder, at: V3 = [0, 0, 0], turn: V3 = [0, 0, 0], mirrored = false) {
+  join(other: Builder, at: V3 = [0, 0, 0], turn: V3 = [0, 0, 0], mirrored = false, scale: V3 = [1, 1, 1]) {
     const way = turnOf(turn);
     const first = this.corners;
     const side = mirrored ? -1 : 1;
+    const size = new Vector3(...scale), normalScale = new Vector3(1 / size.x, 1 / size.y, 1 / size.z);
     for (let i = 0; i < other.corners; i++) {
-      P.fromArray(other.positions, i * 3).applyQuaternion(way);
-      N.fromArray(other.normals, i * 3).applyQuaternion(way);
+      P.fromArray(other.positions, i * 3).multiply(size).applyQuaternion(way);
+      N.fromArray(other.normals, i * 3);
+      if (size.x !== size.y || size.y !== size.z) N.multiply(normalScale).normalize();
+      N.applyQuaternion(way);
       this.positions.push(P.x * side + at[0], P.y + at[1], P.z + at[2]);
       this.normals.push(N.x * side, N.y, N.z);
     }
     for (const key of ['uvs', 'colors', 'gloss'] as const) for (const n of other[key]) this[key].push(n);
     for (let i = 0; i < other.indices.length; i += 3) {
-      const [a, b, c] = other.indices.slice(i, i + 3);
+      const a = other.indices[i], b = other.indices[i + 1], c = other.indices[i + 2];
       this.indices.push(first + a, first + (mirrored ? c : b), first + (mirrored ? b : c));
     }
     return this;
@@ -174,8 +177,8 @@ export class Builder {
   }
 
   /** Works the light out for every corner from `from` on, and mixes it into the colours. */
-  shade(light: (at: Vector3, normal: Vector3) => Color | number, from = 0) {
-    for (let i = from; i < this.corners; i++) {
+  shade(light: (at: Vector3, normal: Vector3) => Color | number, from = 0, to = this.corners) {
+    for (let i = from; i < to; i++) {
       const l = light(P.fromArray(this.positions, i * 3), N.fromArray(this.normals, i * 3));
       const [r, g, b] = typeof l === 'number' ? [l, l, l] : [l.r, l.g, l.b];
       this.colors[i * 3] *= r;
@@ -185,14 +188,26 @@ export class Builder {
     return this;
   }
 
-  build(): BufferGeometry {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
-    geometry.setAttribute('normal', new Float32BufferAttribute(this.normals, 3));
-    geometry.setAttribute('uv', new Float32BufferAttribute(this.uvs, 2));
-    geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
-    if (this.gloss.some((g) => g)) geometry.setAttribute('gloss', new Float32BufferAttribute(this.gloss, 1));
-    geometry.setIndex(this.corners > 65535 ? new BufferAttribute(new Uint32Array(this.indices), 1) : new BufferAttribute(new Uint16Array(this.indices), 1));
-    return geometry;
-  }
+  build(): BufferGeometry { return drawingGeometry(this); }
+}
+
+export interface Drawing {
+  positions: ArrayLike<number>;
+  normals: ArrayLike<number>;
+  uvs: ArrayLike<number>;
+  colors: ArrayLike<number>;
+  gloss: number[] | Float64Array;
+  indices: ArrayLike<number>;
+}
+
+export function drawingGeometry(drawing: Drawing) {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(drawing.positions, 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(drawing.normals, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(drawing.uvs, 2));
+  geometry.setAttribute('color', new Float32BufferAttribute(drawing.colors, 3));
+  if (drawing.gloss.some((g) => g)) geometry.setAttribute('gloss', new Float32BufferAttribute(drawing.gloss, 1));
+  const Index = drawing.positions.length / 3 > 65535 ? Uint32Array : Uint16Array;
+  geometry.setIndex(new BufferAttribute(new Index(drawing.indices), 1));
+  return geometry;
 }

@@ -41,6 +41,7 @@ for (const run of runs) {
     // Nobody sits in it here, which would keep it standing.
     Object.defineProperty(truck, 'doorInterlock', { value: false });
     truck.group.position.set(steer ? 1.5 : 0, 0, 250);
+    truck.sit();
     if (steer) {
       truck.wheel.held = true;
       truck.wheel.moveTo(0);
@@ -48,7 +49,7 @@ for (const run of runs) {
     drive.stopped = true;
     truck.gas.locked = false;
     throttle(power);
-    for (let frame = 0; frame < 72 * 2; frame++) area.update(dt);
+    for (let frame = 0; frame < 72 * 2; frame++) game.update(dt);
     drive.speed = power * 10;
     drive.stopped = false;
     drive.engine = true;
@@ -60,7 +61,7 @@ for (const run of runs) {
     let speedAtFirstRock;
     let previousZ = truck.group.position.z;
     for (let frame = 0; frame < 72 * (steer ? 50 : 35); frame++) {
-      area.update(dt);
+      game.update(dt);
       const z = truck.group.position.z;
       body.makeEmpty();
       for (const mesh of parts) body.union(piece.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld));

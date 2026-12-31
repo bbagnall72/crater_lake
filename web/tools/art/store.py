@@ -144,7 +144,7 @@ def moon():
     a = np.asarray(whole).astype(float).max(2)
     ys, xs = np.where(a > 40)
     left, right, top, bottom = np.percentile(xs, 0.02), np.percentile(xs, 99.98), np.percentile(ys, 0.02), np.percentile(ys, 99.98)
-    whole.crop((round(left), round(top), round(right), round(bottom))).resize((512, 512), Image.LANCZOS).save(SRC / 'areas/campground/art/moon.webp', quality=88, method=6)
+    whole.crop((round(left), round(top), round(right), round(bottom))).resize((512, 512), Image.LANCZOS).save(SRC / 'nature/art/moon.webp', quality=88, method=6)
     print('moon', left, top, right, bottom)
 
 

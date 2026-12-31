@@ -1,32 +1,62 @@
 """Bev, in turnaround pixels."""
 
 import numpy as np
-from body import fit_arm, body, parts, shell
+from body import body, parts, shell
 from atlas import bake, boxes
 from rig import build
 
 body()
 parts[:] = [p for p in parts if p[0] not in ("beard", "hair", "shirt", "leg", "boot")]
-for k, r, b in parts:
+for index, (k, r, b) in enumerate(parts):
     if k == "head":
         r[:3, :, ::2] *= 0.89
     if k == "pants":
         r[-1, :, 1] = 407
         r[:, :, 2] *= 0.58
     if k == "neck":
-        r[0, :, 1] = 131
+        r[0, :, 1] = 116
         r[:, :, ::2] *= 0.87
+        r[-2:, :, 0] *= 1.25
+        r[-1, :, 2] *= 1.32
+        r[-1, :, 1] += 14
     if k == "sleeve":
-        fit_arm(r, [12, 33, 46, 42, 37, 29, 22, 21, 20],
-                   [15, 36, 49, 42, 36, 30, 24, 23, 22])
+        # Round the deltoid into the armhole before turning down the arm.
+        sign = np.sign(r[0, 0, 0])
+        a = np.arange(14) * np.pi / 7
+        for ring, (x, y, w, d, tilt) in zip(
+            r,
+            [
+                (58, 173, 6, 9, 0),
+                (66, 181, 12, 18, 0.07),
+                (74, 193, 21, 24, 0.27),
+                (92, 214, 20, 21, 0.75),
+                (144, 249, 17, 18, 0.9),
+                (188, 281, 13, 14, 0.9),
+                (204, 299, 10, 11, 0.9),
+                (207, 303, 10, 11, 0.9),
+                (215, 312, 9, 10, 0.9),
+            ],
+        ):
+            ring[:, 0] = sign * x + w * np.cos(tilt) * np.sin(a)
+            ring[:, 1] = y - sign * w * np.sin(tilt) * np.sin(a)
+            ring[:, 2] = d * np.cos(a)
+        # Round the shoulder in both directions without widening the wrist.
+        cap = [r[0]]
+        for start, end in zip(r[:4], r[1:5]):
+            cap.extend([0.75 * start + 0.25 * end, 0.25 * start + 0.75 * end])
+        rings = np.concatenate((cap, r[4:]))
+        between = 0.5 * (rings + np.roll(rings, -1, axis=1))
+        even = 0.5 * rings + 0.25 * (between + np.roll(between, 1, axis=1))
+        parts[index] = (k, np.stack((even, between), axis=2).reshape(len(rings), 28, 3), b)
 shell(
     "shirt",
     [
         (y, 0, w, d, z)
         for y, w, d, z in [
-            (159, 25, 25, 1),
-            (173, 65, 36, 0),
-            (194, 70, 42, 1),
+            (157, 26, 24, 1),
+            (165, 49, 31, 0),
+            (176, 70, 36, 0),
+            (194, 73, 42, 1),
             (230, 68, 51, 5),
             (252, 67, 55, 6),
             (292, 65, 55, 3),
@@ -38,13 +68,20 @@ shell(
     "chest",
     24,
 )
+# Scoop the front of the armhole top down to the collarbone.
+parts[-1][1][:2, :, 1] += np.maximum(0, np.cos(np.arange(24) * np.pi / 12)) ** 3 * np.array([17, 12])[:, None]
 parts[-1][1][-2:, :, 1] += 6 * np.cos(np.arange(24) * np.pi / 6)
 for s, side in [(-1, "R"), (1, "L")]:
     shell(
         "hair",
-        [(82, s * 25, 7, 18, 2), (94, s * 29, 7, 20, 3),
-         (107, s * 31, 5, 14, 3), (121, s * 29, 4, 11, -8)],
-        "head", 12,
+        [
+            (82, s * 25, 7, 18, -3),
+            (94, s * 29, 6, 18, -4),
+            (107, s * 29, 4, 12, -10),
+            (121, s * 27, 3, 10, -15),
+        ],
+        "head",
+        12,
     )
     shell(
         "leg",
@@ -120,9 +157,7 @@ shell(
     "head",
     32,
 )
-parts[-1][1][:, :, 1] -= (
-    np.cos(np.arange(32) * np.pi / 16) * np.array([2, 13, 13, 4])[:, None]
-)
+parts[-1][1][:, :, 1] -= np.cos(np.arange(32) * np.pi / 16) * np.array([2, 13, 13, 4])[:, None]
 
 
 def project(k, x, y, d, a, t, sample, centres):
@@ -133,49 +168,20 @@ def project(k, x, y, d, a, t, sample, centres):
         return sample(238 + 6 * np.sin(a), 96 + 24 * t + 3 * np.cos(a))
     if k in ("hair", "bob"):
         return sample(b + 12 * np.sin(a), 129 + 9 * t)
-    if k == "sleeve":
-        u = 79 + 128 * t
-        return sample(
-            f + u,
-            np.interp(u, [75, 109, 140, 170, 207], [206, 236, 258, 278, 301])
-            + (11 - 7 * t) * np.sin(a),
-        )
-    if k in ("nose", "ear"):
+    if k == "nose":
         return sample(f + x * 0.91, np.maximum(116, y + 8))
     mix = np.clip((abs(np.sin(a)) - 0.66) / 0.31, 0, 1)
-    if k == "head":
-        y = np.interp(y, [52, 99, 104, 127, 157], [62, 108, 113, 135, 155])
-        y += 3.2 * np.minimum(1, (x / 12) ** 2) * np.exp(-((y - 137) / 7) ** 2)
-        d += 3
-        x *= 0.96
-    if k == "shirt":
-        x *= 0.92
-        y = np.maximum(182, y - 4)
-
-        mix *= np.clip((y - 245) / 55, 0, 1)
-    if k == "pants":
-        y = np.clip(y, 394, 410)
-    if k == "leg":
-        x = 36 + (x - 36) * 0.79
-        y = np.clip(y, 395, 661)
-        d -= 7
     if k == "boot":
-
         x = 41 + (x - 39) * 0.76
         y = np.minimum(699, y)
     rgb = sample(np.where(np.cos(a) > 0, f + x, b - x), y)
     profile = sample(p + d * 0.91, y)
     mix[profile.min(axis=2) > 244] = 0
     rgb += (profile - rgb) * mix[..., None]
-    if k == "shirt":
-        collar = (t < 0.12 - 0.00012 * x * x) & (np.cos(a) > 0)
-        rgb[collar] = sample(f + x * 0.69, 166 + 90 * t)[collar]
     if k == "boot":
         rgb[y < 674] = sample(f + 35 + 6 * np.sin(a), 654 + 10 * t)[y < 674]
         rgb[y > 694] = [133, 90, 64]
-    rgb[rgb.min(axis=2) > 244] = (
-        [217, 214, 211] if k in ("pants", "leg") else [207, 152, 123]
-    )
+    rgb[rgb.min(axis=2) > 244] = [207, 152, 123]
     return rgb
 
 

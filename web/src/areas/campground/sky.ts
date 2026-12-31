@@ -8,16 +8,21 @@ import { addShore } from './shore';
 const FAR = 243;
 
 /** A summer sky with small clouds, and the wooded hills on the other side of the lake. */
-export function addSky(area: Area, daylight: Daylight, night = false) {
+export function* addSky(area: Area, daylight: Daylight, night = false, joining = false) {
   const ball = new SphereGeometry(FAR, 40, 24);
   const { position, uv } = ball.attributes;
   for (let i = 0; i < position.count; i++) uv.setXY(i, uv.getX(i), 0.996 - 0.99 * Math.max(0, Math.asin(Math.min(1, Math.max(-1, position.getY(i) / FAR))) / (Math.PI / 2)));
   const dome = new Mesh(ball, daylight.paint({ map: night ? PICTURES.night : PICTURES.sky, vertexColors: false, side: BackSide, fog: false, depthWrite: false }));
   dome.material.userData.shines = true;
+  if (joining) {
+    dome.material.transparent = true;
+    dome.material.opacity = 0;
+  }
   dome.renderOrder = 10; // after everything solid, so that only what shows is drawn
   const all = area.group();
   all.add(dome);
-  addShore(area, night);
+  yield;
+  yield* addShore(area, night);
   const ridges = new Builder();
   for (const [radius, color] of [[239, 0x708ba4], [224, 0x496683], [202, 0x304d69]]) {
     ridges.surface(270, 3, (u, v) => {
@@ -27,6 +32,7 @@ export function addSky(area: Area, daylight: Daylight, night = false) {
       const r = radius - 17 * (1 - v);
       return [-r * Math.sin(a), -1 + v * (h + 0.7 * Math.sin(43 * a + radius) + 0.4 * Math.cos(75 * a)), r * Math.cos(a)];
     }, { color, tintAt: (u, v) => 0.78 + 0.22 * v + 0.08 * Math.sin(724 * u + radius + 5 * v) });
+    yield;
   }
   all.add(new Mesh(ridges.build(), daylight.paint({ fog: false, side: DoubleSide })));
 
@@ -50,5 +56,6 @@ export function addSky(area: Area, daylight: Daylight, night = false) {
   far.renderOrder = row.renderOrder = 8;
   all.add(far, row);
   // All of it comes along with the player, as what is very far away seems to.
-  area.onUpdate(() => { const { x, z } = area.game.player.head(); all.position.set(x, 0, z); });
+  area.onPreview(() => { const { x, z } = area.eyes(); all.position.set(x, 0, z); });
+  return dome;
 }

@@ -14,6 +14,7 @@ export const TREES = trees as [kind: TreeKind, x: number, z: number, tall: numbe
 export const THINGS = things as unknown as Record<string, V3[]>;
 /** The middle of campsites 9 and 10, where the story is. */
 export const CAMP = layout.camp as Point;
+export const MUSIC = { name: 'trailer_b', number: 1, window: 0 };
 export const TRUCK = layout.truck as V3;
 export const HAZE = 0xc3d3dc;
 export const WATER = -0.22;

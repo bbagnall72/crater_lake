@@ -4,7 +4,7 @@ import type { Builder } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import type { Effect } from '../../engine/sound';
 import { bounced, newSheet } from './models/buildings';
-import { lightModel } from './models/light';
+import { lightModelSteps } from './models/light';
 import {
   basin, ceilingLamp, CERAMIC, CHROME, entrance, FLOOR, FRONT, lining, partition, toiletBody, toiletries, urinalBody, washroomBulb, WASHROOM_KNOBS,
 } from './models/washroom';
@@ -17,7 +17,7 @@ const FLUSH_URINAL: Effect = 'flush_urinal';
 const WATER = 0x92c1c2;
 type Draw = (thing: Object3D, draw: Builder) => void;
 
-export function addWashroom(area: Area, house: Object3D, daylight: Daylight, night?: Night) {
+export function* addWashroom(area: Area, house: Object3D, daylight: Daylight, night?: Night) {
   const paint = daylight.paint({ map: SHEETS.buildings, gloss: true, alphaTest: 0.4 });
   house.updateWorldMatrix(true, false);
   const origin = house.getWorldPosition(new Vector3());
@@ -31,7 +31,8 @@ export function addWashroom(area: Area, house: Object3D, daylight: Daylight, nig
       axis: 'y', degrees: -102, returns: true, ghost: 'open', knobs: WASHROOM_KNOBS,
       sounds: { start: 'screen_door_open', close: 'screen_door_shut_1' },
     });
-    door.part.add(new Mesh(lightModel(entrance(women), 0).looks.buildings!.build(), paint));
+    const doorModel = yield* lightModelSteps(entrance(women), 0);
+    door.part.add(new Mesh(doorModel.looks.buildings!.build(), paint));
     area.block({ parent: door.part, box: [0.9, 2.02, 0.059], at: [0.45, 1.01, 0] });
     area.block({ parent: door.part, box: [0.073, 0.073, 0.18], at: [WASHROOM_KNOBS[0][0], WASHROOM_KNOBS[0][1], 0] });
     const room = area.group([0, 0, 0], 0, house);
@@ -40,6 +41,7 @@ export function addWashroom(area: Area, house: Object3D, daylight: Daylight, nig
     lining(b, women);
     ceilingLamp(b, women);
     toiletries(b, women);
+    yield;
     if (women) {
       stall(area, room, b, batch.add, 'women_1', -2.05, -1.08);
       stall(area, room, b, batch.add, 'women_2', -1.08, -0.105);
@@ -48,7 +50,8 @@ export function addWashroom(area: Area, house: Object3D, daylight: Daylight, nig
       urinal(area, room, b, batch.add);
     }
     sink(area, room, b, batch.add, name, women);
-    const mesh = new Mesh(batch.build(() => lightModel({ looks: { buildings: b }, blocks: shell }, 0)), paint);
+    const geometry = yield* batch.build(() => lightModelSteps({ looks: { buildings: b }, blocks: shell }, 0));
+    const mesh = new Mesh(geometry, paint);
     mesh.frustumCulled = false;
     room.add(mesh);
     area.shelter({ parent: house, at: [x, FLOOR + 1.15, 0], box: [2, 2.3, 3.1], closed: () => 0.8 - 0.35 * door.value });
@@ -73,16 +76,18 @@ export function addWashroom(area: Area, house: Object3D, daylight: Daylight, nig
       [origin.x + (women ? -2.074 : 0.083), origin.z - 1.572, origin.x + (women ? -0.083 : 2.074), origin.z + 1.572]);
     let kept = false;
     const feet = new Vector3();
+    area.onPreview(() => {
+      feet.copy(area.eyes()).applyMatrix4(local);
+      const near = Math.hypot(feet.x, feet.z);
+      room.visible = near <= 14;
+      if (bulb) bulb.power = near <= 6 ? (women ? 3.3 : 2.9) : 0;
+    });
     area.onUpdate(() => {
       feet.copy(area.game.player.feet()).applyMatrix4(local);
-      const near = Math.hypot(feet.x, feet.z);
       const inWay = door.value > 0.30 && !door.held && Math.abs(feet.x - x) < 0.64 && Math.abs(feet.z - FRONT) < 1.05;
       if (inWay) door.moveTo(1);
       else if (kept && !door.held) door.moveTo(0);
       kept = inWay;
-      room.visible = near <= 14;
-
-      if (bulb) bulb.power = near <= 6 ? (women ? 3.3 : 2.9) : 0;
     });
   }
 }
@@ -116,7 +121,7 @@ function roomBatch(b: Builder, local: Matrix4) {
   let geometry: ReturnType<Builder['build']>;
   return {
     add(thing: Object3D, draw: Builder) { pieces.push({ thing, draw, first: 0, last: new Matrix4().makeScale(-1, -1, -1) }); },
-    build(light: () => void) {
+    *build(light: () => ReturnType<typeof lightModelSteps>) {
       for (const piece of pieces) {
         const { thing, draw } = piece;
         piece.first = b.corners;
@@ -130,8 +135,9 @@ function roomBatch(b: Builder, local: Matrix4) {
           b.positions.push(...p.fromArray(draw.positions, i * 3).applyMatrix4(matrix).toArray());
           b.normals.push(...n.fromArray(draw.normals, i * 3).applyMatrix3(normals).normalize().toArray());
         }
+        yield;
       }
-      light();
+      yield* light();
       geometry = b.build();
       const position = geometry.attributes.position as BufferAttribute;
       const normal = geometry.attributes.normal as BufferAttribute;

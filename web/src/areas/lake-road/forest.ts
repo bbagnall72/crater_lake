@@ -21,26 +21,39 @@ const c = new Color();
 export class Grove {
   private wood = new Map<number, Builder>();
   private leaves = new Map<number, Builder>();
+  private distantWood = new Map<number, Builder>();
+  private distantLeaves = new Map<number, Builder>();
   roll: () => number;
 
-  constructor(seed = 17) { this.roll = dice(seed); }
+  /** The compact grove uses separate batches on each side of the road. */
+  constructor(seed = 17, private onePiece = false, private compact = false, private distanceDetail = false) { this.roll = dice(seed); }
 
-  private piece(of: Map<number, Builder>, z: number) {
-    const key = Math.floor(z / PIECE);
+  private piece(of: Map<number, Builder>, x: number, z: number) {
+    const along = Math.floor(z / PIECE);
+    const key = this.onePiece ? 0 : this.compact ? 2 * along + Number(x >= 0) : along;
     let piece = of.get(key);
     if (!piece) of.set(key, piece = new Builder());
     return piece;
   }
 
+  plantTree(tree: Grove, x: number, y: number, z: number, size: number, turn: number) {
+    const at: V3 = [x, y, z], rotation: V3 = [0, turn, 0], scale: V3 = [size, size, size];
+    for (const [to, from] of [[this.wood, tree.wood], [this.leaves, tree.leaves]]) {
+      for (const shape of from.values()) this.piece(to, x, z).join(shape, at, rotation, false, scale);
+    }
+  }
+
   /** One branch, fern or tuft: a flat picture that starts at `at` and goes `long` metres along `way`. `lean` turns it about that line. */
-  card(leaf: Leaf, at: V3, way: Vector3, lean: number, wide: number, long: number, tint: Color | number, sway: number, foot = 0.62) {
-    const piece = this.piece(this.leaves, at[2]);
+  card(leaf: Leaf, at: V3, way: Vector3, lean: number, wide: number, long: number, tint: Color | number, sway: number, foot = 0.62, distant = false) {
+    const piece = this.piece(this.leaves, at[0], at[2]);
+    const simplified = this.distanceDetail && distant ? this.piece(this.distantLeaves, at[0], at[2]) : undefined;
     const [column, row] = LEAVES[leaf];
     A.copy(way).normalize();
     B.set(-A.z, 0, A.x);
     if (B.lengthSq() < 1e-4) B.set(1, 0, 0);
     B.normalize().applyAxisAngle(A, lean).multiplyScalar(wide / 2);
     const first = piece.corners;
+    const farFirst = simplified?.corners ?? 0;
     const flip = this.roll() > 0.5 ? 1 : -1;
     c.set(tint as Color);
     for (const [s, t] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
@@ -51,20 +64,33 @@ export class Grove {
       const light = foot + (1 - foot) * t;
       piece.colors.push(c.r * light * BRIGHT, c.g * light * BRIGHT, c.b * light * BRIGHT);
       piece.gloss.push(sway * t);
+      if (simplified) {
+        if (t) C.addScaledVector(B, s * 0.3);
+        simplified.positions.push(C.x, C.y, C.z);
+        simplified.normals.push(0, 1, 0);
+        simplified.uvs.push((column + 0.5 + s * flip * 0.492) / 4, (row + 0.994 - t * 0.986) / 2);
+        simplified.colors.push(c.r * light * BRIGHT, c.g * light * BRIGHT, c.b * light * BRIGHT);
+        simplified.gloss.push(sway * t);
+      }
     }
     piece.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    simplified?.indices.push(farFirst, farFirst + 1, farFirst + 2, farFirst, farFirst + 2, farFirst + 3);
   }
 
   /** A trunk that leans a little and gets thinner. */
   trunk(kind: keyof typeof BARK, [x, y, z]: V3, tall: number, radius: number, lean: [number, number], sides = 8, dark = 1) {
-    const rows = Math.abs(z - TREE) < 110 ? 2 : 5;
-    this.piece(this.wood, z).surface(sides, rows, (u, v) => {
+    const compact = this.compact || this.onePiece;
+    const rows = Math.abs(z - TREE) < 110 || compact ? 2 : 5;
+    const point = (u: number, v: number): V3 => {
       const a = u * Math.PI * 2;
       const flare = 1 + 0.5 * Math.max(0, 1 - v * tall / 0.7) ** 2;
       const r = radius * (1 - 0.72 * v) * flare;
       const bend = v * v * tall;
       return [x + Math.cos(a) * r + lean[0] * bend, y - 0.1 + v * tall, z - Math.sin(a) * r + lean[1] * bend];
-    }, { uvAt: (u, v) => barkAt(kind, u, v * tall), tintAt: (_, v) => dark * (0.62 + 0.38 * Math.min(1, v * tall / 1.5)) * (1 - 0.35 * v) });
+    };
+    const look = { uvAt: (u: number, v: number) => barkAt(kind, u, v * tall), tintAt: (_: number, v: number) => dark * (0.62 + 0.38 * Math.min(1, v * tall / 1.5)) * (1 - 0.35 * v) };
+    this.piece(this.wood, x, z).surface(compact ? 5 : sides, rows, point, look);
+    if (this.distanceDetail) this.piece(this.distantWood, x, z).surface(4, 1, point, look);
   }
 
   /** A whole tree. `rich` is how many branches it has: fewer further from the road. */
@@ -80,7 +106,7 @@ export class Grove {
     const [from, count, longest, shortest] = {
       maple: [0.24, 26, 3.1, 1.7], oak: [0.27, 25, 3.3, 1.8], pine: [0.42, 26, 2.6, 1.5], spruce: [0.08, 40, 2.9, 0.7], birch: [0.4, 18, 2.1, 1.2],
     }[kind];
-    const number = Math.round(count * rich * (Math.abs(z - TREE) < 110 ? 0.74 : 1));
+    const number = Math.round(count * rich * (Math.abs(z - TREE) < 110 || this.compact ? 0.74 : 1));
     for (let i = 0; i < number; i++) {
       const up = from + (1 - from) * ((i + roll() * 0.7) / number);
       const a = i * 2.39996 + roll() * 0.8;
@@ -92,7 +118,7 @@ export class Grove {
       const at: V3 = [x + lean[0] * bend, y + up * tall, z + lean[1] * bend];
       const way = new Vector3(Math.cos(a) * Math.cos(pitch), Math.sin(pitch), Math.sin(a) * Math.cos(pitch));
       tint.copy(own).multiplyScalar(dark * (0.6 + 0.42 * part) * (0.9 + roll() * 0.2));
-      this.card(kind === 'birch' ? 'maple' : kind, at, way, (roll() - 0.5) * 2.2 + (i % 2 ? 0.5 : -0.5), long * (kind === 'spruce' || kind === 'pine' ? 0.85 : 1.05), long, tint, 0.05 + 0.05 * part, 0.55);
+      this.card(kind === 'birch' ? 'maple' : kind, at, way, (roll() - 0.5) * 2.2 + (i % 2 ? 0.5 : -0.5), long * (kind === 'spruce' || kind === 'pine' ? 0.85 : 1.05), long, tint, 0.05 + 0.05 * part, 0.55, i % 3 === 0);
     }
   }
 
@@ -107,24 +133,38 @@ export class Grove {
     }
   }
 
+  *meshes(paints: Paints) {
+    for (const [pieces, material, order] of [[this.wood, paints.bark, 1], [this.leaves, paints.foliage, 2]] as const) {
+      for (const piece of pieces.values()) {
+        const mesh = new Mesh(piece.build(), material);
+        mesh.renderOrder = order;
+        yield mesh;
+      }
+    }
+  }
+
   /** Pieces that lie further away than the fog lets anybody see are not drawn. With a loop they become a part of it. */
-  finish(area: Area, paints: Paints, loop?: RoadLoop) {
+  finish(area: Area, paints: Paints, loop?: RoadLoop, detailWithin = Infinity) {
     const fog = area.scene.fog as Fog;
     const { bark } = paints;
-    for (const [pieces, material, order] of [[this.wood, bark, 1], [this.leaves, paints.foliage, 2]] as const) {
+    for (const [pieces, distant, material, order] of [[this.wood, this.distantWood, bark, 1], [this.leaves, this.distantLeaves, paints.foliage, 2]] as const) {
       for (const [key, piece] of pieces) {
         if (loop) {
-          loop.add(key, piece.build(), material, order);
+          loop.add(key, piece.build(), material, order, distant.get(key)?.build());
           continue;
         }
         const mesh = new Mesh(piece.build(), material);
-        const middle = (key + 0.5) * PIECE;
+        const middle = ((this.compact ? Math.floor(key / 2) : key) + 0.5) * PIECE;
+        const across = this.compact ? (Math.abs(key % 2) ? 8 : -8) : 0;
         area.onUpdate(() => {
-          const z = area.game.player.head().z;
-          mesh.visible = z - middle < fog.far + PIECE && middle - z < BEHIND + PIECE;
+          const { x, z } = area.game.player.head();
+          const along = z - middle;
+          mesh.visible = along < fog.far + PIECE && -along < BEHIND + PIECE
+            && (x - across) ** 2 + along * along < detailWithin * detailWithin;
         });
         mesh.renderOrder = order;
         area.scene.add(mesh);
+        if (this.compact) area.rooms.occludable(mesh, order === 2 ? 0.12 : 0);
       }
     }
   }
@@ -135,7 +175,7 @@ const cleared = (x: number, z: number) => (z < TREE + 13 && z > TREE - 5 && x > 
   || (Math.abs(z - TREE) < 3.5 && x > -7.2 && x < -4.7);
 
 /** The forest on both sides of the road between two places. */
-export function addForest(grove: Grove, south: number, north: number) {
+export function addForest(grove: Grove, south: number, north: number, groundCover = 1520) {
   const { roll } = grove;
   const kinds: TreeKind[] = ['maple', 'pine', 'oak', 'spruce', 'maple', 'birch', 'oak', 'spruce', 'maple', 'pine'];
   const long = south - north;
@@ -153,7 +193,7 @@ export function addForest(grove: Grove, south: number, north: number) {
     }
   }
   // What grows on the ground: grass along the tracks, ferns behind it, bushes under the trees.
-  for (let i = many(1520); i > 0; i--) {
+  for (let i = many(groundCover); i > 0; i--) {
     const side = roll() < 0.5 ? -1 : 1;
     const z = north + roll() * long;
     const out = roll();

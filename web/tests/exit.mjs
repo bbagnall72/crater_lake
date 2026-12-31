@@ -4,26 +4,29 @@ import { launch } from './lib.mjs';
 
 const { open, check, finish } = await launch(5307);
 const pictures = process.argv.includes('--pictures');
-const only = process.env.EXIT_CASE;
 const cases = [
   { name: 'during the tree talk', z: -13, side: -1, gear: 1, auto: true, engine: true, during: true },
   { name: 'after the tree talk', z: -13, side: -1, gear: 1, auto: true, engine: false, point: true },
   { name: '15 m early', z: 2, side: 1, gear: 0, auto: true, engine: true, open: true, point: true },
   { name: 'at an angle', z: -10, x: -0.25, turn: 0.52, side: -1, gear: -0.42, auto: false, engine: false },
   { name: 'jammed in the dirt', z: 8, x: -2.8, turn: 0.27, side: 1, gear: 0.6, auto: false, engine: true, jam: true, point: true },
+  { name: 'on the curved descent', station: 233, side: -1, gear: 0, auto: true, engine: true, point: true },
+  { name: 'along the shore', station: 947, side: 1, gear: 0, auto: false, engine: true },
   { name: 'on the open road', z: 64, side: 1, gear: -0.42, auto: false, engine: false },
 ];
 
 for (const [index, scenario] of cases.entries()) {
-  if (only && scenario.name !== only) continue;
   const page = await open('?emulate&area=lake-road', 800, 500);
   try {
-    await page.click('#vr');
+    await page.locator('#vr').click({ force: true, timeout: 90000 });
     await page.waitForFunction('game.renderer.xr.isPresenting', null, { timeout: 30000 });
     const result = await page.evaluate(async ({ scenario, last, picture }) => {
       const { Quaternion, Vector3 } = await import('/@id/three');
       const { Tester } = await import('/tests/tester.ts');
+      const { VrStart } = await import('/src/engine/vrStart.ts');
       const { AT_TREE, AT_LAKE, groundAt } = await import('/src/areas/lake-road/layout.ts');
+      const { inCampLot, roadPoint } = await import('/src/areas/lake-road/shoreRoute.ts');
+      const { groundBeside } = await import('/src/truck/doorWalk.ts');
       const { renderer, player, area } = game;
       const { left, right } = xrDevice.controllers;
       const up = new Vector3(0, 1, 0);
@@ -34,7 +37,7 @@ for (const [index, scenario] of cases.entries()) {
       const door = area.find(`truck_door_${name}`);
       const hand = () => player.hands.find((h) => h.source?.handedness === 'right');
       const fail = (message) => {
-        throw new Error(`${message} (door ${door.value.toFixed(2)}, gear ${truck.gas.value.toFixed(2)}, speed ${drive.speed.toFixed(2)}, target ${hand()?.target?.name ?? '-'})`);
+        throw new Error(`${message} (road z ${truck.group.position.z.toFixed(2)}, door ${door.value.toFixed(2)}, locked ${door.locked}, gear ${truck.gas.value.toFixed(2)}, speed ${drive.speed.toFixed(2)}, target ${hand()?.target?.name ?? '-'})`);
       };
       let talking = false;
       let heardTree = false;
@@ -47,10 +50,18 @@ for (const [index, scenario] of cases.entries()) {
       };
 
       // Keep the XR frame and real input sources, but skip drawing between input samples.
+      const frame = VrStart.prototype.frame;
+      const runFrame = await new Promise((resolve) => {
+        VrStart.prototype.frame = function (work, seconds) {
+          VrStart.prototype.frame = frame;
+          resolve(frame.bind(this));
+          frame.call(this, work, seconds);
+        };
+      });
       let ticks = 0;
       let skip = true;
       let takePicture;
-      renderer.setAnimationLoop(() => {
+      renderer.setAnimationLoop(() => runFrame(() => {
         renderer.xr.updateCamera(player.camera);
         for (let i = 0; i < 4; i++) {
           if (skip && ticks % 20 === 19) game.dialogue.skip();
@@ -64,7 +75,7 @@ for (const [index, scenario] of cases.entries()) {
           takePicture = undefined;
           area.rooms.restore();
         }
-      });
+      }, 4 / 72));
       const wait = async (condition, seconds = 4, message = 'Timed out') => {
         const end = ticks + seconds * 72;
         const deadline = performance.now() + 30000;
@@ -123,8 +134,9 @@ for (const [index, scenario] of cases.entries()) {
 
       await wait(() => !!hand()?.source, 4, 'No emulated controller');
       await run(0.2);
-      truck.group.position.set(scenario.x ?? 0, 0, scenario.z);
-      truck.group.rotation.y = truck.heading = scenario.turn ?? 0;
+      const pose = scenario.station === undefined ? { x: scenario.x ?? 0, z: scenario.z, heading: scenario.turn ?? 0 } : roadPoint(scenario.station);
+      truck.group.position.set(pose.x, groundAt(pose.x, pose.z), pose.z);
+      truck.group.rotation.y = truck.heading = pose.heading;
       truck.setAuto(scenario.auto);
       truck.sit();
       drive.stopped = false;
@@ -132,6 +144,7 @@ for (const [index, scenario] of cases.entries()) {
       if (scenario.open) door.moveTo(1);
       truck.gas.moveTo(scenario.gear);
       skip = !scenario.during;
+      if (scenario.station !== undefined) await wait(() => groundBeside(area, truck.group, scenario.side, 1.95, -0.35), 4, 'Road floor did not stream in');
       if (scenario.jam) await wait(() => !!truck.motion.jammed && drive.speed === 0, 8, 'Truck did not jam against the shoulder');
       else if (scenario.during) await wait(() => talking && game.dialogue.busy, 3, 'Tree talk did not start');
       else if (scenario.z === AT_TREE) await wait(() => heardTree && !talking, 10, 'Tree talk did not finish');
@@ -162,9 +175,10 @@ for (const [index, scenario] of cases.entries()) {
       await wait(() => !truck.gas.locked && door.value === 0, 4, 'Driving did not become available on return');
 
       if (last) {
-        // Drive from the open-road stop to the blockage, solve the physical puzzle, then drive to the lake.
+        // Drive from the open-road stop to the blockage, solve the physical puzzle, then drive on to the campground.
         truck.setAuto(true);
         drive.engine = true;
+        truck.key.setPosition(0.5);
         truck.gas.moveTo(1);
         await wait(() => truck.group.position.z < AT_TREE + 0.05 && drive.speed === 0, 18, 'Did not reach the fallen tree');
         await openInside();
@@ -172,6 +186,7 @@ for (const [index, scenario] of cases.entries()) {
         renderer.setAnimationLoop(null);
         await renderer.xr.getSession().end();
         const t = new Tester(game);
+        t.through.add('campground');
         await t.walkTo(1.7, -16.3);
         await t.hold('rock');
         await t.walkTo(-2.6, -17.6);
@@ -188,8 +203,15 @@ for (const [index, scenario] of cases.entries()) {
         await t.select(`sit_${seat}`);
         await t.until('lever available', () => truck.riding && !truck.gas.locked, 4);
         await t.move('gas', 1);
-        await t.flag('town.reached', 80);
-        await t.until('arrival at the campground', () => t.leftFor === 'campground', 20);
+        // The longer route and the campground speed limit put the drive over 210 simulated seconds.
+        await t.until('parked in the campground lot', () => inCampLot(truck.group.position.x, truck.group.position.z) && drive.speed === 0, 230);
+        await t.crank('ignition_key', 0);
+        await t.flag('town.reached', 3);
+        player.camera.rotation.y = truck.heading - scenario.side * Math.PI / 2;
+        await t.select(`open_inner_${name}`);
+        await t.until('door opens in the lot', () => door.value > 0.65, 3);
+        await t.stick(0, -1, 0.65);
+        await t.until('arrival at the campground', () => game.area.id === 'campground' && game.darkness === 0, 4);
       }
       return { image, finished: last };
     }, { scenario, last: index === cases.length - 1, picture: pictures && ['ground', 'prompt'][index] });

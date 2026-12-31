@@ -4,15 +4,14 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import bev from '../../objects/bev.glb?url';
 import theo from '../../objects/camping.glb?url';
 import actions from '../../objects/people_actions.glb?url';
-import { smooth } from './land';
+import { CUE } from './cues';
 import { type paradeClock, sculpture } from './paradeArt';
-import { faceLocal } from './paradeAir';
 
 const loader=new GLTFLoader();
 const [bevModel,theoModel,motions]=await Promise.all([bev,theo,actions].map(url=>loader.loadAsync(url)));
 const seated=motions.animations.find(clip=>clip.name==='sit_idle')!;
 const up=new Vector3(0,1,0);
-const look=new Vector3(), shaft=new Vector3(), top=new Vector3(), grip=new Vector3();
+const shaft=new Vector3(), top=new Vector3(), grip=new Vector3();
 const blade=new Vector3(0,-1.02,0);
 const target=new Vector3(), axis=new Vector3(), elbow=new Vector3(), pole=new Vector3(), reach=new Vector3();
 const rotation=new Quaternion();
@@ -75,24 +74,13 @@ export function heralds(clock: ReturnType<typeof paradeClock>) {
     root.add(sculpture('Canoe',clock),rider.person,paddle);
     const side=i ? -1 : 1;
     const splash=new Vector3();
-    const path=(t: number,at: Vector3) => {
-      const distance=(i ? 102 : 114)*Math.exp(-.425*(t-29));
-      const pass=smooth(36.4+i*.35,45.6,t);
-      return at.set(side*(2.5+.076*distance+5.8*pass),
-        .79+.020*distance+3.9*pass,4.45+distance-31*pass);
-    };
-    return {
+    root.position.set(side*2.4,-1.26,-3.8);
+    const canoe = {
       root, splash,
       update(t: number) {
-        root.visible=t>=29 && t<46.3;
-        if (!root.visible) return 0;
-        path(t,root.position);
-        path(t+.018,look);
-        look.y=root.position.y-.007;
-        faceLocal(root,look);
-        const cycle=(t-29)*Math.PI*2/1.92+i*1.22;
+        const cycle=(t-CUE.title)*Math.PI*2/2.5+i*1.22;
         const pull=Math.cos(cycle), power=Math.sin(cycle);
-        root.rotateZ(side*.047*power);
+        root.rotation.set(0,Math.PI,side*.042*power);
         shaft.set(-side*(.62+.075*pull),1,-.41*pull).normalize();
         top.set(-side*.075,.67-.135*power,seatZ+.39+.16*pull);
         paddle.quaternion.setFromUnitVectors(up,shaft);
@@ -105,5 +93,7 @@ export function heralds(clock: ReturnType<typeof paradeClock>) {
         return Math.max(0,power);
       },
     };
+    canoe.update(CUE.title);
+    return canoe;
   });
 }

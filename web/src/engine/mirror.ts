@@ -20,6 +20,7 @@ interface RoadView {
   forestAt: number;
   eye: Vector3;
   level: IUniform<number>;
+  roadShift: Vector2;
   haze: Color;
   light: IUniform<Color>;
 }
@@ -34,12 +35,13 @@ function roadGlass(geometry: BufferGeometry, view: RoadView, turned: number) {
   return new Mesh(geometry, new ShaderMaterial({
     uniforms: {
       road: { value: view.road }, trees: { value: view.trees }, wheat: { value: view.wheat },
-      forestAt: { value: view.forestAt }, eye: { value: view.eye }, level: view.level,
+      forestAt: { value: view.forestAt }, eye: { value: view.eye }, level: view.level, roadShift: { value: view.roadShift },
       haze: { value: view.haze }, light: view.light, turned: { value: turned },
       neutral: { value: new Vector3(Math.sin(turned), 0, Math.cos(turned)) },
     },
     vertexShader: `
       uniform vec3 eye, neutral; uniform float turned; varying vec3 origin; varying vec2 ray;
+      uniform vec2 roadShift;
       vec3 facing(vec3 n) {
         float c = cos(turned), s = sin(turned);
         return normalize(mat3(modelMatrix) * vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s));
@@ -52,8 +54,9 @@ function roadGlass(geometry: BufferGeometry, view: RoadView, turned: number) {
         float along = dot(way.xz, center.xz);
         float side = dot(way.xz, vec2(center.z, -center.x));
         // Aim each mirror's center down the road. The curvature and the viewer's motion still move the view.
-        ray = vec2(0.88 * atan(side, along) - middle.x / 11.0, (way.y - center.y) * 0.94 - 0.073);
+        ray = vec2(0.88 * atan(side, along) - (middle.x + roadShift.x) / 11.0, (way.y - center.y) * 0.94 - 0.073);
         origin = world.xyz;
+        origin.xz += roadShift;
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: `

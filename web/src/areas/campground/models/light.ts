@@ -13,13 +13,22 @@ export const sunFor = (turn: number): V3 => new Vector3(...SUN).applyAxisAngle(n
 
 /** Works out light and shade for a model that will be turned by so many degrees. It only knows its own shadow and the ground. */
 export function lightModel(model: Model, turn: number): Model {
+  for (const _ of lightModelSteps(model, turn)) { void _; }
+  return model;
+}
+
+export function* lightModelSteps(model: Model, turn: number) {
   const baker = new Baker(sunFor(turn), WEATHER);
   for (const { box, at, turn: way, unseen } of model.blocks) if (!unseen) baker.block(box, at, way);
   baker.block([60, 1, 60], [0, -0.5, 0]);
   const { glass, ...solid } = model.looks;
-  for (const look of Object.values(solid)) look.shade(baker.light);
-  model.interior?.shade(baker.light);
-  model.outsideRoof?.shade(baker.light);
+  for (const look of [...Object.values(solid), model.interior, model.outsideRoof]) {
+    if (!look) continue;
+    for (let from = 0; from < look.corners; from += 128) {
+      look.shade(baker.light, from, Math.min(from + 128, look.corners));
+      yield;
+    }
+  }
   glass?.shade((_, n) => 0.7 + 0.3 * Math.max(0, n.y));
   return model;
 }

@@ -18,18 +18,21 @@ function boxesOf(geometry: BufferGeometry): Boxes {
   if (old && old.places === places && (old.restless || old.version === version)) return old;
   const count = (geometry.index ?? places).count;
   const bounds = new Float32Array(Math.ceil(count / 3 / TOGETHER) * 6);
-  for (let c = 0; c * 6 < bounds.length; c++) {
-    bounds.fill(Infinity, c * 6, c * 6 + 3);
-    bounds.fill(-Infinity, c * 6 + 3, c * 6 + 6);
-  }
-  for (let i = 0; i < count; i++) {
-    const at = Math.floor(i / 3 / TOGETHER) * 6;
-    const v = geometry.index ? geometry.index.getX(i) : i;
-    const place = [places.getX(v), places.getY(v), places.getZ(v)];
-    for (let k = 0; k < 3; k++) {
-      bounds[at + k] = Math.min(bounds[at + k], place[k]);
-      bounds[at + 3 + k] = Math.max(bounds[at + 3 + k], place[k]);
+  const index = geometry.index;
+  const stride = TOGETHER * 3;
+  for (let first = 0, at = 0; first < count; first += stride, at += 6) {
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    const end = Math.min(first + stride, count);
+    for (let i = first; i < end; i++) {
+      const v = index ? index.getX(i) : i;
+      const x = places.getX(v), y = places.getY(v), z = places.getZ(v);
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
     }
+    bounds[at] = minX; bounds[at + 1] = minY; bounds[at + 2] = minZ;
+    bounds[at + 3] = maxX; bounds[at + 4] = maxY; bounds[at + 5] = maxZ;
   }
   const made = { places, version, bounds, restless: !!old && old.places === places };
   known.set(geometry, made);

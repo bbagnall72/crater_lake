@@ -120,8 +120,8 @@ export const HAZARD: V3 = [0.024, 1.1989 + DASH_UP, -0.9845];
 export const PANEL_TILT = -14;
 
 /** Dashboard, wheel, seats and floor. */
-export function inside(b: Builder, movingRelease: boolean) {
-  b.box([1.7, 0.05, 2.3], [0, 0.62, -0.25], { color: 0x2f2d2b });
+export function inside(b: Builder, movingRelease: boolean, floor = b) {
+  floor.box([1.7, 0.05, 2.3], [0, 0.62, -0.25], { color: 0x2f2d2b });
   dashboard(b, onSheet(PLAIN), LOCK, PANEL_TILT, movingRelease);
 }
 

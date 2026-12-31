@@ -120,6 +120,7 @@ export function addPlants(area: Area, daylight: Daylight, strength: () => number
   area.onUpdate((dt) => { wind.value += dt; force.value = strength(); });
   for (const piece of pieces.values()) {
     const mesh = new Mesh(piece.build(), material);
+    mesh.name = 'roadside_plant_cell';
     mesh.renderOrder = 4;
     area.scene.add(mesh);
     area.rooms.occludable(mesh, 0.08);

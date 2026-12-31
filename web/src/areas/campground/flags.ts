@@ -10,7 +10,7 @@ import { PICTURES } from './pictures';
 /** The flags on the pole: size in metres, height of the middle, and where each is on art/flags.webp, from its top to its foot. */
 const FLAGS = [{ wide: 1.35, high: 0.68, y: 0.37, from: 0.003, to: 0.441 }, { wide: 1.35, high: 0.8, y: -0.4, from: 0.448, to: 0.997 }];
 
-export function addFlags(area: Area, pole: Object3D, daylight: Daylight, wind: Wind) {
+export function* addFlags(area: Area, pole: Object3D, daylight: Daylight, wind: Wind) {
   const material = daylight.paint({ map: PICTURES.flags, side: DoubleSide, vertexColors: false });
   change(material, 'camp nylon', { lightWay: { value: new Vector3(...SUN).normalize() } }, {
     head: 'uniform vec3 lightWay;',
@@ -49,7 +49,10 @@ export function addFlags(area: Area, pole: Object3D, daylight: Daylight, wind: W
     }
   }
   // Let gravity take up the slack before the first view.
-  for (let i = 0; i < 90; i++) step(false);
+  for (let i = 0; i < 90; i++) {
+    step(false);
+    if (i % 3 === 2) yield;
+  }
   flags[0].cloth.draw(); flags[1].cloth.draw();
   area.onUpdate((dt) => {
     camera.getWorldPosition(toward).sub(flags[0].origin);

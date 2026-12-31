@@ -115,18 +115,8 @@ def project(k, x, y, d, a, t, sample, centres):
         return rgb
     if k == "basket":
         return sample(320 + (x - 89) * 0.59, np.clip(y, 355, 409))
-    if k == "sleeve":
-        cx = np.interp(t, [0, 0.4, 0.78, 1], [311, 350, 389, 404])
-        cy = np.interp(t, [0, 0.4, 0.78, 1], [232, 281, 333, 358])
-        rgb = sample(cx + np.sin(a) * (10 - 5 * t), cy - np.sin(a) * (11 - 6 * t))
-        bad = rgb[:, :, 2] > 160
-        rgb[bad] = sample(cx, cy)[bad]
-        return rgb
-    if k in ("nose", "ear", "beard"):
+    if k in ("nose", "beard"):
         return sample(236 + x * 0.87, np.minimum(y, 194 - 0.018 * x * x))
-    if k == "head":
-        x *= 0.94
-        y = np.clip(y, 141, 193 - 0.016 * x * x)
     if k == "shirt":
         x *= 0.94
         y = np.maximum(y, 189 + 0.36 * abs(x))

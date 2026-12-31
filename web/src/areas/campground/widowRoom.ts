@@ -5,7 +5,7 @@ import type { V3 } from '../../engine/shapes';
 import { widowFigure, widowUV } from './widowFigure';
 import atlas from './widow.webp?url';
 
-export const MUSIC = { name: 'trailer_b', number: 1, window: 0 };
+export { MUSIC } from './layout';
 
 const WOOD = widowUV(408, 610, 252, 384);
 const plain = () => widowUV(1000, 1000)(0, 0);
@@ -52,7 +52,7 @@ function throughPane(material: MeshBasicMaterial, middle: Vector3, turn: number,
   };
 }
 
-export function addWidowRoom(area: Area, middle: Vector3, turn: number, w: number, h: number, dancing: boolean) {
+export function* addWidowRoom(area: Area, middle: Vector3, turn: number, w: number, h: number, dancing: boolean) {
   const room = area.group(middle.toArray(), turn);
   room.name = dancing ? 'widow_room' : 'widow_bedroom';
   const b = new Builder(plain);
@@ -112,6 +112,7 @@ export function addWidowRoom(area: Area, middle: Vector3, turn: number, w: numbe
       b.box([.012, .005, 1.06], [x, top + .04, -1.10], { color: 0xac8a73 });
     }
   }
+  yield;
   const lamp: V3 = dancing ? [.47, .64, -1.87] : [.76, .15, -2.04];
   const [lx, ly, lz] = lamp;
   if (dancing) b.rod(.014, .12, [lx, ly + .125, lz], { color: 0xbd8b4c, sides: 8 });
@@ -136,6 +137,7 @@ export function addWidowRoom(area: Area, middle: Vector3, turn: number, w: numbe
   rooms.portal(section, rooms.outside, [-w, -h, 0], [w, h, 0], room);
   rooms.track(interior, section);
   if (!dancing) return;
+  yield;
   const figure = widowFigure();
   throughPane(figure.material, middle, turn, w, h, false);
   figure.mesh.position.set(.13, FLOOR, -1.07);
@@ -144,7 +146,7 @@ export function addWidowRoom(area: Area, middle: Vector3, turn: number, w: numbe
   // The moving figure stays in the apparent room behind this pane.
   rooms.track(figure.mesh, section, true);
   const started = area.time;
-  area.onUpdate(() => { figure.mesh.visible = area.game.player.head().distanceToSquared(middle) < 25 * 25; });
+  area.onPreview(() => { figure.mesh.visible = area.eyes().distanceToSquared(middle) < 25 * 25; });
   let drawn = -1;
   rooms.onDraw(figure.mesh, () => {
     if (drawn !== area.time) { drawn = area.time; figure.dance(area.time - started); }

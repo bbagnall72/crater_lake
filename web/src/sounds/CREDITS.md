@@ -224,3 +224,7 @@ The freezer motor is a real freezer recording. Its start and stop come from a se
 
 - `campground/camp_radio_program.mp3` contains original instrumental doo-wop, slow dance and early rock and roll, with synthesized station breaks. The offline mix includes speaker filtering and light crackle. It uses no third-party music recordings.
 - `campground/camp_reveille.mp3` is a new brass render of the traditional U.S. bugle call, published in [Instructions for the Trumpet and Drum (1915), page 21](https://upload.wikimedia.org/wikipedia/commons/a/a7/Instructions_for_the_Trumpet_and_Drum_%281915%29.pdf#page=27). Notes follow the [U.S. Navy manual transcription](https://thisarray.github.io/bugle_call/).
+
+## Dream score
+
+- `dream/dream_score.mp3` is the first 126 seconds of Brian’s *The Crooked Cathedral* from `docs/music`, encoded as stereo MP3. The dream cuts to the record scratch at 2:04.

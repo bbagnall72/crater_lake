@@ -44,7 +44,7 @@ export const newSheet = () => new Builder(PLAIN);
 /** Adds the light that floors and walls throw back, which the light of the place does not know about. */
 export function bounced(b: Builder, change: (at: Vector3, normal: Vector3, light: Color) => Color) {
   const shade = b.shade.bind(b);
-  b.shade = (light, from) => shade((at, normal) => change(at, normal, new Color().copy(light(at, normal) as Color)), from);
+  b.shade = (light, from, to) => shade((at, normal) => change(at, normal, new Color().copy(light(at, normal) as Color)), from, to);
   return b;
 }
 

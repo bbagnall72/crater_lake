@@ -18,7 +18,7 @@ const doors = {
 };
 for (const [id, places] of Object.entries(views)) {
   if (process.env.CULLING_AREA && process.env.CULLING_AREA !== id) continue;
-  const page = await open(`?emulate&area=${id}${profile ? '' : '&culling-pixels'}`, 480, 300);
+  const page = await open(`?emulate&area=${id}${profile ? '' : '&culling-pixels'}`, profile ? 480 : 960, profile ? 300 : 600);
   await page.evaluate(() => { xrDevice.stereoEnabled = true; });
   await page.dispatchEvent('#vr', 'click');
   await page.waitForFunction('game.renderer.xr.isPresenting', null, { timeout: 30000 });
@@ -135,7 +135,7 @@ for (const [id, places] of Object.entries(views)) {
     fs.writeFileSync(`tests/out/culling-${id}-${tag}.json`, JSON.stringify(data, null, 2));
     console.log(id, Object.fromEntries(Object.keys(data[0]).map((key) => [key, +(data.reduce((sum, row) => sum + row[key], 0) / data.length).toFixed(3)])));
   } else {
-    const result = await page.evaluate(async ({ places, doors }) => {
+    const result = await page.evaluate(async ({ places, doors, roadside }) => {
       const { renderer, area, player } = game;
       const gl = renderer.getContext();
       const original = renderer.render;
@@ -196,7 +196,7 @@ for (const [id, places] of Object.entries(views)) {
           if (delta > 1) pixels++;
           max = Math.max(max, delta);
         }
-        if ((pixels && sheets.filter((sheet) => sheet.pixels).length < 5) || index === 2 || index === 14) sheets.push({ index, pixels, png: contact() });
+        if ((pixels && sheets.filter((sheet) => sheet.pixels).length < 5) || index === 2 || index === 14 || (roadside && (index === 20 || index === 29))) sheets.push({ index, pixels, png: contact() });
         const drawn = before.some((pixel, i) => i % 4 !== 3 && pixel > 20);
         frames.push({ pose, pixels, max, drawn, drawsBefore, drawsAfter: renderer.info.render.calls });
         resolve();
@@ -217,7 +217,7 @@ for (const [id, places] of Object.entries(views)) {
         gl.deleteFramebuffer(fb);
       }
       return { frames, sheets };
-    }, { places, doors: doors[id] });
+    }, { places, doors: doors[id], roadside: id === 'roadside' });
     for (const { index, png } of result.sheets) fs.writeFileSync(`tests/out/culling-${id}-${index + 1}.png`, Buffer.from(png, 'base64'));
     fs.writeFileSync(`tests/out/culling-${id}-pixels.json`, JSON.stringify(result.frames, null, 2));
     const differences = result.frames.flatMap(({ pixels, max }, i) => pixels ? [`${i + 1} (${pixels} pixels, Δ${max})`] : []);

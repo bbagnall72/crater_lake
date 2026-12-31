@@ -9,7 +9,7 @@ import { slopeAt } from './gorge';
 import { Splinters } from '../../engine/splinters';
 import { CliffFall, Splash } from './cliffFall';
 import { onlyPeople } from './ground';
-import { BEHIND_STUMP, dice, groundAt, lipAt, RIVER, riverAt, TREE, TREE_APPROACH } from './layout';
+import { BEHIND_STUMP, dice, GORGE_ZONE, groundAt, lipAt, RIVER, riverAt, TREE, TREE_APPROACH } from './layout';
 import type { Paints } from './paints';
 import { THINGS } from './pictures';
 import { steelPost, white } from './signs';
@@ -270,7 +270,7 @@ function keepThings(area: Area, needed: Prop[], blocked: () => boolean) {
     for (const prop of [...area.physics.props]) {
       if (prop.held || cliff.has(prop) || waiting.includes(prop)) continue;
       const { x, y, z } = prop.mesh.position;
-      if (y < -0.7 && x > lipAt(z) - 0.4) cliff.take(prop, () => away(prop));
+      if (z < GORGE_ZONE[0] && z > GORGE_ZONE[1] && y < -0.7 && x > lipAt(z) - 0.4) cliff.take(prop, () => away(prop));
       // Thrown where the player cannot go while the tree is there.
       else if (blocked() && needed.includes(prop) && prop.body.isSleeping() && (z < TREE - 0.7 || z > TREE_APPROACH + 3 || x < BEHIND_STUMP - 0.4)) { cliff.hide(prop); away(prop); }
     }

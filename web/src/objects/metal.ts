@@ -19,7 +19,7 @@ function haze() {
   texture.needsUpdate = true;
   return texture;
 }
-const HAZE = haze();
+export const HAZE = haze();
 
 /**
  * Paint for something of bare metal, from three pictures: its colours, the shape of its surface (`bumps`), and how rough (green)

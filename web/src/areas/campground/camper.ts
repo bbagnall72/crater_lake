@@ -64,11 +64,12 @@ export function addSocks(area: Area, { loose }: Placed, daylight: Daylight, wind
 }
 
 /** The canvas tents have a door of two halves. A hand pulls each to the side or shut, and whoever just walks in pushes them apart. */
-export function addTentDoors(area: Area, { places }: Placed, daylight: Daylight) {
+export function* addTentDoors(area: Area, { places }: Placed, daylight: Daylight) {
   const paint = daylight.paint({ map: SHEETS.gear, gloss: true, alphaTest: 0.4 });
-  THINGS.tent_canvas.forEach((_, i) => {
+  for (const i of THINGS.tent_canvas.keys()) {
     const tent = places[`tent_canvas ${i}`];
     const { door, move } = tentDoor();
+    yield;
     // Canvas keeps out only a little of what sounds outside.
     area.shelter({ parent: tent, at: [0, 1.45, -0.4], box: [3.2, 2.4, 3.1], closed: () => 0.35 });
     const mesh = new Mesh(door, paint);
@@ -98,5 +99,6 @@ export function addTentDoors(area: Area, { places }: Placed, daylight: Daylight)
       if (Math.abs(at.z - FLAP.z - 0.06) > 0.42 || Math.abs(at.x) > FLAP.half) return;
       for (const flap of halves) if (!flap.held && flap.value < 0.75) flap.moveTo(0.8);
     });
-  });
+    yield;
+  }
 }

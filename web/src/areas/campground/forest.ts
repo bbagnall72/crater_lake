@@ -1,7 +1,7 @@
 import { settings } from '../../engine/settings';
 import {
-  Box3, Color, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, OrthographicCamera, PlaneGeometry, Quaternion, Scene, SRGBColorSpace, Vector3,
-  WebGLRenderTarget, type BufferGeometry, type IUniform, type MeshBasicMaterial,
+  Box3, Color, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3,
+  type BufferGeometry, type IUniform, type MeshBasicMaterial,
 } from 'three';
 import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
@@ -9,8 +9,9 @@ import type { Daylight } from '../../engine/paint';
 import type { V3 } from '../../engine/shapes';
 import { barkAt } from '../../nature/bark';
 import { change } from '../../engine/shaders';
-import { batchCells, tileSurface } from './batches';
+import { batchCells, tileSurfaceSteps } from './batches';
 import type { GroundReader } from './ground';
+import { atCampReveal } from './parking';
 import { dice, inland, THINGS, TREES, type TreeKind } from './layout';
 import { SUN } from './models/light';
 import { PICTURES } from './pictures';
@@ -23,12 +24,11 @@ const KINDS: TreeKind[] = ['pine', 'spruce', 'birch', 'maple'];
 const DRAWN: Record<TreeKind, number> = { pine: 16, spruce: 12.5, birch: 11.5, maple: 10.5 };
 const FORMS = 2;
 /** Up to so many metres away a tree has branches. Further off it is a picture of itself, always turned to the player. */
-const NEAR = 25;
+const NEAR = 18;
 const FAR = 60;
 const FADE = 2;
 /** The picture of a tree: so many times its height is the picture wide and high. */
 const FRAME = [0.56, 1.12];
-const CELL = [384, 768];
 /** Leaves out what stands behind the player: they can turn this far, in radians, before it is worked out again. */
 const TURNED = 0.25;
 class View {
@@ -42,7 +42,7 @@ class View {
   /** True when the player went or turned far enough. */
   changed() {
     const { player } = this.area.game;
-    const eye = player.head();
+    const eye = this.area.eyes();
     player.camera.getWorldDirection(this.way);
     const long = Math.hypot(this.way.x, this.way.z);
     const [x, z] = long > 0.2 ? [this.way.x / long, this.way.z / long] : [this.x, this.z];
@@ -154,48 +154,56 @@ const SWAY = `
   transformed.y += moved * sin(time * 1.6 + at * 2.3) * 0.3;`;
 
 /** All trees and everything that grows on the ground. `gust` is how hard the wind blows. */
-export function addForest(area: Area, daylight: Daylight, read: GroundReader, time: IUniform<number>, gust: IUniform<number>) {
+export function* addForest(area: Area, daylight: Daylight, read: GroundReader, time: IUniform<number>, gust: IUniform<number>) {
   const leaves = () => daylight.paint({ map: PICTURES.foliage, alphaTest: 0.42, side: DoubleSide });
   const leafPaint = leaves();
-  const barkPaint = daylight.paint({ map: PICTURES.bark });
   change(leafPaint, 'camp leaves', { time, gust }, { head: 'attribute float gloss; uniform float time; uniform float gust;', place: SWAY, after: LIGHT });
-  change(barkPaint, 'camp bark', {}, { after: LIGHT });
-  addTrees(area, daylight, leafPaint, barkPaint, leaves(), daylight.paint({ map: PICTURES.bark }), time, gust);
-  addUndergrowth(area, leafPaint, read);
+  yield* addTrees(area, daylight, leaves(), daylight.paint({ map: PICTURES.bark }), time, gust);
+  yield;
+  yield* addUndergrowth(area, leafPaint, read);
+  yield;
   addLawn(area, daylight, read, time, gust);
-  addWall(area, daylight);
+  yield* addWall(area, daylight);
 }
 
 const TREE_DITHER = 'varying float treeDistance;';
-const TREE_DISTANCE = 'treeDistance = distance(cameraPosition.xz, instanceMatrix[3].xz);';
+const TREE_DISTANCE = 'treeDistance = distance(cameraPosition.xz, (modelMatrix * instanceMatrix[3]).xz);';
 const TREE_THRESHOLD = 'float threshold = fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403)));';
 const treeFade = (range: number) => `smoothstep(${range - FADE}.0, ${range}.0, treeDistance)`;
 
-function addTrees(area: Area, daylight: Daylight, leafPaint: MeshBasicMaterial, barkPaint: MeshBasicMaterial,
+function* addTrees(area: Area, daylight: Daylight,
   nearLeaves: MeshBasicMaterial, nearBark: MeshBasicMaterial, time: IUniform<number>, gust: IUniform<number>) {
-  const forms = KINDS.flatMap((kind) => Array.from({ length: FORMS }, (_, form) => {
+  const forms: { kind: TreeKind; wood: BufferGeometry; leaves: BufferGeometry }[] = [];
+  for (const kind of KINDS) for (let form = 0; form < FORMS; form++) {
     const { wood, leaves } = drawTree(kind, form);
-    return { kind, wood: wood.build(), leaves: leaves.build() };
-  }));
-  const pictures = takePictures(area, forms, leafPaint, barkPaint);
+    forms.push({ kind, wood: wood.build(), leaves: leaves.build() });
+    yield;
+  }
   const roll = dice(5);
   const stands = TREES.map(([kind, x, z, tall], i) => ({
     form: KINDS.indexOf(kind) * FORMS + (i % FORMS), at: new Vector3(x, 0, z), tall, near: false, away: 0,
     place: new Matrix4().compose(new Vector3(x, 0, z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), roll() * 6.28), new Vector3().setScalar(tall / DRAWN[kind])),
     tint: new Color().setHSL(0.18 + roll() * 0.12, 0.25, 0.86 + roll() * 0.1),
   }));
-  for (const { at, tall } of stands) if (at.x > -63 && at.x < 42 && at.z > -41 && at.z < 40) area.block({ cylinder: [Math.max(0.16, tall * 0.014), 3], at: [at.x, 1.5, at.z] });
+  for (const [i, { at, tall }] of stands.entries()) {
+    if (i % 32 === 0) yield;
+    if (at.x > -63 && at.x < 42 && at.z > -41 && at.z < 40) area.block({ cylinder: [Math.max(0.16, tall * 0.014), 3], at: [at.x, 1.5, at.z] });
+  }
 
-  const fadeNear = `${TREE_THRESHOLD} if (threshold < ${treeFade(NEAR)}) discard;`;
-  change(nearLeaves, 'camp near leaves', { time, gust }, {
+  const nearRange = { value: NEAR };
+  const rangeUniform = 'uniform float nearRange;';
+  const nearFade = 'smoothstep(nearRange - 2.0, nearRange, treeDistance)';
+  const fadeNear = `${TREE_THRESHOLD} if (threshold < ${nearFade}) discard;`;
+  change(nearLeaves, 'camp near leaves', { time, gust, nearRange }, {
     head: 'attribute float gloss; uniform float time; uniform float gust;',
-    varying: TREE_DITHER, place: SWAY, after: `${LIGHT} ${TREE_DISTANCE}`, paint: fadeNear,
+    varying: TREE_DITHER + rangeUniform, place: SWAY, after: `${LIGHT} ${TREE_DISTANCE}`, paint: fadeNear,
   });
-  change(nearBark, 'camp near bark', {}, { varying: TREE_DITHER, after: `${LIGHT} ${TREE_DISTANCE}`, paint: fadeNear });
+  change(nearBark, 'camp near bark', { nearRange }, { varying: TREE_DITHER + rangeUniform, after: `${LIGHT} ${TREE_DISTANCE}`, paint: fadeNear });
   const MOST = 34;
   const drawn = forms.map(({ wood, leaves }) => [wood, leaves].map((geometry, i) => {
     geometry.computeBoundingBox();
     const mesh = new InstancedMesh(geometry, i ? nearLeaves : nearBark, MOST);
+    mesh.count = 0;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.setColorAt(0, new Color());
     mesh.frustumCulled = false;
@@ -206,24 +214,26 @@ function addTrees(area: Area, daylight: Daylight, leafPaint: MeshBasicMaterial, 
   // Middle trees use two crossed cutouts. Beyond the second fade only the facing cutout remains.
   const cards = [true, false].map((middle) => {
     const flat = new PlaneGeometry(1, 1).translate(0, 0.5, 0);
-    const paint = daylight.paint({ map: pictures.texture, alphaTest: 0.4, vertexColors: false, side: DoubleSide });
+    // These eight cutouts are the same drawTree forms viewed from the side over FRAME, four across and two up.
+    const paint = daylight.paint({ map: PICTURES.treeCards, alphaTest: 0.4, vertexColors: false, side: DoubleSide });
     const mesh = new InstancedMesh(flat, paint, stands.length);
     const cell = new InstancedBufferAttribute(new Float32Array(stands.length * 2), 2);
     flat.setAttribute('cell', cell);
-    change(paint, middle ? 'camp middle trees' : 'camp far trees', {}, {
-      head: 'attribute vec2 cell;', varying: TREE_DITHER, after: TREE_DISTANCE,
+    change(paint, middle ? 'camp middle trees' : 'camp far trees', middle ? { nearRange } : {}, {
+      head: 'attribute vec2 cell;', varying: TREE_DITHER + (middle ? rangeUniform : ''), after: TREE_DISTANCE,
       place: `
-        vec2 toEye = normalize(cameraPosition.xz - instanceMatrix[3].xz);
+        vec2 toEye = normalize(cameraPosition.xz - (modelMatrix * instanceMatrix[3]).xz);
         ${middle ? 'if (cell.x >= 4.0) toEye = vec2(0.34 * toEye.x - 0.94 * toEye.y, 0.94 * toEye.x + 0.34 * toEye.y) * 0.85;' : ''}
         transformed = vec3(position.x * toEye.y, position.y, -position.x * toEye.x);
         vMapUv = (vec2(mod(cell.x, 4.0), cell.y) + vec2(uv.x, uv.y)) / vec2(4.0, 2.0);`,
       paint: middle
-        ? `${TREE_THRESHOLD} if (threshold >= ${treeFade(NEAR)} || threshold < ${treeFade(FAR)}) discard;`
+        ? `${TREE_THRESHOLD} if (threshold >= ${nearFade} || threshold < ${treeFade(FAR)}) discard;`
         : `${TREE_THRESHOLD} if (threshold >= ${treeFade(FAR)}) discard;`,
     });
     mesh.frustumCulled = false;
     mesh.renderOrder = 5;
     mesh.setColorAt(0, new Color());
+    mesh.count = 0;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     area.scene.add(mesh);
     return { mesh, cell };
@@ -254,18 +264,18 @@ function addTrees(area: Area, daylight: Daylight, leafPaint: MeshBasicMaterial, 
         bounds.max.set(s.at.x + half, s.tall * FRAME[1] + 0.3, s.at.z + half);
         if (!area.rooms.seesOutside(bounds)) continue;
       }
-      s.near = s.away < NEAR + 1.5 && counts[s.form].every((count) => count < MOST);
+      s.near = s.away < nearRange.value + 1.5 && counts[s.form].every((count) => count < MOST);
       if (s.near) {
-        if (!view.sees(s.at.x, s.at.z, 5)) continue;
+        if (!throughRoom && !view.sees(s.at.x, s.at.z, 5)) continue;
         for (const [i, mesh] of drawn[s.form].entries()) {
           if (throughRoom && !area.rooms.seesOutside(boundsByStand.get(s)![i])) continue;
           const slot = counts[s.form][i]++;
           mesh.setMatrixAt(slot, s.place);
           mesh.setColorAt(slot, i ? s.tint : WHITE);
         }
-        if (s.away < NEAR - FADE - 1.5) continue;
+        if (s.away < nearRange.value - FADE - 1.5) continue;
       }
-      if (!view.sees(s.at.x, s.at.z, s.tall * FRAME[0] / 2 + 1.3)) continue;
+      if (!throughRoom && !view.sees(s.at.x, s.at.z, s.tall * FRAME[0] / 2 + 1.3)) continue;
       placed.compose(s.at, NO_TURN, size.set(s.tall * FRAME[0], s.tall * FRAME[1], s.tall * FRAME[0]));
       for (const [i, { mesh, cell }] of cards.entries()) {
         if (i === 1 ? s.away < FAR - FADE - 1.5 : s.away > FAR + 1.5) continue;
@@ -289,8 +299,7 @@ function addTrees(area: Area, daylight: Daylight, leafPaint: MeshBasicMaterial, 
   let filtered = false;
   area.onUpdate(() => { changed = view.changed() || changed; });
   // Reuse the open-air lists while walking outside. Indoors the visible trees depend on the stereo portal cones.
-  area.rooms.onDraw(cards[1].mesh, () => {
-    const throughRoom = area.rooms.lookingThroughPortals;
+  const draw = (throughRoom: boolean) => {
     if (changed) {
       for (const stand of stands) stand.away = Math.hypot(stand.at.x - view.at.x, stand.at.z - view.at.z);
       stands.sort((a, b) => a.away - b.away);
@@ -298,50 +307,24 @@ function addTrees(area: Area, daylight: Daylight, leafPaint: MeshBasicMaterial, 
     if (throughRoom || filtered || changed) arrange(throughRoom);
     filtered = throughRoom;
     changed = false;
+  };
+  area.rooms.onDraw(cards[1].mesh, () => {
+    const joining = area.scene.parent !== null;
+    const range = joining ? 10 : atCampReveal(view.at) ? 7 : NEAR;
+    changed ||= range !== nearRange.value;
+    nearRange.value = range;
+    draw(joining || area.rooms.lookingThroughPortals);
   });
+  area.onPreview(() => { if (area.scene.parent) changed = view.changed() || changed; });
 }
 const WHITE = new Color(1, 1, 1);
 const NO_TURN = new Quaternion();
-
-/** Takes a picture of each tree from the side, all on one sheet: four across and two up. */
-function takePictures(area: Area, forms: { kind: TreeKind; wood: BufferGeometry; leaves: BufferGeometry }[], leafPaint: MeshBasicMaterial, barkPaint: MeshBasicMaterial) {
-  const target = new WebGLRenderTarget(CELL[0] * 4, CELL[1] * 2, { samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, colorSpace: SRGBColorSpace, anisotropy: 4 });
-  target.texture.internalFormat = 'SRGB8_ALPHA8';
-  const { renderer } = area.game.player;
-  const scene = new Scene();
-  const [headset, before, alpha] = [renderer.xr.enabled, renderer.getRenderTarget(), renderer.getClearAlpha()];
-  const clear = renderer.getClearColor(new Color());
-  const clears = renderer.autoClear;
-  renderer.xr.enabled = false;
-  renderer.setRenderTarget(target);
-  renderer.setClearColor(0x33401f, 0); // the colour between the leaves, so that no dark or bright edge shows
-  renderer.clear();
-  renderer.autoClear = false;
-  forms.forEach(({ kind, wood, leaves }, i) => {
-    const tall = DRAWN[kind];
-    const camera = new OrthographicCamera((-FRAME[0] / 2) * tall, (FRAME[0] / 2) * tall, FRAME[1] * tall, 0, 0, 60);
-    camera.position.set(0, 0, 30);
-    scene.clear();
-    scene.add(new Mesh(wood, barkPaint), new Mesh(leaves, leafPaint));
-    target.viewport.set((i % 4) * CELL[0], Math.floor(i / 4) * CELL[1], ...(CELL as [number, number]));
-    target.scissor.copy(target.viewport);
-    target.scissorTest = true;
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
-  });
-  scene.clear();
-  renderer.setRenderTarget(before);
-  renderer.setClearColor(clear, alpha);
-  renderer.autoClear = clears;
-  renderer.xr.enabled = headset;
-  return target;
-}
 
 const PIECE = 18; // metres: what grows on the ground is drawn piece by piece, and only near the player
 const SEEN = 46;
 
 /** Ferns, bushes, tall grass and dead wood: thick at the edge of the forest, and round the foot of trees and posts. */
-function addUndergrowth(area: Area, paint: MeshBasicMaterial, read: GroundReader) {
+function* addUndergrowth(area: Area, paint: MeshBasicMaterial, read: GroundReader) {
   const roll = dice(23);
   const pieces = new Map<string, Builder>();
   const color = new Color();
@@ -362,6 +345,7 @@ function addUndergrowth(area: Area, paint: MeshBasicMaterial, read: GroundReader
   /** Metres into the forest that surrounds the campground. */
   const outside = (x: number, z: number) => Math.max(w - x, x - e, -39.8 - z, x < -39.4 && z > -0.8 ? Math.min(-39.4 - x, z + 0.8) : -99);
   for (let i = 0; i < 5200; i++) {
+    if (i % 100 === 0) yield;
     const [x, z] = [-72 + roll() * 124, -50 + roll() * 92];
     const deep = outside(x, z);
     if (deep < -0.7 || deep > 9 || inland(x, z) < 0.6 || (Math.abs(x - 36.7) < 3 && z < -20) || roll() < deep / 14) continue;
@@ -374,6 +358,7 @@ function addUndergrowth(area: Area, paint: MeshBasicMaterial, read: GroundReader
   // Round the trees inside, and along the water.
   for (const [, x, z] of TREES) {
     if (outside(x, z) > 0) continue;
+    yield;
     for (let i = 0; i < 5; i++) {
       const [a, r] = [roll() * 6.28, 0.25 + roll() * 0.7];
       const [px, pz] = [x + Math.cos(a) * r, z + Math.sin(a) * r];
@@ -382,6 +367,7 @@ function addUndergrowth(area: Area, paint: MeshBasicMaterial, read: GroundReader
     }
   }
   for (let i = 0; i < 5200; i++) {
+    if (i % 100 === 0) yield;
     const [x, z] = [-63 + roll() * 78, -13 + roll() * 52];
     const d = inland(x, z);
     if (d < 0.35 || d > 2.2 || (x > 11.5 && z > 25)) continue;
@@ -397,18 +383,22 @@ function addUndergrowth(area: Area, paint: MeshBasicMaterial, read: GroundReader
       if (read(px, pz).green > 0.04) plant('grass', px, pz, 0.26, 0.14 + roll() * 0.16, 3, 0xd4ec9c, 0.4);
     }
   }
-  const meshes = [...pieces].map(([key, piece]) => {
+  const meshes: { mesh: Mesh; x: number; z: number }[] = [];
+  for (const [key, piece] of pieces) {
+    pieces.delete(key);
     const mesh = new Mesh(piece.build(), paint);
     const [x, z] = key.split(' ').map((n) => (Number(n) + 0.5) * PIECE);
     mesh.renderOrder = 4;
     area.scene.add(mesh);
     area.rooms.occludable(mesh, 0.3);
-    return { mesh, drawing: piece, x, z };
-  });
-  batchCells(area, paint, meshes, 5, 0.3);
-  area.onUpdate(() => {
-    const eye = area.game.player.head();
-    for (const { mesh, x, z } of meshes) mesh.visible = Math.hypot(eye.x - x, eye.z - z) < SEEN;
+    meshes.push({ mesh, x, z });
+    yield;
+  }
+  yield* batchCells(area, paint, meshes.map(({ mesh }) => mesh), 5, 0.3);
+  area.onPreview(() => {
+    const eye = area.eyes();
+    const reach = area.scene.parent ? 24 : atCampReveal(eye) ? 27 : SEEN;
+    for (const { mesh, x, z } of meshes) mesh.visible = (eye.x - x) ** 2 + (eye.z - z) ** 2 < reach ** 2;
   });
 }
 const UP = new Vector3(0, 1, 0);
@@ -439,15 +429,18 @@ function addLawn(area: Area, daylight: Daylight, read: GroundReader, time: IUnif
   change(paint, 'camp lawn', { time, gust }, {
     head: 'attribute float gloss; uniform float time; uniform float gust;',
     // It grows out of the ground as the player comes nearer, so that nothing pops up.
-    place: `transformed *= smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.62).toFixed(1)}, distance(cameraPosition.xz, instanceMatrix[3].xz)); ${SWAY}`,
+    place: `transformed *= smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.62).toFixed(1)}, distance(cameraPosition.xz, (modelMatrix * instanceMatrix[3]).xz)); ${SWAY}`,
   });
   const lawn = new InstancedMesh(tuft.build(), paint, MOST);
+  lawn.count = 0;
   lawn.instanceMatrix.setUsage(DynamicDrawUsage);
   lawn.setColorAt(0, new Color());
   lawn.frustumCulled = false;
   lawn.renderOrder = 4;
   area.scene.add(lawn);
   const known = new Map<string, { place: Matrix4; tint: Color } | null>();
+  const tents = [...(THINGS.tent_large ?? []), ...(THINGS.tent_canvas ?? []), ...(THINGS.office ?? [])];
+  const [position, scale, turn] = [new Vector3(), new Vector3(), new Quaternion()];
   const chance = (i: number, j: number, k: number) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   const tuftAt = (i: number, j: number) => {
     const key = `${i} ${j}`;
@@ -455,12 +448,11 @@ function addLawn(area: Area, daylight: Daylight, read: GroundReader, time: IUnif
     if (made !== undefined) return made;
     const [x, z] = [(i + chance(i, j, 1)) * STEP, (j + chance(i, j, 2)) * STEP];
     const { light, green } = read(x, z);
-    const inTent = [...(THINGS.tent_large ?? []), ...(THINGS.tent_canvas ?? []), ...(THINGS.office ?? [])].some(([tx, tz], k) => Math.hypot(x - tx, z - tz) < (k === 0 ? 2.9 : 3));
     made = null;
-    if (green > 0.055 && !inTent && inland(x, z) > 0.6) {
+    if (green > 0.055 && inland(x, z) > 0.6 && !tents.some(([tx, tz], k) => Math.hypot(x - tx, z - tz) < (k === 0 ? 2.9 : 3))) {
       const size = (0.55 + 0.75 * chance(i, j, 3)) * Math.min(1, 0.5 + green * 3);
       made = {
-        place: new Matrix4().compose(new Vector3(x, 0, z), new Quaternion().setFromAxisAngle(UP, chance(i, j, 4) * 6.28), new Vector3(1.1, size, 1.1)),
+        place: new Matrix4().compose(position.set(x, 0, z), turn.setFromAxisAngle(UP, chance(i, j, 4) * 6.28), scale.set(1.1, size, 1.1)),
         tint: new Color().setScalar(Math.min(1.35, light * 0.98) * (0.88 + 0.24 * chance(i, j, 5))),
       };
     }
@@ -475,7 +467,8 @@ function addLawn(area: Area, daylight: Daylight, read: GroundReader, time: IUnif
     saving = settings.batterySaver;
     const eye = view.at;
     let count = 0;
-    const [ci, cj, r] = [Math.round(eye.x / STEP), Math.round(eye.z / STEP), Math.ceil(REACH / STEP)];
+    const reach = atCampReveal(eye) ? 4.5 : REACH;
+    const [ci, cj, r] = [Math.round(eye.x / STEP), Math.round(eye.z / STEP), Math.ceil(reach / STEP)];
     for (let i = -r; i <= r; i++) for (let j = -r; j <= r && count < MOST; j++) {
       if (i * i + j * j > r * r || (saving && (i + j) % 2 !== 0)) continue;
       const made = tuftAt(ci + i, cj + j);
@@ -489,7 +482,7 @@ function addLawn(area: Area, daylight: Daylight, read: GroundReader, time: IUnif
 }
 
 /** Behind the last trees the forest is a picture that stands upright. */
-function addWall(area: Area, daylight: Daylight) {
+function* addWall(area: Area, daylight: Daylight) {
   const lines: { points: [number, number][]; tall: number; dark: number }[] = [
     { points: [[-150, -19], [-88, -17], [-87, -62], [33, -63], [34, -96], [39.5, -96], [40.5, -63], [64, -62], [66, 40], [84, 50], [150, 64]], tall: 15, dark: 1.05 },
     { points: [[-150, -26], [-98, -24], [-97, -72], [74, -72], [76, 38], [150, 55]], tall: 20, dark: 0.9 },
@@ -506,5 +499,5 @@ function addWall(area: Area, daylight: Daylight) {
   const mesh = new Mesh(builder.build(), daylight.paint({ map: PICTURES.forest, alphaTest: 0.4, side: DoubleSide }));
   mesh.renderOrder = 6;
   area.scene.add(mesh);
-  tileSurface(area, mesh, 16);
+  yield* tileSurfaceSteps(area, mesh, 16);
 }

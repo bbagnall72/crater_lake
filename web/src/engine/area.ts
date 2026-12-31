@@ -72,7 +72,7 @@ const SURFACES = new Map<Material, Surface>([[WOOD, 'wood'], [METAL, 'metal'], [
 const cupFloor = ({ cylinder: [radius, high] = [0, 0], hollow = 0 }: PropLook) => solidShape({ cylinder: [radius, hollow] }).setTranslation(0, (hollow - high) / 2, 0);
 
 /** What src/areas/<id>/index.ts has to export. It fills the area once, each time the player arrives. */
-export type BuildArea = (area: Area) => void;
+export type BuildArea = (area: Area) => void | Promise<void>;
 
 const UNSEEN = new MeshBasicMaterial({ visible: false });
 
@@ -121,6 +121,8 @@ export class Area {
   surface: Surface = 'earth';
   /** The bed of the truck, when the truck is here. What lies in it travels along. */
   truck: Object3D | null = null;
+  stockedTruck = false;
+  truckCab?: Object3D;
 
   private named = new Map<string, unknown>();
   private trackNewProps = false;
@@ -160,8 +162,8 @@ export class Area {
   // --- Looks and solid things ---------------------------------------------------------------------------------------
 
   /** Sky, light, fog and a large flat ground. */
-  outdoors({ sky = 0x9fb9c4, ground = 0x7d8478, fog = 90, light = 1, ambience = 'wind' }: OutdoorOptions = {}) {
-    this.indoors({ dark: sky, fog, light, ambience });
+  outdoors({ sky = 0x9fb9c4, ground = 0x7d8478, fog = 90, light = 1, ambience = 'wind' }: OutdoorOptions = {}, quiet = false) {
+    this.indoors({ dark: sky, fog, light, ambience }, quiet);
     const sun = new DirectionalLight(0xfff1d6, 2 * light);
     sun.position.set(6, 12, 4);
     this.scene.add(sun);
@@ -173,7 +175,7 @@ export class Area {
   /** Only light and background. Add your own floor and walls. */
   indoors({ dark = 0x101416, fog = 40, light = 0.6, ambience = 'none', loudness }: {
     dark?: ColorRepresentation; fog?: number; light?: number; ambience?: Ambience; loudness?: number;
-  } = {}) {
+  } = {}, quiet = false) {
     this.brightness = this.scene.userData.daylight = light;
     const color = new Color(dark);
     this.scene.background = color;
@@ -181,7 +183,7 @@ export class Area {
     const sky = new HemisphereLight(0xffffff, 0x6d6a60, 2.2 * light);
     this.scene.add(sky);
     this.daylight.push({ light: sky, full: sky.intensity });
-    this.sound.ambience(ambience, loudness);
+    if (!quiet) this.sound.ambience(ambience, loudness);
   }
 
   /**
@@ -210,8 +212,12 @@ export class Area {
 
   /** Downloads the recordings in src/sounds/<folder>, which are only for this area. */
   recordings(folder: string) {
-    this.sound.fetch(folder);
+    for (const _ of this.recordingSteps(folder)) { void _; }
+  }
+
+  *recordingSteps(folder: string) {
     this.loops.push({ set() {}, stop: () => this.sound.forget(folder) });
+    yield* this.sound.fetchSteps(folder);
   }
 
   /** Dims the light that is everywhere, for walking into a dark house. 1 is as it was made, 0 is black. */
@@ -428,7 +434,7 @@ export class Area {
   }
 
   /** Puts something back where it was left. `inside` is what the place is measured from, such as the bed of the truck. */
-  putBack({ item, made, at, turn }: Thing, inside: Object3D | null = null) {
+  putBack({ item, made, at, turn, secured }: Thing, inside: Object3D | null = null) {
     const place = new Vector3(...at);
     const way = new Quaternion(...turn).normalize();
     if (inside) {
@@ -442,6 +448,8 @@ export class Area {
       prop.homeTurn.copy(way);
     }
     prop.taken = true;
+    if (secured) this.physics.fix(prop, secured);
+    return prop;
   }
 
   /**
@@ -593,6 +601,19 @@ export class Area {
 
   // --- Time ---------------------------------------------------------------------------------------------------------
 
+  private previews: ((dt: number) => void)[] = [];
+
+  /** The player's eyes in this area's coordinates, including while it is staged. */
+  eyes() { return this.game.player.head().sub(this.scene.position); }
+
+  /** Visual updates that also run when another area owns the player and physics. */
+  onPreview(update: (dt: number) => void) {
+    this.previews.push(update);
+    this.onUpdate(update);
+  }
+
+  preview(dt: number) { for (const update of this.previews) update(dt); }
+
   /** Calls back every frame. Returns what stops it. */
   onUpdate(update: (dt: number) => void): () => void {
     this.updaters.push(update);
@@ -651,21 +672,112 @@ export class Area {
     for (const { done } of ready) done();
   }
 
-  dispose() {
-    for (const farewell of this.farewells) farewell();
-    for (const loop of this.loops) loop.stop();
+  stop() {
+    for (const farewell of this.farewells.splice(0)) farewell();
+    for (const loop of this.loops.splice(0)) loop.stop();
+  }
+
+  /** Capture a stretch of scenery which can be unloaded while the area is still being played. */
+  scenery() {
+    const roots = new Set(this.scene.children);
+    const updates = new Set(this.updaters);
+    const loops = new Set(this.loops);
+    const names = new Set(this.named.keys());
+    const handles = new Set(this.handles), selectables = new Set(this.selectables);
+    const props = new Set(this.physics.props);
+    const fixed = new Set<number>();
+    this.physics.world.forEachCollider((collider) => fixed.add(collider.handle));
+    return () => {
+      const objects = this.scene.children.filter((object) => !roots.has(object));
+      const callbacks = new Set(this.updaters.filter((update) => !updates.has(update)));
+      const recordings = this.loops.filter((loop) => !loops.has(loop));
+      const addedNames = [...this.named.keys()].filter((name) => !names.has(name));
+      const grips = new Set(this.handles.filter((handle) => !handles.has(handle)));
+      const choices = new Set(this.selectables.filter((spot) => !selectables.has(spot)));
+      const loose = this.physics.props.filter((prop) => !props.has(prop));
+      const colliders: Collider[] = [];
+      this.physics.world.forEachCollider((collider) => {
+        if (!fixed.has(collider.handle) && !collider.parent()) colliders.push(collider);
+      });
+      const shapes = new Set<BufferGeometry>();
+      const materials = new Set<import('three').Material>();
+      return () => {
+        this.updaters = this.updaters.filter((update) => !callbacks.has(update));
+        this.handles = this.handles.filter((handle) => !grips.has(handle));
+        this.selectables = this.selectables.filter((spot) => !choices.has(spot));
+        this.loops = this.loops.filter((loop) => !recordings.includes(loop));
+        for (const name of addedNames) this.named.delete(name);
+        for (const loop of recordings) loop.stop();
+        // Keep any loose tool that came with the player or made it onto the truck.
+        for (const prop of loose) if (prop.held || this.game.things.onTruck(prop)) {
+          const i = objects.indexOf(prop.mesh);
+          if (i >= 0) objects.splice(i, 1);
+        }
+        for (const object of objects) object.removeFromParent();
+        return (function* (area: Area) {
+          for (const prop of loose) {
+            if (!prop.mesh.parent) area.remove(prop);
+            yield;
+          }
+          for (let count = 0; colliders.length; count++) {
+            const collider = colliders.pop()!;
+            if (collider.isValid()) area.physics.removeCollider(collider);
+            if (count % 12 === 11) yield;
+          }
+          while (objects.length) {
+            const object = objects.pop()!;
+            area.rooms.forget(object);
+            objects.push(...object.children);
+            if (object instanceof Mesh || object instanceof Line || object instanceof Sprite) {
+              if (!shapes.has(object.geometry)) {
+                shapes.add(object.geometry);
+                object.geometry.dispose();
+              }
+              for (const material of [object.material].flat()) if (!materials.has(material)) {
+                materials.add(material);
+                material.dispose();
+              }
+              if (object instanceof InstancedMesh) object.dispose();
+            }
+            yield;
+          }
+        })(this);
+      };
+    };
+  }
+
+  dispose() { for (const _ of this.disposeSteps()) { void _; } }
+
+  *disposeSteps() {
+    this.stop();
     this.physics.dispose();
-    for (const mesh of this.ownedLooks) if (!mesh.parent) mesh.geometry.dispose();
+    yield;
+    const pending = [...this.scene.children];
+    const geometries = new Set<BufferGeometry>();
+    const materials = new Set<import('three').Material>();
+    let count = 0;
+    for (const mesh of this.ownedLooks) if (!mesh.parent) {
+      mesh.geometry.dispose();
+      if (++count % 32 === 0) yield;
+    }
     this.ownedLooks.clear();
-    this.scene.traverse((object) => {
-      if (!(object instanceof Mesh || object instanceof Line || object instanceof Sprite)) return;
-      object.geometry.dispose();
-      for (const material of [object.material].flat()) {
-        material.map?.dispose();
-        material.dispose();
+    while (pending.length) {
+      const object = pending.pop()!;
+      for (const child of object.children) pending.push(child);
+      if (object instanceof Mesh || object instanceof Line || object instanceof Sprite) {
+        if (!geometries.has(object.geometry)) {
+          object.geometry.dispose();
+          geometries.add(object.geometry);
+        }
+        for (const material of [object.material].flat()) if (!materials.has(material)) {
+          material.dispose();
+          materials.add(material);
+        }
+        if (object instanceof InstancedMesh) object.dispose();
       }
-      if (object instanceof InstancedMesh) object.dispose();
-    });
+      if (++count % 32 === 0) yield;
+    }
+    this.scene.clear();
   }
 
   private noteId(id: string) { return id.includes('.') ? id : `${this.id}.${id}`; }

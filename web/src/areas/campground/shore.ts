@@ -1,11 +1,11 @@
 import { CanvasTexture, SRGBColorSpace, DoubleSide, Mesh, MeshBasicMaterial } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
-import { tileSurface } from './batches';
+import { tileSurfaceSteps } from './batches';
 import { dice, WATER } from './layout';
 
 /** Looking south from the beach, east is on the left. */
-export function addShore(area: Area, night: boolean) {
+export function* addShore(area: Area, night: boolean) {
   const land = new Builder(), lights = new Builder();
   const trees = new Builder(), random = dice(42);
   // Continue the original scatter at the untouched east shore.
@@ -25,10 +25,11 @@ export function addShore(area: Area, night: boolean) {
       : 1 - 0.45 * r + 0.18 * Math.sin(u * 73) });
     return point;
   }
-  function forest(point: Hill, kind: 'dome' | 'flat' | 'east' | 'west', count: number) {
+  function* forest(point: Hill, kind: 'dome' | 'flat' | 'east' | 'west', count: number) {
     const east = kind === 'east', west = kind === 'west', dome = kind === 'dome';
     const next = east ? eastRandom : random;
     for (let i = 0; i < count; i++) {
+      if (i && i % 96 === 0) yield;
       const r = Math.sqrt(next()) * 0.96;
       const u = next();
       const [px, y, pz] = point(u, r);
@@ -49,8 +50,10 @@ export function addShore(area: Area, night: boolean) {
   }
 
   const rocky = hill(4, 209, 32, 22, 16, 0x625c58, true);
+  yield;
   const flat = hill(57, 201, 13, 8, 2.6, 0x354440);
   const east = hill(92, 107, 45, 50, 10, 0x253831);
+  yield;
   const headland = hill(-111, 119, 48, 66, 19, 0x414d34);
   const bay = hill(-82, 195, 46, 33, 11, 0x485541);
   // The settlement bends around the bay and continues along the near headland.
@@ -64,13 +67,14 @@ export function addShore(area: Area, night: boolean) {
       houses.push({ at: shore(u, inner + (random() - 0.5) * 0.11), turn: (i % 3 === 0 ? Math.PI / 2 : 0) + (random() - 0.5) * 0.42 });
     }
   }
-  forest(rocky, 'dome', 1320);
-  forest(flat, 'flat', 920);
-  forest(east, 'east', 1150);
-  forest(headland, 'west', 995);
-  forest(bay, 'west', 900);
+  yield* forest(rocky, 'dome', 1320);
+  yield* forest(flat, 'flat', 920);
+  yield* forest(east, 'east', 1150);
+  yield* forest(headland, 'west', 995);
+  yield* forest(bay, 'west', 900);
 
   for (const [i, { at, turn }] of houses.entries()) {
+    if (i && i % 8 === 0) yield;
     const [x, y, z] = at;
     const scale = 0.94 + 0.12 * Math.min(1, Math.max(0, (z - 105) / 50));
     const w = scale * (1.35 + random() * 0.85), d = scale * (1.5 + random() * 0.8);
@@ -116,11 +120,11 @@ export function addShore(area: Area, night: boolean) {
   const paint = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, fog: false });
   const hills = new Mesh(land.build(), paint);
   area.scene.add(hills);
-  tileSurface(area, hills, 24);
+  yield* tileSurfaceSteps(area, hills, 24);
   const needles = new MeshBasicMaterial({ map: pineSheet(), vertexColors: true, side: DoubleSide, alphaTest: 0.32, fog: false });
   const forestLine = new Mesh(trees.build(), needles);
   area.scene.add(forestLine);
-  tileSurface(area, forestLine, 16);
+  yield* tileSurfaceSteps(area, forestLine, 16);
 }
 // Four cutouts share one small sheet. Branches droop further down the trunk.
 function pineSheet() {

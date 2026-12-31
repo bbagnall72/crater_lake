@@ -4,30 +4,31 @@ import { Builder } from '../engine/build';
 import { litPaint } from '../engine/paint';
 import { CABIN_CONTENTS, CABIN_LOOKS } from '../objects/cabinContents';
 
-export function drawCabinContents() {
-  const b = new Builder();
-  for (const { name, at, turn } of CABIN_CONTENTS) b.join(CABIN_LOOKS[name](), at, turn);
-  return b;
-}
-
 /** Keep the small loose objects in one draw while their physics and handles remain independent. */
 export function addCabinContents(area: Area, truck: Object3D) {
+  if (area.progress.marked('truck.contents')) return;
+  area.stockedTruck = true;
+  const { progress } = area;
+  const restored = new Set([...progress.truck.map((thing) => thing.made?.look.tag), ...progress.sack.map((item) => progress.looseIn(item)?.look.tag)]);
   const builder = new Builder();
   const paint = litPaint();
   const invisible = new MeshBasicMaterial({ visible: false });
-  const things = CABIN_CONTENTS.map(({ name, at, turn, box, color }) => {
+  const things = CABIN_CONTENTS.filter(({ name }) => !restored.has(name)).map(({ name, at, turn, box, color }) => {
     const prop = area.prop({ name, tag: name, dress: name, at, turn, box, color });
+    prop.taken = true;
     const mesh = prop.mesh as Mesh;
     const world = truck.localToWorld(new Vector3(...at));
     const way = truck.getWorldQuaternion(new Quaternion()).multiply(mesh.quaternion);
     area.physics.moveTo(prop, world, way);
     prop.home.copy(world);
     prop.homeTurn.copy(way);
+    area.physics.fix(prop, 0.004);
     const start = builder.corners;
     const look = CABIN_LOOKS[name]();
     builder.join(look);
     return { mesh, look, start, position: new Vector3(), rotation: new Quaternion(), present: false };
   });
+  if (!things.length) return;
   const batch = new Mesh(builder.build(), paint);
   batch.name = 'cabin_contents';
   batch.frustumCulled = false;

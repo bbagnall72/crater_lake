@@ -83,7 +83,7 @@ export default function build(area: Area) {
   area.block({ parent: key.part, box: [0.022, 0.048, 0.09], at: [0, 0, 0.042] });
   area.onLeave(() => { if (area.has('truck.fixed')) keepView(area); });
   // The truck has been repaired before: drive on.
-  if (area.has('truck.fixed')) void area.wait(1).then(() => area.go('lake-road'));
+  if (area.has('truck.fixed')) void area.wait(1).then(() => area.game.go('lake-road', () => area.game.load('lake-road', false, true)));
   else {
     void opening(area);
     hintAtDoor(area, lacks);
@@ -177,7 +177,7 @@ async function driveOff(area: Area) {
   area.check('fix_truck');
   await area.wait(DOOR);
   area.set('truck.fixed');
-  area.go('lake-road');
+  void area.game.go('lake-road', () => area.game.load('lake-road', false, true));
 }
 
 /** The road, the fields and the outside of the shack, on a hazy afternoon. Light and shadow are already in their colours. */

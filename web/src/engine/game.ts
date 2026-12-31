@@ -46,6 +46,7 @@ export class Game {
   rate = '';
 
   private changing = false;
+  private retired: Generator[] = [];
   private keepItems = true;
   private menuIsDebug = false;
   private darkness = 0;
@@ -88,12 +89,13 @@ export class Game {
   }
 
   /** Loads an area straight away, without a fade. */
-  async load(id: AreaId, keepPlace = false) {
+  async load(id: AreaId, keepPlace = false, seamless = false) {
     const path = `../areas/${id}/index.ts`;
     const [build, script] = await Promise.all([builders[path](), scripts[path.replace('index.ts', 'script.json')]?.()]);
+    const restoreHands = seamless ? this.player.transferHands() : undefined;
     const feet = keepPlace ? this.player.feet() : null;
     this.closeMenu();
-    this.leave();
+    this.leave(seamless);
     const area = new Area(this, id);
     this.area = area;
     area.script = script ?? {};
@@ -101,24 +103,57 @@ export class Game {
     this.dialogue.prepare(area);
     area.scene.add(this.player.rig, this.outside);
     this.player.see();
-    build(area);
+    const building = build(area);
+    if (building) await building;
     area.physics.update(1 / 72); // so that the floor is there before the player stands on it
     area.scene.updateMatrixWorld(true);
     if (feet) this.player.placeFeet(feet);
     else this.player.placeAt(new Vector3(...area.start.at), area.start.turn);
     this.things.putBack();
     this.sack.unpack();
+    restoreHands?.();
     area.trackPropsForDrawing();
   }
 
+  async prepare(id: AreaId) {
+    const area = new Area(this, id);
+    area.script = await scripts[`../areas/${id}/script.json`]?.() ?? {};
+    return area;
+  }
+
+  /** Installs an already built scene and physics world between two renders. */
+  handoff(area: Area, place: () => void, keepView = false) {
+    const restoreHands = this.player.transferHands();
+    this.closeMenu();
+    this.leave(true, keepView);
+    this.area = area;
+    area.scene.removeFromParent();
+    this.progress.enter(area.id);
+    this.dialogue.prepare(area);
+    area.scene.add(this.player.rig, this.outside);
+    this.player.see();
+    place();
+    this.things.putBack();
+    this.sack.unpack();
+    restoreHands();
+    area.trackPropsForDrawing();
+  }
+
+  retire(area: Area) { this.retired.push(area.disposeSteps()); }
+  retireScenery(steps: Generator) { this.retired.push(steps); }
+
   /** Fades to another area. When it has not been built yet, the story skips ahead to the next one that has. */
-  async go(id: AreaId, keepPlace = false) {
+  async go(id: AreaId, keepPlaceOrHandoff: boolean | (() => void | Promise<void>) = false) {
     if (this.changing) return;
     const wanted = id === 'test-room' || isBuilt(id) ? id : nextBuilt(id);
     if (!wanted) return this.toast(`"${titleOf(id)}" has not been built yet. You have reached the end for now.`, 6);
     this.changing = true;
-    await this.fade(() => this.load(wanted, keepPlace));
-    this.changing = false;
+    try {
+      if (typeof keepPlaceOrHandoff === 'function') await keepPlaceOrHandoff();
+      else await this.fade(() => this.load(wanted, keepPlaceOrHandoff));
+    } finally {
+      this.changing = false;
+    }
     if (wanted !== id) this.toast(`"${titleOf(id)}" has not been built yet. Skipped to "${titleOf(wanted)}".`, 6);
   }
 
@@ -259,6 +294,12 @@ export class Game {
     this.outside.visible = this.outside.note.visible || this.outside.caption.visible;
     this.outside.follow(this.player, dt);
     this.messages.update(dt);
+    if (this.retired.length) {
+      const until = performance.now() + 0.65;
+      do {
+        if (this.retired[0].next().done) this.retired.shift();
+      } while (this.retired.length && performance.now() < until);
+    }
     if (this.notepad.visible) {
       const { notes } = this.progress;
       this.notepad.write(notes.length ? notes.map((n) => `${n.done ? '✓' : '○'} ${n.text}`).join('\n') : 'Nothing written yet.');
@@ -288,12 +329,12 @@ export class Game {
   }
 
   /** Remembers where everything lies, takes along what is in the player's hands, and clears the old area away. */
-  private leave() {
+  private leave(seamless = false, keepView = false) {
     if (!this.area) return;
     if (this.keepItems) {
-      for (const prop of this.player.held) if (!prop.item && this.sack.fits(prop)) this.sack.stow(prop, true);
+      if (!seamless) for (const prop of this.player.held) if (!prop.item && this.sack.fits(prop)) this.sack.stow(prop, true);
       this.things.save();
-      this.progress.packHands();
+      if (!seamless) this.progress.packHands();
     }
     this.sack.clear();
     this.player.letGoOfAll();
@@ -302,7 +343,10 @@ export class Game {
     this.outside.removeFromParent();
     this.notepad.removeFromParent();
     this.notepad.visible = false;
-    this.area.dispose();
+    if (seamless) {
+      this.area.stop();
+      if (!keepView) this.retire(this.area);
+    } else this.area.dispose();
   }
 
   private untilFaded(): Promise<void> {

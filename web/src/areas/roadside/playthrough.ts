@@ -162,5 +162,5 @@ export default async function play(t: Tester) {
   player.camera.rotation.y = -Math.PI / 2;
   await t.stick(0, -1, 0.5);
   await t.stick(0, 0, 0.1);
-  await t.until('driving off', () => t.leftFor === 'lake-road');
+  await t.until('driving off', () => t.leftFor === 'lake-road' || t.area.id === 'lake-road');
 }

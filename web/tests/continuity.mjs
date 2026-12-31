@@ -113,4 +113,43 @@ check('continuity: what is taken out of the truck is not there any more', second
 check('continuity: a loose thing comes out of the backpack in another area', second.plate === 'Plate', String(second.plate));
 check('continuity: what was left on the ground is still there on the way back', second.photoLater === 1);
 check('continuity: starting an area again puts its things back', second.fresh.join() === '1,1,1,1', second.fresh.join());
+await page.close();
+const nightPage = await open('?area=campground', 960, 600);
+const nightToDream = await nightPage.evaluate(async () => {
+  const { game } = window;
+  game.renderer.setAnimationLoop(null);
+  const { Tester } = await import('/tests/tester.ts');
+  const t = new Tester(game);
+  t.through.add('campground');
+  const { Group, Vector3 } = await import('/@id/three');
+  const { TENT } = await import('/src/areas/campground/checkin.ts');
+  await game.sound.listener.context.suspend();
+  game.player.placeAt(new Vector3(...TENT.at), TENT.turn);
+  await t.run(.15);
+  const moon = game.area.scene.getObjectByName('moon');
+  if (!moon) throw new Error('The continuity check needs the campground at night');
+  const night = moon.getWorldPosition(new Vector3()).sub(game.player.head());
+  await game.load('dream');
+  await t.until("Wally asks who's there", () => game.dialogue.subtitle.includes("Who's there?"), 12);
+  await t.quiet();
+  const flap = game.area.find('dream_flap_2');
+  const hand = new Group();
+  hand.position.copy(flap.part.getWorldPosition(new Vector3()));
+  const grip = flap.grab(hand);
+  for (let i=0; i<30; i++) {
+    hand.position.x+=.018;
+    grip.update(1/72);
+    await t.run(1/72);
+  }
+  grip.release();
+  const timeline = game.area.find('dream_state');
+  await t.until('the moon completes its minute-long rise at the beach', () => timeline.music >= 60, 88);
+  const dream = game.area.scene.getObjectByName('Dream Moon').getWorldPosition(new Vector3()).sub(game.player.head());
+  game.area.find('skip_dream')();
+  await t.until('skip returns to campground', () => game.area.id === 'campground', 5);
+  return { angle: night.angleTo(dream), distance: Math.abs(night.length()-dream.length()),
+    morning: game.progress.marked('campground.slept') && !game.area.scene.getObjectByName('moon') };
+});
+check('continuity: the dream moon reaches the campground moon and skip wakes Wally in the morning',
+  nightToDream.angle < .002 && nightToDream.distance < .3 && nightToDream.morning, JSON.stringify(nightToDream));
 await finish();

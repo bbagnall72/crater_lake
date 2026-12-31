@@ -100,12 +100,14 @@ export class Rooms {
   private readonly roomBounds = new Box3();
   private readonly aperture = new Box3();
   private readonly matrix = new Matrix4();
+  private readonly translation = new Matrix4();
   private readonly pathPlane = new Plane();
   private readonly work: { object: Object3D; run: () => void; reset?: () => void }[] = [];
   private readonly tracked = new WeakSet<Object3D>();
   private count = 0;
   private throughPortals = false;
   private prepared = false;
+  private outsideView?: (bounds: Box3) => boolean;
   private drawing = false;
   private cursor = 0;
   cullOutdoorProps = false;
@@ -153,9 +155,11 @@ export class Rooms {
   trackLoose(object: Object3D) { if (this.rooms.length) this.track(object, null, true); }
 
   forget(object: Object3D) {
-    if (!this.tracked.delete(object)) return;
-    const index = this.content.findIndex((entry) => entry.object === object);
-    this.content.splice(index, 1);
+    this.tracked.delete(object);
+    for (const list of [this.content, this.outdoor, this.work]) {
+      const index = list.findIndex((entry) => entry.object === object);
+      if (index >= 0) list.splice(index, 1);
+    }
   }
 
   /** Static objects whose complete bounds fit in a room. Anything crossing a wall stays in the shared scene. */
@@ -197,19 +201,29 @@ export class Rooms {
     return this.rooms.some((room) => this.roomBounds.copy(bounds).applyMatrix4(room.inverse).intersectsBox(room.bounds));
   }
 
-  prepare(camera: Camera) {
+  prepare(camera: Camera, offset?: Vector3, outsideView?: (bounds: Box3) => boolean) {
     if (this.auxiliary || !this.enabled || (!this.rooms.length && !this.outdoor.length)) return;
+    this.outsideView = outsideView;
     const stereo = (camera as Camera & { cameras?: Camera[] }).cameras;
+    if (offset) this.translation.makeTranslation(offset);
     for (let i = 0; i < 2; i++) {
       const eye = stereo?.[i] ?? camera;
       this.eyes[i].setFromMatrixPosition(eye.matrixWorld);
-      this.frusta[i].setFromProjectionMatrix(this.matrix.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
+      this.matrix.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
+      if (offset) {
+        this.eyes[i].sub(offset);
+        this.matrix.multiply(this.translation);
+      }
+      this.frusta[i].setFromProjectionMatrix(this.matrix);
     }
     this.center.copy(this.eyes[0]).lerp(this.eyes[1], 0.5);
     this.count = 1;
     this.views[0].room = this.outside;
     for (const room of this.rooms) {
-      if (room.frame) room.inverse.copy(room.frame.matrixWorld).invert();
+      if (room.frame) {
+        room.inverse.copy(room.frame.matrixWorld).invert();
+        if (offset) room.inverse.multiply(this.translation);
+      }
       if (this.views[0].room === this.outside && room.bounds.containsPoint(this.local.copy(this.center).applyMatrix4(room.inverse))) {
         if (!room.bounds.containsPoint(this.local.copy(this.eyes[0]).applyMatrix4(room.inverse))
           || !room.bounds.containsPoint(this.local.copy(this.eyes[1]).applyMatrix4(room.inverse))) return;
@@ -224,7 +238,7 @@ export class Rooms {
       for (const portal of view.room.portals) {
         const room = portal.a === view.room ? portal.b : portal.a;
         if (this.alreadyOnPath(i, room) || !portal.open()) continue;
-        if (!this.addView(i, room, portal)) return;
+        if (!this.addView(i, room, portal, offset)) return;
       }
     }
     this.prepared = true;
@@ -233,19 +247,23 @@ export class Rooms {
     for (const { object, room, adjoining, bounds, moves } of this.content) {
       if (!object.visible || !object.parent) continue;
       const world = moves ? this.world.copy(bounds).applyMatrix4(object.matrixWorld) : bounds;
+      if (moves && offset) {
+        world.min.sub(offset);
+        world.max.sub(offset);
+      }
       const place = room ?? this.containing(world) ?? (moves && this.throughPortals && this.cullOutdoorProps
         && !this.touchesRoom(world) ? this.outside : null);
       if (place && !this.visible(place, world) && (!adjoining || !this.visible(adjoining, world))) this.hide(object);
     }
-    if (current === this.outside) this.occlude();
-    else if (this.throughPortals) for (const { object, bounds } of this.outdoor) {
-      if (object.visible && !this.visible(this.outside, this.world.copy(bounds).expandByScalar(MARGIN))) this.hide(object);
+    if (current === this.outside && !outsideView) this.occlude();
+    else for (const { object, bounds } of this.outdoor) {
+      if (object.visible && !this.seesOutside(this.world.copy(bounds).expandByScalar(MARGIN))) this.hide(object);
     }
   }
 
   get ready() { return this.prepared; }
 
-  inView(bounds: Box3) { return !this.prepared || this.intersects(0, bounds); }
+  inView(bounds: Box3) { return (!this.outsideView || this.outsideView(bounds)) && (!this.prepared || this.intersects(0, bounds)); }
 
   /** Replace a visible object for this render only. */
   suppress(object: Object3D) { if (object.visible) this.hide(object); }
@@ -262,12 +280,15 @@ export class Rooms {
     return false;
   }
 
-  private addView(parent: number, room: Room, portal: Portal) {
+  private addView(parent: number, room: Room, portal: Portal, offset?: Vector3) {
     this.aperture.makeEmpty();
     this.middle.set(0, 0, 0);
     for (let i = 0; i < 4; i++) {
       const point = this.opening[i].copy(portal.corners[i]);
-      if (portal.frame) point.applyMatrix4(portal.frame.matrixWorld);
+      if (portal.frame) {
+        point.applyMatrix4(portal.frame.matrixWorld);
+        if (offset) point.sub(offset);
+      }
       this.aperture.expandByPoint(point);
       this.middle.addScaledVector(point, 0.25);
     }
@@ -310,6 +331,7 @@ export class Rooms {
   }
 
   private visible(room: Room, bounds: Box3) {
+    if (this.outsideView && !this.outsideView(bounds)) return false;
     for (let i = 0; i < this.count; i++) {
       if (this.views[i].room === room && (i === 0 || this.intersects(i, bounds))) return true;
     }
@@ -359,6 +381,7 @@ export class Rooms {
     if (this.drawing) for (const { reset } of this.work) reset?.();
     this.drawing = false;
     this.prepared = false;
+    this.outsideView = undefined;
     this.throughPortals = false;
     for (let i = 0; i < this.hiddenCount; i++) {
       this.hidden[i]!.visible = true;

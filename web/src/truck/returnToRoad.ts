@@ -11,9 +11,18 @@ const keyOf = ({ x, z, heading }: Pose, direction: number) =>
   ((Math.round(x * 2.5) + 80) * 192 + Math.round(z * 2.5) + 96) * 88 + (Math.round(angle(heading) * 6.5) + 21) * 2 + (direction < 0 ? 1 : 0);
 
 /** Find a low-speed route back into the ruts, sharing the search across frames. */
-export function* returnToRoad(start: Pose, fits: FitsRoad): Generator<void, Manoeuvre[] | null, void> {
-  const origin = start.z;
-  const first = { pose: { ...start, z: 0, heading: angle(start.heading) }, steer: 0, direction: 1, cost: 0, score: estimate(start) };
+export function* returnToRoad(
+  start: Pose, fits: FitsRoad, reference: Pose = { x: 0, z: start.z, heading: 0 }, inLane?: (pose: Pose) => boolean,
+): Generator<void, Manoeuvre[] | null, void> {
+  const c = Math.cos(reference.heading), s = Math.sin(reference.heading);
+  const x = start.x - reference.x, z = start.z - reference.z;
+  const local = { x: x * c - z * s, z: x * s + z * c, heading: angle(start.heading - reference.heading) };
+  const world = (pose: Pose): Pose => ({
+    x: reference.x + pose.x * c + pose.z * s,
+    z: reference.z - pose.x * s + pose.z * c,
+    heading: angle(pose.heading + reference.heading),
+  });
+  const first = { pose: local, steer: 0, direction: 1, cost: 0, score: estimate(local) };
   const heap: Turn[] = [first];
   const visited = new Map<number, number>([[keyOf(first.pose, 1), 0]]);
   const push = (turn: Turn) => {
@@ -47,7 +56,7 @@ export function* returnToRoad(start: Pose, fits: FitsRoad): Generator<void, Mano
       deadline = performance.now() + SEARCH_MS;
     }
     const node = pop();
-    if (ready(node.pose)) {
+    if (inLane ? inLane(world(node.pose)) : ready(node.pose)) {
       const route: Manoeuvre[] = [];
       for (let step = node; step.from; step = step.from) {
         const previous = route[route.length - 1];
@@ -65,7 +74,7 @@ export function* returnToRoad(start: Pose, fits: FitsRoad): Generator<void, Mano
       let open = true;
       for (let d = PROBE; d <= STEP + 1e-5; d += PROBE) {
         const probe = roll(node.pose, d * direction, steer);
-        if (!fits({ ...probe, z: probe.z + origin })) { open = false; break; }
+        if (!fits(world(probe))) { open = false; break; }
       }
       if (!open) continue;
       visited.set(key, cost);

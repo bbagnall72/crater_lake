@@ -1,8 +1,10 @@
-import { BackSide, BufferAttribute, Color, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
+import { BackSide, BufferAttribute, Color, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three';
 import type { Area } from '../../engine/area';
 import { HAZE } from './layout';
 import { change } from '../../engine/shaders';
 import { type Paints } from './paints';
+import { MOON_DIRECTION } from '../../nature/moon';
+import { PICTURES } from './pictures';
 
 const FAR = 246;
 /** Dusk, from the horizon up: where the sun has gone down, which is on the left, and on the other side. */
@@ -33,8 +35,28 @@ export function addSky(area: Area, paints: Paints) {
   ball.setAttribute('color', new BufferAttribute(colors, 3));
   ball.setAttribute('late', new BufferAttribute(late, 3));
   const material = new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false, dithering: true });
-  change(material, 'sky', { dusk: paints.dusk }, { head: 'attribute vec3 late;', varying: 'varying vec3 vLate;', after: 'vLate = late; gl_Position.z = gl_Position.w * 0.99999;', paintHead: 'uniform float dusk;', paint: 'diffuseColor.rgb = mix(diffuseColor.rgb, vLate, dusk);' });
+  const [mx, my, mz] = new Vector3(...MOON_DIRECTION).normalize().toArray();
+  change(material, 'lake road sky', { dusk: paints.dusk, night: paints.night, moon: { value: PICTURES.moon } }, {
+    head: 'attribute vec3 late;',
+    varying: 'varying vec3 vLate; varying vec3 vSky;',
+    after: 'vLate = late; vSky = position; gl_Position.z = gl_Position.w * 0.99999;',
+    paintHead: 'uniform float dusk; uniform float night; uniform sampler2D moon;',
+    paint: `
+      vec3 sky = normalize(vSky);
+      vec3 way = vec3(${mx.toFixed(6)}, ${my.toFixed(6)}, ${mz.toFixed(6)});
+      vec3 right = normalize(cross(way, vec3(0.0, 1.0, 0.0)));
+      vec3 up = cross(right, way);
+      vec2 p = vec2(dot(sky, right), dot(sky, up)) / 0.024;
+      float dist = length(p);
+      float same = smoothstep(0.96, 0.99, dot(sky, way));
+      vec3 face = texture2D(moon, vec2(0.5 + 0.5 * p.x, 0.5 - 0.5 * p.y)).rgb * vec3(2.6, 2.16, 1.65);
+      vec3 dark = mix(vec3(0.019, 0.026, 0.055), vec3(0.005, 0.01, 0.026), clamp(sky.y * 1.65, 0.0, 1.0));
+      dark += (face * smoothstep(1.0, 0.96, dist) + vec3(0.15, 0.11, 0.065) * exp(-dist * 0.61)) * same;
+      dark += vec3(0.024, 0.011, 0.009) * pow(max(0.0, -sky.x), 3.0) * exp(-max(0.0, sky.y) * 23.0);
+      diffuseColor.rgb = mix(mix(diffuseColor.rgb, vLate, dusk), dark, 1.0 - pow(1.0 - night, 1.65));`,
+  });
   const dome = new Mesh(ball, material);
+  dome.userData.roadSky = true;
   dome.renderOrder = 10; // last and behind everything, so that only what shows is drawn
   dome.onBeforeRender = (_, __, camera) => {
     dome.position.setFromMatrixPosition(camera.matrixWorld);

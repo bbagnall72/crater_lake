@@ -96,6 +96,16 @@ export abstract class Mechanism implements Handle {
     this.wish = value;
   }
 
+  /** Restores a mechanism in a replacement world without replaying its movement or sounds. */
+  setPosition(value: number) {
+    this.value = value;
+    this.wish = null;
+    this.wasOpen = value > 0.5;
+    this.ajar = value > AJAR;
+    this.show(value);
+    if (this.options.ghost) this.area.physics.setGhost(this.mover, this.options.ghost === 'always' || this.ajar);
+  }
+
   distance(at: Vector3) {
     const { handle, grips, knobs, outward } = this.options;
     if (grips) {

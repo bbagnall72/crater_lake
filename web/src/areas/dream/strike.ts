@@ -1,24 +1,10 @@
 import { DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, type Texture } from 'three';
+import { CUE } from './cues';
 import { IMPACT, noise, smooth } from './land';
 import { eye, focal, meadowHorizon } from './matte';
 
-// Distance still to travel on the slant path. Its speed stays 17 km/s
-// while the falling angle decreases during the final approach.
-const terminal=2.65, shallow=1500, steep=16900, step=1/60;
-const ramp=(steep-shallow)/terminal;
-const distance=[0];
-for (let i=1;i<=360;i++) {
-  const vertical=shallow+ramp*Math.min((i-.5)*step,terminal);
-  distance.push(distance[i-1]+Math.sqrt(17000**2-vertical**2)*step);
-}
-function approach(remaining: number) {
-  const t=Math.min(remaining,terminal);
-  const sample=Math.min(359,Math.floor(remaining/step));
-  const ground=distance[sample]+(distance[sample+1]-distance[sample])*(remaining/step-sample);
-  return [ground,shallow*t+.5*ramp*t*t+steep*(remaining-t)];
-}
 const parts=[
-  { name:'base', box:[348,365,972,500], delay:0, span:3.0, depth:90 },
+  { name:'base', box:[348,365,972,500], delay:0, span:2.0, depth:90 },
   { name:'stem', box:[552,205,789,460], delay:.12, span:5.0, depth:0 },
   { name:'cap', box:[492,58,848,288], delay:.20, span:5.3, depth:-92 },
   { name:'ring', box:[334,113,1023,277], delay:.63, span:5.9, depth:-171 },
@@ -79,32 +65,39 @@ export function strike(pictures: Record<(typeof parts)[number]['name']|'meteor',
   return {
     root,
     update(time: number,eyes: Vector3) {
-      const age=time-12;
-      head.visible=time>=6 && age<0;
+      const age=time-CUE.impact;
+      const trail=1-smooth(0,1.45,age);
+      head.visible=time>=CUE.meteor && trail>0;
       if (head.visible) {
-        const [ground,height]=approach(-age);
-        head.position.set(-.24*ground,height,IMPACT.z+.971*ground);
+        // Keep the fireball in the front sky as it descends toward the strike.
+        const remaining=Math.max(0,-age/(CUE.impact-CUE.meteor));
+        const depth=IMPACT.z+32000*remaining;
+        const across=.50*remaining**2.5-.43*Math.sin(Math.PI*remaining)**1.6;
+        head.position.set(across*depth,.58*remaining*depth,depth);
         const distance=head.position.distanceTo(eyes);
         head.lookAt(root.localToWorld(target.copy(eyes)));
-        head.rotateZ(-.55+.055*Math.sin(time*2.5));
-        head.scale.set(distance*.99,distance*.31,1);
+        head.rotateZ(-.52-.43*(1-remaining)**2);
+        const flare=.012+.988*smooth(CUE.meteor,CUE.meteor+6,time);
+        head.scale.set(distance*.99*flare,distance*.31*flare*(.58+.42*trail),1);
         meteor.material.uniforms.time.value=time;
-        meteor.material.uniforms.opacity.value=smooth(6,6.45,time);
+        meteor.material.uniforms.opacity.value=smooth(CUE.meteor,CUE.meteor+.35,time)*trail;
       }
       mushroom.visible=age>=0;
       if (mushroom.visible) {
         mushroom.rotation.y=Math.atan2(eyes.x,eyes.z-IMPACT.z)-Math.PI;
         for (const {mesh,x,y,z,part} of cards) {
-          const growth=smooth(part.delay,part.delay+part.span,age);
+          const growth=smooth(part.delay,part.delay+part.span*14/5.9,age);
           const w=.22+.78*growth;
-          const h=.12+.88*growth;
+          const h=(part.name==='base' ? .33 : .12)+(part.name==='base' ? .67 : .88)*growth;
           mesh.position.set(-x*w,y*h,z);
           mesh.scale.set(-w,h,1);
           mesh.material.uniforms.time.value=age;
-          mesh.material.uniforms.opacity.value=Math.sqrt(growth)*(1-.09*smooth(7,10,age));
+          const fire=part.name==='base' ? .76*Math.exp(-age/1.4) : 0;
+          mesh.material.uniforms.opacity.value=Math.max(fire,Math.sqrt(growth))*(1-.09*smooth(7,10,age));
         }
       }
-      return age<0 ? 0 : smooth(0,.21,age)*(.55*Math.exp(-age*2.0)+.17*(1-smooth(.6,7.9,age)));
+      return age<0 ? .16*smooth(CUE.meteor,CUE.impact-1,time)
+        : .95*Math.exp(-age*6)+.23*(1-smooth(.6,15,age));
     },
   };
 }

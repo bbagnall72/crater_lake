@@ -17,7 +17,7 @@ const AWAKE: [name: string, number: number, /** Which of its windows, and how th
  * Lights in the windows of whoever is still awake. Behind each open window is a small room, worked out by following the look
  * of each eye into it, so that it has depth without having corners. All windows are one draw.
  */
-export function addLitWindows(area: Area) {
+export function* addLitWindows(area: Area) {
   const list: Record<'position' | 'spot' | 'pane' | 'way' | 'look', number[]> = { position: [], spot: [], pane: [], way: [], look: [] };
   const indices: number[] = [];
   const spillIndices: number[] = [];
@@ -25,10 +25,10 @@ export function addLitWindows(area: Area) {
   const spill: Record<'position' | 'spot' | 'pane', number[]> = { position: [], spot: [], pane: [] };
   const [p, right, out] = [new Vector3(), new Vector3(), new Vector3()];
   const up = new Vector3(0, 1, 0);
-  AWAKE.forEach(([name, number, looks], house) => {
+  for (const [house, [name, number, looks]] of AWAKE.entries()) {
     const [x, z, turn] = THINGS[name][number];
-    panesOf(name).forEach(({ at, half: [w, h], turn: side, caravan }, i) => {
-      if (!looks[i]) return;
+    for (const [i, { at, half: [w, h], turn: side, caravan }] of panesOf(name).entries()) {
+      if (!looks[i]) continue;
       const a = ((turn + side) * Math.PI) / 180;
       right.set(Math.cos(a), 0, -Math.sin(a));
       out.set(Math.sin(a), 0, Math.cos(a));
@@ -36,7 +36,7 @@ export function addLitWindows(area: Area) {
       const trailer = name === MUSIC.name && number === MUSIC.number;
       const widow = trailer && i < 2;
       if (widow) {
-        addWidowRoom(area, middle, turn + side, w, h, i === MUSIC.window);
+        yield* addWidowRoom(area, middle, turn + side, w, h, i === MUSIC.window);
       } else {
         const first = list.position.length / 3;
         for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -57,8 +57,9 @@ export function addLitWindows(area: Area) {
         spill.spot.push(across, high);
         spill.pane.push(w, h, trailer && i < 4 ? 0.19 : 1);
       }
-    });
-  });
+    }
+    yield;
+  }
   const quads = <Name extends string>(lists: Record<Name, number[]>, sizes: Record<Name, number>, faces = indices) => {
     const geometry = new BufferGeometry().setIndex(faces);
     for (const name in sizes) geometry.setAttribute(name, new Float32BufferAttribute(lists[name], sizes[name]));

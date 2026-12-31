@@ -7,6 +7,7 @@ import { CEREAL, OATS, WHISKEY, WINE } from '../../objects/store';
 import { THINGS } from './layout';
 import { onShelf } from './models/office';
 import type { Night } from './night';
+import { atCampReveal } from './parking';
 
 const BOX: Stuff = { density: 110, bounce: 0.1, friction: 0.7 };
 const GLASS: Stuff = { density: 900, bounce: 0.1, friction: 0.5 };
@@ -109,5 +110,8 @@ export function addGoods(area: Area, office: Object3D, night?: Night) {
       }
     });
   }
-  area.onUpdate(() => { group.visible = area.game.player.head().distanceToSquared(middle) < SEEN ** 2; });
+  area.onPreview(() => {
+    const eyes = area.eyes();
+    group.visible = !atCampReveal(eyes) && eyes.distanceToSquared(middle) < SEEN ** 2;
+  });
 }

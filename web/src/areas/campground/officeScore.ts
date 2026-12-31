@@ -18,7 +18,9 @@ export interface OfficeScore {
 }
 
 /** Keep the original stock so that a missing item still counts when Bev checks. */
-export function watchOffice(area: Area, { keys, jar, pens }: ReturnType<typeof addDesk>, goods: Prop[]) {
+type Desk = ReturnType<typeof addDesk> extends Generator<unknown, infer Result> ? Result : never;
+
+export function watchOffice(area: Area, { keys, jar, pens }: Desk, goods: Prop[]) {
   const [radius, height] = jar.made!.look.cylinder!;
   const inside = radius - jar.made!.look.hollow!;
   const turn = new Quaternion();

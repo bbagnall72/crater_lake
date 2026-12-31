@@ -26,6 +26,7 @@ export function person(area: Area, url: string, seated = false, night = false, o
   firelight?: PointLight | null;
   followSpeaker?: boolean;
   gazeRange?: number;
+  paint?: (material: MeshBasicMaterial) => void;
   onReady?: (root: Object3D) => (time: number) => void;
 } = {}) {
   let requested: Motion | undefined;
@@ -53,6 +54,7 @@ export function person(area: Area, url: string, seated = false, night = false, o
         if (!(o instanceof SkinnedMesh)) return;
         skin = o;
         cloth = new MeshBasicMaterial({ map: o.material.map, color: night ? 0xb7b2bb : 0xffffff, side: o.material.side });
+        options.paint?.(cloth);
         o.material = cloth;
         o.frustumCulled = false;
       });

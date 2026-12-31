@@ -1,4 +1,5 @@
 """What hangs and lies in the campground office: Brian's map, the depth poster and the braided rug on one sheet (art/prints.webp)."""
+import json
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -36,8 +37,8 @@ def map_():
     x, y, w, h = PARTS['map']
     s = w / full.width * k
     full = crisp(full, (w, round(full.height * w / full.width)))
+    d = ImageDraw.Draw(full)
     if not better:
-        d = ImageDraw.Draw(full)
         for (x0, y0, x1, y1), (px, py), lines in (((1, 252, 98, 299), (124, 590), ['CRATER LAKE', 'COVE']), ((272, 548, 348, 570), (190, 548), ['CRATER LAKE'])):
             box = [round(n * s) for n in (x0, y0, x1, y1)]
             # Paper of the water covers the old words.
@@ -49,6 +50,16 @@ def map_():
             f = font(round(11.4 * s), MAP)
             for i, line in enumerate(lines):
                 d.text(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2 + (i - (len(lines) - 1) / 2) * 13.5 * s), line, font=f, fill=(16, 16, 16), anchor='mm')
+    layout = json.loads((OUT.parent.parent / 'layout.json').read_text())
+    x, z, _ = layout['truck']
+    lane_x = layout['roads'][0]['line'][0][0]
+    px, py = (720 + x / 0.14 - 232) * s, (320 + z / 0.14 - 14) * s
+    lane = (720 + lane_x / 0.14 - 232) * s
+    paper, ink = (231, 221, 189), (26, 34, 29)
+    d.line([(px, py), (lane, py)], fill=paper, width=round(9 * s))
+    radius = 10 * s
+    d.rounded_rectangle([px - radius, py - radius, px + radius, py + radius], radius=round(3 * s), fill=paper, outline=ink, width=round(1.4 * s))
+    d.text((px, py), 'P', font=font(round(13 * s), MAP), fill=ink, anchor='mm')
     return full.resize((w, h), Image.LANCZOS)
 
 

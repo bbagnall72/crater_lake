@@ -15,6 +15,8 @@ export interface Made {
 
 /** Something that lies somewhere: a carried item by its name, or a loose object by how it was made. */
 export interface Thing {
+  cab?: boolean;
+  secured?: number;
   item?: string;
   made?: Made;
   at: V3;
@@ -104,11 +106,12 @@ export class Progress {
   }
 
   /** Remembers where everything is now. Without `truck`, what lies in the truck stays as it was. */
-  keep(area: AreaId, now: { left: Thing[]; truck?: Thing[]; hands: string[]; loose: Record<string, Made> }) {
+  keep(area: AreaId, now: { left: Thing[]; truck?: Thing[]; hands: string[]; loose: Record<string, Made>; stockedTruck?: boolean }) {
     this.saved.left[area] = now.left;
     if (now.truck) this.saved.truck = now.truck;
     this.saved.hands = now.hands;
     this.saved.loose = now.loose;
+    if (now.stockedTruck && !this.marked('truck.contents')) this.saved.marks.push('truck.contents');
     this.save();
   }
 
@@ -161,7 +164,7 @@ export class Progress {
   /** Pretends that everything before this area has been played and nothing after it. Used by the debug menu. */
   assume(area: AreaId) {
     const scene = interlude(area);
-    const number = scene ? (storyNumber(scene.after) ?? 0) + 1 : storyNumber(area);
+    const number = storyNumber(scene?.after ?? area);
     if (!number) return;
     const before = STORY.filter((a) => a.number < number);
     this.saved = { ...fresh(), area, flags: before.flatMap((a) => [...a.sets]), sack: before.flatMap((a) => [...a.gives]) };

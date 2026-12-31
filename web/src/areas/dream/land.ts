@@ -1,3 +1,4 @@
+import { CUE } from './cues';
 import {
   BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh,
   MeshBasicMaterial, Vector3, type Texture,
@@ -132,7 +133,12 @@ function trees(atlas: Texture) {
 
 export function landscape(plate: Texture, upperClouds: Texture, mask: Texture, grassPhoto: Texture, atlas: Texture) {
   const root=new Group(), sky=dome(plate,upperClouds), blades=grass(), forest=trees(atlas);
-  const flash={ value:0 };
+  const flash={ value:0 }, wave={ value:-1200 };
+  const waveLight=`
+    float falloff=max(.006,.021-.00001*max(0.,8000.-wave));
+    float front=exp(-abs(length(point.xz-vec2(0.,8000.))-wave)*falloff);
+    vec3 shockLight=vec3(.52,.39,.25)*front;
+  `;
   const land=relief(strip(192,[431,452,487,544,622,756],(a,row,band) => {
     const r=[1470,950,420,188,65,5][band];
     const projection=projectionRoundness(a);
@@ -140,11 +146,13 @@ export function landscape(plate: Texture, upperClouds: Texture, mask: Texture, g
   }),plate,`
     vec4 earth=wrapPlate(plate,painted.x,painted.y/756.);
     if(wrapPlate(distantSilhouette,painted.x,painted.y/756.).r<.48) discard;
-    gl_FragColor=vec4(earth.rgb*(1.+animate*vec3(1.5,1.04,.61)),1.);
+    ${waveLight}
+    gl_FragColor=vec4(earth.rgb*(1.+animate*vec3(1.5,1.04,.61))+shockLight,1.);
   `,flash);
 
   land.material.uniforms.distantSilhouette={ value:mask };
-  land.material.fragmentShader='uniform sampler2D distantSilhouette;\n'+land.material.fragmentShader;
+  land.material.uniforms.wave=wave;
+  land.material.fragmentShader='uniform sampler2D distantSilhouette; uniform float wave;\n'+land.material.fragmentShader;
 
   const floorGeometry=strip(72,[0,1,2.5,4,6,8,11,14,18,22,27,33,40,49,59,72,86,104,126,155,191,229],(a,r) => {
     const x=Math.sin(a)*r,z=Math.cos(a)*r;
@@ -170,13 +178,21 @@ export function landscape(plate: Texture, upperClouds: Texture, mask: Texture, g
     float a=atan(-p.x,p.y);
     vec3 distant=wrapPlate(meadowPlate,a,mix(.72,.86,far)).rgb;
     turf=mix(turf,distant,far);
-    gl_FragColor=vec4(turf*(1.+animate*vec3(1.35,1.0,.50)),1.);
+    ${waveLight}
+    gl_FragColor=vec4(turf*(1.+animate*vec3(1.35,1.0,.50))+shockLight,1.);
   `,flash);
   floor.material.uniforms.meadowPlate={ value:plate };
-  floor.material.fragmentShader='uniform sampler2D meadowPlate;\n'+floor.material.fragmentShader;
+  floor.material.uniforms.wave=wave;
+  floor.material.fragmentShader='uniform sampler2D meadowPlate; uniform float wave;\n'+floor.material.fragmentShader;
   root.add(sky.mesh,land,floor,forest.mesh,forest.canopy,forest.bark,blades.mesh);
   return {
     root, floor, blades, trees:forest.clock,
+    wave(time: number) {
+      // The front decelerates from the strike to the near meadow, where it crosses the listener.
+      const travel=Math.max(0,(time-CUE.impact-1)/(CUE.shock-CUE.impact-1));
+      wave.value=IMPACT.z*(2*travel-travel*travel*.94)/1.06;
+      if (travel>1) wave.value=IMPACT.z+700*(time-CUE.shock);
+    },
     brighten(value: number) {
       flash.value=sky.flash.value=value;
       blades.mesh.material.color.setRGB(.86+value*1.24,.87+value*.96,.66+value*.49);

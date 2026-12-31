@@ -1,6 +1,8 @@
 import { Color } from 'three';
 import type { Weather } from '../../engine/bake';
 import type { V3 } from '../../engine/shapes';
+import { AT_LAKE, CAMP_ORIGIN, FORK_Z, inCampRoad, lookoutHeight, shoreHeight, shorePosition } from './shoreRoute';
+export { AT_LAKE } from './shoreRoute';
 
 /** LOOPs of plain road that came later: one before the fire sign, so that the music plays before the next sign speaks, and one for the falling rocks. */
 const LONGER = 2 * 288;
@@ -16,7 +18,6 @@ export const TREE = -20;
 export const AT_TREE = TREE + 7;
 /** The farthest south the driver can park and walk to the tree. */
 export const TREE_APPROACH = TREE + 44;
-export const AT_LAKE = -523;
 /** The plain road is one stretch of LOOP metres, in pieces of PIECE metres that are used again and again: see loop.ts. */
 export const [LOOP, PIECE] = [288, 24];
 /** From south to north, where the road is not plain and has a forest of its own: at the gorge, and at the lake. */
@@ -51,17 +52,18 @@ export function lipAt(z: number): number {
 }
 
 /** Over the last metres the road goes down to the edge above the lake, so that the hood of the truck does not hide the view. */
-const [STEEP, SOFT, FROM] = [0.09, 6, AT_LAKE + 10];
-export function dropAt(z: number): number {
-  const d = Math.max(0, FROM - z);
-  return -STEEP * (d < SOFT ? (d * d) / (2 * SOFT) : d - SOFT / 2);
-}
+export const dropAt = lookoutHeight;
 
 /** The middle of the river. It comes round a bend and goes round the next one. */
 export const riverAt = (z: number) => 35 + 5 * Math.sin((z + 16) / 11) + 0.0028 * (z + 23) ** 2 + 9 * ease((-z - 86) / 24);
 
 /** How high the ground looks. It is flat where the player walks, and goes up a little under the trees. */
 export function groundAt(x: number, z: number): number {
+  if (inCampRoad(x, z)) return CAMP_ORIGIN.y - 0.012;
+  if (z < FORK_Z) {
+    const route = shorePosition(x, z);
+    if (route) return shoreHeight(route.at, route.side, route.y);
+  }
   const out = Math.abs(x);
   const bumps = 0.5 + 0.5 * Math.sin(z * TURN * 14 + x * 0.4) * Math.sin(z * TURN * 6 + 2);
   const bank = ease((out - 4.7) / 7) * (x < 0 ? 1.1 + 0.9 * bumps : 0.35 + 0.8 * bumps);

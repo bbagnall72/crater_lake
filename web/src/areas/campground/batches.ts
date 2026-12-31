@@ -1,6 +1,5 @@
-import { Box3, BufferAttribute, DynamicDrawUsage, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, Vector3, type Material } from 'three';
 import type { Area } from '../../engine/area';
-import { Builder } from '../../engine/build';
 
 interface Cell {
   bounds: Box3;
@@ -60,13 +59,14 @@ function drawCells(area: Area, mesh: Mesh, cells: Cell[], spans: Span[], origina
   area.rooms.onDraw(mesh, select, reset);
 }
 
-function partition(geometry: BufferGeometry, size: number, from: number, to: number, enabled: () => boolean, spans: Span[]) {
+function* partition(geometry: BufferGeometry, size: number, from: number, to: number, enabled: () => boolean, spans: Span[]) {
   const cells = new Map<string, Cell>();
   const position = geometry.getAttribute('position');
   const indices = geometry.index!.array;
   const points = [new Vector3(), new Vector3(), new Vector3()];
   const [ab, ac] = [new Vector3(), new Vector3()];
   for (let i = from; i < to; i += 3) {
+    if (i !== from && (i - from) % 768 === 0) yield;
     const [a, b, c] = points;
     a.fromBufferAttribute(position, indices[i]);
     b.fromBufferAttribute(position, indices[i + 1]);
@@ -85,41 +85,75 @@ function partition(geometry: BufferGeometry, size: number, from: number, to: num
 
 /** Subdivide a static outdoor surface without introducing extra draw calls. */
 export function tileSurface(area: Area, mesh: Mesh, size: number, outside = true) {
+  for (const _ of tileSurfaceSteps(area, mesh, size, outside)) { void _; }
+}
+
+export function* tileSurfaceSteps(area: Area, mesh: Mesh, size: number, outside = true) {
   const spans: Span[] = [];
-  const cells = partition(mesh.geometry, size, 0, mesh.geometry.index!.count, () => true, spans);
+  const cells = yield* partition(mesh.geometry, size, 0, mesh.geometry.index!.count, () => true, spans);
   drawCells(area, mesh, cells, spans, [], outside);
 }
 
 /** Merge static cells of the same material, with finer visibility tests for geometry that spans cells. */
-export function batchCells(area: Area, material: Material, pieces: { mesh: Mesh; drawing: Builder }[], size: number, padding = 0, outside = true) {
+export function* batchCells(area: Area, material: Material, pieces: Mesh[], size: number, padding = 0, outside = true) {
   if (!pieces.length) return;
-  const all = new Builder();
-  const ranges = pieces.map(({ mesh, drawing }) => {
-    const start = all.indices.length;
-    const offset = all.corners;
-    for (const list of ['positions', 'normals', 'uvs', 'colors', 'gloss'] as const) {
-      for (const value of drawing[list]) all[list].push(value);
+  const ranges = [];
+  let vertices = 0;
+  let indices = 0;
+  let gloss = false;
+  for (const mesh of pieces) {
+    const { geometry } = mesh;
+    const end = indices + geometry.index!.count;
+    ranges.push({ mesh, offset: vertices, start: indices, end });
+    vertices += geometry.attributes.position.count;
+    indices = end;
+    gloss ||= !!geometry.attributes.gloss;
+  }
+  const geometry = new BufferGeometry();
+  const layout = { position: 3, normal: 3, uv: 2, color: 3, ...(gloss ? { gloss: 1 } : {}) };
+  for (const [name, width] of Object.entries(layout)) {
+    geometry.setAttribute(name, new BufferAttribute(new Float32Array(vertices * width), width));
+    yield;
+  }
+  const Index = vertices > 65535 ? Uint32Array : Uint16Array;
+  const joinedIndices = new Index(indices);
+  geometry.setIndex(new BufferAttribute(joinedIndices, 1));
+  yield;
+  for (const { mesh, offset, start } of ranges) {
+    const source = mesh.geometry;
+    for (const [name, width] of Object.entries(layout)) {
+      const attribute = source.attributes[name];
+      if (!attribute) continue;
+      const dest = geometry.attributes[name].array;
+      const data = attribute.array;
+      for (let from = 0; from < data.length; from += 6144) {
+        dest.set(data.subarray(from, from + 6144), offset * width + from);
+        yield;
+      }
     }
-    for (const index of drawing.indices) all.indices.push(offset + index);
-    return { mesh, start, end: all.indices.length };
-  });
-  const geometry = all.build();
+    const index = source.index!.array;
+    for (let from = 0; from < index.length; from += 3072) {
+      for (let i = from; i < Math.min(from + 3072, index.length); i++) joinedIndices[start + i] = offset + index[i];
+      yield;
+    }
+  }
   const spans: Span[] = [];
-  const cells = ranges.flatMap(({ mesh, start, end }) => {
+  const cells: Cell[] = [];
+  for (const { mesh, start, end } of ranges) {
     const original = mesh.geometry;
     original.computeBoundingBox();
-    original.computeBoundingSphere();
+    if (!original.boundingSphere) original.computeBoundingSphere();
     for (const [name, attribute] of Object.entries(geometry.attributes)) original.setAttribute(name, attribute);
     original.setIndex(geometry.index);
     original.setDrawRange(start, end - start);
-    return partition(geometry, size, start, end, () => mesh.userData.batchVisible, spans).map((cell) => {
+    for (const cell of yield* partition(geometry, size, start, end, () => mesh.userData.batchVisible, spans)) {
       cell.bounds.expandByScalar(padding);
-      return cell;
-    });
-  });
-  const originals = ranges.map(({ mesh }) => mesh);
+      cells.push(cell);
+    }
+    yield;
+  }
   const joined = new Mesh(geometry, material);
-  joined.renderOrder = originals[0].renderOrder;
+  joined.renderOrder = pieces[0].renderOrder;
   area.scene.add(joined);
-  drawCells(area, joined, cells, spans, originals, outside);
+  drawCells(area, joined, cells, spans, pieces, outside);
 }

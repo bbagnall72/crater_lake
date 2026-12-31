@@ -162,15 +162,12 @@ def project(k, x, y, d, a, t, sample, centres):
     woman = front == 289
     mix = np.clip((abs(np.sin(a)) - 0.68) / 0.29, 0, 1)
     base = [209, 151, 124]
-    if k in ("head", "nose", "ear", "hair", "bob", "curl"):
+    if k in ("nose", "bob", "curl"):
         if woman:
             y = y + 24
             d += 6
-        if k in ("hair", "bob", "curl"):
+        if k in ("bob", "curl"):
             base = [123, 70, 42] if woman else [62, 48, 39]
-            if k == "hair":
-                y = np.clip(y, 86 if woman else 60, 94 if woman else 68)
-                x *= 0.78
             if k == "curl":
                 face = sample(front + 32 + 4 * np.sin(a), 101 + 53 * t)
                 profile = sample(653 + d * 0.48, y)
@@ -181,18 +178,17 @@ def project(k, x, y, d, a, t, sample, centres):
                 return curls
             if k == "bob":
                 return sample(back + x * 0.84, y)
-        if k == "head":
-            x *= 0.97
-            base = [135, 80, 48] if woman else [61, 45, 37]
-        if k in ("nose", "ear"):
+        if k == "nose":
             return sample(front + x * 0.88, np.maximum(y, 126 if woman else 102))
     if k == "shirt":
         x *= 0.96
         y = np.maximum(y, 146 + .50 * abs(x))
         if woman:
             y = np.interp(y, [151, 180, 210, 331], [172, 187, 210, 330])
-        mix *= np.clip((y - 237) / 46, 0, 1) * np.clip((303 - y) / 20, 0, 1)
+        mix *= 0
         base = [193, 147, 95] if woman else [181, 129, 72]
+    if k in ("skirt", "pants"):
+        mix *= 0
     if k == "skirt":
         x *= 0.948
         y = np.clip(y, 336, 540)
@@ -216,9 +212,6 @@ def project(k, x, y, d, a, t, sample, centres):
     white = lambda rgb: rgb.min(axis=2) > 239
     mix[white(profile)] = 0
     rgb = rgb + (profile - rgb) * mix[..., None]
-    if k == "head":
-        collar = (y > (148 if woman else 119)) & (rgb[:, :, 2] > 155) & (np.cos(a) < 0.7)
-        rgb[collar] = [207, 151, 122]
     if k == "shirt":
         edge = (rgb[:, :, 2] > 150) & (abs(x) > 26)
         rgb[edge] = sample(front + 39 + 6 * np.sin(a), 205 + 8 * np.cos(a))[edge]

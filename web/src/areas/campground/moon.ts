@@ -1,11 +1,10 @@
-import { CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial } from 'three';
 import type { Area } from '../../engine/area';
-import { SUN } from './models/light';
+import { moonRadius as MOON, nightMoonAt } from '../../nature/moon';
 import { PICTURES } from './pictures';
 
-const FAR = 232;
-/** Half the size of the piece of sky with the moon in its middle, and half the width of the moon, in metres at that distance. */
-const [HALF, MOON] = [64, 5.6];
+/** Half the size of the piece of sky with the moon in its middle, in metres at that distance. */
+const HALF = 64;
 
 /** The full moon with its glow, and thin clouds that drift across it. They are only near the moon, whose light makes them visible. */
 export function addMoon(area: Area) {
@@ -39,12 +38,12 @@ export function addMoon(area: Area) {
   const sky = new Mesh(new PlaneGeometry(HALF * 2, HALF * 2), paint);
   sky.name = 'moon';
   sky.renderOrder = 12;
-  const way = new Vector3(...SUN).normalize().multiplyScalar(FAR);
+  nightMoonAt(0, 0, sky.position);
+  sky.lookAt(0, 0, 0);
   area.scene.add(sky);
-  area.onUpdate((dt) => {
+  area.onPreview((dt) => {
     paint.uniforms.time.value += dt;
-    const { x, z } = area.game.player.head();
-    sky.position.set(x + way.x, way.y, z + way.z);
-    sky.lookAt(x, 0, z);
+    const { x, z } = area.eyes();
+    nightMoonAt(x, z, sky.position);
   });
 }

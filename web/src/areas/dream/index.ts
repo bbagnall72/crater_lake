@@ -5,6 +5,7 @@ import {
 import type { BufferGeometry } from 'three';
 import type { Area } from '../../engine/area';
 import { loadPictures } from '../../engine/art';
+import { moonRadius, nightMoonAt } from '../../nature/moon';
 import { DECK } from '../../objects/canvasTent';
 import campsite from '../campground/things.json';
 import base from './art/base.webp?url';
@@ -30,6 +31,7 @@ import pebbles from './art/pebbles.webp?url';
 import ring from './art/ring.webp?url';
 import stem from './art/stem.webp?url';
 import { beach, beachHeight } from './beach';
+import { CUE } from './cues';
 import { mammoth } from './elephant';
 import { IMPACT, landscape, smooth } from './land';
 import { moonFace } from './moon';
@@ -47,7 +49,7 @@ for (const plate of [pictures.meadowPlate,pictures.lakeSky,pictures.meadowMask])
   plate.anisotropy=1;
 }
 
-type Phase = 'opening' | 'turning' | 'reveal' | 'coda' | 'aim' | 'horn' | 'done';
+type Phase = 'opening' | 'turning' | 'closed' | 'reveal' | 'coda' | 'aim' | 'horn' | 'done';
 
 export default function build(area: Area) {
   const { game, sound } = area;
@@ -150,6 +152,31 @@ export default function build(area: Area) {
   const dropSound = area.group([x,1,z]);
   const feet = new Vector3(), head = new Vector3(), localHead = new Vector3();
   const tracked = new Vector3(), direction = new Vector3(), bearing = new Vector3();
+  const moonStart = moon.position.clone(), moonEnd = new Vector3(), moonLook = new Vector3();
+  let tugs = 0;
+
+  function followMoon(time: number) {
+    // Linear angular travel with a short, symmetric ease at both ends.
+    const ease = 4, duration = CUE.animals;
+    const edge = Math.min(time,duration-time);
+    const ramp = edge < ease ? edge*edge/(2*ease) : edge-ease/2;
+    const part = time >= duration ? 1 : (time < duration/2 ? ramp : duration-ease-ramp)/(duration-ease);
+    localHead.copy(head).sub(origin);
+    nightMoonAt(localHead.x,localHead.z,moonEnd).sub(localHead);
+    moonLook.copy(moonStart).sub(localHead);
+    const startDistance = moonLook.length(), endDistance = moonEnd.length();
+    const yaw = Math.atan2(moonLook.x,moonLook.z);
+    const pitch = Math.asin(moonLook.y/startDistance);
+    const azimuth = yaw+part*(Math.atan2(moonEnd.x,moonEnd.z)-yaw);
+    const elevation = pitch+part*(Math.asin(moonEnd.y/endDistance)-pitch);
+    const distance = startDistance*(endDistance/startDistance)**part;
+    moon.position.set(Math.sin(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.cos(azimuth)*Math.cos(elevation))
+      .multiplyScalar(distance).add(localHead);
+    const radius = 1.49*(moonRadius/1.49)**part;
+    moon.scale.set(radius/1.46,radius/1.49,radius/1.49*(1-.96*smooth(.8,1,part)));
+    moon.lookAt(head);
+    face.expression(1);
+  }
   let from = 0, lastWarning = 0, rumble = false, thump = false, clock = false;
   let heardTheKnock = false;
   let dropAt: Vector3 | undefined;
@@ -216,41 +243,47 @@ export default function build(area: Area) {
         if (state.phase !== 'turning') return;
         dialogue.hearFrom('moon',moon,2);
         await area.say('greeting');
+        await area.wait(1.5);
+        if (state.phase !== 'turning') return;
         sound.play('dream_yell');
         await area.wait(.23);
-        tent.shut();
-        await area.wait(.36);
         if (state.phase !== 'turning') return;
-        enter('reveal');
-        meadow.root.visible = impact.root.visible = true;
-        clock = song.set(.84);
-        sound.play('dream_lift',tent.place,1,.85,3);
+        tent.shut();
+        enter('closed');
       })();
     }
     if (state.phase === 'turning') {
-      moon.rotation.y = Math.PI*smooth(0,4,elapsed);
+      moon.lookAt(head);
+      moon.rotateY(Math.PI*(1-smooth(0,4,elapsed)));
       face.expression(smooth(2.80,5.06,elapsed),dialogue.loudness(area.time)*smooth(3.8,4.1,elapsed));
     }
+    if (state.phase === 'closed') {
+      tent.strain(elapsed);
+      if (elapsed >= 3+tugs*1.5 && tugs < 2) {
+        tent.peg(tugs++);
+      }
+      if (elapsed >= 6 && (song.duration || !song.running || elapsed >= 8)) {
+        enter('reveal');
+        elapsed = 0;
+        clock = song.set(.84);
+        tent.release();
+      }
+    }
     if (state.phase === 'reveal') {
-      if (!clock && elapsed < .55) clock = song.set(.84);
-      const time = state.music = Math.min(60,clock ? (song.elapsed ?? 0) : elapsed);
+      const time = state.music = Math.min(CUE.end,clock ? (song.elapsed ?? 0) : elapsed);
       tent.fly(time);
-      const rise = smooth(3,7.2,time), away = smooth(6.5,14,time);
-      moon.position.set(-380*away,1.62+185*rise+230*away,3.5+133*rise+525*away);
-      moon.scale.setScalar(1+1.48*away);
-      moon.visible = time < 23;
-      face.expression(1);
-      impact.root.visible = meadow.root.visible = time < 23;
-      paradise.root.visible = time >= 23;
-      if (time < 23) {
-        if (time>=16.2) song.set(.84-.38*smooth(16.2,17,time)*(1-smooth(19.5,22,time)));
+      followMoon(time);
+      impact.root.visible = meadow.root.visible = time < CUE.beach;
+      paradise.root.visible = time >= CUE.beach;
+      if (time < CUE.beach) {
         const flash = impact.update(time,localHead.copy(head).sub(origin));
-        const shock = smooth(15.8,17.1,time)*(1-smooth(17.5,20.5,time));
+        const shock = smooth(CUE.shock-.2,CUE.shock+.35,time)*(1-smooth(CUE.shock+1,CUE.shock+4,time));
         meadow.brighten(flash);
+        meadow.wave(time);
         meadow.blades.time.value = time;
         meadow.trees.value = time;
-        meadow.blades.wind.value = .22+1.06*(1-smooth(0,2.7,time))+2.45*shock;
-        if (time >= 17 && !rumble) {
+        meadow.blades.wind.value = .22+1.06*(1-smooth(0,8,time))+2.45*shock;
+        if (time >= CUE.shock && !rumble) {
           rumble = true;
           sound.play('dream_impact',impactSound,1,.73,8200);
         }
@@ -264,9 +297,11 @@ export default function build(area: Area) {
         player.camera.getWorldDirection(direction);
         procession.update(time,localHead.copy(head).sub(origin),direction);
       }
-      veil.material.uniforms.amount.value = smooth(20,22.95,time)*(1-smooth(23,24,time));
-      veil.visible = time >= 20 && time < 24;
-      if (time >= 60) {
+      const sinceImpact=time-CUE.impact;
+      const impactFlash=sinceImpact>=0 && sinceImpact<.55 ? .75*Math.exp(-8*sinceImpact) : 0;
+      veil.material.uniforms.amount.value = impactFlash+smooth(CUE.white,CUE.beach,time)*(1-smooth(CUE.beach,CUE.beach+3,time));
+      veil.visible = veil.material.uniforms.amount.value>0;
+      if (time >= CUE.end) {
         enter('coda');
         scratchAt=area.time;
         elapsed = 0;
@@ -287,7 +322,7 @@ export default function build(area: Area) {
     if (state.phase === 'coda' || state.phase === 'aim') {
       const age=area.time-scratchAt;
       const dim=smooth(1,2.65,age);
-      paradise.update(60,dim);
+      paradise.update(CUE.end,dim);
       procession.settle(age,dim);
       key.intensity = 1.55*(1-.39*dim);
       rim.intensity=.78+.66*dim;

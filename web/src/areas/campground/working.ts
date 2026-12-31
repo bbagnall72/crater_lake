@@ -26,27 +26,38 @@ import { addWashroom } from './washroom';
 const SEEN = 26;
 
 /** What a campground needs besides its looks: a door and a front desk, running water, swings, horseshoes, a flag and signs. */
-export function addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, night?: Night) {
+export function* addWorkingThings(area: Area, { places, loose }: Placed, daylight: Daylight, wind: Wind, night?: Night) {
   const small: { thing: Object3D; at: Vector3 }[] = [];
   const nearby = (thing: Object3D) => { small.push({ thing, at: thing.getWorldPosition(new Vector3()) }); };
-  area.onUpdate(() => {
-    const eyes = area.game.player.head();
-    for (const { thing, at } of small) thing.visible = at.distanceTo(eyes) < SEEN;
+  area.onPreview(() => {
+    const eyes = area.eyes();
+    const reach = area.scene.parent ? 12 : SEEN;
+    for (const { thing, at } of small) thing.visible = at.distanceToSquared(eyes) < reach ** 2;
   });
   const opening = addOffice(area, places['office 0'], loose, night);
+  yield 'office appliances';
   addAppliances(area, places['office 0'], opening, night);
+  yield 'cottage doors';
   addCottageDoors(area, places, daylight);
+  yield 'office shelves';
   addOfficeBins(area, places['office 0'], daylight);
   addPrints(area, { places, loose }, daylight);
-  addWashroom(area, places['washroom 0'], daylight, night);
-  const desk = addDesk(area, places['office 0'], loose, daylight, night);
+  yield 'washroom';
+  yield* addWashroom(area, places['washroom 0'], daylight, night);
+  yield 'front desk';
+  const desk = yield* addDesk(area, places['office 0'], loose, daylight, night);
+  yield 'office goods';
   const firstGood = area.physics.props.length;
   addGoods(area, places['office 0'], night);
   const goods = area.physics.props.slice(firstGood);
-  addTaps(area, places, loose, daylight, nearby);
+  yield 'campground fixtures';
+  yield* addTaps(area, places, loose, daylight, nearby);
   addSwings(area, places['swing_frame 0'], loose, wind);
+  yield;
   addHorseshoes(area, loose, daylight);
-  addFlags(area, places['flagpole 0'], daylight, wind);
+  yield 'flags';
+  yield* addFlags(area, places['flagpole 0'], daylight, wind);
+  yield 'signs';
   const board = (i: number, text: string) => {
     const { wide, high, y, front } = WOOD_SIGN;
     const sign = area.sign({ parent: places[`wood_sign ${i}`], at: [0, y, front + 0.004], width: wide - 0.08, height: high - 0.08, ink: '#3a2110', paper: '#c89c68', line: 0.085, centred: true }, text);
@@ -94,10 +105,10 @@ function addOffice(area: Area, office: Object3D, loose: Placed['loose'], night?:
 }
 
 /** Each hookup has a tap that runs. */
-function addTaps(area: Area, places: Placed['places'], loose: Placed['loose'], daylight: Daylight, nearby: (thing: Object3D) => void) {
+function* addTaps(area: Area, places: Placed['places'], loose: Placed['loose'], daylight: Daylight, nearby: (thing: Object3D) => void) {
   const water = daylight.paint({ color: 0xc4dbe4, transparent: true, opacity: 0.55, vertexColors: false });
   const stream = new CylinderGeometry(0.009, 0.013, 1, 6).translate(0, -0.5, 0);
-  THINGS.hookup.forEach((_, i) => {
+  for (const i of THINGS.hookup.keys()) {
     TAPS.forEach((at, side) => {
       const stem = area.group(at, 0, places[`hookup ${i}`]);
       stem.quaternion.copy(turnOf(TAP_TURNS[side]));
@@ -127,7 +138,8 @@ function addTaps(area: Area, places: Placed['places'], loose: Placed['loose'], d
       area.rooms.track(wheel, area.rooms.outside, true);
       area.block({ parent: tap.part, box: [0.075, 0.075, 0.016], at: [0, 0, 0] });
     });
-  });
+    yield;
+  }
 }
 
 /** Two swings that a hand can push, and that the wind moves a little. */
@@ -142,16 +154,16 @@ function addSwings(area: Area, frame: Object3D, loose: Placed['loose'], wind: Wi
     let [out, speed, side, count] = [0, 0, 1, 0];
     const seatAt = new Vector3();
     const before = area.game.player.hands.map(() => new Vector3());
-    const hand = new Vector3();
+    const hand = new Vector3(), along = new Vector3(), moved = new Vector3();
     area.onUpdate((dt) => {
       const step = Math.min(dt, 0.04);
       const pull = 9.8 / LONG;
       speed += (-pull * Math.sin(out) - speed * 0.12 + (wind.force - 0.15) * 0.16 * Math.sin(area.time * 2.35 + x)) * step;
       seatAt.set(0, -LONG, 0).applyMatrix4(seat.matrixWorld);
-      const along = new Vector3(0, 0, 1).transformDirection(frame.matrixWorld);
+      along.set(0, 0, 1).transformDirection(frame.matrixWorld);
       area.game.player.hands.forEach(({ hold }, i) => {
         hold.getWorldPosition(hand);
-        const moved = hand.clone().sub(before[i]);
+        moved.copy(hand).sub(before[i]);
         before[i].copy(hand);
         if (hand.distanceTo(seatAt) > 0.3 || moved.length() > 0.5) return;
         const push = -moved.dot(along) / Math.max(dt, 0.001) / LONG; // turning forward about x moves the seat back

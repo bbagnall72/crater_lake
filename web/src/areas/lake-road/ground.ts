@@ -1,16 +1,18 @@
 import { Mesh, Object3D } from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { FORK_Z } from './shoreRoute';
 import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
-import { AT_LAKE, BEHIND_STUMP, dropAt, GORGE, GORGE_ZONE, groundAt, LAKE_ZONE, lipAt, LOOP, PIECE, ROAD, START, TREE, TREE_APPROACH } from './layout';
+import { AT_LAKE, BEHIND_STUMP, GORGE, GORGE_ZONE, groundAt, LAKE_ZONE, lipAt, LOOP, PIECE, ROAD, START, TREE, TREE_APPROACH } from './layout';
 import { MADE, type RoadLoop } from './loop';
 import type { Paints } from './paints';
 
-const [SOUTH, NORTH] = [START + 30, AT_LAKE - 6];
+const [SOUTH, NORTH] = [START + 30, FORK_Z];
 /** The picture is 12 m wide and 48 m long, with the road in its middle. */
 const [WIDE, LONG] = [12, 48];
 
 /** Beyond its edge the picture goes back and forth between the forest floor and its edge. */
-function across(x: number) {
+export function across(x: number) {
   const out = Math.abs(x);
   if (out <= 5.8) return x / WIDE + 0.5;
   const back = Math.abs(((out - 5.8) % 3.2) - 1.6) + 4.2;
@@ -58,25 +60,16 @@ export function addGround(area: Area, paints: Paints, loop: RoadLoop) {
       area.scene.add(mesh);
     }
   }
-  // At the lake the road goes round to the left, along the shore.
-  const bend = new Builder();
-  const north = NORTH + 0.05;
-  bend.surface(16, 4, (u, v) => { const z = AT_LAKE - 1 + (north - AT_LAKE + 1) * v; return [(u - 0.5) * 28, dropAt(z) - 0.005, z]; }, {
-    uvAt: (u, v) => [0.07 + 0.13 * Math.abs(((u * 16) % 2) - 1), v * 0.125], color: 0xb8b8b0,
-  });
-  const round = 4;
-  bend.surface(6, 14, (u, v) => {
-    const a = v * 1.57;
-    const r = round + (u - 0.5) * 5.2;
-    const z = AT_LAKE + 1 - Math.sin(a) * r;
-    return [-round + Math.cos(a) * r, dropAt(z) + 0.004, z];
-  }, { uvAt: (u, v) => [0.5 + (u - 0.5) * 0.42, (-v * 7) / LONG] });
-  area.scene.add(new Mesh(bend.build(), paints.ground));
+  const approach = draw(AT_LAKE + 10, FORK_Z);
+  area.physics.addFixed(new Object3D(), RAPIER.ColliderDesc.trimesh(
+    approach.attributes.position.array as Float32Array, Uint32Array.from(approach.index!.array),
+  ));
+  approach.dispose();
 
   // To stand on. The slab is as thick as the cliff is high, so that things bounce down its face.
   const slab = (from: number, to: number, right: number, thick: number) => area.block({ box: [right + 60, thick, from - to], at: [(right - 60) / 2, -thick / 2, (from + to) / 2] });
   slab(SOUTH + 40, GORGE[0] + 8, 60, 1);
-  slab(GORGE[1] - 8, AT_LAKE - 25, 60, 1);
+  slab(GORGE[1] - 8, AT_LAKE + 10, 60, 1);
   for (let z = GORGE[0] + 8; z > GORGE[1] - 8; z -= 4) {
     const steps = Math.abs(z - 2 - TREE) < 4 ? 8 : 1;
     for (let i = 0; i < steps; i++) {

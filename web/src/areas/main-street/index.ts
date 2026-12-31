@@ -1,3 +1,4 @@
+import { golfCart } from '../../objects/golfCarts';
 import { Vector3 } from 'three';
 import type { Area } from '../../engine/area';
 import type { AreaId, StoryFlag } from '../../story';
@@ -118,34 +119,38 @@ function shop(area: Area, side: -1 | 1, z: number, color: number, name: string, 
 function buildCarts(area: Area) {
   const state = { running: true };
   const carts = [0, 0.5].map((offset) => {
-    const cart = area.group();
-    area.decor({ parent: cart, box: [0.9, 0.35, 1.5], at: [0, 0.45, 0], color: 0xf5f1e6 });
-    area.decor({ parent: cart, box: [1, 0.06, 1.3], at: [0, 1.7, 0], color: 0x6fb0a8 });
-    for (const x of [-0.42, 0.42]) for (const z of [-0.6, 0.6]) {
-      area.decor({ parent: cart, ball: 0.18, at: [x, 0.18, z], color: 0x333333 });
-      area.decor({ parent: cart, box: [0.04, 1.1, 0.04], at: [x, 1.15, z], color: 0x999999 });
-    }
-    area.decor({ parent: cart, ball: 0.14, at: [0, 1.3, 0], color: 0xe3c4a0 });
-    area.decor({ parent: cart, box: [0.4, 0.5, 0.25], at: [0, 0.9, 0], color: 0x8fa0c0 });
-    return { cart, along: offset };
+    return { ...golfCart(area, offset === 0, true), along: offset };
   });
-  // A long loop: up the right-hand lane, across, down the left and across again.
-  const [x, north, south] = [2, -10, 10];
-  const corners = [new Vector3(x, 0, south), new Vector3(x, 0, north), new Vector3(-x, 0, north), new Vector3(-x, 0, south)];
-  const legs = corners.map((from, i) => ({ from, to: corners[(i + 1) % 4], length: from.distanceTo(corners[(i + 1) % 4]) }));
-  const round = legs.reduce((sum, l) => sum + l.length, 0);
-  const place = (c: { cart: ReturnType<Area['group']>; along: number }) => {
-    let left = (c.along % 1) * round;
-    const leg = legs.find((l) => (left < l.length ? true : ((left -= l.length), false))) ?? legs[0];
-    c.cart.position.lerpVectors(leg.from, leg.to, left / leg.length);
-    c.cart.rotation.y = Math.atan2(leg.to.x - leg.from.x, leg.to.z - leg.from.z);
+  // Follow the lane with the rear axle. The two semicircles keep the
+  // swept front corners inside the road and clear of the sidewalk patrol.
+  const radius = 2, north = -8, south = 2.2; // turn before the pickup at z = 8.3
+  const straight = south - north, half = straight + Math.PI * radius;
+  const place = (c: typeof carts[number]) => {
+    const d = c.along % half;
+    const side = c.along < half ? 1 : -1;
+    const bend = Math.max(0, d - straight) / radius;
+    const yaw = (side === 1 ? Math.PI : 0) + bend;
+    c.cart.position.set(
+      side * radius * Math.cos(bend) + c.axleOffset * Math.sin(yaw),
+      0,
+      (side === 1 ? south : north) - side * (Math.min(straight, d) + radius * Math.sin(bend)) + c.axleOffset * Math.cos(yaw),
+    );
+    c.cart.rotation.y = yaw;
+    const entry = d < straight / 2 ? -d : d - straight;
+    const edge = Math.min(entry, half - d);
+    c.steer(Math.atan(c.wheelbase / radius) * Math.min(1, Math.max(0, .5 + edge / .8)));
   };
-  carts.forEach(place);
+  carts.forEach((c) => {
+    c.along *= 2 * half;
+    place(c);
+  });
   area.onUpdate((dt) => {
     if (!state.running) return;
+    if (carts.some((c) => c.playerInPath())) return;
     for (const c of carts) {
-      c.along += (dt * 2) / round;
+      c.along = (c.along + dt * 2) % (2 * half);
       place(c);
+      c.roll(dt * 2);
     }
   });
   return state;

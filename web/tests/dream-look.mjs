@@ -12,7 +12,9 @@ await page.waitForFunction(() => game.renderer.xr.isPresenting && game.renderer.
 await page.evaluate(async () => {
   const { AdditiveBlending, AmbientLight, Color, DirectionalLight, Group, PerspectiveCamera, Scene, Vector3, WebGLRenderer }=await import('/node_modules/three/build/three.module.js');
   const { animals, paradeClock, sculpture }=await import('/src/areas/dream/paradeArt.ts');
+  const { CUE }=await import('/src/areas/dream/cues.ts');
   const { renderer, player, sound }=game;
+  let closedAt;
   const area=game.area, timeline=area.find('dream_state');
   const procession=area.scene.getObjectByName('Dream procession');
   await sound.listener.context.suspend();
@@ -23,7 +25,7 @@ await page.evaluate(async () => {
   game.load=(...args) => loading=load(...args).finally(()=>{ loading=undefined; });
   const draw=renderer.render.bind(renderer);
   const camera=new PerspectiveCamera(2*Math.atan(378/820)*180/Math.PI,16/9,.05,145000);
-  let capture, grip, hand, turnAt, codaAt, time=0, ticks=0;
+  let capture, grip, hand, turnAt, codaAt, reveilleAt, time=0, ticks=0;
   let envelope={ draws:0, triangles:0, additive:0, drift:0 };
   const seenEffects=[];
   const finale={};
@@ -75,6 +77,8 @@ await page.evaluate(async () => {
       }
     }
     if (timeline.phase==='turning' && turnAt===undefined) turnAt=time;
+    if (timeline.phase==='closed' && closedAt===undefined) closedAt=time;
+    if (reveilleAt===undefined && game.area.id==='campground' && game.area.marked('reveille')) reveilleAt=time/72;
     if (sound.played.length>totalEffects) {
       for (const effect of sound.played.slice(totalEffects)) seenEffects.push({effect,time:time/72,music:timeline.music});
       totalEffects=sound.played.length;
@@ -111,7 +115,19 @@ await page.evaluate(async () => {
   function matched(scene, flat) {
     player.camera.getWorldPosition(camera.position);
     camera.up.set(0,1,0);
-    if (flat.startsWith('moon')) {
+    if (flat==='tent-closed' || flat==='tent-hanging') {
+      const tent=area.scene.getObjectByName('Dream tent');
+      const center=tent.getWorldPosition(new Vector3());
+      camera.position.set(4.2,1.28,4.45).add(center).y-=tent.position.y;
+      camera.lookAt(center.add(new Vector3(0,.95-tent.position.y,0)));
+    } else if (/^moon-\d/.test(flat)) {
+      const center=area.scene.getObjectByName('Dream Moon').getWorldPosition(new Vector3());
+      if (flat==='moon-05') camera.lookAt(center);
+      else camera.lookAt(center.lerp(new Vector3(center.x,1.5,center.z),.42));
+    } else if (flat.startsWith('crow-')) {
+      const bird=area.scene.getObjectByName('Dream crow');
+      camera.lookAt(bird.getWorldPosition(new Vector3()).add(new Vector3(0,-.24,0)));
+    } else if (flat.startsWith('moon')) {
       const moon=area.scene.getObjectByName('Dream Moon');
       const center=moon.getWorldPosition(new Vector3());
       const offset={moon:[0,0,-3.85],'moon-back':[0,0,3.85],'moon-left':[-3.85,0,0],
@@ -145,11 +161,12 @@ await page.evaluate(async () => {
     } else if (flat.startsWith('finale')) {
       camera.lookAt(camera.position.x,camera.position.y+.19,camera.position.z+1);
     } else {
-      const lake=flat==='lake'||flat.startsWith('parade');
+      const lake=flat==='lake'||flat.startsWith('parade')||flat==='title-80';
       camera.lookAt(camera.position.x,camera.position.y+((lake?412:445)-378)/820,camera.position.z+1);
     }
     const hidden=[player.rig];
     if (flat.startsWith('moon')) hidden.push(area.scene.getObjectByName('Dream tent'));
+    if (flat.startsWith('tent-')) hidden.push(area.scene.getObjectByName('Dream Moon'));
     const was=hidden.map(obj=>obj.visible), target=renderer.getRenderTarget();
     renderer.xr.enabled=false;
     renderer.setRenderTarget(null);
@@ -166,7 +183,7 @@ await page.evaluate(async () => {
 
   renderer.render=(scene,cam) => {
     if (!capture) {
-      if (++ticks%12===0) draw(scene,cam);
+      if (++ticks%36===0) draw(scene,cam);
       return;
     }
     const {flat,resolve,reject}=capture;
@@ -183,25 +200,29 @@ await page.evaluate(async () => {
   const marks=new Map([
     ['knock',()=>time>=117],
     ...['moon','moon-back','moon-left','moon-right','moon-top','moon-bottom'].map(name=>[name,()=>time>=turnAt+299]),
-    ['meadow',()=>timeline.music>=10.77],
-    ['meadow-up',()=>timeline.music>=10.77],
-    ['meadow-back',()=>timeline.music>=10.77],
-    ['impact',()=>timeline.music>=18],
-    ['lake',()=>timeline.music>=24.3],
-    ['lake-up',()=>timeline.music>=24.3],
-    ['lake-back',()=>timeline.music>=24.3],
-    ['canoe-bird',()=>timeline.music>=25.68],
-    ['parade-26',()=>timeline.music>=26],
-    ['parade-30',()=>timeline.music>=30],
-    ['parade-33',()=>timeline.music>=33],
-    ['parade',()=>timeline.music>=34],
-    ['parade-36',()=>timeline.music>=36],
-    ['canoe-bev',()=>timeline.music>=36],
-    ['canoe-theo',()=>timeline.music>=36],
-    ['parade-44',()=>timeline.music>=44],
-    ['parade-50',()=>timeline.music>=50],
-    ['parade-53',()=>timeline.music>=53],
-    ['finale-live',()=>timeline.music>=54],
+    ['tent-closed',()=>time>=closedAt+72],
+    ['tent-hanging',()=>timeline.music>=.95],
+    ...[5,20,40,60].map(beat=>['moon-'+String(beat).padStart(2,'0'),()=>timeline.music>=beat]),
+    ['meadow',()=>timeline.music>=CUE.meadow],
+    ['meadow-up',()=>timeline.music>=CUE.meadow],
+    ['meadow-back',()=>timeline.music>=CUE.meadow],
+    ['meteor-26',()=>timeline.music>=26],
+    ['impact-33',()=>timeline.music>=33],
+    ['shock-38',()=>timeline.music>=38.65],
+    ['impact-45',()=>timeline.music>=45],
+    ['lake',()=>timeline.music>=58],
+    ['lake-up',()=>timeline.music>=58],
+    ['lake-back',()=>timeline.music>=58],
+    ['canoe-bird',()=>timeline.music>=63.85],
+    ['parade-70',()=>timeline.music>=70],
+    ['title-80',()=>timeline.music>=80],
+    ['canoe-bev',()=>timeline.music>=80],
+    ['canoe-theo',()=>timeline.music>=80],
+    ['parade-90',()=>timeline.music>=90],
+    ['parade-100',()=>timeline.music>=100],
+    ['crow-108',()=>timeline.music>=108],
+    ['crow-114',()=>timeline.music>=114],
+    ['finale-live',()=>timeline.music>=122],
     ['finale-scratch',()=>timeline.phase==='coda'],
     ['finale-held',()=>time>=codaAt+70],
     ['finale-fall',()=>time>=codaAt+106],
@@ -218,8 +239,8 @@ await page.evaluate(async () => {
           queue.push({ name:flat,flat });
           marks.delete(flat);
         }
-        if (time%216===0) queue.push({ name:`frame-${String(time/72).padStart(3,'0')}` });
-        if (time>7300) throw new Error(`Dream stuck at ${timeline.phase} / ${timeline.music} / ${time/72}`);
+        if (time%432===0) queue.push({ name:`frame-${String(time/72).padStart(3,'0')}` });
+        if (time>12500) throw new Error(`Dream stuck at ${timeline.phase} / ${timeline.music} / ${time/72}`);
       }
       const { name,flat }=queue.shift();
       const picture=await new Promise((resolve,reject)=>capture={flat,resolve,reject});
@@ -259,7 +280,7 @@ await page.evaluate(async () => {
         studio.dispose();
       }
     },
-    state:()=>({ errors:window.questErrors,rate:window.questRequestedRate,envelope,textures:[...textures.values()],seenEffects,codaAt:codaAt/72,finale }),
+    state:()=>({ errors:window.questErrors,rate:window.questRequestedRate,envelope,textures:[...textures.values()],seenEffects,codaAt:codaAt/72,reveilleAt,finale }),
   };
 });
 
@@ -270,7 +291,7 @@ while (true) {
   write(`${name}.png`,stereo);
   if (photo) write(`${name}.jpg`,photo);
   counts.push({name,...record});
-  if (record.scene==='campground' && name.startsWith('frame-') && await page.evaluate(()=>dreamReview.state().seenEffects.some(c=>c.effect==='dream_bugle'))) break;
+  if (record.scene==='campground' && name.startsWith('frame-') && await page.evaluate(()=>dreamReview.state().reveilleAt!==undefined)) break;
 }
 for (const [name,photo] of await page.evaluate(()=>dreamReview.portraits())) {
   fs.writeFileSync(`${folder}/${name}.jpg`,Buffer.from(photo.split(',')[1],'base64'));
@@ -283,13 +304,13 @@ check('emulated Quest reaches campground',counts.at(-1).scene==='campground');
 check('dream stereo frame budgets',peak.draws<=200&&peak.triangles<=180000,JSON.stringify(peak));
 check('all dream simulation steps within stereo budgets',state.envelope.draws*2<=200&&state.envelope.triangles*2<=180000&&state.envelope.additive<=2,JSON.stringify(state.envelope));
 const cue=name=>state.seenEffects.find(entry=>entry.effect===name);
-check('delayed strike and record scratch meet score marks',Math.abs(cue('dream_impact')?.music-17)<1/72&&cue('dream_scratch')?.music===60);
+check('delayed strike and record scratch meet score marks',Math.abs(cue('dream_impact')?.music-39.31)<1/72&&cue('dream_scratch')?.music===124);
 const {scratch,held,falling,cleared}=state.finale;
 check('the full procession and flock freeze for one second at the scratch',scratch?.count===80&&scratch.pelicans.length===5&&
   JSON.stringify(scratch)===JSON.stringify(held),JSON.stringify(state.finale));
 check('the frozen figures descend and clear the sky',falling?.visible&&falling.height<0&&
   falling.pelicans.every((y,i)=>y<held.pelicans[i])&&cleared?.visible===false);
 check('the horn waits for the headset turn without forced walking',cue('dream_horn')?.time>=state.codaAt+5&&state.envelope.drift<.02);
-check('the morning bugle follows the tent drop',cue('dream_bugle')?.time>cue('dream_drop')?.time);
+check('the morning bugle follows the tent drop',state.reveilleAt>cue('dream_drop')?.time);
 check('WebXR framebuffer and target rate',!state.errors?.length && state.rate===72,JSON.stringify({rate:state.rate,errors:state.errors??[]}));
 await finish();

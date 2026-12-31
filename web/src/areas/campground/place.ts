@@ -1,32 +1,24 @@
 import { Group, Mesh, Vector3 } from 'three';
 import type { Area, V3 } from '../../engine/area';
-import { Builder } from '../../engine/build';
+import { Builder, drawingGeometry, type Drawing } from '../../engine/build';
 import type { Daylight } from '../../engine/paint';
 import { turnOf } from '../../engine/shapes';
-import { batchCells, tileSurface } from './batches';
+import { batchCells, tileSurfaceSteps } from './batches';
 import { addPlatformSounds } from './footing';
 import { inland, THINGS, throughTrees, treesNear } from './layout';
-import { MODELS as BAGS } from './models/bags';
-import { MODELS as BUILDINGS } from './models/buildings';
-import { MODELS as CAMPER } from './models/camper';
-import { MODELS as CAMPING, sitePost } from './models/camping';
-import { DOCK_HEIGHT, MODELS as LAKESIDE } from './models/lakeside';
-import { lightModel } from './models/light';
-import type { Model, Models, Sheet } from './models/model';
-import { MODELS as OFFICE } from './models/office';
+import { DOCK_HEIGHT } from './models/lakeside';
+import type { Model, Sheet } from './models/model';
+import { placedModel, modelKey, modelSteps, type PreparedModels } from './models/prepare';
 import { buildingRooms } from './rooms';
 import { SHEETS } from './pictures';
 import { OBJECTS } from '../../objects/sheet';
-import { MUSIC } from './widowRoom';
 import { STORE } from '../../objects/store';
 import type { Night } from './night';
-
-import { MODELS as WASHROOM } from './models/washroom';
-
-const ALL: Models = { ...BAGS, ...BUILDINGS, ...CAMPER, ...CAMPING, ...LAKESIDE, ...OFFICE, ...WASHROOM };
+import { atCampReveal } from './parking';
 /** Small batches close to the office and washrooms keep the building from sharing a draw with the yard. */
+const BUILDINGS = [...THINGS.office, ...THINGS.washroom];
 function square(x: number, z: number) {
-  const near = [...THINGS.office, ...THINGS.washroom].some(([bx, bz]) => Math.max(Math.abs(bx - x), Math.abs(bz - z)) < 16);
+  const near = BUILDINGS.some(([bx, bz]) => Math.max(Math.abs(bx - x), Math.abs(bz - z)) < 16);
   const size = near ? 4 : 24;
   return `${size} ${Math.floor(x / size)} ${Math.floor(z / size)}`;
 }
@@ -41,21 +33,15 @@ const HEIGHT: Record<string, number> = { dock: DOCK_HEIGHT, motorboat: -0.24, po
 
 export type Paint = (sheet: Sheet) => ReturnType<Daylight['paint']>;
 
-const lit = new Map<string, Model>(); // working out the light takes a moment, so it is done once
 export function modelOf(name: string, turn = 0): Model {
-  const key = `${name} ${turn}`;
-  let model = lit.get(key);
-  if (!model) {
-    const post = name.match(/^post_(\d+)$/);
-    const draw = post ? () => sitePost(Number(post[1])) : ALL[name];
-    if (!draw) throw new Error(`There is no model called ${name}`);
-    lit.set(key, model = lightModel(draw(), turn));
-  }
-  return model;
+  const steps = modelSteps(name, turn);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
 }
 
 /** Everything of things.json that does not move. Returns where each one stands, by its name and number: `hookup 0`. */
-export function placeThings(area: Area, daylight: Daylight, dark: boolean, night?: Night) {
+export function* placeThings(area: Area, daylight: Daylight, dark: boolean, night?: Night, prepared?: PreparedModels) {
   const paints = {
     fabric: daylight.paint({ map: SHEETS.fabric, gloss: true }),
     buildings: daylight.paint({ map: SHEETS.buildings, gloss: true, alphaTest: 0.4 }), gear: daylight.paint({ map: SHEETS.gear, gloss: true, alphaTest: 0.4 }),
@@ -70,28 +56,28 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean, night
   const rooms = buildingRooms(area);
   const [p, n] = [new Vector3(), new Vector3()];
   for (const [name, spots] of Object.entries(THINGS)) {
-    spots.forEach(([x, z, turn], i) => {
-      const variant = dark && name === MUSIC.name && i === MUSIC.number ? 'trailer_widow' : name;
-      const model = modelOf(variant, turn);
+    for (const [i, [x, z, turn]] of spots.entries()) {
+      const variant = placedModel(name, i, dark);
+      const model = prepared?.get(modelKey(variant, turn)) ?? (yield* modelSteps(variant, turn));
       const at: V3 = [x, HEIGHT[name] ?? 0, z];
       const place = places[`${name} ${i}`] = area.group(at, turn);
       const interior = rooms(name, i, place);
       if (interior && model.interior) {
         // Store the lining separately from the exterior chunk.
-        const mesh = new Mesh(model.interior.build(), name === 'office' ? lining : paints.buildings);
+        const mesh = new Mesh(drawingGeometry(model.interior), name === 'office' ? lining : paints.buildings);
         if (name === 'office') mesh.renderOrder = -2;
         place.add(mesh);
         area.rooms.track(mesh, interior.room);
-        tileSurface(area, mesh, 1.5, false);
+        yield* tileSurfaceSteps(area, mesh, 1.5, false);
       }
       if (model.outsideRoof) {
-        const mesh = new Mesh(model.outsideRoof.build(), paints.buildings);
+        const mesh = new Mesh(drawingGeometry(model.outsideRoof), paints.buildings);
         place.add(mesh);
         area.rooms.track(mesh, area.rooms.outside);
       }
       const trees = treesNear(x, z);
       const way = turnOf([0, turn, 0]);
-      for (const [sheet, look] of Object.entries(model.looks) as [Sheet, Builder][]) {
+      for (const [sheet, look] of Object.entries(model.looks) as [Sheet, Drawing][]) {
         const small = SMALL.test(name);
         // Keep large, self-contained buildings and boats out of other objects' bounding spheres.
         const location = /^(office|washroom|cottage_|tent_canvas|pontoon|motorboat)/.test(name)
@@ -101,28 +87,52 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean, night
         if (!group) pieces.set(key, group = { sheet, drawing: new Builder(), small, outside: name !== 'office' && name !== 'washroom' && !name.startsWith('cottage_') && name !== 'tent_canvas' });
         const piece = group.drawing;
         const first = piece.corners;
-        for (let c = 0; c < look.corners; c++) {
+        for (let c = 0; c < look.positions.length / 3; c++) {
+          if (c && c % 512 === 0) yield;
           p.fromArray(look.positions, c * 3).applyQuaternion(way);
           n.fromArray(look.normals, c * 3).applyQuaternion(way);
           piece.positions.push(p.x + at[0], p.y + at[1], p.z + at[2]);
           piece.normals.push(n.x, n.y, n.z);
+          piece.uvs.push(look.uvs[2 * c], look.uvs[2 * c + 1]);
+          piece.colors.push(look.colors[3 * c], look.colors[3 * c + 1], look.colors[3 * c + 2]);
+          piece.gloss.push(look.gloss[c]);
         }
-        for (const list of ['uvs', 'colors', 'gloss'] as const) for (const value of look[list]) piece[list].push(value);
-        for (const index of look.indices) piece.indices.push(first + index);
+        for (let j = 0; j < look.indices.length; j++) {
+          if (j && j % 3072 === 0) yield;
+          piece.indices.push(first + look.indices[j]);
+        }
         // The shade of the trees. Indoors it makes no difference.
-        if (sheet !== 'glass' && trees.length && inland(x, z) > 0) piece.shade((q) => throughTrees(trees, q.x, q.y, q.z), first);
+        if (sheet !== 'glass' && trees.length && inland(x, z) > 0) {
+          const light = (q: Vector3) => throughTrees(trees, q.x, q.y, q.z);
+          for (let from = first; from < piece.corners; from += 128) {
+            piece.shade(light, from, Math.min(from + 128, piece.corners));
+            yield;
+          }
+        }
       }
       addPlatformSounds(area, name, place, model.blocks);
       area.surface = WOODEN.test(name) ? 'wood' : METAL.test(name) ? 'metal' : 'earth';
-      for (const { box, at: where, turn: tilt, shade } of model.blocks) if (!shade) area.block({ parent: place, box, at: where, turn: tilt });
+      let blocks = 0;
+      for (const { box, at: where, turn: tilt, shade } of model.blocks) {
+        if (shade) continue;
+        area.block({ parent: place, box, at: where, turn: tilt });
+        if (++blocks % 8 === 0) {
+          area.surface = 'earth';
+          yield;
+          area.surface = WOODEN.test(name) ? 'wood' : METAL.test(name) ? 'metal' : 'earth';
+        }
+      }
       area.surface = 'earth';
-    });
+      yield;
+    }
   }
   const small: Mesh[] = [];
-  const opaque = new Map<Sheet, { mesh: Mesh; drawing: Builder }[]>();
-  const shells = new Map<Sheet, { mesh: Mesh; drawing: Builder }[]>();
-  for (const { sheet, drawing, small: nearby, outside } of pieces.values()) {
+  const opaque = new Map<Sheet, Mesh[]>();
+  const shells = new Map<Sheet, Mesh[]>();
+  for (const [key, { sheet, drawing, small: nearby, outside }] of pieces) {
+    pieces.delete(key);
     const geometry = drawing.build();
+    yield;
     geometry.computeBoundingSphere();
     const mesh = new Mesh(geometry, paints[sheet]);
     if (sheet === 'glass') mesh.renderOrder = 13;
@@ -131,20 +141,22 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean, night
     if (sheet !== 'glass') {
       const batches = outside ? opaque : shells;
       const list = batches.get(sheet) ?? [];
-      list.push({ mesh, drawing });
+      list.push(mesh);
       batches.set(sheet, list);
     }
     if (nearby) {
       small.push(mesh);
       area.rooms.occludable(mesh);
     }
+    yield;
   }
-  for (const [sheet, pieces] of opaque) batchCells(area, paints[sheet], pieces, 4);
+  for (const [sheet, pieces] of opaque) yield* batchCells(area, paints[sheet], pieces, 4);
   // Window reveals and trim share the shell, so they use the view frustum even indoors.
-  for (const [sheet, pieces] of shells) batchCells(area, paints[sheet], pieces, 1.5, 0, false);
-  area.onUpdate(() => {
-    const eyes = area.game.player.head();
-    for (const mesh of small) mesh.visible = mesh.geometry.boundingSphere!.center.distanceToSquared(eyes) < SEEN ** 2;
+  for (const [sheet, pieces] of shells) yield* batchCells(area, paints[sheet], pieces, 1.5, 0, false);
+  area.onPreview(() => {
+    const eyes = area.eyes();
+    const reach = area.scene.parent ? 14 : atCampReveal(eyes) ? 16 : SEEN;
+    for (const mesh of small) mesh.visible = mesh.geometry.boundingSphere!.center.distanceToSquared(eyes) < reach ** 2;
   });
   /** Something that moves: a door, a swing. */
   const shared = new Map<Builder, ReturnType<Builder['build']>>();
@@ -159,4 +171,4 @@ export function placeThings(area: Area, daylight: Daylight, dark: boolean, night
   };
   return { places, loose };
 }
-export type Placed = ReturnType<typeof placeThings>;
+export type Placed = ReturnType<typeof placeThings> extends Generator<unknown, infer Result> ? Result : never;

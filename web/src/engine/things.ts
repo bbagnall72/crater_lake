@@ -24,7 +24,7 @@ export class Things {
   putBack() {
     const { area, progress } = this.game;
     for (const thing of progress.leftIn(area.id)) area.putBack(thing);
-    if (area.truck) for (const thing of progress.truck) area.putBack(thing, area.truck);
+    if (area.truck) for (const thing of progress.truck) area.putBack(thing, thing.cab ? area.truckCab ?? area.truck.parent : area.truck);
   }
 
   update(dt: number) {
@@ -41,20 +41,34 @@ export class Things {
     for (const prop of area.physics.props) {
       if (prop.held) {
         if (prop.item) hands.push(prop.item);
-      } else if (this.onTruck(prop) && (prop.item || (prop.taken && prop.made))) truck.push(this.where(prop, area.truck));
-      else if (prop.item && prop.taken) left.push(this.where(prop, null));
+      } else {
+        const storage = prop.body.isEnabled() ? this.containerOf(prop) : null;
+        if (storage && (prop.item || (prop.taken && prop.made))) {
+          const thing = this.where(prop, storage);
+          if (storage !== area.truck) {
+            thing.cab = true;
+            if (prop.stuck > 0 && Number.isFinite(prop.stuck)) thing.secured = prop.stuck;
+          }
+          truck.push(thing);
+        } else if (prop.item && prop.taken) left.push(this.where(prop, null));
+      }
     }
-    progress.keep(area.id, { left, truck: area.truck ? truck : undefined, hands, loose: sack.loose() });
+    progress.keep(area.id, { left, truck: area.truck ? truck : undefined, hands, loose: sack.loose(), stockedTruck: area.stockedTruck });
   }
 
-  onTruck({ mesh }: Prop) {
-    const { truck } = this.game.area;
-    if (!truck) return false;
+  onTruck(prop: Prop) { return prop.body.isEnabled() && !!this.containerOf(prop); }
+
+  containerOf({ mesh }: Prop) {
+    const { truck, truckCab } = this.game.area;
+    if (!truck) return null;
     const at = truck.worldToLocal(mesh.position.clone());
-    return Math.abs(at.x) < BED.x && Math.abs(at.z) < BED.z && at.y > -0.05 && at.y < BED.y;
+    if (Math.abs(at.x) < BED.x && Math.abs(at.z) < BED.z && at.y > -0.05 && at.y < BED.y) return truck;
+    const cab = truckCab ?? truck.parent!;
+    cab.worldToLocal(at.copy(mesh.position));
+    return Math.abs(at.x) < 0.88 && at.y > 0.53 && at.y < 1.74 && at.z > -1.27 && at.z < 0.92 ? cab : null;
   }
 
-  private where(prop: Prop, inside: Object3D | null): Thing {
+  where(prop: Prop, inside: Object3D | null): Thing {
     const at = prop.mesh.position.clone();
     const turn = prop.mesh.quaternion.clone();
     if (inside) {

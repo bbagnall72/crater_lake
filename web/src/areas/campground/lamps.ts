@@ -23,11 +23,12 @@ const HOOK: V3 = [0, DECK + 2.13, -0.1];
 const BUTTON: V3 = [-0.0655 * Math.sin(0.9), 0.037 - HIGH / 2, 0.0655 * Math.cos(0.9)];
 
 /** The lamp posts: frosted glass that shines by itself, all in one draw. */
-export function addPostLights(area: Area, night: boolean) {
+export function* addPostLights(area: Area, night: boolean) {
   const glass = new Builder();
   for (const [x, z] of THINGS.lamp_post) {
     const at: V3 = [x, LAYOUT.lampHeight - 0.14, z];
     glass.lathe([[0, 0], [0.05, 0], [0.068, 0.05], [0.074, 0.13], [0.066, 0.21], [0.045, 0.27], [0, 0.28]], at, { sides: 10 });
+    yield;
   }
   const paint = new MeshBasicMaterial({ color: night ? new Color(1.5, 1.2, 0.78) : new Color(0.72, 0.71, 0.66) });
   paint.userData.shines = true;
@@ -75,10 +76,10 @@ export class CampLamp {
   private hint: Mesh;
   on: boolean;
 
-  constructor(private area: Area, name: string, site: number, at: V3, turn: number, night?: Night) {
+  constructor(private area: Area, name: string, labels: Mesh[], at: V3, turn: number, night?: Night) {
     const prop = this.prop = area.prop({ name, tag: 'lantern', cylinder: [0.08, HIGH], at, turn: [0, turn, 0], color: 0xaa362b, material: TIN, knocks: 'tin' });
     const { lamp, handle } = lantern(!!night);
-    lamp.add(...decal(site, !!night));
+    lamp.add(...labels);
     lamp.position.y = -HIGH / 2;
     wear(prop, lamp);
     this.handle = handle;
@@ -177,13 +178,19 @@ export class CampLamp {
  * The lamps that belong to campsites. The owner hangs one on the tent of whoever checks in: that is how they find it, and it is
  * theirs to take inside or to leave there. The other one is on site 9.
  */
-export function addCampLamps(area: Area, { places }: Placed, night?: Night) {
-  const found = new CampLamp(area, 'lantern', 9, [-46, HIGH / 2 + 0.002, -21.4], 25, night);
+export function* addCampLamps(area: Area, { places }: Placed, night?: Night) {
+  const site9 = decal(9, !!night);
+  yield;
+  const found = new CampLamp(area, 'lantern', site9, [-46, HIGH / 2 + 0.002, -21.4], 25, night);
+  yield;
+  const site1 = decal(1, !!night);
+  yield;
   const tent = places['tent_canvas 0'];
   tent.updateWorldMatrix(true, false);
   const nail = tent.localToWorld(new Vector3(...POLE_END));
-  const own = new CampLamp(area, 'own_lantern', 1, nail.toArray(), 0, night);
+  const own = new CampLamp(area, 'own_lantern', site1, nail.toArray(), 0, night);
   own.hang(nail);
+  yield;
   // A hook hangs from the ridge in the middle of the tent.
   const iron = { color: 0x8d8a82, gloss: 0.4, sides: 6 };
   const [hx, hy, hz] = HOOK;

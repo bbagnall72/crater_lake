@@ -32,15 +32,17 @@ const DESK: OnDesk[] = [
 ];
 
 /** The front desk: a bell to slap, and everything else is there to be picked up. */
-export function addDesk(area: Area, office: Object3D, loose: Placed['loose'], daylight: Daylight, night?: Night) {
+export function* addDesk(area: Area, office: Object3D, loose: Placed['loose'], daylight: Daylight, night?: Night) {
   const [[, , turn]] = THINGS.office;
   const at = (x: number, y: number, z: number): V3 => office.localToWorld(new Vector3(x, COUNTER_TOP[1] + y, z)).toArray();
   office.updateWorldMatrix(true, false);
   const keys = addKeys(area, office, daylight);
+  yield 'desk pens';
   const penPaint = night ? litPaint(PICTURES.office, 0.1) : daylight.paint({ map: PICTURES.office, gloss: true });
   if (penPaint instanceof MeshLambertMaterial) night?.lightOffice(penPaint);
   const pen = new Mesh(penModel().build(), penPaint);
   for (const { name, tag, size, x, z, turn: askew, material = WOOD, knocks, color } of DESK) {
+    yield `desk ${name}`;
     const prop = area.prop({ name, tag: tag ?? name, box: size, at: at(x, size[1] / 2 + 0.001, z), turn: [0, turn + askew, 0], color, material, knocks });
     if (tag === 'pen') {
       prop.tip = new Vector3(0, 0, 0.08);
@@ -51,12 +53,18 @@ export function addDesk(area: Area, office: Object3D, loose: Placed['loose'], da
     look.position.y = -size[1] / 2;
     wear(prop, look);
   }
+  yield 'guest book';
   addGuestBook(area, at(0.60, BOOK[1] / 2 + 0.001, -0.83), turn + 6, night);
+  yield 'till';
   addTill(area, at(-1.62, TILL[1] / 2 + 0.001, -0.9), turn + 180, night);
+  yield 'pen jar';
   const { jar, pens } = addPenJar(area, at, loose);
-  addMaps(area, office, at, turn, night);
+  yield 'map rack';
+  yield* addMaps(area, office, at, turn, night);
+  yield 'desk bell';
   addBell(area, office, at, night);
   if (night) {
+    yield 'office note';
     const note = area.page({ name: 'office_note', at: at(-0.24, 0.004, -0.74), turn: [-90, turn - 9, 0], size: [0.16, 0.2] }, 'GONE TO FIX THE LIGHT.\nBack in 5 min.\n   - Bev\n\n(Longer? Ask at the fire, site 9.)');
     let known = false;
     note.onGrab = () => {
@@ -96,7 +104,7 @@ function addPenJar(area: Area, at: (x: number, y: number, z: number) => V3, loos
 }
 
 /** Maps to take along, in a wooden rack of three pockets that stand one behind the other. One that is let go by its pocket slips back in. */
-function addMaps(area: Area, office: Object3D, at: (x: number, y: number, z: number) => V3, turn: number, night?: Night) {
+function* addMaps(area: Area, office: Object3D, at: (x: number, y: number, z: number) => V3, turn: number, night?: Night) {
   const { x, z, pockets, step, lean, lift } = RACK;
   area.surface = 'wood';
   const rack = area.group([x, COUNTER_TOP[1], z], 0, office);
@@ -114,7 +122,8 @@ function addMaps(area: Area, office: Object3D, at: (x: number, y: number, z: num
   });
   const full = new Set(slots);
   const rotation = turnOf([90 - lean, turn, 0]);
-  slots.forEach((home, i) => {
+  for (const [i, home] of slots.entries()) {
+    yield 'desk maps';
     const prop = area.prop({ name: `map_${i + 1}`, tag: 'map', dress: 'camp_map', box: MAP, at: home.toArray(), turn: [90 - lean, turn, 0], color: 0xe8e2d2, material: PAPER, knocks: 'paper', pinch: 'page' });
     const { material } = prop.mesh as Mesh;
     if (material instanceof MeshLambertMaterial) night?.lightOffice(material);
@@ -130,7 +139,7 @@ function addMaps(area: Area, office: Object3D, at: (x: number, y: number, z: num
       area.physics.moveTo(prop, slot, rotation);
       area.physics.fix(prop, 0.012);
     };
-  });
+  }
 }
 
 /** It rings when a hand comes down on it, or when something falls on it. */

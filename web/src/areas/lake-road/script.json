@@ -98,10 +98,44 @@
   "lake": [
     { "who": "wally", "text": "Hey, I think I can see the lake! And lights. That's got to be the town." }
   ],
-  "welcome": [
-    { "who": "local", "text": "Welcome to Crater Lake! Lovely evening. You drive right on in." },
-    { "who": "wally", "text": "Thanks. You can stop waving now." },
-    { "who": "local", "text": "Lovely evening!" }
+  "downhill": [
+    { "who": "wally", "text": "I can still see the lake between the trees." }
+  ],
+  "shore": [
+    { "who": "wally", "text": "Huh. The lake's quieter than the radio." }
+  ],
+  "camp_turn": [
+    { "who": "wally", "text": "Campground, left. Guess the road's turning in, too." }
+  ],
+  "lookout_wave": [
+    {"who": "local", "text": "Anybody going by. I tried waving at the lake, but it won't commit."}
+  ],
+  "lookout_sky": [
+    {"who": "local", "text": "The sky lit up behind the ridge. Nothing on the weather report about that. What did you see?"}
+  ],
+  "lookout_tall": [
+    {"who": "local", "text": "Did he wave back? They never do."}
+  ],
+  "lookout_straight": [
+    {"who": "local", "text": "Then there were two of us. Good. I was about to blame the thermos."}
+  ],
+  "lookout_lake": [
+    {"who": "local", "text": "An old volcano with water in it. We call that progress around here."}
+  ],
+  "lookout_directions": [
+    {"who": "local", "text": "Take this right. Keep the lake on your left. The campground turn's a left. The locked gate is how you'll know you missed it."}
+  ],
+  "lookout_time": [
+    {"who": "local", "text": "Since before the sun went behind the ridge. My watch stopped. I decided to show solidarity."}
+  ],
+  "lookout_horn": [
+    {"who": "local", "text": "Yes, I can hear you. So can the fish."}
+  ],
+  "lookout_pass": [
+    {"who": "local", "text": "Campground's to the right. Keep the lake on your left!"}
+  ],
+  "lookout_return": [
+    {"who": "local", "text": "Back again? I told them you'd be around."}
   ],
   "verge": [
     { "who": "wally", "text": "Easy, girl. There's trees on both sides, and they never move over." }

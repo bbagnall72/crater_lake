@@ -5,6 +5,10 @@ import { LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace,
  * stay in memory for the next visit; the headset's copy is freed with the area. u goes right and v goes down.
  */
 export async function loadPictures<Name extends string>(files: Record<Name, string>, data: NoInfer<Name>[] = []): Promise<Record<Name, Texture>> {
+  // Geometry workers share the atlas coordinates with the renderer, without decoding the pictures.
+  if (typeof document === 'undefined') {
+    return Object.fromEntries(Object.keys(files).map((name) => [name, new Texture()])) as Record<Name, Texture>;
+  }
   const loader = new TextureLoader();
   const load = async (name: Name) => {
     // Without its picture an area is ugly, but it can still be played.

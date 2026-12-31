@@ -2,12 +2,13 @@ import type { Area } from '../../engine/area';
 import { edgeAt, LAYOUT, WHEAT_LEFT, WHEAT_RIGHT } from '../roadside/layout';
 import { END } from '../roadside/ground';
 import type { Pose } from '../../truck/driving';
-import { AT_LAKE, FOREST, lipAt, SHACK, TREE } from './layout';
+import { FOREST, lipAt, SHACK, TREE } from './layout';
+import { FORK_Z, onShoreRoad } from './shoreRoute';
 
 const HALF = 1.13;
 const NOSE = -3.14;
 const TAIL = 2.92;
-const [GATE, LAKE_EDGE] = [TREE + 2.35, AT_LAKE - 5.25];
+const GATE = TREE + 2.35;
 const FOREST_EDGE = 4.22;
 const SHACK_END = SHACK.z + 20;
 const [SIGN_X, SIGN_Z] = LAYOUT.sign;
@@ -17,7 +18,7 @@ const BLOCKS = [
   [SHACK.x + SIGN_X, SHACK.z + SIGN_Z, 0.45],
   ...SIGNS.map((z) => [2.95, z, 0.22]),
   [-3, -149, 0.25], [3.78, TREE + 2.94, 0.49], [-5.55, TREE + 0.65, 0.65],
-  [2.45, AT_LAKE - 4.9, 0.62],
+  [-3.2, FORK_Z - 4.8, 0.45],
   ...LAYOUT.poles.map(([x, z]) => [SHACK.x + x, SHACK.z + z, 0.34]),
 ];
 for (let z = SHACK.z + LAST_POLE - 41; z > FOREST + 8; z -= 41) BLOCKS.push([SHACK.x + POLE_X, z, 0.34]);
@@ -25,8 +26,9 @@ for (let z = SHACK.z + LAST_POLE - 41; z > FOREST + 8; z -= 41) BLOCKS.push([SHA
 export interface RoadObstacle { x: number; z: number; radius: number }
 
 /** The road and shoulders are one strip. The open field and the shack's turnout flare out of it. */
-function inside(x: number, z: number, open: boolean) {
-  if (z > SHACK_END || z < (open ? LAKE_EDGE : GATE)) return false;
+function inside(x: number, z: number, open: boolean, min: number, max: number) {
+  if (z < FORK_Z) return open && onShoreRoad(x, z, min, max);
+  if (z > SHACK_END || (!open && z < GATE)) return false;
   if (z > FOREST) {
     const local = z - SHACK.z;
     const field = local < -END ? -2 * END - local : local;
@@ -43,14 +45,14 @@ function inside(x: number, z: number, open: boolean) {
 }
 
 /** Check the whole truck. Sample along both sides so the nose and bed cannot bridge the lip or enter a ditch. */
-export function vehicleRoad(area: Area, gorge: RoadObstacle[], open: () => boolean, rocks: () => RoadObstacle[]) {
+export function vehicleRoad(area: Area, gorge: RoadObstacle[], open: () => boolean, rocks: () => RoadObstacle[], min = () => -Infinity, max = () => Infinity) {
   return ({ x, z, heading }: Pose) => {
     const c = Math.cos(heading), s = Math.sin(heading);
-    const clear = open();
+    const clear = open(), first = min(), last = max();
     for (let i = 0; i <= 12; i++) {
       const dz = NOSE + (TAIL - NOSE) * i / 12;
       for (const dx of [-HALF, HALF]) {
-        if (!inside(x + dx * c + dz * s, z - dx * s + dz * c, clear)) return false;
+        if (!inside(x + dx * c + dz * s, z - dx * s + dz * c, clear, first, last)) return false;
       }
     }
     const meets = (bx: number, bz: number, radius: number) => {

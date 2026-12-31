@@ -94,6 +94,8 @@ export class Fields {
     this.field.visible = z >= GONE;
     if (!this.field.visible) return;
     const { area, view } = this;
+    view.details.visible = Math.abs(z - SHACK.z) < 27;
+    view.plants.visible = Math.abs(z - SHACK.z) < 66;
     const cloud = ease((CLEAR - z) / (CLEAR - COVERED));
     if (this.busy || cloud === this.cloud) return;
     this.cloud = cloud;
@@ -168,7 +170,10 @@ export class Fields {
   /** Grass along the road and the first stalks of the wheat, in pieces that are used again in front of the truck. */
   private addVerge() {
     const grass = SHACK.z + GRASS - PIECE / 2;
-    const loop = new RoadLoop(this.area, { long: VERGE, parent: this.field, shown: (z) => z < grass && z > FOREST });
+    const loop = new RoadLoop(this.area, {
+      long: VERGE, parent: this.field,
+      shown: (z) => z < grass && z > FOREST && Math.abs(z - this.area.eyes().z) < 52,
+    });
     const material = plantPaint(this.view.daylight, this.view.wind as IUniform<number>, this.view.force);
     const roll = dice(77);
     const { road } = LAYOUT;

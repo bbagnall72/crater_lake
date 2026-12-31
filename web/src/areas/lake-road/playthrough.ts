@@ -5,6 +5,7 @@ import { groundAt, AT_LAKE, AT_TREE, lipAt, RIVER, TREE_APPROACH } from './layou
 import type { Pickup } from './truck';
 import type { TruckScreen } from '../../truck/screen';
 import type { Radio } from './radio';
+import { DESCENT, inCampLot, shorePosition } from './shoreRoute';
 
 const ON_THE_ROAD = 240;
 
@@ -234,12 +235,24 @@ export default async function play(t: Tester, manual = false) {
   await t.until('back at the wheel, with the engine and the AM song still on', () => !drive().stopped && !truck.gas.locked && drive().engine && radio.powered && radio.program === 'am', 30);
   if (manual) await t.until('the fallen tree to clear the road', () => drive().stopAt === AT_LAKE, 15);
   await t.move('gas', 1);
-  // Stopping in sight of the lake is arriving.
-  await t.until('the lake', () => z() < AT_LAKE + 40, ON_THE_ROAD);
-  await t.move('gas', 0);
-  await t.flag('town.reached', 12);
-  if (z() < AT_LAKE + 5) throw new Error('The truck should have stopped early');
+  await t.until('the end of the descent', () => {
+    const { x, z } = truck.group.position;
+    return (shorePosition(x, z, false)?.at ?? 0) >= DESCENT;
+  }, ON_THE_ROAD);
+  if (!drive().engine || !radio.powered || t.leftFor || t.game.progress.has('town.reached')) {
+    throw new Error('The drive and radio should continue from the lookout to the shore');
+  }
+  await t.until('stopped in the campground lot', () => {
+    const { x, z } = truck.group.position;
+    return inCampLot(x, z) && drive().speed === 0;
+  }, 170);
+  await t.crank('ignition_key', 0);
+  await t.flag('town.reached');
   checkMap('Arrived');
-  await t.quiet();
-  await t.until('driving into town', () => t.leftFor === 'campground', 20);
+  if (truck.cabLight.remaining <= 0) throw new Error('The cab light went out with the ignition');
+  await t.pullOpen('inner_handle_front_left', 'truck_door_front_left');
+  faceDoor();
+  await t.stick(0, -1, 0.5);
+  await t.stick(0, 0, 0.1);
+  await t.until('standing in the campground lot', () => t.leftFor === 'campground' || t.area.id === 'campground', 20);
 }

@@ -101,3 +101,6 @@ Archive. Not loaded by default. Append only; newest entries at the bottom of eac
 - **2026-12-30 · The dream, round 4.** Two lines of 40 animals each, the Blender Bev and Theo in the canoes, bright title.
 - **2026-12-30 · The dream, rounds 5 to 7.** Sky domes, groves, shore, projected fur and brass, ten species with instrument heads (tested), canoe birds.
 - **2026-12-30 · Frame rate, third round.** Fixed lamps of the office are computed per vertex, near surfaces drawn first; costs per part with `web/tests/campground-cost.mjs`.
+- **2026-12-30 · One unbroken drive.** Shack to the campground's lot without a fade: lake road, headlights, talk with the waving man at the lookout, an S-bend where the shore leaves the memory, a small lot behind a timber screen. At most 240 draws and 208,000 triangles; loading steps still over the 8 ms limit in the software renderer, not measured on the headset.
+- **2026-12-30 · The dream, round 8.** Two minutes, to The Crooked Cathedral: pauses between the beats, the moon rises for a full minute to the campground moon's place, no photographs of people.
+- **2026-12-30 · People round 6, golf carts.** Finer faces, tapered shoulders, no painted hands; Brian's two golf carts replace those in town; culling test's flickering pixel repaired.

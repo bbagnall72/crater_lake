@@ -1,3 +1,4 @@
+import { golfCart } from '../../objects/golfCarts';
 import { Object3D } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import type { Character, Who } from '../../engine/parts/character';
@@ -217,14 +218,18 @@ function buildStreet(area: Area) {
 
   // Golf carts, rolling to a stop.
   for (const [x, from, to] of [[1.9, 5.5, 2.5], [-1.9, -9, -7]]) {
-    const cart = area.group([x, 0, from]);
-    area.decor({ parent: cart, box: [0.9, 0.35, 1.5], at: [0, 0.45, 0], color: 0xf5f1e6 });
-    area.decor({ parent: cart, box: [1, 0.06, 1.3], at: [0, 1.7, 0], color: 0x6fb0a8 });
-    for (const sx of [-0.42, 0.42]) for (const sz of [-0.6, 0.6]) {
-      area.decor({ parent: cart, ball: 0.18, at: [sx, 0.18, sz], color: 0x333333 });
-      area.decor({ parent: cart, box: [0.04, 1.1, 0.04], at: [sx, 1.15, sz], color: 0x999999 });
-    }
-    void area.animate(5, (p) => { cart.position.z = from + (to - from) * (1 - (1 - p) ** 2); });
+    const { cart, roll, playerInPath } = golfCart(area, x > 0);
+    cart.position.set(x, 0, from);
+    cart.rotation.y = to < from ? Math.PI : 0;
+    let p = 0;
+    const stop = area.onUpdate((dt) => {
+      if (playerInPath()) return;
+      p = Math.min(1, p + dt / 5);
+      if (p === 1) stop();
+      const z = from + (to - from) * (1 - (1 - p) ** 2);
+      roll(Math.abs(z - cart.position.z));
+      cart.position.z = z;
+    });
   }
 
   area.trees([[-12, 6], [-13, -2], [-12, -11], [13, -9], [12, 1], [13, 8], [8, 13], [-8, 13], [-11, -15], [11, -15]]);

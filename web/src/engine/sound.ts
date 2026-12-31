@@ -198,7 +198,14 @@ export class Sound {
   }
 
   /** Downloads the recordings of one area. Use `Area.recordings`, which lets go of them when the player leaves. */
-  fetch(folder: string) { for (const url of filesOf(folder)) void this.load(url); }
+  fetch(folder: string) { for (const _ of this.fetchSteps(folder)) { void _; } }
+
+  *fetchSteps(folder: string) {
+    for (const url of filesOf(folder)) {
+      void this.load(url);
+      yield;
+    }
+  }
   forget(folder: string) {
     for (const url of filesOf(folder)) this.clips.delete(url);
     for (const effect of LOCAL) this.loops.delete(effect);

@@ -1,0 +1,271 @@
+import RAPIER, { type Collider } from '@dimforge/rapier3d-compat';
+import { Group, MathUtils, Mesh, MeshBasicMaterial, Object3D, type BufferGeometry } from 'three';
+import type { Area, V3 } from '../../engine/area';
+import { Builder } from '../../engine/build';
+import { drawBoulder, ROADBLOCK } from '../../objects/roadblock';
+import { Grove } from './forest';
+import { across } from './ground';
+import { dice, groundAt, PIECE } from './layout';
+import type { Paints } from './paints';
+import { bankWidth, CAMPGROUND_TURN, DESCENT, FORK_BARRIER, FORK_Z, GATE_AT, roadPoint, shorePosition } from './shoreRoute';
+
+const KEEP = 178;
+const KIND = ['spruce', 'pine', 'spruce', 'pine', 'birch'] as const;
+const TRACKS = [-4.2, -3.1, -2.2, -1.2, -0.85, 0, 0.85, 1.2, 2.2, 3.1, 4.2];
+const COLUMNS = [-1, -0.77, -0.51, -0.28, ...TRACKS, 0.28, 0.51, 0.77, 1];
+
+function floor(area: Area, geometry: BufferGeometry) {
+  const collider = area.physics.addFixed(new Object3D(), RAPIER.ColliderDesc.trimesh(
+    geometry.attributes.position.array as Float32Array, Uint32Array.from(geometry.index!.array), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
+  ));
+  area.physics.setSurface(collider, 'earth');
+  return collider;
+}
+
+/** A short length of the same rutted dirt, timber and firs used on the approach. It is built across several frames. */
+function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Builder, trees: Grove[], index: number, path: 'coast' | 'gate', group: Group, colliders: Collider[]) {
+  const gate = path === 'gate';
+  const from = path === 'coast' ? index * PIECE : CAMPGROUND_TURN;
+  const to = path === 'coast' ? Math.min(from + PIECE, CAMPGROUND_TURN) : GATE_AT + 7;
+  const sideAt = (at: number, col: number) => {
+    const width = bankWidth(at, col < 0);
+    if (Math.abs(col) >= 3.1 || Math.abs(col) === 2.2 || col === 0 || Math.abs(col) === 1.2 || Math.abs(col) === 0.85) return col;
+    return Math.sign(col) * (4.2 + (width - 4.2) * Math.abs(col));
+  };
+  const surface = new Builder();
+  for (let start = from; start < to; start += 2) {
+    const end = Math.min(to, start + 2);
+    const at = (v: number) => MathUtils.lerp(start, end, v);
+    const column = (u: number) => COLUMNS[Math.round(u * (COLUMNS.length - 1))];
+    surface.surface(COLUMNS.length - 1, 1, (u, v) => {
+      // Interpolate columns for the normal samples on either side of a vertex.
+      const i = Math.min(COLUMNS.length - 2, Math.floor(u * (COLUMNS.length - 1)));
+      const p = at(v);
+      const side = MathUtils.lerp(sideAt(p, COLUMNS[i]), sideAt(p, COLUMNS[i + 1]), u * (COLUMNS.length - 1) - i);
+      const point = roadPoint(p, side, gate);
+      return [point.x, groundAt(point.x, point.z), point.z];
+    }, {
+      uvAt: (u, v) => [across(sideAt(at(v), column(u))), FORK_Z / 48 - at(v) / 48],
+      tintAt: (u, v) => 1 - 0.28 * MathUtils.smoothstep(Math.abs(sideAt(at(v), column(u))), 3, 8),
+    });
+    yield;
+  }
+  const ground = new Mesh(surface.build(), paints.ground);
+  ground.renderOrder = 3;
+  ground.geometry.computeBoundingSphere();
+  group.add(ground);
+  yield;
+
+  colliders.push(floor(area, ground.geometry));
+  yield;
+
+  const seed = index % 12;
+  const roll = dice(337 + seed * 411);
+  const grove = new Grove(413 + seed * 523, true);
+  const rocks = new Builder();
+  for (const side of [-1, 1]) {
+    const count = side < 0 && from >= DESCENT - 20 ? 0 : 14;
+    for (let i = 0; i < count; i++) {
+      const at = from + (to - from) * ((i % 7 + 0.18 + roll() * 0.64) / 7);
+      const near = i < 7 ? 5.5 + roll() * 5 : 12 + roll() * 16;
+      const { x, z } = roadPoint(at, side * Math.min(near, bankWidth(at, side < 0) - 0.7), gate);
+      const other = from >= CAMPGROUND_TURN - 18 && shorePosition(x, z, !gate);
+      if ((other && other.distance < 28) || (at < 20 && x < 0 && z > FORK_Z - 19)) continue;
+      const y = groundAt(x, z);
+      const tall = 7.8 + roll() * 6.8;
+      const kind = (i * 3 + seed) % KIND.length;
+      const form = kind * 2 + (i < 7 ? 0 : 1);
+      if (!trees[form]) {
+        const tree = new Grove(917 + form * 61, true);
+        tree.tree(KIND[kind], 0, 0, 0, 10, i < 7 ? 0.76 : 0.46, 0.9);
+        trees[form] = tree;
+        yield;
+      }
+      grove.plantTree(trees[form], x, y, z, tall / 10, roll() * 360);
+      if (i < 7) grove.plant(i % 2 ? 'fern' : 'grass', x - side * 0.6, y, z, 0.6, 0.5, 2, 0xd4d4ad, 0.5);
+      yield;
+    }
+    for (let i = 0; i < 5; i++) {
+      const at = from + (to - from) * roll();
+      const p = roadPoint(at, side * (5.6 + roll() * (side < 0 ? 4.5 : 6.5)), gate);
+      const other = from >= CAMPGROUND_TURN - 18 && shorePosition(p.x, p.z, !gate);
+      if (other && other.distance < 24) continue;
+      const size = 0.16 + 0.48 * roll() ** 2;
+      rocks.join(stone, [p.x, groundAt(p.x, p.z) - size * 0.14, p.z], [0, roll() * 360, 0], false, [size * 4, size * 2.3, size * 4]);
+      yield;
+    }
+  }
+  const rocksGeometry = rocks.build();
+  rocksGeometry.computeBoundingSphere();
+  group.add(new Mesh(rocksGeometry, stones));
+  yield;
+  for (const tree of grove.meshes(paints)) {
+    tree.geometry.computeBoundingSphere();
+    group.add(tree);
+    yield;
+  }
+}
+
+/** Keep a clear horizon in both directions, including before anyone turns right at the lookout. */
+export function addShoreScenery(area: Area, paints: Paints) {
+  const stones = paints.road({ map: ROADBLOCK, color: 0xd8cabb });
+  const stone = drawBoulder(2);
+  const trees: Grove[] = [];
+  const coast = Array.from({ length: CAMPGROUND_TURN / PIECE }, (_, index) => ({ index, path: 'coast' as const, at: (index + 0.5) * PIECE }));
+  const sections = [...coast, { index: coast.length, path: 'gate' as const, at: CAMPGROUND_TURN + 12 }];
+  const pieces = sections.map(({ index, path, at }) => ({ index, path, at, group: new Group(), done: false }));
+  let job: Generator | undefined;
+  let building: typeof pieces[number] | undefined;
+  const stats = { built: 0, peakMs: 0 };
+  area.register('shore_stream', stats);
+  const colliders: Collider[] = [];
+  const stop = area.onUpdate(() => {
+    const { x, z } = area.game.player.head();
+    if (z > FORK_Z + 238) {
+      for (const p of pieces) p.group.visible = false;
+      return;
+    }
+    const at = shorePosition(x, z)?.at ?? FORK_Z - z;
+    let nearest = KEEP + 20;
+    for (const p of pieces) {
+      const distance = Math.abs(p.at - at);
+      if (p.done) p.group.visible = distance < KEEP;
+      else if (!job && distance < nearest) {
+        nearest = distance;
+        building = p;
+      }
+    }
+    if (!job) {
+      if (nearest === KEEP + 20 || !building) return;
+      job = piece(area, paints, stones, stone, trees, building.index, building.path, building.group, colliders);
+    }
+    const start = performance.now();
+    if (job.next().done) {
+      const p = building!;
+      p.done = true;
+      p.group.visible = Math.abs(p.at - at) < KEEP;
+      area.scene.add(p.group);
+      stats.built++;
+      job = undefined;
+    }
+    stats.peakMs = Math.max(stats.peakMs, performance.now() - start);
+  });
+  return () => {
+    stop();
+    for (const { group } of pieces) group.removeFromParent();
+    job = undefined;
+    building = undefined;
+    trees.length = 0;
+    return (function* () {
+      for (const collider of colliders.splice(0)) {
+        if (collider.isValid()) area.physics.removeCollider(collider);
+        yield;
+      }
+      for (const { group } of pieces.splice(0)) for (const object of [...group.children]) {
+        object.removeFromParent();
+        if (object instanceof Mesh) object.geometry.dispose();
+        yield;
+      }
+      stones.dispose();
+    })();
+  };
+
+}
+
+/** A few sturdy objects at the two junctions and the notices on the way. */
+export function addShoreSigns(area: Area, paints: Paints) {
+  const boards = paints.road({ color: 0xffffff });
+  const lit = (builder: Builder, parent: Object3D) => parent.add(new Mesh(builder.build(), boards));
+  const frame = (x: number, z: number, heading: number) => {
+    const group = new Group();
+    group.position.set(x, groundAt(x, z), z);
+    group.rotation.y = heading;
+    area.scene.add(group);
+    area.onUpdate(() => {
+      const eye = area.game.player.head();
+      group.visible = Math.hypot(eye.x - x, eye.z - z) < KEEP;
+    });
+    return group;
+  };
+  const sign = (parent: Group, text: string, width: number, height: number, at: V3, paper: string, ink: string) => {
+    const panel = area.sign({ parent, at, width, height, paper, ink, centred: true, line: height * 0.34 }, text);
+    paints.reflector(panel.material);
+  };
+  const notice = (at: number, side: number, text: string, wide: number, paper: string, ink: string) => {
+    const p = roadPoint(at, side);
+    const group = frame(p.x, p.z, p.heading);
+    const posts = new Builder();
+    for (const x of [-wide * 0.35, wide * 0.35]) posts.box([0.13, 2.24, 0.15], [x, 1.04, -0.065], { color: 0x665243 });
+    posts.box([wide + 0.09, 0.97, 0.1], [0, 1.8, 0], { color: 0x3c3932 });
+    lit(posts, group);
+    sign(group, text, wide, 0.9, [0, 1.8, 0.052], paper, ink);
+  };
+  notice(185, 5.3, 'SOFT SHOULDER\nTAKES THINGS PERSONALLY', 1.9, '#d5b55c', '#302515');
+  notice(745, 5.3, 'QUIET SHORE\nTHE LAKE IS LISTENING', 1.9, '#e0d6b3', '#333832');
+  notice(CAMPGROUND_TURN - 12, 5.4, '←  METEOR\nCAMPGROUND', 2.25, '#354a36', '#fff4d7');
+
+  const fork = frame(FORK_BARRIER.x + 0.8, FORK_BARRIER.z, 0);
+  const timbers = new Builder();
+  const spur = new Builder();
+  spur.surface(12, 8, (u, v) => {
+    const x = -8 + u * 9.4, z = FORK_Z - v * 17;
+    return [x, groundAt(x, z), z];
+  }, { uvAt: (u, v) => [0.2 + u * 0.56, (FORK_Z - v * 17) / 48], tintAt: (u, v) => 0.71 + 0.17 * (1 - v) * Math.sin(u * Math.PI) });
+  const spurGeometry = spur.build();
+  area.scene.add(new Mesh(spurGeometry, paints.ground));
+  floor(area, spurGeometry);
+
+  // The footpath ends in timber fixed into the rim, against the washout barrier.
+  const rail = new Builder();
+  const rim = [[-7.1, FORK_Z + 0.5], [-7.45, FORK_Z - 2.6], [-7.6, FORK_Z - 5.7], [-7.75, FORK_BARRIER.z]] as const;
+  for (let i = 0; i < rim.length; i++) {
+    const [x, z] = rim[i];
+    const y = groundAt(x, z);
+    rail.box([0.19, 1.19, 0.19], [x, y + 0.49, z], { color: i % 2 ? 0x82705a : 0x6c5c4c });
+    if (!i) continue;
+    const [px, pz] = rim[i - 1];
+    const py = groundAt(px, pz);
+    for (const high of [0.46, 1.01]) rail.pipe([[px, py + high, pz], [x, y + high, z]], high > 1 ? 0.108 : 0.08, { sides: 6, color: high > 1 ? 0xa58b6b : 0x887257 });
+    const solid = new Object3D();
+    solid.position.set((x + px) / 2, (y + py) / 2 + 0.75, (z + pz) / 2);
+    solid.rotation.y = Math.atan2(x - px, z - pz);
+    area.scene.add(solid);
+    area.makeSolid(solid, { box: [0.22, 1.6, Math.hypot(x - px, z - pz) + 0.16] });
+  }
+  lit(rail, area.scene);
+  for (const x of [-4.1, -2.25, 0.3, 2.45]) {
+    timbers.box([0.2, 1.38, 0.21], [x, 0.62, -0.1], { color: 0x847864 });
+    timbers.box([0.12, 0.42, 0.85], [x, 0.13, 0.02], { color: 0x514639 });
+  }
+  for (const h of [0.51, 1.04]) {
+    timbers.box([FORK_BARRIER.width, 0.25, 0.14], [-0.8, h, 0.07], { color: 0xcbb48a });
+    for (let x = -4; x <= 2.5; x += 0.63) timbers.box([0.29, 0.23, 0.018], [x, h, 0.149], { color: 0xae552f });
+  }
+  lit(timbers, fork);
+  sign(fork, 'ROAD CLOSED\nWASHOUT', 1.4, 0.66, [-0.85, 1.19, 0.144], '#d7ae58', '#372c20');
+
+  const p = roadPoint(GATE_AT, 0, true);
+  const gate = frame(p.x, p.z, p.heading);
+  const metal = new Builder();
+  for (const x of [-4.28, 4.28]) {
+    metal.box([0.25, 1.65, 0.25], [x, 0.75, 0], { color: 0x485052 });
+    metal.box([0.46, 0.2, 0.44], [x, 0.08, 0], { color: 0xb2a995 });
+  }
+  for (const h of [0.57, 1.25]) metal.box([8.43, 0.12, 0.14], [0, h, 0], { color: 0x777d78 });
+  for (const x of [-4.1, -2.15, 0, 2.15, 4.1]) metal.box([0.09, 0.74, 0.11], [x, 0.9, 0], { color: 0x68706e });
+  const reflective = new Builder();
+  for (const x of [-3.85, -2.5, 2.5, 3.85]) reflective.box([0.17, 0.09, 0.015], [x, 1.25, 0.081], { color: 0xdcb578 });
+  metal.box([0.3, 0.045, 0.09], [4.1, 1.22, 0.075], { color: 0x505653 });
+  for (const x of [3.933, 4.007]) metal.box([0.02, 0.093, 0.023], [x, 1.213, 0.138], { color: 0xa3a8a2 });
+  metal.box([0.074, 0.022, 0.023], [3.97, 1.253, 0.138], { color: 0xa3a8a2 });
+  metal.box([0.12, 0.16, 0.09], [3.97, 1.12, 0.12], { color: 0x9d8351 });
+  lit(metal, gate);
+  gate.add(new Mesh(reflective.build(), paints.reflector(new MeshBasicMaterial({ vertexColors: true }))));
+  sign(gate, 'ROAD CLOSED, DUSK TO DAWN\nTHE ROAD NEEDS ITS SLEEP', 3.22, 0.72, [0, 1.17, 0.088], '#d4d0bd', '#292c29');
+  for (const [group, width, offset] of [[fork, FORK_BARRIER.width, -0.8], [gate, 8.8, 0]] as const) {
+    const solid = new Object3D();
+    group.add(solid);
+    solid.position.set(offset, 0.85, 0);
+    area.makeSolid(solid, { box: [width, 1.7, 0.2] });
+  }
+}

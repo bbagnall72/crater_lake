@@ -1,3 +1,4 @@
+import { LOT_EXIT } from './parking';
 import { THINGS } from './layout';
 import { Quaternion, Vector3 } from 'three';
 import type { GuestBook } from './guestBook';
@@ -47,6 +48,7 @@ async function findTheOwner(t: Tester) {
   await t.quiet();
 
   // Into the office. A hand comes down on the bell, and nobody comes.
+  for (const [x, z] of LOT_EXIT) await t.walkTo(x, z);
   await t.walkTo(30.1, -5);
   await intoOffice(t);
   const bell = t.area.find<{ rings: number }>('office_bell');
@@ -325,7 +327,8 @@ async function openTheLocker(t: Tester) {
   // The truck stands ready.
   await t.walkTo(29.6, 0.6);
   await t.walkTo(30.1, -5);
-  await t.walkTo(30.4, -10.9);
+  for (const point of [...LOT_EXIT].reverse()) await t.walkTo(...point);
+  await t.walkTo(31, -12.65);
   await t.select('truck.drive');
   await t.until('driving to town', () => t.leftFor === 'main-street');
 }

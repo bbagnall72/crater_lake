@@ -269,6 +269,21 @@ export class Player {
 
   letGoOfAll() { this.all.forEach((h) => this.open(h)); }
 
+  /** Keeps each hand's grip and the held object's pose relative to it across a change of physics world. */
+  transferHands() {
+    const carried = this.all.flatMap((hand) => {
+      const prop = hand.carrying?.prop;
+      return prop && (prop.item || prop.made) ? [{ hand, thing: this.game.things.where(prop, hand.hold) }] : [];
+    });
+    return () => {
+      for (const { hand, thing } of carried) {
+        const prop = this.game.area.putBack(thing, hand.hold);
+        hand.carrying = this.physics.carry(prop, hand.hold, false, hand.pinched(prop));
+        hand.gripping = true;
+      }
+    };
+  }
+
   /** Puts an object in a hand: on a normal screen the only one, in VR the first free one. */
   give(prop: Prop) {
     const hand = this.renderer.xr.isPresenting ? this.hands.find((h) => !h.carrying && !h.grip) : this.flatHand;

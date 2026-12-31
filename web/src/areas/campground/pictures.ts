@@ -9,9 +9,10 @@ import flags from './art/flags.webp?url';
 import ground from './art/ground.webp?url';
 import lamps from './art/lamps.webp?url';
 import lampsides from './art/lampsides.webp?url';
-import moon from './art/moon.webp?url';
+import moon from '../../nature/art/moon.webp?url';
 import night from './art/night.webp?url';
 import sky from './art/sky.webp?url';
+import treeCards from './art/tree-cards.webp?url';
 
 export { SHEETS } from './models/sheets';
-export const PICTURES = { ...(await loadPictures({ prints, office, clouds, fine, flags, ground, lamps, lampsides, moon, night, sky }, ['clouds', 'fine', 'lamps', 'lampsides'])), ...TREES };
+export const PICTURES = { ...(await loadPictures({ prints, office, clouds, fine, flags, ground, lamps, lampsides, moon, night, sky, treeCards }, ['clouds', 'fine', 'lamps', 'lampsides'])), ...TREES };

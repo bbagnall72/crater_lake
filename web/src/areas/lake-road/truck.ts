@@ -11,14 +11,18 @@ import { onSheet, PLAIN, SHEET } from '../../objects/truckSheet';
 import type { Prop } from '../../engine/physics';
 import { phoneOnDash } from '../roadside/phone';
 import { dropAt, FOREST, groundAt, TREE } from './layout';
+import { FORK_Z, roadPoint, shorePosition } from './shoreRoute';
 import { FRONT_WHEEL, HOOD, REAR_WHEEL } from '../../truck/shape';
 import { LOCK, STEERING } from '../../truck/cab';
 import { FRONT_SIDES, frontDoor, frontDoorAccess, groundBeside, type FrontSide } from '../../truck/doorWalk';
-import { CAB_SCALE as ROOMY, Driving, REVERSE_SPEED, TOP_SPEED, TURN_RADIUS, WHEELBASE, type FitsRoad, type Manoeuvre, type Pose } from '../../truck/driving';
+import { angle, CAB_SCALE as ROOMY, Driving, REVERSE_SPEED, TOP_SPEED, TURN_RADIUS, WHEELBASE, type FitsRoad, type Manoeuvre, type Pose } from '../../truck/driving';
+import { addCabinContents } from '../../truck/cabinStorage';
 import { DriveLever, FORWARD_DETENT, REVERSE_DETENT } from '../../truck/driveLever';
 import { RoadWheels } from '../../truck/roadWheels';
 import { returnToRoad } from '../../truck/returnToRoad';
 import { RoadDust } from '../../truck/roadDust';
+import { CabLight } from '../../truck/cabLight';
+import { addHeadlights } from './headlights';
 
 /** Where the driver's head is during the ride, from the middle of the truck. */
 export const HEAD: V3 = [-0.433, 1.675, -0.61];
@@ -35,6 +39,7 @@ const [VERGE, LIMIT] = [0.95, 1.5];
 /** Wally's pickup from area 1, with a lever for the gas. The player sits in it and rides along until the door opens. */
 export class Pickup {
   group: Group;
+  readonly headlights: ReturnType<typeof addHeadlights>;
   gas: DriveLever;
   wheel: Crank;
   key: Crank;
@@ -50,7 +55,8 @@ export class Pickup {
   /** The player is in the truck and goes where it goes. */
   riding = true;
   private off = 0;
-  private seating = false;
+  readonly cabLight: CabLight;
+  onExit?: () => void;
   private nudge = { side: -1, left: 0 };
   private wheelTouched = false;
   private autoButton: Button;
@@ -77,7 +83,9 @@ export class Pickup {
     this.seat.userData.windshield = true;
     area.mover(this.group);
     const cab = this.cab = area.group([0, 0, 0], 0, this.group);
-    const hood = truckBody(area, cab, place, false, (name) => !name.startsWith('front') || !this.travelLock, true);
+    this.cabLight = new CabLight(cab);
+    this.headlights = addHeadlights(area, this.group, cab);
+    const hood = truckBody(area, cab, place, false, (name) => !name.startsWith('front') || !this.travelLock, true, false);
     hood.position.set(...HOOD);
     cab.add(hood);
     cab.getObjectByName('gear_lever')!.visible = false; // the gas lever stands there
@@ -87,7 +95,7 @@ export class Pickup {
     pickupBed(area, this.group);
     this.doors = FRONT_SIDES.map((side) => area.find<Hinge>(`truck_door_${frontDoor(side)}`));
     this.latches = FRONT_SIDES.map((side) => area.find<Latch>(`inner_handle_${frontDoor(side)}`));
-    frontDoorAccess(area, this.group, () => this.travelLock || this.seating ? 'busy' : this.riding ? 'inside' : 'outside',
+    frontDoorAccess(area, this.group, () => this.travelLock ? 'busy' : this.riding ? 'inside' : 'outside',
       (side, entering) => { if (entering) void this.getIn(); else void this.getOut(side); });
 
     // The key, right of the wheel. Turn it clockwise as far as it goes; it springs back to where the engine stays on.
@@ -102,6 +110,10 @@ export class Pickup {
     const steel = place.daylight.paint({ map: SHEET, gloss: true });
     const part = () => new Builder(onSheet(PLAIN));
     cab.add(this.wheels = new RoadWheels(steel));
+    area.rooms.onDraw(this.wheels, () => {
+      // The floor and the closed doors hide the wheels from inside the cab.
+      if (area.rooms.lookingThroughPortals && this.doors.every((door) => door.value === 0)) area.rooms.suppress(this.wheels);
+    });
     // The lever has a central stop, a forward throw and one reverse gear.
     this.gas = new DriveLever(area, { name: 'gas', parent: cab, at: [-0.049, DECK - 0.02, -0.42], axis: 'x', degrees: -45, heavy: 0.25 });
     const stick = area.group([0, 0, 0], 0, this.gas.part);
@@ -174,6 +186,7 @@ export class Pickup {
     shadow.renderOrder = 6;
     this.group.add(shadow);
     cab.scale.setScalar(ROOMY);
+    addCabinContents(area, cab);
   }
 
   /** From 0 to 1: what the lever asks of the engine. */
@@ -198,7 +211,7 @@ export class Pickup {
   get driver() { return this.doors[0]; }
 
   get doorInterlock() {
-    return !this.riding || this.seating
+    return !this.riding
       || this.doors.some((door) => door.held || door.value > 0 || door.opening)
       || this.latches.some((latch) => latch.held || latch.value > 0 || latch.opening);
   }
@@ -221,19 +234,23 @@ export class Pickup {
       const to = nudge.left ? 0.5 + nudge.side * 0.3 : 0.5;
       wheel.moveTo(wheel.value + MathUtils.clamp(to - wheel.value, -0.8 * dt, 0.8 * dt));
     }
-    const { x, z } = group.position;
+    const { x: worldX, z } = group.position;
+    const lane = shorePosition(worldX, z, false);
+    const curved = lane && lane.at >= -0.02 ? lane : undefined;
+    const x = curved?.side ?? worldX;
+    const localHeading = angle(this.heading - (curved?.heading ?? 0));
     const back = MathUtils.clamp(x * 0.09, -MOST * 0.6, MOST * 0.6);
     let wish = (wheel.value - 0.5) * 2 * MOST * 1.35 + (wheel.held || nudge.left ? 0 : back);
     wish = MathUtils.clamp(wish, -MOST, MOST);
     // Heading left is positive, and goes toward -x.
     const outward = -Math.sign(wish) === Math.sign(x);
     if (outward) wish *= MathUtils.clamp((LIMIT - Math.abs(x)) / (LIMIT - VERGE), 0, 1);
-    if (Math.abs(x) > LIMIT - 0.1 && -Math.sign(this.heading) === Math.sign(x)) wish = back;
+    if (Math.abs(x) > LIMIT - 0.1 && -Math.sign(localHeading) === Math.sign(x)) wish = back;
     // It starts beside the road, and drives up onto it whatever the hands do.
     if (Math.abs(x) > LIMIT + 0.1) wish = Math.sign(x) * Math.max(Math.abs(back), wish * Math.sign(x));
     wish = MathUtils.lerp(MathUtils.clamp(x * 0.16, -MOST, MOST), wish, MathUtils.smoothstep(left, 22, 60));
     const step = speed * dt;
-    const heading = this.heading + (wish - this.heading) * (1 - Math.exp(-step * 0.32));
+    const heading = localHeading + (wish - localHeading) * (1 - Math.exp(-step * 0.32));
     const most = Math.max(LIMIT + 0.1, Math.abs(x));
     let nextX = MathUtils.clamp(x - Math.sin(heading) * step, -most, most);
     // Keep both wheel tracks on the remaining road through the washout.
@@ -242,15 +259,24 @@ export class Pickup {
       const safe = -0.48 + clear * (LIMIT + 0.48);
       nextX = Math.max(x - step * 0.13, Math.min(nextX, safe));
     }
-    const next = { x: nextX, z: group.position.z - Math.cos(heading) * step, heading };
-    if (step && left - step < 0.05) [next.x, next.heading] = [0, 0];
+    const atEnd = step && left - step < 0.05;
+    const arriveHeading = atEnd ? 0 : heading;
+    const next = { x: atEnd ? 0 : nextX, z: z - Math.cos(heading) * step, heading: arriveHeading };
+    if (curved) {
+      const at = curved.at + (atEnd ? left : Math.cos(heading) * step);
+      const aim = roadPoint(at, next.x);
+      Object.assign(next, { x: aim.x, z: aim.z, heading: aim.heading + arriveHeading });
+    } else if (next.z < FORK_Z) {
+      const aim = roadPoint(FORK_Z - next.z, next.x);
+      Object.assign(next, { x: aim.x, z: aim.z, heading: aim.heading + arriveHeading });
+    }
     this.syncMotion();
     const before = this.motion.distance;
     const turn = (next.heading - this.heading) / Math.max(step, 0.01);
     this.motion.steer = MathUtils.lerp(this.motion.steer, MathUtils.clamp(turn * TURN_RADIUS, -0.45, 0.45), 1 - Math.exp(-9 * dt));
     if (step && this.motion.follow(next, step)) this.motion.speed = speed;
     this.place(this.motion.pose, dt, this.motion.distance - before);
-    return MathUtils.clamp((Math.abs(group.position.x) - VERGE) / (LIMIT - VERGE), 0, 1);
+    return MathUtils.clamp((Math.abs(shorePosition(group.position.x, group.position.z)?.side ?? group.position.x) - VERGE) / (LIMIT - VERGE), 0, 1);
   }
 
   get laneFollowing() { return this.auto && !this.seeking; }
@@ -297,7 +323,14 @@ export class Pickup {
       steer = 0;
       if (motion.jammed && engine && this.power > 0) wish = -motion.jammed * REVERSE_SPEED;
       else if (!this.route.length && motion.speed === 0 && engine && this.power > 0) {
-        this.finding ??= returnToRoad(motion.pose, this.fits);
+        if (!this.finding) {
+          const { x, z } = motion.pose;
+          const lane = shorePosition(x, z, false);
+          this.finding = returnToRoad(motion.pose, this.fits, lane && lane.at >= 0 ? lane : undefined, lane && lane.at >= 0 ? (pose) => {
+            const now = shorePosition(pose.x, pose.z, false);
+            return !!now && Math.abs(now.side) < 0.55 && Math.abs(angle(pose.heading - now.heading)) < 0.16;
+          } : undefined);
+        }
         const result = this.finding.next();
         if (result.done) {
           this.finding = null;
@@ -319,8 +352,8 @@ export class Pickup {
       }
     }
     if (!engine) wish = 0;
-    if (wish > 0 && Math.cos(this.heading) > 0.25) wish = Math.min(wish, speedLimit);
-    if (motion.speed > speedLimit && Math.cos(this.heading) > 0.25) motion.speed = speedLimit;
+    if (wish > 0) wish = Math.min(wish, speedLimit);
+    if (motion.speed > speedLimit) motion.speed = speedLimit;
     motion.step(dt, wish, steer, limit, exact);
     const moved = motion.distance - before;
     if (exact) {
@@ -334,7 +367,8 @@ export class Pickup {
       }
     }
     this.place(motion.pose, dt, moved);
-    return MathUtils.clamp((Math.abs(motion.pose.x) - VERGE) / (LIMIT - VERGE), 0, 1);
+    const lane = shorePosition(motion.pose.x, motion.pose.z);
+    return MathUtils.clamp((Math.abs(lane?.side ?? motion.pose.x) - VERGE) / (LIMIT - VERGE), 0, 1);
   }
 
   private place(pose: Pose, dt: number, moved: number) {
@@ -353,12 +387,13 @@ export class Pickup {
     chassis.sink += ((motion.jammed ? 0.083 : 0) - chassis.sink) * spring;
     chassis.pitch += (pitch - motion.jammed * chassis.sink * 0.53 - chassis.pitch) * spring;
     chassis.roll += (MathUtils.clamp(roll, -0.09, 0.09) - chassis.roll) * spring;
-    const rough = Math.min(1, Math.abs(x) / (z > FOREST ? 5 : 3)) ** 2;
+    const lane = shorePosition(x, z);
+    const rough = Math.min(1, Math.abs(lane?.side ?? x) / (z > FOREST ? 5 : 3)) ** 2;
     const heave = Math.sin(motion.distance * 5.4) * rough * Math.min(0.013, Math.abs(motion.speed) * 0.002);
     chassis.heave += (heave - chassis.heave) * spring;
     this.heading = heading;
     const high = (fl + fr + rl + rr) * 0.25 + 0.016;
-    group.position.set(x, Math.max(dropAt(z) - 0.03, high) + chassis.heave - chassis.sink, z);
+    group.position.set(x, (lane && z < FORK_Z ? high : Math.max(dropAt(z) - 0.03, high)) + chassis.heave - chassis.sink, z);
     group.rotation.set(chassis.pitch, heading, chassis.roll);
     const wheelMetres = (moved + (motion.slip ? motion.jammed * 6 * dt : 0)) / ROOMY;
     this.wheels.update(wheelMetres, Math.atan(WHEELBASE * motion.steer / TURN_RADIUS));
@@ -376,14 +411,21 @@ export class Pickup {
     }
   }
 
-  /** What lies in the bed rides along. What is dropped in the cab goes in the backpack, or it would lie on the road. */
+  /** Loose cargo follows the truck in both the bed and the cab. */
   private takeAlong(load: Prop[], moved: Matrix4) {
     const { area } = this;
-    const turned = new Quaternion().setFromRotationMatrix(moved);
+    const turned = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(moved));
     for (const prop of load) area.physics.moveTo(prop, prop.mesh.position.clone().applyMatrix4(moved), turned.clone().multiply(prop.mesh.quaternion));
-    for (const prop of [...area.physics.props]) {
-      if (!prop.held && !load.includes(prop) && prop.item && prop.taken && prop.mesh.position.distanceTo(area.game.player.feet()) < 1.5) area.game.sack.stow(prop);
-    }
+  }
+
+  private resizeCab(scale: number) {
+    const { area, cab } = this;
+    cab.updateWorldMatrix(true, false);
+    const before = cab.matrixWorld.clone().invert();
+    const load = area.physics.props.filter((prop) => !prop.held && prop.body.isEnabled() && area.game.things.containerOf(prop) === cab);
+    cab.scale.setScalar(scale);
+    cab.updateWorldMatrix(true, true);
+    this.takeAlong(load, cab.matrixWorld.clone().multiply(before));
   }
 
   /** Puts the player's head where a driver has it, however tall the player is. */
@@ -402,13 +444,7 @@ export class Pickup {
     const away = player.head().sub(this.seat.getWorldPosition(new Vector3()));
     const out = !player.crouched && (Math.abs(away.y) > TOO_HIGH || Math.hypot(away.x, away.z) > TOO_FAR);
     this.off = out ? this.off + dt : 0;
-    if (this.off > 0.8 && !this.doorInterlock) void this.fade(() => this.sit());
-  }
-
-  private async fade(then: () => void) {
-    this.seating = true;
-    await this.area.game.fade(then);
-    this.seating = false;
+    if (this.off > 0.8 && !this.doorInterlock) this.sit();
   }
 
   /** From the seat to the road beside the truck, which is its real size again. */
@@ -416,23 +452,23 @@ export class Pickup {
     const { player } = this.area.game;
     const ground = groundBeside(this.area, this.group, side, 1.95, -0.35);
     if (!ground) return;
-    await this.fade(() => {
+    const exit = () => {
       this.riding = false;
       player.ride(null);
       for (const hand of player.hands) { hand.grip?.release(); hand.grip = null; }
-      this.cab.scale.setScalar(1);
       player.placeAt(ground, MathUtils.radToDeg(this.heading));
-    });
+      this.resizeCab(1);
+      this.onExit?.();
+    };
+    exit();
   }
 
   private async getIn() {
     const { player } = this.area.game;
-    await this.fade(() => {
-      for (const hand of player.hands) { hand.grip?.release(); hand.grip = null; }
-      this.cab.scale.setScalar(ROOMY);
-      this.sit();
-      this.riding = true;
-      for (const door of this.doors) door.moveTo(0);
-    });
+    for (const hand of player.hands) { hand.grip?.release(); hand.grip = null; }
+    this.resizeCab(ROOMY);
+    this.sit();
+    this.riding = true;
+    for (const door of this.doors) door.moveTo(0);
   }
 }

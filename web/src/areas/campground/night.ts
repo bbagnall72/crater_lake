@@ -11,6 +11,7 @@ import { LAMP, OFFICE_ROOM, PORCH_BULB } from './models/office';
 import { haloes } from '../../engine/haloes';
 import { CEILING, FLOOR } from './models/washroom';
 import { addMoon } from './moon';
+import { HEADLIGHT_BEAM, HeadlightBeam } from '../../truck/headlightBeam';
 import { PICTURES } from './pictures';
 
 /** What is left of the light of the day, when it comes from the moon. The shadows in the pictures are its shadows. */
@@ -34,10 +35,11 @@ const OFFICE_LIGHT = `
 const NIGHT_LIGHT = `
   uniform sampler2D lampLight; uniform sampler2D lampSide; uniform vec4 lampPlace; uniform vec3 moon;
   uniform int glowCount; uniform vec4 glowAt[4]; uniform vec3 glowShine[4]; uniform vec4 glowRoom[4]; uniform vec3 beamAt; uniform vec3 beamWay; uniform float beamPower;
+  ${HEADLIGHT_BEAM}
   vec3 nightFacing(vec3 place, vec3 way) {
     vec3 facing = normalize(way);
     #ifdef DOUBLE_SIDED
-      facing *= dot(facing, cameraPosition - place) < 0.0 ? -1.0 : 1.0;
+      facing *= dot(facing, (cameraPosition - campOffset) - place) < 0.0 ? -1.0 : 1.0;
     #endif
     return facing;
   }
@@ -78,6 +80,7 @@ const NIGHT_LIGHT = `
       float aimed = smoothstep(0.905, 0.975, dot(out_ / away, beamWay));
       light += vec3(1.0, 0.94, 0.8) * beamPower * aimed * smoothstep(19.0, 6.0, away) / (1.0 + away * away * 0.07) * max(0.15, -dot(facing, out_ / away));
     }
+    light += headlightColor * headlightBeam(place);
     return light;
   }
   vec3 nightLight(vec3 place, vec3 way) {
@@ -104,6 +107,7 @@ export class Night {
   private officeRooms: Vector4[] = [];
   private done = new Set<Material>();
   private beam = { at: { value: new Vector3() }, way: { value: new Vector3() }, power: { value: 0 } };
+  private truckBeam = new HeadlightBeam();
   private office = officeLamp();
   private officeSpace = { value: new Matrix4() };
   private officeBulb = { value: new Vector3(this.office.x, this.office.y, this.office.z) };
@@ -114,7 +118,8 @@ export class Night {
     const [x, z, wide, deep] = LAYOUT.near;
     this.uniforms = {
       lampLight: { value: PICTURES.lamps }, lampSide: { value: PICTURES.lampsides }, lampPlace: { value: new Vector4(x, z, 1 / wide, 1 / deep) },
-      moon: { value: MOON }, glowCount: this.glowCount, glowAt: { value: this.at }, glowShine: { value: this.shine }, glowRoom: { value: this.rooms }, beamAt: this.beam.at, beamWay: this.beam.way, beamPower: this.beam.power,
+      ...this.truckBeam.uniforms,
+      moon: { value: MOON }, campOffset: { value: area.scene.position }, glowCount: this.glowCount, glowAt: { value: this.at }, glowShine: { value: this.shine }, glowRoom: { value: this.rooms }, beamAt: this.beam.at, beamWay: this.beam.way, beamPower: this.beam.power,
     };
     const [[ox, oz, turn]] = THINGS.office;
     const frame = this.officeSpace.value.makeRotationY(turn * Math.PI / 180).setPosition(ox, 0, oz);
@@ -129,7 +134,11 @@ export class Night {
     this.addSky();
     this.addLamps();
     this.followPlayer();
-    area.onUpdate(() => this.update());
+    area.onPreview(() => this.update());
+  }
+
+  headlights(at: Vector3, angle: number, power: number, pitch = 0) {
+    this.truckBeam.set(at, angle, pitch, power);
   }
 
   glow(at: V3, color: number | Color, power: number, reach: number, room?: Glow['room']): Glow {
@@ -148,8 +157,8 @@ export class Night {
     const [before, key] = [material.onBeforeCompile, material.customProgramCacheKey()];
     material.onBeforeCompile = (shader, renderer) => {
       before.call(material, shader, renderer);
-      Object.assign(shader.uniforms, { officeSpace: this.officeSpace, officeBulb: this.officeBulb, officeFollow: this.officeFollow });
-      shader.vertexShader = `varying float vOfficeLight;\n${OFFICE_LIGHT}\n${shader.vertexShader}`.replace(
+      Object.assign(shader.uniforms, { officeSpace: this.officeSpace, officeBulb: this.officeBulb, officeFollow: this.officeFollow, officeOffset: this.uniforms.campOffset });
+      shader.vertexShader = `varying float vOfficeLight; uniform vec3 officeOffset;\n${OFFICE_LIGHT}\n${shader.vertexShader}`.replace(
         '#include <project_vertex>', `#include <project_vertex>
           vec4 officePoint = vec4(transformed, 1.0);
           vec3 officeNormal = normal;
@@ -157,14 +166,14 @@ export class Night {
             officePoint = instanceMatrix * officePoint;
             officeNormal = mat3(instanceMatrix) * officeNormal;
           #endif
-          vOfficeLight = officeLight((modelMatrix * officePoint).xyz, mat3(modelMatrix) * officeNormal);`,
+          vOfficeLight = officeLight((modelMatrix * officePoint).xyz - officeOffset, mat3(modelMatrix) * officeNormal);`,
       );
-      shader.fragmentShader = `varying float vOfficeLight; uniform vec4 officeFollow;\n${shader.fragmentShader}`
+      shader.fragmentShader = `varying float vOfficeLight; uniform vec4 officeFollow; uniform vec3 officeOffset;\n${shader.fragmentShader}`
         .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace(
           'getPointLightInfo( pointLight, geometryPosition, directLight );', `
             getPointLightInfo( pointLight, geometryPosition, directLight );
             // The room and porch fixtures share the moving point light. Use the bounded lamp for these props.
-            if (officeFollow.w > 0.0 && distance(pointLight.position, (viewMatrix * vec4(officeFollow.xyz, 1.0)).xyz) < 0.001) {
+            if (officeFollow.w > 0.0 && distance(pointLight.position, (viewMatrix * vec4(officeFollow.xyz + officeOffset, 1.0)).xyz) < 0.001) {
               directLight.color = vec3(0.0);
               directLight.visible = false;
             }`,
@@ -177,17 +186,22 @@ export class Night {
   }
 
   /** Lets the night fall on everything that has its light in its colours. Call it when all of the area has been made. */
-  fall(besides: Object3D) {
-    const look = (object: Object3D) => {
-      if (object === besides) return;
-      object.children.forEach(look);
-      if (!(object instanceof Mesh)) return;
+  fall(besides: Object3D) { for (const _ of this.fallSteps(besides)) { void _; } }
+
+  *fallSteps(besides: Object3D) {
+    const pending: Object3D[] = [this.area.scene];
+    let count = 0;
+    while (pending.length) {
+      const object = pending.pop()!;
+      if (object === besides) continue;
+      for (const child of object.children) pending.push(child);
+      if (++count % 48 === 0) yield;
+      if (!(object instanceof Mesh)) continue;
       for (const material of [object.material].flat() as Material[]) {
         if (!(material instanceof MeshBasicMaterial) || !material.visible || material.blending === AdditiveBlending || material.userData.shines || this.done.has(material)) continue;
         this.darken(material, object instanceof Panel ? 0.16 : 0);
       }
-    };
-    look(this.area.scene);
+    }
   }
 
   /** `least` is light that is always there, for words that have to be read. */
@@ -199,14 +213,14 @@ export class Night {
     material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
       before.call(material, shader, renderer);
       Object.assign(shader.uniforms, officeLining ? this.officeUniforms : this.uniforms);
-      const passed = (coarse || officeLining ? 'varying vec3 nLight; ' : '') + (coarse ? '' : 'varying vec3 nPlace; varying vec3 nFacing;');
+      const passed = 'uniform vec3 campOffset; ' + (coarse || officeLining ? 'varying vec3 nLight; ' : '') + (coarse ? '' : 'varying vec3 nPlace; varying vec3 nFacing;');
       shader.vertexShader = `${passed}\n${coarse || officeLining ? NIGHT_LIGHT : ''}\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
         vec4 nWorld = vec4(transformed, 1.0);
         vec3 nWay = normal;
         #ifdef USE_INSTANCING
           nWorld = instanceMatrix * nWorld; nWay = mat3(instanceMatrix) * nWay;
         #endif
-        ${coarse ? 'nLight = nightLight((modelMatrix * nWorld).xyz, mat3(modelMatrix) * nWay);' : 'nPlace = (modelMatrix * nWorld).xyz; nFacing = mat3(modelMatrix) * nWay;'}
+        ${coarse ? 'nLight = nightLight((modelMatrix * nWorld).xyz - campOffset, mat3(modelMatrix) * nWay);' : 'nPlace = (modelMatrix * nWorld).xyz - campOffset; nFacing = mat3(modelMatrix) * nWay;'}
         ${officeLining ? 'nLight = fixedNightLight(nPlace, nightFacing(nPlace, nFacing));' : ''}`);
       const light = coarse ? 'nLight' : officeLining ? 'nLight + liveNightLight(nPlace, nightFacing(nPlace, nFacing))' : 'nightLight(nPlace, nFacing)';
       shader.fragmentShader = `${passed}\n${coarse ? '' : NIGHT_LIGHT}\n${shader.fragmentShader}`.replace(
@@ -218,7 +232,7 @@ export class Night {
   }
 
   private update() {
-    const eyes = this.area.game.player.head();
+    const eyes = this.area.eyes();
     // The four that matter most from here.
     const shown = this.glows.filter((g) => g.power > 0.001).sort((a, b) => a.at.distanceTo(eyes) - a.reach - b.at.distanceTo(eyes) + b.reach).slice(0, 4);
     this.glowCount.value = shown.length;
@@ -243,8 +257,8 @@ export class Night {
     const { beam } = this.area;
     this.beam.power.value = beam.intensity > 0 ? 1.9 : 0;
     if (!beam.intensity) return;
-    beam.getWorldPosition(this.beam.at.value);
-    beam.target.getWorldPosition(this.beam.way.value).sub(this.beam.at.value).normalize();
+    beam.getWorldPosition(this.beam.at.value).sub(this.area.scene.position);
+    beam.target.getWorldPosition(this.beam.way.value).sub(this.area.scene.position).sub(this.beam.at.value).normalize();
   }
 
   /** Hands, people and loose things are lit by the lamp nearest to the player. There is one real light, and it goes along. */
@@ -256,8 +270,8 @@ export class Night {
     this.area.scene.add(light);
     let power = 0;
     let here: Vector4 | null = null;
-    this.area.onUpdate((dt) => {
-      const eyes = this.area.game.player.head();
+    this.area.onPreview((dt) => {
+      const eyes = this.area.eyes();
       const near = spots.reduce((a, b) => (Math.hypot(a.x - eyes.x, a.z - eyes.z) < Math.hypot(b.x - eyes.x, b.z - eyes.z) ? a : b));
       // It goes out before it lights up somewhere else.
       power = near === here ? Math.min(1, power + dt * 2) : power - dt * 4;
@@ -284,7 +298,7 @@ export class Night {
     const stars = new Points(sky, new PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false, blending: AdditiveBlending }));
     stars.renderOrder = 11;
     stars.frustumCulled = false;
-    area.onUpdate(() => { const { x, z } = area.game.player.head(); stars.position.set(x, 0, z); });
+    area.onPreview(() => { const { x, z } = area.eyes(); stars.position.set(x, 0, z); });
     area.scene.add(stars);
     addMoon(area);
   }

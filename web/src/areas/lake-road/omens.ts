@@ -90,11 +90,11 @@ export function addRockfall(area: Area, paints: Paints, z: number, fullSpeed: nu
 }
 
 /** Five animals among the trees: metres from the middle of the road, along it, and how high. Each place is one that the driver can see between the trunks. */
-const PLACES = [[-11, 24, 1.95], [10, -4, 1.25], [-9, -8, 3.7], [12, -36, 1.9], [-11, -28, 1.95]];
+const PLACES = [[-7.4, 24, 0.71], [7.7, -4, 1.05], [-9, -8, 2.4], [8.8, -36, 0.82], [-7.8, -28, 0.63]];
 /** Their eyes. They blink, each pair in its own time, and are gone when the truck comes near. */
-export function addEyes(area: Area, middle: number) {
+export function addEyes(area: Area, paints: Paints, middle: number) {
   const roll = dice(66);
-  const material = new MeshBasicMaterial({ vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: DoubleSide });
+  const material = paints.eyes(new MeshBasicMaterial({ vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: DoubleSide }));
   const pairs = PLACES.map(([out, along, high]) => {
     const apart = 0.055 + roll() * 0.025;
     const pair = new Builder();
@@ -103,7 +103,7 @@ export function addEyes(area: Area, middle: number) {
     }
     const mesh = new Mesh(pair.build(), material);
     const z = middle + along;
-    mesh.position.set(out, high, z);
+    mesh.position.set(out, groundAt(out, z) + high, z);
     mesh.renderOrder = 11;
     area.scene.add(mesh);
     return { mesh, blink: roll() * 3, shut: 0, open: 1 };
@@ -113,12 +113,12 @@ export function addEyes(area: Area, middle: number) {
     for (const pair of pairs) {
       const { mesh } = pair;
       const away = mesh.position.z - head.z; // negative in front
-      const watching = away < -9 && away > -75;
+      const watching = paints.beam.power > 0 && away < -9 && away > -75;
       if (!watching && pair.open < 0.05) { mesh.visible = false; continue; }
       if (area.time > pair.blink) {
-        pair.shut = area.time + 0.17 + Math.random() * 0.12;
+        pair.shut = area.time + 0.17 + roll() * 0.12;
         // Every few seconds, and now and then twice in a row.
-        pair.blink = pair.shut + (Math.random() < 0.25 ? 0.22 : 1.4 + Math.random() * 3.2);
+        pair.blink = pair.shut + (roll() < 0.25 ? 0.22 : 1.4 + roll() * 3.2);
       }
       const blink = area.time < pair.shut;
       pair.open += ((watching && !blink ? 1 : 0) - pair.open) * Math.min(1, dt * 26);
