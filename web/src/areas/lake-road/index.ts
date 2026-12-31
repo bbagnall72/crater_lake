@@ -1,6 +1,5 @@
 import { BufferGeometry, DirectionalLight, MathUtils, Mesh, Vector2, Vector3, type Fog } from 'three';
 import type { Area } from '../../engine/area';
-import { trimDrivingCab } from '../../truck';
 import { roadMirrors } from '../../engine/mirror';
 import { Daylight } from '../../engine/paint';
 import { PICTURES as TREES } from '../../nature/pictures';
@@ -113,7 +112,6 @@ function buildRoad(area: Area) {
   let cleared = false;
   const truck = new Pickup(area, [START_X, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void turnOn(), () => turnOff(), (volume) => radio.setVolume(volume), vehicleRoad(area, gorgeObstacles, () => cleared, () => rocks?.positions() ?? [],
     () => released ? REAR_BARRIER + 0.2 : -Infinity, () => approach.open ? Infinity : CAMP_GATE - 0.2));
-  trimDrivingCab(area, truck.group, () => truck.riding);
   truck.gas.locked = true;
   /**
    * `engine`: it runs, and that is up to whoever holds the key. `stopped`: the truck cannot be driven, because nobody sits in it
