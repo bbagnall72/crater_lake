@@ -5,6 +5,10 @@ import type { Player } from '../engine/player';
 
 /** A front door has to clear the opening before the player can walk through it. */
 export const DOOR_OPEN = 0.5;
+/** From inside, the shoulder does the rest. */
+const AJAR = 0.25;
+/** Seconds of pushing at closed doors before the player is told what to do, and before that is said again. */
+const [PUZZLED, TOLD] = [0.8, 25];
 
 export const FRONT_SIDES = [-1, 1] as const;
 export type FrontSide = typeof FRONT_SIDES[number];
@@ -43,7 +47,9 @@ class DoorWalk {
     }
     const forward = -player.fromHead(player.head().add(push)).z;
     const across = this.side.setFromMatrixColumn(truck.matrixWorld, 0).normalize().dot(push);
-    this.held = forward > 0.6 && across * direction * -this.sign > 0.6 ? this.held + dt : 0;
+    // Nobody turns squarely to the opening before getting out: on the seat, any push ahead that is not toward the other side means "out".
+    const meant = direction < 0 ? forward > 0.5 && across * this.sign > -0.35 : forward > 0.6 && across * -this.sign > 0.6;
+    this.held = meant ? this.held + dt : 0;
     if (this.held < (direction > 0 ? 0.22 : 0.45)) return false;
     this.reset();
     return true;
@@ -59,7 +65,7 @@ export function frontDoorAccess(area: Area, truck: Object3D, state: () => 'insid
     const door = area.find<Hinge>(`truck_door_${frontDoor(side)}`);
     const walk = new DoorWalk(player, truck, side);
     const open = () => door.value > DOOR_OPEN;
-    const allowed = (entering: boolean) => open() && state() === (entering ? 'outside' : 'inside');
+    const allowed = (entering: boolean) => (open() || (!entering && door.value > AJAR)) && state() === (entering ? 'outside' : 'inside');
     const go = (entering: boolean) => {
       if (!allowed(entering)) return;
       for (const walk of walks) walk.reset();
@@ -86,6 +92,14 @@ export function frontDoorAccess(area: Area, truck: Object3D, state: () => 'insid
       if (walk.update(dt, direction)) go(direction > 0);
     });
     return walk;
+  });
+  let [pushed, told] = [0, -Infinity];
+  area.onUpdate((dt) => {
+    const shut = state() === 'inside' && FRONT_SIDES.every((side) => area.find<Hinge>(`truck_door_${frontDoor(side)}`).value <= AJAR);
+    pushed = shut && !player.locked && player.push.lengthSq() > 0.36 ? pushed + dt : 0;
+    if (pushed < PUZZLED || area.time - told < TOLD) return;
+    told = area.time;
+    area.game.toast('To get out: pull the handle on the door, then push forward', 5);
   });
 }
 

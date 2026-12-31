@@ -94,14 +94,25 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
   let signed = area.marked('checked_in');
   let met = false;
   let greeting: Promise<void> | undefined;
+  // The crate is low. This is the moment to learn how to kneel.
+  let shown = -Infinity;
+  const kneel = () => {
+    const { player } = area.game;
+    if (signed || player.crouched || !page.prop || area.time - shown < 20) return;
+    shown = area.time;
+    area.game.toast(player.flat ? 'Press C to kneel beside the crate, then sign with the pen. C again: stand up.'
+      : 'Press B on the right controller to kneel beside the crate, then sign with the pen. B again: stand up.', 9);
+  };
   const greet = () => greeting ??= greetOffice(area, score());
   const page = area.socket({
     name: 'crate_top', parent: crate, at: [0.14, CRATE + BOOK[1] / 4 + 0.001, 0], turn: [0, 180, 0], accepts: 'guest_book', reach: 0.3, outline: [BOOK[0], BOOK[2]],
     sound: { effect: 'bag_thud', pitch: 0.93, volume: 0.23 },
     onFill: () => {
       if (signed) return;
-      if (met) area.remark('bev_book');
-      else void bev.talk();
+      if (met) {
+        area.remark('bev_book');
+        kneel();
+      } else void bev.talk();
     },
   });
   const { bev, reel } = addBev(area, {
@@ -111,6 +122,7 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
       if (signed) return;
       if (page.prop) {
         met = true;
+        kneel();
         return area.say('bev_book');
       }
       await area.say(met ? 'bev_waiting' : 'bev_hello');
@@ -140,8 +152,12 @@ function addOwner(area: Area, loose: Placed['loose'], night: Night, ring: IUnifo
     await glow(area, ring);
     reel();
   };
-  area.onUpdate(() => {
+  let standing = 0;
+  area.onUpdate((dt) => {
     if (signed || !page.prop) return;
+    // Told again when somebody goes on standing there with the pen.
+    standing = !area.game.player.crouched && area.game.player.feet().distanceTo(page.position()) < 2 ? standing + dt : 0;
+    if (standing > 22) { standing = 0; kneel(); }
     for (const pen of area.physics.props) {
       if (pen.tag !== 'pen' || !pen.held) { last.delete(pen); continue; }
       page.place.worldToLocal(pen.mesh.localToWorld(tip.copy(pen.tip!)));

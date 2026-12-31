@@ -132,6 +132,7 @@ export class Sack {
   flip() {
     if (this.open) return this.close();
     const { area, player } = this.game;
+    if (player.seat) return; // at the wheel it would hang in front of the windscreen, and a hand is near the shoulder all the time
     this.open = true;
     this.page = 0;
     const head = player.head();
@@ -258,7 +259,7 @@ export class Sack {
 
   update() {
     const { player, progress, area } = this.game;
-    if (this.pack && this.pack.position.distanceTo(player.head()) > LEFT_BEHIND) this.close();
+    if (this.pack && (player.seat || this.pack.position.distanceTo(player.head()) > LEFT_BEHIND)) this.close();
     const item = player.held.find((p) => p.item) ?? null;
     if (item && item !== this.last && !progress.marked('hint.stowed') && area.time - this.explained > AGAIN) {
       this.explained = area.time;

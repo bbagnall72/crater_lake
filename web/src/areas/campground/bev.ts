@@ -76,6 +76,8 @@ export function addBev(area: Area, fishing?: { dock: Dock; talk: () => Promise<v
   const wakeFacing = tent ? Math.atan2(tent[0] - start[0], tent[2] - start[2]) : 0;
   let raise = 0, lift = 0, playing = false, finished = !tent;
   let buglePose: (() => void) | undefined;
+  /** Nobody talks and blows at the same time: her first word ends the call at once. */
+  let hush = () => {};
   const emitter = tent && area.group([start[0], 1.47, start[2]]);
   const rounds = [shelf, desk, ...aisle.slice(0, -1).reverse(), outside, porch, outside, ...aisle];
   const bearing = MathUtils.degToRad(THINGS.dock[0][2] - 58);
@@ -157,6 +159,7 @@ export function addBev(area: Area, fishing?: { dock: Dock; talk: () => Promise<v
   const bev = area.character({
     who: 'owner', at: start, notices: false,
     async onTalk() {
+      hush();
       talking = true;
       try {
         if (fishing) await fishing.talk();
@@ -170,6 +173,7 @@ export function addBev(area: Area, fishing?: { dock: Dock; talk: () => Promise<v
         const player = area.game.player.feet();
         const toPlayer = Math.atan2(player.x - at.x, player.z - at.z);
         const speaking = talking || state.speaking;
+        if (speaking) hush();
         const turnTo = (yaw: number) => {
           const delta = Math.atan2(Math.sin(yaw - facing), Math.cos(yaw - facing));
           facing += MathUtils.clamp(delta, -3 * dt, 3 * dt);
@@ -249,10 +253,18 @@ export function addBev(area: Area, fishing?: { dock: Dock; talk: () => Promise<v
     area.mark('reveille');
     if (clip) {
       playing = true;
-      const stop = area.sound.speak(clip, emitter, 1, 0.82, 6, true);
-      area.onLeave(stop);
-      await area.wait(clip.duration);
-      playing = false;
+      let loud: AudioParam | undefined;
+      const stop = area.sound.speak(clip, emitter, 1, 0.82, 6, true, (gain) => { loud = gain; });
+      hush = () => {
+        loud?.setValueAtTime(0, 0);
+        stop();
+        playing = false;
+        hush = () => {};
+      };
+      area.onLeave(() => hush());
+      const over = area.time + clip.duration;
+      await area.until(() => !playing || area.time >= over);
+      hush();
     }
     raise = 0.72;
     const limit = area.time + 20;
