@@ -242,7 +242,7 @@ export function addShoreSigns(area: Area, paints: Paints) {
     for (let x = -4; x <= 2.5; x += 0.63) timbers.box([0.29, 0.23, 0.018], [x, h, 0.149], { color: 0xae552f });
   }
   lit(timbers, fork);
-  sign(fork, 'ROAD CLOSED\nWASHOUT', 1.4, 0.66, [-0.85, 1.19, 0.144], '#d7ae58', '#372c20');
+  sign(fork, 'ROAD CLOSED\nWASHOUT', 1.4, 0.66, [-0.85, 1.19, 0.168], '#d7ae58', '#372c20');
 
   const p = roadPoint(GATE_AT, 0, true);
   const gate = frame(p.x, p.z, p.heading);

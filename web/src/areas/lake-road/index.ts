@@ -95,6 +95,7 @@ function buildRoad(area: Area) {
   const lakeGrove = new Grove(31, false, true);
   addForest(lakeGrove, LAKE_ZONE[0], AT_LAKE + 8, 920);
   const lake = shownBetween(area, LAKE_ZONE[0] + 90, -1e4, () => addLake(area, paints));
+  area.register('lake', lake);
   addShoreSigns(area, paints);
   let fields: Fields | undefined = new Fields(area, paints, daylight);
   const releaseLandscape = endLandscape();

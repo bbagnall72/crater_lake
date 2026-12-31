@@ -105,7 +105,7 @@ def build(name, parts, uv):
         n = r.shape[1]
         base = len(verts)
         slit = kind in ("head", "beard")
-        lip_y = 126.4 if name == "marshmallow_woman" else 130
+        lip_y = {"marshmallow_woman": 126.4, "fisherman": 133.2}.get(name, 130)
         seam = min(range(len(r)), key=lambda j: abs(r[j, 0, 1] - lip_y))
         first_face = len(faces)
         for j, ring in enumerate(r):

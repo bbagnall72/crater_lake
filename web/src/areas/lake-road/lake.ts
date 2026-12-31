@@ -115,19 +115,36 @@ export function addLake(area: Area, paints: Paints) {
       return [photoX(x), row + (FIRST + 3 - row) * v];
     },
   });
-  // The west bank curves back toward the washout outside the lookout photograph.
+  // West of the photograph the crater wall goes on round to the forest behind the lookout, equally high to the eye.
   const westRow = footRow(from);
-  const westHeight = west.distanceTo(EYE) * (westRow - FIRST - 3) / FOCAL;
-  land.surface(32, 7, (u, v) => {
-    const span = u * (westBank.length - 1);
-    const index = Math.min(westBank.length - 2, Math.floor(span));
-    const [[x, z], [nextX, nextZ]] = [westBank[index], westBank[index + 1]];
-    const t = span - index;
-    const slope = v * v;
-    return [x + (nextX - x) * t - slope * (36.9 + 18 * u),
-      LAKE_LEVEL - 1 + v * (westHeight * (1 - u) ** 2 + 9 * u),
-      z + (nextZ - z) * t + slope * (-82 + 110 * u)];
-  }, { uvAt: (u, v) => [photoX(from) * (1 - 0.8 * u), westRow + (FIRST + 3 - westRow) * v] });
+  const westFar = Math.hypot(west.x - EYE.x, west.z - EYE.z);
+  const westSteep = (LAKE_LEVEL - 1 + west.distanceTo(EYE) * (westRow - FIRST - 3) / FOCAL - EYE.y) / westFar;
+  const westWay = Math.atan2(west.x - EYE.x, -(west.z - EYE.z));
+  const ROUND = MathUtils.degToRad(105);
+  const ring = (u: number) => {
+    const way = westWay - ROUND * u;
+    const far = westFar * (1 - 0.72 * MathUtils.smoothstep(u, 0, 1));
+    return { x: EYE.x + Math.sin(way) * far, z: EYE.z - Math.cos(way) * far, far };
+  };
+  land.surface(48, 7, (u, v) => {
+    const { x, z, far } = ring(u);
+    const lean = 1 + v * v * 0.06 * MathUtils.smoothstep(u, 0, 0.2);
+    const foot = LAKE_LEVEL - 1;
+    const joint = 82 * v * v * (1 - MathUtils.smoothstep(u, 0, 0.2)); // it begins where the wall of the photograph ends
+    return [EYE.x + (x - EYE.x) * lean - 0.45 * joint, foot + (EYE.y + westSteep * far * lean - foot) * v, EYE.z + (z - EYE.z) * lean - joint];
+  }, { uvAt: (u, v) => [fold(from - ROUND * u * FOCAL), westRow + (FIRST + 3 - westRow) * v] });
+  // Wooded slopes from the water and the washout to that wall.
+  const inner = [...westBank.map(([x, z]) => [x + 7, LAKE_LEVEL, z - 7]), // a little over the water
+    [-52, dropAt(FORK_Z - 18) - 2.5, FORK_Z - 19], [-62, dropAt(FORK_Z - 8) - 2, FORK_Z - 8], [-34, dropAt(FORK_Z) - 2, FORK_Z + 4], [-34, dropAt(FORK_Z + 25) - 2, FORK_Z + 25]];
+  land.surface(56, 8, (u, v) => {
+    const span = u * (inner.length - 1);
+    const index = Math.min(inner.length - 2, Math.floor(span));
+    const [a, b] = [inner[index], inner[index + 1]];
+    const [x, y, z] = a.map((n, i) => MathUtils.lerp(n, b[i], span - index));
+    const out = ring(u);
+    const hills = Math.sin(Math.PI * v) * Math.min(1, u * 5) * (3 + 2.2 * Math.sin(41 * u + 9 * v) + 1.4 * Math.sin(97 * u - 17 * v));
+    return [MathUtils.lerp(x, out.x, v), MathUtils.lerp(y, LAKE_LEVEL - 1, v ** 0.7) + hills, MathUtils.lerp(z, out.z, v)];
+  }, { uvAt: (u, v) => [WIDE + 1 + u, 0.35 + 0.6 * v] });
   // The foot of the wooded descent closes the basin behind the driver on the shore road.
   const southRidge = southBank.map(([x, z, at], i) => {
     const p = roadPoint(at, i === 0 ? -5.6 : -10);
@@ -148,7 +165,7 @@ export function addLake(area: Area, paints: Paints) {
     if (at.x > ${WIDE}.0) {
       float flecks = texture2D(grit, vThere.xz * 0.13 + vec2(0.0, vThere.y * 0.18)).r;
       float canopy = smoothstep(0.11, 0.55, at.y + (flecks - 0.5) * 0.28);
-      diffuseColor.rgb = mix(vec3(0.12, 0.10, 0.082), vec3(0.055, 0.084, 0.068), canopy) * (0.7 + 0.55 * flecks);
+      diffuseColor.rgb = mix(vec3(0.12, 0.10, 0.082), vec3(0.040, 0.062, 0.058), canopy) * (0.4 + 1.1 * flecks);
     } else {
       vec4 there = onSheet(at);
       if (there.a < 0.5 || at.y < ${FIRST + 1}.0) discard;

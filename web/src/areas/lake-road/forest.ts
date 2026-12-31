@@ -253,8 +253,8 @@ export function addForestWall(area: Area, paints: Paints, loop: RoadLoop) {
     { points: [[5, -85], [5, to]], tall: 13, dark: 0.95 },
     { points: [[-6, -63], [-6, to]], tall: 13, dark: 0.95 },
   ], [
-    { points: [[-13, lake], [-13.4, AT_LAKE + 12], [-19, AT_LAKE + 1], [-46, AT_LAKE - 4]], tall: 14, dark: 1.05 },
-    { points: [[-19, lake], [-19, AT_LAKE + 14], [-30, AT_LAKE + 5], [-60, AT_LAKE + 3]], tall: 19, dark: 0.9 },
+    { points: [[-13, lake], [-13.4, AT_LAKE + 12], [-19, AT_LAKE + 1], [-46, AT_LAKE - 4], [-66, AT_LAKE + 4]], tall: 14, dark: 1.05, ends: true },
+    { points: [[-19, lake], [-19, AT_LAKE + 14], [-30, AT_LAKE + 5], [-60, AT_LAKE + 3], [-72, AT_LAKE + 9]], tall: 19, dark: 0.9, ends: true },
     { points: [[13, lake], [13.4, AT_LAKE + 12], [19, AT_LAKE + 1], [46, AT_LAKE - 4]], tall: 14, dark: 1.05 },
     { points: [[19, lake], [19, AT_LAKE + 14], [30, AT_LAKE + 5], [60, AT_LAKE + 3]], tall: 19, dark: 0.9 },
   ]];
