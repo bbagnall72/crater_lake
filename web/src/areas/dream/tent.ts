@@ -1,4 +1,4 @@
-import { Color, DoubleSide, Mesh, MeshBasicMaterial, type Texture } from 'three';
+import { BoxGeometry, Color, DoubleSide, MathUtils, Mesh, MeshBasicMaterial, type Texture } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
@@ -13,7 +13,7 @@ import { tentRigging } from './tentRigging';
 /** Night as films show it: everything blue and low, but still to be made out. */
 const NIGHT=new Color(0x2f4273), DUSK=new Color(0xa39cae);
 
-export function dreamTent(area: Area, gear: Texture, furniturePhoto: Texture, x: number, z: number) {
+export function dreamTent(area: Area, gear: Texture, furniturePhoto: Texture, x: number, z: number, canOpen: () => boolean) {
   const root = area.group([x, 0, z]);
   root.name = 'Dream tent';
   const mover = area.mover(root);
@@ -93,6 +93,7 @@ export function dreamTent(area: Area, gear: Texture, furniturePhoto: Texture, x:
   moonShadow(paint);
   root.add(new Mesh(door,paint));
   const { z: track, foot, top, half } = FLAP;
+  area.block({ parent: root, box: [2*half+.1,top-foot,.05], at: [0,(top+foot)/2,track] });
   const place = area.group([-.20,1.45,track+.11],0,root);
   const halves = ([-1,1] as const).map((side,i) => {
     const flap = area.slider({
@@ -103,6 +104,11 @@ export function dreamTent(area: Area, gear: Texture, furniturePhoto: Texture, x:
     return flap;
   });
   const edges = [0,0];
+  const curtain = new Mesh(new BoxGeometry(2*half,top-foot,.035),new MeshBasicMaterial({ visible: false }));
+  curtain.position.set(0,(top+foot)/2,track-.06);
+  root.add(curtain);
+  area.selectable({ name: 'open_dream_flap', object: curtain, label: 'Open the tent flap', range: 4,
+    enabled: canOpen, action: () => halves[1].moveTo(1) });
   const pegs = [-1,1].map(side => area.group([side*1.65,.1,track+.24],0,root));
   let hit = -99, shutAt = -1, dentBefore = 0;
   area.onUpdate(dt => {
@@ -121,8 +127,9 @@ export function dreamTent(area: Area, gear: Texture, furniturePhoto: Texture, x:
   });
   return {
     root, place,
+    inside: (px: number,pz: number) => [MathUtils.clamp(px,x-1.33,x+1.33),MathUtils.clamp(pz,z-1.68,z+track-.22)],
     opened: () => edges.some(value => value>.72),
-    knock() { hit=area.time; area.sound.play('dream_knock',place,1,.84,1.15); },
+    knock() { hit=area.time; area.sound.play('dream_knock',place,1,.84,4); },
     shut() { shutAt=area.time; area.sound.play('dream_slam',place); },
     strain(seconds: number) {
       darkness.value=1-.3*smooth(0,.55,seconds);

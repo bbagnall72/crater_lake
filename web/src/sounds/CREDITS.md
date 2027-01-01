@@ -228,5 +228,5 @@ The freezer motor is a real freezer recording. Its start and stop come from a se
 
 ## Dream score
 
-- `dream/dream_score.mp3` is the first 126 seconds of Brian’s *The Crooked Cathedral* from `docs/music`, encoded as stereo MP3. The dream cuts to the record scratch at 2:04.
+- `dream/dream_score.mp3` is Brian’s full *The Crooked Cathedral* from `docs/music`, encoded as stereo MP3. The record scratch follows the closing decay.
 - `dream/dream_horn.mp3`: one held note layered from ["FX War Horn (JH).wav"](https://freesound.org/s/679472/) by Johnnie_Holiday, ["Stylized Medieval Battle Horn Sounds 01"](https://freesound.org/s/886007/) by MalikArsYasakani, ["Erebor-like Horns"](https://freesound.org/s/345830/) by Vendarro and ["shofar blast medium length two tone.m4a"](https://freesound.org/s/479310/) by Sonicsheep on Freesound, tuned to G with `tools/sound/dream_horn.py`. All public domain (CC0 1.0).

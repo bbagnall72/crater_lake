@@ -1,8 +1,8 @@
-import { Group, InstancedMesh, Matrix4, Vector3 } from 'three';
+import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import type { Tester } from '../../../tests/tester';
-import type { Mechanism } from '../../engine/parts/mechanism';
 import { moonRadius, nightMoonAt } from '../../nature/moon';
 import { CUE } from './cues';
+import { TITLE_FLIGHT } from './parade';
 
 function checkInstrumentHeads(procession: Group) {
   const instruments = {
@@ -54,28 +54,44 @@ export default async function dreamEvents(t: Tester) {
   if (!heard('dream_knock')) throw new Error('No knock at the tent');
   await t.quiet();
 
-  const before = game.player.feet();
-  for (let i=0; i<60; i++) game.player.walk(0,-1,1/72);
-  if (game.player.feet().distanceTo(before) > .001) throw new Error('The thumbstick moves the player in the dream');
-  if (game.player.head().distanceTo(t.area.find<Mechanism>('dream_flap_2').part.getWorldPosition(new Vector3())) > 1.15) {
-    throw new Error('The flap is out of reach');
+  const start = game.player.feet();
+  const tent = t.area.scene.getObjectByName('Dream tent')!.position.clone();
+  const checkWall = async (x: number, y: number, axis: 'x' | 'z', edge: number) => {
+    await t.stick(x,y,1.8);
+    const reached = game.player.feet()[axis]-tent[axis];
+    await t.stick(x,y,.25);
+    if (Math.abs(reached-edge) > .19 || Math.abs(game.player.feet()[axis]-tent[axis]-reached) > .015) {
+      throw new Error(`The tent wall at ${axis}=${edge} did not stop the player (at ${reached})`);
+    }
+  };
+  await checkWall(-1,0,'x',1.33);
+  await checkWall(1,0,'x',-1.33);
+  await t.walkTo(tent.x-1.28,start.z,.016);
+  await checkWall(0,1,'z',-1.68);
+  const knocks = () => game.sound.played.filter(effect => effect === 'dream_knock').length;
+  const heardBefore = knocks();
+  await t.run(121);
+  if (knocks() < heardBefore+2 || state.music !== 0 || !phase('opening')()) {
+    throw new Error('Waiting inside the tent stops the knocking or starts the score');
   }
-
-  const flap = t.area.find<Mechanism>('dream_flap_2');
-  const hand = new Group();
-  hand.position.copy(flap.part.getWorldPosition(new Vector3()));
-  const grip = flap.grab(hand);
-  for (let i=0; i<30; i++) {
-    hand.position.x += .018;
-    grip.update(1/72);
-    await t.run(1/72);
-  }
-  grip.release();
-  await t.until('the moon turns',phase('turning'),2);
+  await t.walkTo(tent.x-1.26,start.z,.07);
+  await t.select('open_dream_flap');
+  await t.until('the moon turns',phase('turning'),3);
+  await t.walkTo(start.x,start.z,.08);
+  await checkWall(0,-1,'z',.93);
+  await t.walkTo(start.x,start.z,.03);
   await t.until('the flaps close',phase('closed'),12);
   await t.run(2.9);
   if (heard('dream_lift') || !phase('closed')()) throw new Error('The tent flies before the canvas has time to settle');
+  const beforeLift = game.player.feet();
+  const facing = game.player.camera.getWorldDirection(new Vector3());
   await t.until('the meadow and score',phase('reveal'),6);
+  await t.stick(0,1,.5);
+  const afterLift = game.player.feet();
+  if (Math.hypot(afterLift.x-beforeLift.x,afterLift.z-beforeLift.z) > .001 ||
+    facing.angleTo(game.player.camera.getWorldDirection(new Vector3())) > .001) {
+    throw new Error('The canvas lift changes the player position or fails to freeze it');
+  }
   if (!heard('dream_yell') || !heard('dream_slam') || !heard('dream_lift')) throw new Error('The opening sound sequence is incomplete');
 
   const render = () => {
@@ -86,6 +102,15 @@ export default async function dreamEvents(t: Tester) {
   };
   const at = (beat: number) => t.until(`the score reaches ${beat} s`,() => state.music >= beat,45);
   const named = (name: string) => t.area.scene.getObjectByName(name)!;
+  const animals = (species: string) => ['', 'Mid', 'Far'].flatMap(detail => {
+    const batch = named(species+detail) as InstancedMesh;
+    const matrix = new Matrix4();
+    return Array.from({ length: batch.count }, (_,i) => {
+      batch.getMatrixAt(i,matrix);
+      return new Vector3().setFromMatrixPosition(matrix);
+    });
+  });
+  const leadingAnimals = () => [...animals('Trout'),...animals('Salmon')];
   const canoes = [named('Bev canoe'),named('Theo canoe')];
   const checkPaddlers = () => {
     for (const canoe of canoes) {
@@ -104,6 +129,7 @@ export default async function dreamEvents(t: Tester) {
   const elevations: number[] = [];
   const meteor = named('Dream meteorite');
   const course: Vector3[] = [];
+  let startDistance = Infinity;
   for (const beat of [5,20,21,24,26,29,32,33,CUE.shock,40,45,58,59.5,60,61,63,70,72,72.5,73,73.5,74,74.5,80]) {
     await at(beat);
     if (beat > CUE.meteor && beat < CUE.impact) course.push(meteor.position.clone());
@@ -120,6 +146,7 @@ export default async function dreamEvents(t: Tester) {
       if (beat >= 60 && (moon.getWorldPosition(new Vector3()).distanceTo(goal) > .001 ||
         Math.abs(moon.scale.y*1.49-moonRadius) > .001)) throw new Error('The moon misses the campground distance or size');
     }
+    if (beat === CUE.animals) startDistance = Math.min(...leadingAnimals().map(animal => animal.z));
     if (beat === 63) {
       const head = game.player.head();
       const place = new Matrix4();
@@ -140,10 +167,19 @@ export default async function dreamEvents(t: Tester) {
     throw new Error('The moon does not rise at a steady angular speed');
   }
 
-  const card = named('Title and canoes').children[0];
+  const titleGroup = named('Title and canoes');
+  const card = titleGroup.children[0];
   const shot = () => [card,...canoes].map(obj=>obj.getWorldPosition(new Vector3()));
-  const first = shot();
-  await at(81);
+  await at(TITLE_FLIGHT.flight-.2);
+  if (titleGroup.visible) throw new Error('The title arrives before the animals reach the tent');
+  await at(TITLE_FLIGHT.flight);
+  if (!titleGroup.visible || Math.abs(titleGroup.position.z-startDistance) > .18 ||
+    ![-1,1].every(side => leadingAnimals().some(animal => side*animal.x > 0 && Math.abs(animal.z) < 3))) {
+    throw new Error('The title must start at the animals’ starting distance when they are on both sides');
+  }
+  const passing = () => animals('Turtle').find(animal => animal.x>0 && animal.z>0 && animal.z<10)!.z;
+  const first = shot(), animalStart = passing();
+  await at(TITLE_FLIGHT.flight+1);
   const second = shot();
   const step = second[0].clone().sub(first[0]);
   for (let i=1;i<first.length;i++) {
@@ -152,8 +188,28 @@ export default async function dreamEvents(t: Tester) {
     }
   }
   if (first[1].distanceTo(first[2]) < 4) throw new Error('The two canoes are not apart');
-  if (step.z >= 0 || step.length() > 2.6) throw new Error('The title and canoes pass too quickly');
-  for (const beat of [90,96,101,104.2]) { await at(beat); render(); }
+  if (step.z >= 0 || step.length() >= animalStart-passing()) throw new Error('The title and canoes catch up to the animals');
+
+  const legs = canoes.flatMap(canoe => {
+    const bones: typeof canoe[] = [];
+    canoe.traverse(obj => {
+      if (/^(hips|thigh|shin|foot|toe)/i.test(obj.name)) bones.push(obj);
+    });
+    if (bones.length < 8) throw new Error(`${canoe.name} leg bones are missing`);
+    return bones;
+  });
+  const prior = legs.map(bone => bone.getWorldQuaternion(new Quaternion()));
+  const next = new Quaternion();
+  await t.run(3.6,() => {
+    legs.forEach((bone,i) => {
+      bone.getWorldQuaternion(next);
+      const degrees = prior[i].angleTo(next)*180/Math.PI*72;
+      if (degrees > 20) throw new Error(`${bone.name} turns ${degrees.toFixed(1)}° per second`);
+      prior[i].copy(next);
+    });
+    return false;
+  });
+  for (const beat of [98,101,104.2]) { await at(beat); render(); }
 
   const crow = named('Dream crow'), pickup = named('Dream pickup');
   let secondsInView = 0;
@@ -179,7 +235,14 @@ export default async function dreamEvents(t: Tester) {
   }
   if (secondsInView < 12) throw new Error(`The crow only stays in view for ${secondsInView} s`);
   if (!heard('dream_hum')) throw new Error('The canoe birds pass in silence');
-  await t.until('the music stops',phase('coda'),24);
+  for (const beat of [145,175,TITLE_FLIGHT.readable]) { await at(beat); render(); }
+  const close = shot();
+  await at(TITLE_FLIGHT.readable+5);
+  if (!titleGroup.visible || close[0].distanceTo(game.player.head()) > 16 ||
+    shot().some((position,i) => position.distanceTo(close[i]) > .001)) {
+    throw new Error('The title does not hold close enough to read for five seconds');
+  }
+  await t.until('the music stops',phase('coda'),10);
   if (!heard('dream_scratch') || state.music !== CUE.end) throw new Error('The record scratch misses the end of the score');
   await t.run(11.95);
   await t.until('Wally repeats his warning',() => game.dialogue.subtitle.includes("There's something behind me."),.6);

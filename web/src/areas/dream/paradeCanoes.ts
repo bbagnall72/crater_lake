@@ -4,7 +4,6 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import bev from '../../objects/bev.glb?url';
 import theo from '../../objects/camping.glb?url';
 import actions from '../../objects/people_actions.glb?url';
-import { CUE } from './cues';
 import { type paradeClock, sculpture } from './paradeArt';
 
 const loader=new GLTFLoader();
@@ -18,9 +17,11 @@ const rotation=new Quaternion();
 
 function campgroundPaddler(scene: Group) {
   const person=clone(scene);
+  const finishes: MeshBasicMaterial[]=[];
   person.traverse(obj=>{
     if (!(obj instanceof SkinnedMesh)) return;
-    obj.material=new MeshBasicMaterial({map:obj.material.map,color:0xffe5cf,side:obj.material.side});
+    obj.material=new MeshBasicMaterial({map:obj.material.map,color:0xffe5cf,side:obj.material.side,alphaHash:true});
+    finishes.push(obj.material);
     obj.frustumCulled=false;
   });
   const arms=['R','L'].map(handedness=>{
@@ -33,14 +34,15 @@ function campgroundPaddler(scene: Group) {
       upperAxis:lower.position.clone().normalize(),lowerAxis:hand.position.clone().normalize(),
     };
   });
-  const shins=['shinR','shinL'].map(name => person.getObjectByName(name)!);
+  // The clip's leg tracks are constant. A mixer skips writing unchanged tracks,
+  // so the old per-frame shin correction kept accumulating on both legs.
   const mixer=new AnimationMixer(person);
   mixer.clipAction(seated).play();
+  mixer.setTime(0);
+  for (const name of ['shinR','shinL']) person.getObjectByName(name)!.rotateX(-.95);
   return {
-    person,
-    pose(t: number, side: number, highGrip: Vector3, lowGrip: Vector3) {
-      mixer.setTime(t*.63);
-      for (const shin of shins) shin.rotateX(-.95);
+    person,finishes,
+    pose(side: number, highGrip: Vector3, lowGrip: Vector3) {
       person.updateWorldMatrix(true,true);
       for (const [i,{upper,lower,hand,first,second,upperAxis,lowerAxis}] of arms.entries()) {
         const outward=i ? 1 : -1;
@@ -74,38 +76,44 @@ export function heraldCanoes(clock: ReturnType<typeof paradeClock>) {
     // The seated clip puts the hips 0.447 m up and just aft of the model origin.
     rider.person.position.set(0,-.524,0);
     const hull=sculpture('Canoe',clock);
+    const finishes=[hull.material,paddle.material,...rider.finishes];
+    for (const material of finishes) material.alphaHash=true;
     hull.scale.y=1.22;
     // Bev is half a length ahead.
     frame.position.set(i ? 2.75 : -2.65,i ? .12 : 0,i ? .95 : -.55);
     seat.add(rider.person,paddle);
     frame.add(hull,seat);
     root.add(frame);
-    return { frame, seat, rider, paddle, side:i ? -1 : 1, splash:new Vector3(), power:0 };
+    return { frame, rider, paddle, finishes, side:i ? -1 : 1, splash:new Vector3(), power:0 };
   });
 
   const canoes = {
     root, paddlers,
-    update(t: number) {
-      const stroke=(t-CUE.title)*Math.PI*2/2.5;
+    fade(opacity: number) {
+      for (const { finishes } of paddlers) for (const material of finishes) material.opacity=opacity;
+    },
+    update(age: number) {
+      const stroke=age*Math.PI*2/3.5;
       root.updateMatrix();
       for (const [i,entry] of paddlers.entries()) {
         const { frame, rider, paddle, side, splash }=entry;
         const cycle=stroke+i*1.22;
-        // Hull and paddler rock about the same point while the canoe goes along with the title. Both bows point at the viewer.
-        frame.rotation.set(.025*Math.cos(cycle),Math.PI+(i ? .1 : -.1),.026*Math.sin(cycle));
+        // Hull and paddler rock about the same point while the canoe goes along with the title. The bows fan outward as they approach.
+        frame.rotation.set(.025*Math.cos(cycle),Math.PI+(i ? -.2 : .2),.026*Math.sin(cycle));
         const pull=Math.cos(cycle), power=Math.sin(cycle);
-        shaft.set(-side*(.62+.075*pull),1,-.41*pull).normalize();
-        top.set(-side*.075,.67-.135*power,.39+.16*pull);
+        shaft.set(-side*(.62+.075*pull),1,-.22*pull).normalize();
+        // Keep both grips within reach through the whole stroke.
+        top.set(-side*.075,.64-.075*power,.12+.075*pull);
         paddle.quaternion.setFromUnitVectors(up,shaft);
         paddle.position.copy(top).addScaledVector(shaft,-.68);
         grip.copy(top).addScaledVector(shaft,-.52);
-        rider.pose(t,side,top,grip);
+        rider.pose(side,top,grip);
         splash.copy(blade).applyQuaternion(paddle.quaternion).add(paddle.position);
         splash.applyQuaternion(frame.quaternion).add(frame.position).applyMatrix4(root.matrix);
         entry.power=Math.max(0,power);
       }
     },
   };
-  canoes.update(CUE.title);
+  canoes.update(0);
   return canoes;
 }

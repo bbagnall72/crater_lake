@@ -32,8 +32,11 @@ function covered(travel: number) {
   const u=Math.min(1,travel/arrives);
   return stroll*travel+hurry*arrives*(u-u**3+u**4/2);
 }
-/** Seconds that the title takes from a speck to its place, and how far off it is then and at first. */
-const [approach,close,remote]=[24,12,250];
+// By this point the heads of both lines have passed every standing spot in the tent.
+const flight=CUE.animals+(distance0+1.8-hurry*arrives/2)/stroll;
+const close=14, drift=1.50, rise=.25;
+const readable=flight+(distance0-close)/drift;
+export const TITLE_FLIGHT = { flight, readable };
 
 function track(z: number, side: number, at: Vector3) {
   const d=Math.max(0,z);
@@ -80,12 +83,14 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
   title.material.depthTest=true;
 
   const canoes = heraldCanoes(clock);
-  canoes.root.position.set(0,-3.15,-4.25);
+  canoes.root.position.set(0,-4.55,-4.25);
   canoes.root.scale.setScalar(1.28);
   const titles=new Group();
   titles.name='Title and canoes';
   titles.add(title,canoes.root);
-  title.scale.setScalar(.95*Math.hypot(close,.285*close));
+  title.scale.setScalar(.95*Math.hypot(close,rise*close));
+  title.material.opacity=0;
+  titles.position.z=distance0;
   titles.visible=false;
   const canoeBirds = Array.from({ length: 7 },(_,i) => {
     const bird = sculpture('CanoeBird',clock,'wing');
@@ -103,6 +108,7 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
   const dust = air(280);
   root.add(titles,dust.mesh);
   let previousDescent=0;
+  let flightEye: number | undefined;
 
   function pelicanTrack(index: number, t: number, at: Vector3) {
     const [across,high,lag]=flock[index];
@@ -159,16 +165,17 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
       }
 
       dust.start();
-      titles.visible=t>=CUE.flight && t<CUE.furniture;
+      titles.visible=t>=flight;
       if (titles.visible) {
-        const age=t-CUE.flight, leaves=CUE.furniture-t;
-        // It grows evenly to the eye, always equally high in the sky, and slows down as it arrives.
-        const left=Math.max(0,1-age/approach)**1.5;
-        const depth=close*(remote/close)**left+6*(1-smooth(0,8,leaves));
-        titles.position.set(0,head.y+.285*depth+3.5*(1-smooth(0,6,leaves)),depth);
-        title.material.opacity=smooth(0,3,age)*smooth(0,1.4,leaves);
+        flightEye ??= head.y;
+        const age=t-flight;
+        const depth=Math.max(close,distance0-drift*age);
+        titles.position.set(0,flightEye+rise*depth,depth);
+        const opacity=smooth(0,8,age);
+        title.material.opacity=opacity;
+        canoes.fade(opacity);
         faceLocal(title,aim.copy(head).sub(titles.position));
-        canoes.update(t);
+        canoes.update(age);
         for (const [i,{ splash,power }] of canoes.paddlers.entries()) {
           for (let j=0;j<16;j++) {
             const age=(t*2.2+j/16)%1;
@@ -177,7 +184,7 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
             puff.x+=age*.65*Math.cos(angle);
             puff.y+=age*.44*(1-age);
             puff.z+=age*(.65+.25*Math.sin(angle));
-            dust.add(puff,.037+.036*age,.68*(1-age)*power,0);
+            dust.add(puff,.037+.036*age,.68*(1-age)*power*opacity,0);
           }
         }
       }
@@ -241,6 +248,10 @@ export function parade(hum: (bird: Object3D) => void, crow: Parameters<typeof pa
       const descent=fall*fall;
       clock.light.value=1-.63*dim;
       clock.fade.value=smooth(.40,1.41,fall);
+      const titleOpacity=1-smooth(0,.8,fall);
+      title.material.opacity=titleOpacity;
+      canoes.fade(titleOpacity);
+      titles.position.y-=4.6*(descent-previousDescent);
       for (const [i,{ batch }] of batches.entries()) batch.position.y=-descent*(4.45+.21*(i%animals.length));
       for (const [i,{bird,distant}] of pelicans.entries()) {
         const form=bird.visible ? bird : distant;

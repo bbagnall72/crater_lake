@@ -54,6 +54,9 @@ const DROP=5.7;
 
 type Phase = 'opening' | 'turning' | 'closed' | 'reveal' | 'coda' | 'aim' | 'horn' | 'done';
 
+/** Metres that the player can lean or step from where the tent left them. */
+const LEAN = .6;
+
 export default function build(area: Area) {
   const { game, sound } = area;
   const { dialogue, player } = game;
@@ -64,16 +67,14 @@ export default function build(area: Area) {
   area.register('dream_state',state);
   area.recordings('dream');
   area.indoors({ dark: 0x141722, fog: 650, light: .47 });
-  // An arm's length from the flap: nobody walks by thumbstick in this dream.
   const byTheFlap=new Vector3(x,DECK,z+FLAP.z-.62);
   area.start = { at: [byTheFlap.x,DECK,byTheFlap.z], turn: 180 };
-  player.rooted=true;
   area.onLeave(() => { player.rooted=false; });
   area.block({ box: [420,1,420], at: [x,-3.5,z] });
   player.see(145000);
 
   const root = area.group([x,0,z]);
-  const tent = dreamTent(area,pictures.gear,pictures.furniture,x,z);
+  const tent = dreamTent(area,pictures.gear,pictures.furniture,x,z,() => state.phase === 'opening');
   const meadow = landscape(pictures.meadowPlate,pictures.meadowDome,pictures.meadowMask,pictures.grass,pictures.trees);
   const impact = strike(pictures);
   const paradise = beach(pictures.pebbles,pictures.lakeSky,pictures.upperClouds,pictures.wall,pictures.island,
@@ -189,7 +190,7 @@ export default function build(area: Area) {
     face.expression(1);
   }
   let from = 0, lastWarning = 0, rumble = false, thump = false, clock = false;
-  let heardTheKnock = false;
+  let frozen: Vector3 | undefined;
   let dropAt: Vector3 | undefined;
 
   function enter(phase: Phase) {
@@ -213,11 +214,6 @@ export default function build(area: Area) {
     return;
   }
 
-  function standing() {
-    const height = player.bedEyes(tracked);
-    return height === null || height > .88 || Math.abs(tracked.z-(z-1.23)) > .43;
-  }
-
   const whispers = ['get_up','open_up','look_here'];
   void (async () => {
     await area.wait(1.4);
@@ -228,13 +224,12 @@ export default function build(area: Area) {
       if (state.phase !== 'opening') return;
       await area.say(whispers[i%whispers.length]);
       if (state.phase !== 'opening') return;
-      if (!asked && standing()) {
+      if (!asked && !player.restingAt) {
         asked = true;
         await area.say('who');
         if (state.phase !== 'opening') return;
         await area.wait(.42);
-        tent.knock();
-        heardTheKnock = true;
+        if (state.phase === 'opening') tent.knock();
       }
       await area.wait(1.05);
     }
@@ -242,13 +237,28 @@ export default function build(area: Area) {
 
   area.onUpdate(() => {
     let elapsed = area.time-from;
-    head.copy(player.head());
     feet.copy(player.feet());
-    if (state.phase === 'opening' && player.restingAt && standing()) {
-      player.leaveBed();
-      void game.fade(() => player.placeFeet(byTheFlap));
+    const height = player.bedEyes(tracked);
+    if (height === null) tracked.copy(feet);
+    const untracked = height === null && player.renderer.xr.isPresenting;
+    if (!untracked && player.restingAt && (height === null || height > .88 ||
+      Math.abs(tracked.x-x) > .98 || Math.abs(tracked.z-(z-1.23)) > .32)) player.leaveBed();
+    // Room-scale steps bypass the thumbstick's wall sweep. Keep the tracked
+    // position inside the canvas. After lift-off only the thumbstick is dead: the head
+    // always moves freely, up to a step away, or the world would sway along with it.
+    const lean = frozen ? Math.hypot(tracked.x-frozen.x,tracked.z-frozen.z) : 0;
+    const keep = Math.min(1,LEAN/Math.max(lean,1e-6));
+    const [boundedX,boundedZ] = frozen ? [frozen.x+(tracked.x-frozen.x)*keep,frozen.z+(tracked.z-frozen.z)*keep] : tent.inside(tracked.x,tracked.z);
+    if (!untracked && (boundedX !== tracked.x || boundedZ !== tracked.z)) {
+      player.rig.position.x += boundedX-tracked.x;
+      player.rig.position.z += boundedZ-tracked.z;
     }
-    if (state.phase === 'opening' && heardTheKnock && tent.opened()) {
+    feet.x=boundedX;
+    feet.z=boundedZ;
+    head.copy(player.head());
+    head.x=boundedX;
+    head.z=boundedZ;
+    if (state.phase === 'opening' && tent.opened()) {
       dialogue.skip();
       enter('turning');
       elapsed = 0;
@@ -279,6 +289,9 @@ export default function build(area: Area) {
       if (elapsed >= 6 && (song.duration || !song.running || elapsed >= 8)) {
         enter('reveal');
         elapsed = 0;
+        frozen=feet.clone();
+        player.rooted=true;
+        player.leaveBed();
         clock = song.set(.84);
         tent.release();
       }

@@ -12,6 +12,7 @@ await page.waitForFunction(() => game.renderer.xr.isPresenting && game.renderer.
 await page.evaluate(async () => {
   const { AdditiveBlending, AmbientLight, Color, DirectionalLight, Group, PerspectiveCamera, Scene, Vector3, WebGLRenderer }=await import('/node_modules/three/build/three.module.js');
   const { animals, gait, paradeClock, sculpture }=await import('/src/areas/dream/paradeArt.ts');
+  const { TITLE_FLIGHT }=await import('/src/areas/dream/parade.ts');
   const { CUE }=await import('/src/areas/dream/cues.ts');
   const { renderer, player, sound }=game;
   let closedAt;
@@ -145,6 +146,9 @@ await page.evaluate(async () => {
       camera.lookAt(animal.position.x,animal.position.y+2.27,animal.position.z+.34);
     } else if (flat==='canoe-bird') {
       camera.lookAt(procession.children.find(bird=>bird.name==='CanoeBird' && bird.visible).getWorldPosition(new Vector3()));
+    } else if (flat.startsWith('rider-')) {
+      const canoe=area.scene.getObjectByName(flat==='rider-bev' ? 'Bev canoe' : 'Theo canoe');
+      camera.lookAt(canoe.localToWorld(new Vector3(0,.37,0)));
     } else if (flat.startsWith('canoe-')) {
       const canoe=area.scene.getObjectByName(flat==='canoe-bev' ? 'Bev canoe' : 'Theo canoe');
       const center=canoe.getWorldPosition(new Vector3());
@@ -161,7 +165,7 @@ await page.evaluate(async () => {
     } else if (flat.startsWith('finale')) {
       camera.lookAt(camera.position.x,camera.position.y+.19,camera.position.z+1);
     } else {
-      const lake=flat==='lake'||flat.startsWith('parade')||flat==='title-80';
+      const lake=flat==='lake'||flat.startsWith('parade')||flat.startsWith('ending');
       camera.lookAt(camera.position.x,camera.position.y+((lake?412:445)-378)/820,camera.position.z+1);
     }
     const hidden=[player.rig];
@@ -218,9 +222,12 @@ await page.evaluate(async () => {
     ['parade-66',()=>timeline.music>=66],
     ['parade-70',()=>timeline.music>=70],
     ['parade-75',()=>timeline.music>=75],
-    ['title-80',()=>timeline.music>=80],
-    ['canoe-bev',()=>timeline.music>=80],
-    ['canoe-theo',()=>timeline.music>=80],
+    ['ending-animals',()=>timeline.music>=TITLE_FLIGHT.flight-.4],
+    ['ending-distance',()=>timeline.music>=TITLE_FLIGHT.flight+8],
+    ['ending-drift',()=>timeline.music>=145],
+    ['ending-close',()=>timeline.music>=TITLE_FLIGHT.readable-2],
+    ['ending-held',()=>timeline.music>=TITLE_FLIGHT.readable+5],
+    ...['canoe-bev','canoe-theo','rider-bev','rider-theo'].map(name=>[name,()=>timeline.music>=TITLE_FLIGHT.readable]),
     ['parade-85',()=>timeline.music>=85],
     ['parade-90',()=>timeline.music>=90],
     ['parade-100',()=>timeline.music>=100],
@@ -245,7 +252,7 @@ await page.evaluate(async () => {
           marks.delete(flat);
         }
         if (time%432===0) queue.push({ name:`frame-${String(time/72).padStart(3,'0')}` });
-        if (time>12500) throw new Error(`Dream stuck at ${timeline.phase} / ${timeline.music} / ${time/72}`);
+        if (time>17500) throw new Error(`Dream stuck at ${timeline.phase} / ${timeline.music} / ${time/72}`);
       }
       const { name,flat }=queue.shift();
       const picture=await new Promise((resolve,reject)=>capture={flat,resolve,reject});
@@ -285,7 +292,7 @@ await page.evaluate(async () => {
         studio.dispose();
       }
     },
-    state:()=>({ errors:window.questErrors,rate:window.questRequestedRate,envelope,textures:[...textures.values()],seenEffects,codaAt:codaAt/72,reveilleAt,finale }),
+    state:()=>({scoreEnd:CUE.end, errors:window.questErrors,rate:window.questRequestedRate,envelope,textures:[...textures.values()],seenEffects,codaAt:codaAt/72,reveilleAt,finale }),
   };
 });
 
@@ -309,7 +316,7 @@ check('emulated Quest reaches campground',counts.at(-1).scene==='campground');
 check('dream stereo frame budgets',peak.draws<=200&&peak.triangles<=180000,JSON.stringify(peak));
 check('all dream simulation steps within stereo budgets',state.envelope.draws*2<=200&&state.envelope.triangles*2<=180000&&state.envelope.additive<=2,JSON.stringify(state.envelope));
 const cue=name=>state.seenEffects.find(entry=>entry.effect===name);
-check('delayed strike and record scratch meet score marks',Math.abs(cue('dream_impact')?.music-39.31)<1/72&&cue('dream_scratch')?.music===124);
+check('delayed strike and record scratch meet score marks',Math.abs(cue('dream_impact')?.music-39.31)<1/72&&cue('dream_scratch')?.music===state.scoreEnd);
 const {scratch,held,falling,cleared}=state.finale;
 check('the full procession and flock freeze for one second at the scratch',scratch?.count===80&&scratch.pelicans.length===5&&
   JSON.stringify(scratch)===JSON.stringify(held),JSON.stringify(state.finale));
