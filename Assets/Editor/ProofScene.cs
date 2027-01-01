@@ -28,12 +28,12 @@ internal static class ProofScene
         pipeline.shadowCascadeCount = 1;
         pipeline.shadowDistance = 25f;
         pipeline.maxAdditionalLightsCount = 2;
-        pipeline.supportsAdditionalLightShadows = true;
-        pipeline.supportsSoftShadows = true;
         pipeline.additionalLightsShadowmapResolution = 512;
         pipeline.supportsCameraDepthTexture = false;
         pipeline.supportsCameraOpaqueTexture = false;
         var quest = new SerializedObject(pipeline);
+        foreach (var name in new[] { "m_MainLightShadowsSupported", "m_AdditionalLightShadowsSupported", "m_SoftShadowsSupported" })
+            quest.FindProperty(name).boolValue = true;
         quest.FindProperty("m_AdditionalLightsCookieResolution").intValue = 256;
         quest.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(pipeline);
