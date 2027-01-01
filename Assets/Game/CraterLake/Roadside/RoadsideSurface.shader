@@ -35,7 +35,7 @@ Shader "Crater Lake/Roadside"
 
         CBUFFER_START(UnityPerMaterial)
         float4 _BaseColor, _Uv, _UvTurn;
-        float _Vertex, _Cutoff, _Mode, _Cull, _Depth, _Src, _Dst, _Foundation;
+        float _Vertex, _Cutoff, _Mode, _Cull, _Depth, _Src, _Dst, _Foundation, _RoadsideIsHeld;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         TEXTURE2D(_GroundDetail); SAMPLER(sampler_GroundDetail);
@@ -48,6 +48,7 @@ Shader "Crater Lake/Roadside"
         float4 _RoadsideBeamPosition, _RoadsideBeamDirection;
         float4 _RoadsideSun;
         float _RoadsideWind, _RoadsideBeamRange, _RoadsideGeneratorOn;
+        float _RoadsideNoWind, _RoadsideNoReflections, _RoadsideHeldNormals, _RoadsideBakedShadows, _RoadsideShadowedBeam;
 
         half Beam(float3 ray, float distanceToLamp)
         {
@@ -79,7 +80,7 @@ Shader "Crater Lake/Roadside"
 
         float3 MovePlant(float3 p, float2 uv)
         {
-            if (_Mode != 3) return p;
+            if (_Mode != 3 || _RoadsideNoWind > .5) return p;
             float tip = Tip(uv);
             float sway = sin(dot(p.xz, float2(.81, -.47)) + _Time.y * 2.1);
             float ripple = sin(dot(p.xz, float2(.22, 1.21)) + _Time.y * 3.3);
@@ -229,7 +230,11 @@ Shader "Crater Lake/Roadside"
 
                 half3 n = SafeNormalize(i.normal) * IS_FRONT_VFACE(face, 1, -1);
                 if (_Mode == 22)
+                {
+                    if (_RoadsideNoReflections > .5) return half4(.06, .065, .068, 1);
                     return half4(SAMPLE_TEXTURECUBE_LOD(_Reflection, sampler_Reflection, reflect(-v, n), 0).rgb * half3(.86, .89, .92), 1);
+                }
+                bool detailNormals = _RoadsideHeldNormals < .5 || _RoadsideIsHeld > .5;
                 half rough = .78, metal = 0;
                 half plant = 0, paint = 0, chrome = 0;
                 bool indoor = i.world.x > 8.58 && i.world.x < 15.82
@@ -252,9 +257,12 @@ Shader "Crater Lake/Roadside"
                     half straw = (fine.g + broad.g - 1) * 1.1;
                     half stones = (grit - .5) * .75 + (fine.r - .5) * lerp(.45, 2.1, loose);
                     base.rgb *= 1 + lerp(straw, stones, bare) + (broad.b - .5) * .1;
-                    half3 textureNormal = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, fineUV).rgb;
-                    n = Perturb(n, i.world, fineUV, (textureNormal.rg * 2 - 1) * lerp(.24, 1.25, bare * loose));
-                    rough = textureNormal.b;
+                    if (detailNormals)
+                    {
+                        half3 textureNormal = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, fineUV).rgb;
+                        n = Perturb(n, i.world, fineUV, (textureNormal.rg * 2 - 1) * lerp(.24, 1.25, bare * loose));
+                        rough = textureNormal.b;
+                    }
                     float2 edge = max(abs(place - float2(12.2, -6.45)) - float2(3.6, 3.75), 0);
                     foundation = lerp(1, lerp(.26, 1, smoothstep(0, .58, dot(edge, edge))), _Foundation);
                 }
@@ -264,7 +272,7 @@ Shader "Crater Lake/Roadside"
                     float2 detailUV = tin ? i.uv - float2(10, 0) : MapUV(i.uv);
                     half3 detail = tin ? SAMPLE_TEXTURE2D(_TinDetail, sampler_TinDetail, detailUV).rgb
                         : SAMPLE_TEXTURE2D(_Detail, sampler_Detail, detailUV).rgb;
-                    n = Perturb(n, i.world, detailUV, (detail.rg * 2 - 1) * .71);
+                    if (detailNormals) n = Perturb(n, i.world, detailUV, (detail.rg * 2 - 1) * .71);
                     rough = detail.b;
                     metal = tin ? saturate((.68 - rough) * 2.1) : 0;
                 }
@@ -295,7 +303,22 @@ Shader "Crater Lake/Roadside"
                 }
                 if (_Mode == 6) { rough = .52; plant = .16; }
                 half4 mask = SAMPLE_SHADOWMASK(i.lightUV.xy);
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.world), i.world, mask);
+                Light sun;
+                #ifdef LIGHTMAP_ON
+                    bool bakedShadows = _RoadsideBakedShadows > .5;
+                #else
+                    bool bakedShadows = _RoadsideBakedShadows > .5 && (_Mode == 9 || _Mode == 10);
+                #endif
+                if (bakedShadows)
+                {
+                    sun = GetMainLight();
+                    #if defined(LIGHTMAP_ON) && defined(SHADOWS_SHADOWMASK)
+                        sun.shadowAttenuation = BakedShadow(mask, _MainLightOcclusionProbes);
+                    #else
+                        if (indoor) sun.shadowAttenuation = 0;
+                    #endif
+                }
+                else sun = GetMainLight(TransformWorldToShadowCoord(i.world), i.world, mask);
                 // The realtime sun reaches the room through modeled openings. Beyond its short
                 // shadow distance the room still has a bounded indirect term.
                 half3 ambient = lerp(half3(.23, .19, .14), half3(.45, .51, .57), saturate(n.y * .5 + .5));
@@ -337,7 +360,7 @@ Shader "Crater Lake/Roadside"
                     colour += Direct(light, base.rgb, n, v, rough, metal, plant);
                 LIGHT_LOOP_END
                 #endif
-                if (indoor && _RoadsideBeamPosition.w > 0)
+                if (indoor && _RoadsideBeamPosition.w > 0 && _RoadsideShadowedBeam < .5)
                 {
                     float3 ray = i.world - _RoadsideBeamPosition.xyz;
                     float range = length(ray);
@@ -345,7 +368,7 @@ Shader "Crater Lake/Roadside"
                     half incidence = saturate(dot(n, -ray / max(.001, range)));
                     colour += base.rgb * half3(1, .77, .48) * spot * (2.4 + 6.8 * incidence);
                 }
-                if (_Mode == 4 || _Mode == 23 || _Mode == 5 || _Mode == 21 || (_Mode == 9 && metal > .1))
+                if (_RoadsideNoReflections < .5 && (_Mode == 4 || _Mode == 23 || _Mode == 5 || _Mode == 21 || (_Mode == 9 && metal > .1)))
                 {
                     half3 reflected = SAMPLE_TEXTURECUBE_LOD(_Reflection, sampler_Reflection, reflect(-v, n), rough * 5).rgb;
                     half fresnel = .055 + .50 * pow(1 - saturate(dot(n, v)), 4);

@@ -21,6 +21,10 @@ namespace CraterLake
         public static void Buzz(bool left, float strength, float ms) => BridgeInput.Buzz(left, strength, ms);
         public static void Fade(float opacity) => Bridge.Fade(opacity);
         public static void Ready() => Bridge.Ready();
+        public static string Options() => Bridge.Options();
+        public static void SetOption(string id, int value) => Bridge.SetOption(id, value);
+        public static string Stats() => Bridge.Stats();
+        public static void Quit() => UnityEngine.Application.Quit();
         public static void Failed(string message) => Bridge.Fail(message);
         public static void Capture(string view) => Bridge.QueueCapture(view);
         public static void TestResult(string result) => Bridge.Result = result;

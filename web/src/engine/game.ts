@@ -4,6 +4,7 @@ import { Area, type BuildArea } from './area';
 import { Clearance } from './clearance';
 import { Dialogue, type Script } from './dialogue';
 import type { Selectable } from './hands';
+import type { UnityHost } from '../host/unity';
 import { Menu, type MenuRow } from './menu';
 import { Messages } from './messages';
 import { Player } from './player';
@@ -55,6 +56,7 @@ export class Game {
   private retired: Generator[] = [];
   private keepItems = true;
   private menuIsDebug = false;
+  private menuIsGraphics = false;
   private darkness = 0;
   private darknessWish = 0;
   private whenFaded: (() => void) | null = null;
@@ -75,10 +77,10 @@ export class Game {
   readonly messages = new Messages(this.clearance);
   private notepad = new Panel({ width: 0.34, height: 0.44, paper: '#f4eaa8', ink: '#2b2b55', line: 0.032, handwritten: true, onTop: true });
 
-  constructor(renderer: WebGLRenderer) {
+  constructor(renderer: WebGLRenderer, private host?: UnityHost, private onlyArea?: AreaId) {
     this.player = new Player(renderer, this);
     const { camera } = this.player;
-    this.frameRate = new FrameRate(camera);
+    this.frameRate = new FrameRate(camera, host?.stats?.bind(host));
     this.player.rig.add(this.sound.listener);
     camera.add(this.curtain, this.messages);
     this.curtain.position.z = -0.3;
@@ -152,7 +154,7 @@ export class Game {
 
   /** Fades to another area. When it has not been built yet, the story skips ahead to the next one that has. */
   async go(id: AreaId, keepPlaceOrHandoff: boolean | (() => void | Promise<void>) = false, from?: string) {
-    if (this.changing) return;
+    if (this.changing || !this.canVisit(id)) return;
     const wanted = id === 'test-room' || isBuilt(id) ? id : nextBuilt(id);
     if (!wanted) return this.toast(`"${titleOf(id)}" has not been built yet. You have reached the end for now.`, 6);
     this.changing = true;
@@ -167,7 +169,14 @@ export class Game {
 
   /** Jumps to an area as if everything before it has been done. */
   async jump(id: AreaId, from?: string) {
-    await this.startAfresh(id, () => this.progress.assume(id), from);
+    if (this.canVisit(id)) await this.startAfresh(id, () => this.progress.assume(id), from);
+  }
+
+  private canVisit(id: AreaId) {
+    if (!this.onlyArea || id === this.onlyArea) return true;
+    this.closeMenu();
+    this.toast('Only Scene 1 is available in this build.');
+    return false;
   }
 
   /** Starts the current area again from its beginning. What was brought along stays in the backpack. */
@@ -244,8 +253,18 @@ export class Game {
       if (this.menuIsDebug) this.closeMenu();
       return; // an answer has to be chosen first
     }
+    this.showDebugMenu();
+  }
+
+  private showDebugMenu() {
+    const refresh = () => this.showDebugMenu();
     const jump = (id: AreaId, text: string): MenuRow => ({
-      name: `jump.${id}`, text, faded: !isBuilt(id), action: () => (isBuilt(id) ? void this.jump(id) : this.toast('Not built yet')),
+      name: `jump.${id}`, text, faded: this.onlyArea ? id !== this.onlyArea : !isBuilt(id),
+      action: () => {
+        if (!this.canVisit(id)) return;
+        if (id === 'test-room' || isBuilt(id)) void this.jump(id);
+        else this.toast('Not built yet');
+      },
     });
     this.openMenu([
       ...(this.area.id === 'dream' ? [{
@@ -265,24 +284,53 @@ export class Game {
       jump('test-room', 'Physics test room'),
       { name: 'restart', text: 'Start this area again', action: () => void this.restart() },
       { name: 'new_story', text: 'Start the story again', action: () => void this.startAfresh('roadside', () => this.progress.startOver()) },
-      { name: 'captions', text: `Captions when people speak: ${settings.captions ? 'on' : 'off'}`, action: () => { settings.set({ captions: !settings.captions }); this.toggleMenu(); this.toggleMenu(); } },
-      { name: 'fps', text: `${settings.fps ? '✓' : '□'} Show FPS`, action: () => { settings.set({ fps: !settings.fps }); this.toggleMenu(); this.toggleMenu(); } },
-      { name: 'footsteps', text: `Footsteps: ${settings.footsteps ? 'on' : 'off'}`, action: () => { settings.set({ footsteps: !settings.footsteps }); this.toggleMenu(); this.toggleMenu(); } },
-      { name: 'battery_saver', text: `Battery saver: ${settings.batterySaver ? 'on' : 'off'}`, action: () => {
+      { name: 'captions', text: `Captions when people speak: ${settings.captions ? 'on' : 'off'}`, action: () => { settings.set({ captions: !settings.captions }); refresh(); } },
+      { name: 'fps', text: `${settings.fps ? '✓' : '□'} Show FPS`, action: () => { settings.set({ fps: !settings.fps }); refresh(); } },
+      ...(this.host?.options?.().length && this.host.setOption ? [
+        { name: 'graphics', text: 'Graphics', action: () => this.showGraphics() },
+      ] : []),
+      { name: 'footsteps', text: `Footsteps: ${settings.footsteps ? 'on' : 'off'}`, action: () => { settings.set({ footsteps: !settings.footsteps }); refresh(); } },
+      { name: 'hands', text: `Hands: ${settings.hands ? 'shown' : 'hidden'}`, action: () => { settings.set({ hands: !settings.hands }); refresh(); } },
+      { name: 'turning', text: `Turning: ${settings.turn ? settings.turn + '° snap' : 'off'}`, action: () => {
+        settings.set({ turn: settings.turn === 30 ? 45 : settings.turn === 45 ? 0 : 30 });
+        refresh();
+      } },
+      { name: 'height', text: `Height: ${this.player.crouched ? 'crouched' : 'standing'}`, action: () => {
+        this.player.crouched = !this.player.crouched;
+        refresh();
+      } },
+      ...(!this.host ? [{ name: 'battery_saver', text: `Battery saver: ${settings.batterySaver ? 'on' : 'off'}`, action: () => {
         settings.set({ batterySaver: !settings.batterySaver });
         this.player.renderer.xr.setFoveation(settings.batterySaver ? 1 : 0.6);
-        this.toggleMenu();
-        this.toggleMenu();
+        refresh();
         if (this.player.renderer.xr.isPresenting) this.toast('Resolution changes next time you enter VR.');
-      } },
+      } }] : []),
       { name: 'close', text: 'Close this menu', action: () => this.closeMenu() },
       { name: 'quit', text: 'Quit the game', paper: '#8a3428', action: () => { this.closeMenu(); this.quit(); } },
     ], `${titleOf(this.area.id)}  ${this.recorder?.rate ?? this.rate}`);
     this.menuIsDebug = true;
   }
 
+  private showGraphics() {
+    const options = this.host?.options?.() ?? [];
+    const rows = options.map(({ id, title, choices, value }): MenuRow => ({
+      name: `graphics.${id}`, text: choices[value] ? `${title}: ${choices[value]}` : title,
+      faded: !choices.length,
+      action: () => {
+        if (!choices.length) return;
+        this.host?.setOption?.(id, (value + 1) % choices.length);
+        this.showGraphics();
+      },
+    }));
+    rows.push({ name: 'graphics.back', text: 'Back to menu', action: () => this.showDebugMenu() });
+    if (!this.menuIsGraphics || !this.menu?.updateRows(rows))
+      this.openMenu(rows, 'Graphics', Math.ceil(rows.length / 2), 0.065);
+    this.menuIsDebug = true;
+    this.menuIsGraphics = true;
+  }
+
   recordingRate(rate: string) {
-    if (this.menuIsDebug) this.menu?.setTitle(`${titleOf(this.area.id)}  ${rate}`);
+    if (this.menuIsDebug && !this.menuIsGraphics) this.menu?.setTitle(`${titleOf(this.area.id)}  ${rate}`);
   }
 
   update(dt: number) {
@@ -342,10 +390,11 @@ export class Game {
     finally { this.keepItems = true; }
   }
 
-  private openMenu(rows: MenuRow[], title = '') {
+  private openMenu(rows: MenuRow[], title = '', mostRows = Math.max(9, Math.ceil(rows.length / 3)), down?: number) {
     this.closeMenu();
     this.menuIsDebug = false;
-    this.menu = new Menu(rows, this.player, this.clearance, title, rows.length > 27 ? 10 : 9);
+    this.menuIsGraphics = false;
+    this.menu = new Menu(rows, this.player, this.clearance, title, mostRows, down);
     this.area.scene.add(this.menu);
   }
 

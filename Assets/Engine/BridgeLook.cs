@@ -8,7 +8,7 @@ namespace CraterLake
     {
         private sealed class Surface
         {
-            internal Material material;
+            internal Material material, noNormal;
             internal SurfaceData data;
             internal readonly Dictionary<RoadsideArt.Finish, Material> roadside = new();
         }
@@ -32,10 +32,19 @@ namespace CraterLake
             this.roadside = roadside;
         }
 
-        internal Material Get(int id, RoadsideArt.Finish finish)
+        internal Material Get(int id, RoadsideArt.Finish finish, bool normals)
         {
             if (!surfaces.TryGetValue(id, out var surface)) return null;
-            if (roadside == null || finish == RoadsideArt.Finish.Bridge) return surface.material;
+            if (roadside == null || finish == RoadsideArt.Finish.Bridge)
+            {
+                if (normals || (surface.data.maps?.normalMap ?? 0) == 0) return surface.material;
+                if (surface.noNormal == null)
+                {
+                    surface.noNormal = new Material(surface.material);
+                    surface.noNormal.DisableKeyword("_NORMALMAP");
+                }
+                return surface.noNormal;
+            }
             if (!surface.roadside.TryGetValue(finish, out var material))
             {
                 material = roadside.Make(finish);
@@ -164,6 +173,12 @@ namespace CraterLake
             }
             if (maps != null && pictures.TryGetValue(maps.emissiveMap, out var emission))
                 m.SetTexture("_EmissionMap", emission.texture);
+            if (surface.noNormal != null)
+            {
+                surface.noNormal.shader = m.shader;
+                surface.noNormal.CopyPropertiesFromMaterial(m);
+                surface.noNormal.DisableKeyword("_NORMALMAP");
+            }
             foreach (var finish in surface.roadside)
                 RoadsideArt.Copy(finish.Key, m, finish.Value, surface.data);
         }

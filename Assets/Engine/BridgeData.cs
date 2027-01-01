@@ -84,6 +84,7 @@ namespace CraterLake
     [Serializable] internal sealed class SceneData : Part
     {
         public int id, parent, shape, order, roadsideFirstIndex;
+        public bool held, castShadow, receiveShadow;
         public int[] materials;
         public string name, kind;
         public LightData light;

@@ -77,6 +77,9 @@ export interface SceneObject {
   shape?: number;
   materials?: number[];
   order: number;
+  held?: boolean;
+  castShadow?: boolean;
+  receiveShadow?: boolean;
   light?: { color: number[]; intensity: number; distance?: number; decay?: number; angle?: number; penumbra?: number;
     target?: number; targetPosition?: number[]; ground?: number[] };
   instances?: { count: number; matrices: ArrayBufferView; colors?: ArrayBufferView };
@@ -113,7 +116,13 @@ export interface AudioStart {
   synth?: { noise: number; tone: number; end: number; seconds: number };
   region?: [number, number];
 }
+export interface HostOption { id: string; title: string; choices: string[]; value: number; }
+
 export interface UnityHost {
+  options?(): HostOption[];
+  setOption?(id: string, value: number): void;
+  stats?(): string;
+  quit?(): void;
   now(): number; // monotonic milliseconds, for measuring work
   fetch(file: string): ArrayBuffer | Promise<ArrayBuffer>;
   image?(file: Asset): { width: number; height: number } | Promise<{ width: number; height: number }>;

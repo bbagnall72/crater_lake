@@ -51,6 +51,10 @@
   };
   const host = {
     now: () => native.Now(),
+    options: () => JSON.parse(native.Options()).rows,
+    setOption: (id, value) => native.SetOption(id, value),
+    stats: () => native.Stats(),
+    quit: () => native.Quit(),
     fetch: (file) => request(0, file),
     image: async (asset) => {
       const [width, height] = (await request(1, typeof asset === 'string' ? asset : null, asset.bytes ?? null)).split(',').map(Number);
@@ -80,8 +84,8 @@
       })),
     }),
     scene({ added, updated, removed, ids, matrices, visible }) {
-      const signature = ({ parent, name, kind, order, shape, materials }) =>
-        JSON.stringify([parent, name, kind, order, shape, materials]);
+      const signature = ({ parent, name, kind, order, shape, materials, held }) =>
+        JSON.stringify([parent, name, kind, order, shape, materials, held]);
       for (const id of removed) structures.delete(id);
       for (const node of added) if (node.light || node.morph) structures.set(node.id, signature(node));
       const structural = [];
@@ -133,7 +137,7 @@
       hand.aim = shared[at + 8] ? hands[i].aim : null;
       input[sideNames[i]] = hand.grip || hand.aim ? hand : null;
     }
-    CraterLake.frame(1 / 72, input, shared[68]);
+    CraterLake.frame(1 / 72, input, shared[68], shared[69]);
   };
   globalThis.craterStop = () => { CraterLake.stop().catch((error) => native.Failed(String(error))); };
   globalThis.craterTest = () => {

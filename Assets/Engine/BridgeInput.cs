@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR;
-using UnityEngine.XR.OpenXR.Features.Meta;
 using CommonUsages = UnityEngine.XR.CommonUsages;
 using Device = UnityEngine.XR.InputDevice;
 
@@ -14,7 +13,7 @@ namespace CraterLake
         private readonly List<XRInputSubsystem> inputs = new();
         private readonly InputAction[] aim = new InputAction[4];
         private float poll;
-        private XRDisplaySubsystem display;
+        internal XRDisplaySubsystem Display { get; private set; }
         private XRInputSubsystem input;
 
         internal BridgeInput()
@@ -42,23 +41,7 @@ namespace CraterLake
                     break;
                 }
             SubsystemManager.GetSubsystems(displays);
-            foreach (var active in displays)
-                if (active.running && active != display)
-                {
-                    display = active;
-                    display.foveatedRenderingLevel = 0.5f;
-                    if (MetaOpenXRDisplaySubsystemExtensions.TryGetSupportedDisplayRefreshRates(display, Unity.Collections.Allocator.Temp, out var rates))
-                    {
-                        using (rates)
-                            foreach (var rate in rates)
-                                if (Mathf.Abs(72 - rate) < 0.1f)
-                                {
-                                    MetaOpenXRDisplaySubsystemExtensions.TryRequestDisplayRefreshRate(display, rate);
-                                    break;
-                                }
-                    }
-                    break;
-                }
+            Display = displays.Find(active => active.running);
         }
 
         internal void Read(double[] packet, Transform camera)

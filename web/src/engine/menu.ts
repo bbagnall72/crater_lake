@@ -19,8 +19,9 @@ export class Menu extends Group {
   selectables: Selectable[] = [];
   private panels: Panel[] = [];
   private heading?: Panel;
+  private faded: boolean[] = [];
 
-  constructor(rows: MenuRow[], player: Player, clearance: Clearance, title = '', mostRows = 9) {
+  constructor(rows: MenuRow[], player: Player, clearance: Clearance, title = '', mostRows = 9, down = DOWN) {
     super();
     const columns = Math.ceil(rows.length / mostRows);
     const tall = Math.min(rows.length, mostRows);
@@ -35,6 +36,8 @@ export class Menu extends Group {
     }
     rows.forEach((row, i) => {
       const panel = new Panel({ width: COLUMN - 0.03, height: ROW - 0.015, paper: row.faded ? '#3a4448' : row.paper ?? '#26505e', ink: row.faded ? '#9aa5a8' : '#fff', line: 0.048, onTop: true }, row.text);
+      panel.name = row.name;
+      this.faded.push(!!row.faded);
       add(panel, (Math.floor(i / mostRows) - (columns - 1) / 2) * COLUMN, ((tall - 1) / 2 - (i % mostRows)) * ROW);
       this.selectables.push({ name: row.name, object: panel, label: '', range: 10, enabled: () => true, action: row.action });
     });
@@ -50,7 +53,7 @@ export class Menu extends Group {
       const angle = MathUtils.degToRad(way);
       const corners = [[0, 0], [-wide, -high], [wide, -high], [-wide, high], [wide, high], [-wide, 0], [wide, 0]];
       const free = Math.min(...corners.map(([x, y]) => {
-        const to = new Vector3(x, y + DOWN, -best);
+        const to = new Vector3(x, y + down, -best);
         const far = to.length();
         return (clearance.ahead(head, to.normalize().applyAxisAngle(up, Math.atan2(-ahead.x, -ahead.z) + angle), far / IN_FRONT) * IN_FRONT) / far;
       }));
@@ -59,8 +62,19 @@ export class Menu extends Group {
     }
     ahead.applyAxisAngle(up, turn);
     this.scale.setScalar(Math.max(NEAREST / best, Math.min(1, room)));
-    this.position.copy(head).addScaledVector(ahead, best * this.scale.x).add(new Vector3(0, DOWN * this.scale.x, 0));
+    this.position.copy(head).addScaledVector(ahead, best * this.scale.x).add(new Vector3(0, down * this.scale.x, 0));
     this.rotation.y = Math.atan2(-ahead.x, -ahead.z);
+  }
+
+  updateRows(rows: MenuRow[]) {
+    if (rows.length !== this.selectables.length || rows.some((row, i) =>
+      row.name !== this.selectables[i].name || !!row.faded !== this.faded[i])) return false;
+    rows.forEach((row, i) => {
+      const target = this.selectables[i];
+      (target.object as Panel).write(row.text);
+      target.action = row.action;
+    });
+    return true;
   }
 
   setTitle(title: string) { this.heading?.write(title); }

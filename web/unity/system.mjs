@@ -16,8 +16,8 @@ function createGame(boot, testing) {
       throw error;
     }
   }
-  function frame(dt, input, displayDt) {
-    if (active && !active.stopped) active.game?.frame(dt, input, displayDt);
+  function frame(dt, input, displayDt, displayFrames) {
+    if (active && !active.stopped) active.game?.frame(dt, input, displayDt, undefined, displayFrames);
   }
   async function stop() {
     const session = active;

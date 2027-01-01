@@ -31,6 +31,7 @@ public static class Build
         PlayerSettings.productName = "Crater Lake";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.bagnall.craterlake");
         PlayerSettings.colorSpace = ColorSpace.Linear;
+        PlayerSettings.enableFrameTimingStats = true;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
         PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel35;
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
@@ -208,7 +209,17 @@ public static class Build
         var serialized = new SerializedObject(quest);
         var api = serialized.FindProperty("m_foveatedRenderingApi")
             ?? throw new BuildFailedException("OpenXR's Quest foveation setting has changed.");
+        const string quest2 = "quest2";
+        quest.AddTargetDevice(quest2, "Quest 2", true);
+        serialized.Update();
         api.intValue = (int)OpenXRSettings.BackendFovationApi.SRPFoveation;
+        var devices = serialized.FindProperty("targetDevices");
+        for (var i = 0; i < devices.arraySize; i++)
+        {
+            var device = devices.GetArrayElementAtIndex(i);
+            if (device.FindPropertyRelative("manifestName").stringValue == quest2)
+                device.FindPropertyRelative("enabled").boolValue = true;
+        }
         serialized.ApplyModifiedPropertiesWithoutUndo();
         AssetDatabase.SaveAssets();
         RepairOpenXR(target);

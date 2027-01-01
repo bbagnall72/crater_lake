@@ -44,6 +44,8 @@ internal static class RoadsideScene
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.alphaIsTransparency = true;
             importer.sRGBTexture = !game.Contains("_bumps.");
+            // This shared atlas contains the road sign and the painted words on the shack.
+            importer.ignoreMipmapLimit = game.EndsWith("/art/sheet.webp", StringComparison.Ordinal);
             importer.GetSourceTextureWidthAndHeight(out var width, out var height);
             var surface = game.Contains("/roadside/art/", StringComparison.Ordinal)
                 && (game.Contains("/ground_") || game.EndsWith("/boards.webp") || game.EndsWith("/tin.webp"));

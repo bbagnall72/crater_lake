@@ -58,7 +58,9 @@ namespace CraterLake
         [SerializeField] private Texture2D woodDetail, groundDetail, gravelDetail, sky;
         [SerializeField] private Transform beamDust;
         [SerializeField] private Cubemap reflection;
-        private Light flashlight, generator;
+        private Light flashlight, generator, sun;
+        private GameObject shafts;
+        private bool flashlightShadows, showDust = true;
         private float flashlightIntensity;
         private bool active;
         private readonly Dictionary<Renderer, ShadowCastingMode> props = new();
@@ -107,6 +109,18 @@ namespace CraterLake
         internal static Finish Find(string name) =>
             name == null ? Finish.Bridge : Looks.TryGetValue(name, out var finish) ? finish :
             name.StartsWith("side_mirror_", System.StringComparison.Ordinal) ? Finish.Mirror : Finish.Bridge;
+
+        internal void Graphics(LightShadows shadows, bool torchShadows, bool dust)
+        {
+            if (sun == null) sun = dressing.GetComponentInChildren<Light>(true);
+            if (shafts == null) shafts = dressing.transform.Find("Window shafts and suspended dust")?.gameObject;
+            if (sun != null) sun.shadows = shadows;
+            if (shafts != null) shafts.SetActive(dust);
+            flashlightShadows = torchShadows;
+            showDust = dust;
+            if (flashlight != null) Dress(Finish.Flashlight, flashlight, flashlightIntensity);
+            Shader.SetGlobalFloat("_RoadsideShadowedBeam", torchShadows ? 1 : 0);
+        }
 
         internal void Show(bool shown)
         {
@@ -266,10 +280,10 @@ namespace CraterLake
             {
                 flashlight = light;
                 flashlightIntensity = intensity;
-                // The workshop beam is evaluated by the surface shader. It must
-                // survive the per-object light limit and geometry at the emitter.
-                light.shadows = LightShadows.None;
-                light.intensity = 0;
+                // The unshadowed beam stays independent of the per-object light limit.
+                light.shadows = flashlightShadows ? LightShadows.Hard : LightShadows.None;
+                light.intensity = flashlightShadows ? intensity : 0;
+                light.shadowNearPlane = .08f;
             }
             if (finish == Finish.Lamp)
             {
@@ -286,7 +300,8 @@ namespace CraterLake
             Shader.SetGlobalFloat("_RoadsideGeneratorOn",
                 generator != null && generator.isActiveAndEnabled && generator.intensity > 0 ? 1 : 0);
             var lit = active && flashlight != null && flashlight.isActiveAndEnabled && flashlightIntensity > 0;
-            if (beamDust != null && beamDust.gameObject.activeSelf != lit) beamDust.gameObject.SetActive(lit);
+            var dusty = lit && showDust;
+            if (beamDust != null && beamDust.gameObject.activeSelf != dusty) beamDust.gameObject.SetActive(dusty);
             if (!lit)
             {
                 Shader.SetGlobalVector("_RoadsideBeamPosition", Vector4.zero);
@@ -301,7 +316,7 @@ namespace CraterLake
             Shader.SetGlobalVector("_RoadsideBeamPosition", new Vector4(p.x, p.y, p.z, flashlightIntensity / 24f));
             Shader.SetGlobalVector("_RoadsideBeamDirection", new Vector4(direction.x, direction.y, direction.z, Mathf.Cos(angle)));
             Shader.SetGlobalFloat("_RoadsideBeamRange", range);
-            if (beamDust == null) return;
+            if (!dusty || beamDust == null) return;
             var length = Mathf.Min(5, range);
             var radius = length * Mathf.Tan(angle);
             beamDust.SetPositionAndRotation(p, pose.rotation);

@@ -5,6 +5,7 @@ import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContext, Script } from 'node:vm';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { launch } from './lib.mjs';
 
 const proofDir = process.env.UNITY_PROOF_DIR && resolve(process.env.UNITY_PROOF_DIR);
@@ -79,6 +80,12 @@ const browser = await page.evaluate(async (proof) => {
 function recordingHost() {
   const objects = new Map(), shapes = new Map(), moves = new Map(), pictures = new Map(), materials = new Map();
   const storage = new Map(), sounds = [], fades = [], changed = [];
+  const graphics = [
+    { id: 'look', title: 'Look', choices: ['Unity', 'browser'], value: 0 },
+    { id: 'display', title: 'Display', choices: ['72 Hz', '90 Hz'], value: 0 },
+    { id: 'reset', title: 'Back to normal', choices: [''], value: 0 },
+  ];
+  const optionCalls = [];
   const bytes = async (file) => {
     const path = file.replace(/^\//, '');
     const data = await readFile(path);
@@ -88,6 +95,14 @@ function recordingHost() {
   return {
     changed, objects, shapes, moves, pictures, materials, storage, sounds, fades,
     now: () => performance.now(),
+    options: () => graphics,
+    optionCalls,
+    setOption(id, value) {
+      optionCalls.push([id, value]);
+      if (id === 'reset') graphics.forEach((option) => { option.value = 0; });
+      else graphics.find((option) => option.id === id).value = value;
+    },
+    stats: () => 'CPU 8.0 ms   GPU 9.0 ms   100 draws   200000 tris',
     fetch: bytes,
     image: async (file) => {
       const data = Buffer.from(typeof file === 'string' ? await bytes(file) : file.bytes);
@@ -185,6 +200,68 @@ try {
   const after = host.moves.get(camera?.id)?.matrix[13];
   check('the public frame API exports tracked pose changes in a sparse update',
     Math.abs(after - before - 0.25) < 1e-6 && host.changed.at(-1) < host.objects.size);
+
+  const find = (name) => Array.from(host.objects.values()).find((object) => object.name === name);
+  const textOf = (name) => {
+    const material = host.materials.get(find(name)?.materials?.[0]);
+    return host.pictures.get(material?.maps?.map)?.text?.text;
+  };
+  const press = (button, aim = neutral) => {
+    const buttons = [];
+    buttons[button] = { pressed: true, value: 1 };
+    api.frame(1 / 72, { head: neutral, left: { ...left, grip: aim, aim }, right: null });
+    api.frame(1 / 72, { head: neutral, left: { ...left, grip: aim, aim, buttons }, right: null });
+    api.frame(1 / 72, { head: neutral, left: { ...left, grip: aim, aim }, right: null });
+  };
+  const choose = (name) => {
+    const row = find(name);
+    assert.ok(row, name);
+    const rig = new Matrix4().fromArray(host.moves.get(camera.parent).matrix);
+    const target = new Vector3().fromArray(host.moves.get(row.id).matrix, 12).applyMatrix4(rig.invert());
+    const aimAt = target.sub(new Vector3().fromArray(neutral.position)).normalize();
+    const orientation = new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), aimAt).toArray();
+    press(0, { ...neutral, orientation });
+  };
+  press(5);
+  check('Y opens the shared menu with Unity graphics and without recording', Boolean(find('graphics') &&
+    find('fps') && find('hands') && find('turning') && find('height') && find('restart') && !find('record')));
+  choose('graphics');
+  choose('graphics.look');
+  choose('graphics.display');
+  check('the Graphics menu applies host choices and updates the visible labels',
+    textOf('graphics.look') === 'Look: browser' && textOf('graphics.display') === 'Display: 90 Hz');
+  choose('graphics.reset');
+  check('Back to normal calls the host and refreshes the other rows', textOf('graphics.look') === 'Look: Unity' &&
+    JSON.stringify(host.optionCalls) === JSON.stringify([['look', 1], ['display', 1], ['reset', 0]]));
+  choose('graphics.back');
+  choose('fps');
+  api.frame(1 / 72, { head: neutral, left, right: null }, 0.5, 45);
+  check('FPS reports display frames and native rendering metrics', textOf('frame_rate')?.startsWith('90 FPS   CPU 8.0 ms'));
+  choose('hands');
+  choose('turning');
+  choose('height');
+  check('the common player settings can be changed through the Unity menu', textOf('hands') === 'Hands: hidden' &&
+    textOf('turning') === 'Turning: 45° snap' && textOf('height') === 'Height: crouched');
+  choose('jump.lake-road');
+  check('an unavailable scene closes the menu and gives a friendly message', !find('graphics') &&
+    Array.from(host.pictures.values()).some((picture) => picture.text?.text === 'Only Scene 1 is available in this build.'));
+  const waitForReload = async (previous) => {
+    for (let i = 0; i < 240; i++) {
+      api.frame(1 / 72, { head: neutral, left, right: null });
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      const shack = find('shack_wood');
+      if (shack && shack.id !== previous && host.fades.at(-1) === 0) return true;
+    }
+    return false;
+  };
+  press(5);
+  const beforeRestart = find('shack_wood').id;
+  choose('restart');
+  check('Restart reloads Scene 1 from the menu', await waitForReload(beforeRestart));
+  press(5);
+  const beforeJump = find('shack_wood').id;
+  choose('jump.roadside');
+  check('the Scene 1 jump reloads the supported scene', await waitForReload(beforeJump));
 } finally {
   await api.stop();
 }

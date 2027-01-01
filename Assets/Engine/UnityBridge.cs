@@ -66,6 +66,9 @@ namespace CraterLake
         private BridgeInput input;
         private BridgeLook look;
         private BridgeScene scene;
+        private BridgeGraphics graphics;
+        private readonly FrameTiming[] timings = new FrameTiming[1];
+        private float sampleUntil;
         internal BridgeAudio Audio { get; private set; }
         private Action step, captured, test;
         private Action<int, ArrayBuffer, string> resolveBytes;
@@ -106,6 +109,7 @@ namespace CraterLake
             var roadside = GetComponent<RoadsideArt>();
             look = new BridgeLook(shaders, roadside);
             scene = new BridgeScene(eye, rig, look, Proof, roadside);
+            graphics = new BridgeGraphics(scene, roadside, Proof);
             Audio = new BridgeAudio(scene);
             if (!Proof) input = new BridgeInput();
             SetupFade();
@@ -118,8 +122,8 @@ namespace CraterLake
                 frameLog.WriteLine("frame,frame_ms,script_ms,draws");
                 budgetLog = new StreamWriter(Path.Combine(folder, "unity-budget.csv"), false) { AutoFlush = true };
                 budgetLog.WriteLine("view,draws,triangles,within_budget");
-                triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 1);
             }
+            triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 1);
             draws = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count", 1);
 
             using var game = UnityWebRequest.Get(UriFor(Proof ? "unity-test.js" : "game.js"));
@@ -194,6 +198,24 @@ namespace CraterLake
         }
 
         internal void Ready() => ready = true;
+        internal string Options() => graphics.Options();
+        internal void SetOption(string id, int value) => graphics.Set(id, value);
+
+        internal string Stats()
+        {
+            sampleUntil = Time.unscaledTime + .75f;
+            var fields = new List<string>(4);
+            if (FrameTimingManager.GetLatestTimings(1, timings) > 0)
+            {
+                if (timings[0].cpuFrameTime > 0)
+                    fields.Add(FormattableString.Invariant($"CPU {timings[0].cpuFrameTime:F1} ms"));
+                if (timings[0].gpuFrameTime > 0)
+                    fields.Add(FormattableString.Invariant($"GPU {timings[0].gpuFrameTime:F1} ms"));
+            }
+            if (draws.Valid && draws.Count > 0) fields.Add($"{draws.LastValue} draws");
+            if (triangles.Valid && triangles.Count > 0) fields.Add($"{triangles.LastValue} tris");
+            return string.Join("   ", fields);
+        }
 
         private static string UriFor(string file)
         {
@@ -295,14 +317,17 @@ namespace CraterLake
                 if (ready && !Proof)
                 {
                     input.Configure();
+                    graphics.Update(input.Display);
+                    if (Time.unscaledTime < sampleUntil) FrameTimingManager.CaptureFrameTimings();
                     input.Read(packet, eye.transform);
                     var dt = Time.unscaledDeltaTime;
                     accumulator = Math.Min(accumulator + dt, Step * 5);
                     packet[68] += dt;
+                    packet[69]++;
                     while (accumulator >= Step)
                     {
                         step();
-                        packet[68] = 0;
+                        packet[68] = packet[69] = 0;
                         accumulator -= Step;
                     }
                 }

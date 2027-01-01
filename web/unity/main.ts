@@ -107,7 +107,8 @@ export async function create(area?: AreaId) {
   skipDarkLamps();
   await loadPhysics();
   const tracking = new Tracking();
-  const game = new Game(tracking.renderer as unknown as WebGLRenderer);
+  const game = new Game(tracking.renderer as unknown as WebGLRenderer, unityHost, 'roadside');
+  game.quit = () => unityHost.quit?.();
   const sound = game.sound as unknown as Sound;
   const bridge = new SceneBridge(unityHost);
   const wanted = area ?? game.progress.area;
@@ -119,8 +120,9 @@ export async function create(area?: AreaId) {
   const viewCamera = new PerspectiveCamera(104, 1.5, .05, game.player.camera.far);
   function draw(view?: View, tracked = false) {
     const area = game.area;
+    const held = game.player.held.map((prop) => prop.mesh);
     if (area.id !== 'roadside' || (!view && !tracked)) {
-      bridge.draw(area.scene);
+      bridge.draw(area.scene, held);
       return;
     }
     area.scene.updateMatrixWorld();
@@ -141,7 +143,7 @@ export async function create(area?: AreaId) {
     try {
       area.rooms.prepare(viewCamera);
       area.rooms.drawWork();
-      bridge.draw(area.scene);
+      bridge.draw(area.scene, held);
     } finally {
       area.rooms.restore();
     }
@@ -151,10 +153,10 @@ export async function create(area?: AreaId) {
   draw();
   return {
     game,
-    frame(dt: number, input?: FrameInput, displayDt?: number, view?: View) {
+    frame(dt: number, input?: FrameInput, displayDt?: number, view?: View, displayFrames = 1) {
       if (!Number.isFinite(dt) || dt < 0) throw new RangeError('Invalid frame duration');
       if (input) tracking.read(game, input);
-      if (displayDt) game.frameRate.update(displayDt, true, !!input?.head);
+      if (displayDt) game.frameRate.update(displayDt, true, !!input?.head, displayFrames);
       tickTimers(dt);
       game.update(dt);
       sound.step();

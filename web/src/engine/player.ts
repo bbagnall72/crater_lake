@@ -10,7 +10,6 @@ import type { Prop } from './physics';
 import { StickClicks } from '../recorder/sticks';
 
 const WALK_SPEED = 2;
-const SNAP_TURN = Math.PI / 6;
 const DEAD_ZONE = 0.15;
 /** From the middle of the hand to the object's surface. */
 /** A button that is pressed less than this lets go. */
@@ -367,7 +366,10 @@ export class Player {
   }
 
   drawHands(dt: number) {
-    for (const hand of this.all) if (hand.hold.visible) hand.bend(dt);
+    for (const hand of this.all) {
+      if (hand.look) hand.look.visible = settings.hands;
+      if (hand.hold.visible) hand.bend(dt);
+    }
     if (this.renderer.xr.isPresenting && this.game.area.handStops.length) this.stopHands(true);
   }
 
@@ -475,10 +477,10 @@ export class Player {
 
   private snapTurn(x: number, hand: Hand) {
     if (Math.abs(x) < 0.4) this.turned = false;
-    if (Math.abs(x) < 0.7 || this.turned || this.climbing) return;
+    if (Math.abs(x) < 0.7 || this.turned || this.climbing || !settings.turn) return;
     this.turned = true;
     // Turn around the player's head, not the middle of their play space.
-    const angle = -Math.sign(x) * SNAP_TURN;
+    const angle = -Math.sign(x) * settings.turn * Math.PI / 180;
     const head = this.head().setY(this.rig.position.y);
     this.rig.position.sub(head).applyAxisAngle(UP, angle).add(head);
     this.rig.rotation.y += angle;
@@ -548,14 +550,14 @@ export class Player {
 
     const { prop } = hand.carrying ?? {};
     const tapTarget = hand.pointPress;
-    if (prop?.use) {
-      if (pressed[0]) prop.use(true);
-      if (released[0]) prop.use(false);
-    } else if (this.game.menu && hand.target && pressed[0]) {
+    if (this.game.menu && hand.target && pressed[0]) {
       hand.pulse();
       recorder?.event('triggerSelect', hand, hand.target.name);
       this.game.select(hand.target);
       return;
+    } else if (prop?.use) {
+      if (pressed[0] && !this.game.menu) prop.use(true);
+      if (released[0]) prop.use(false);
     } else if (tapTarget) {
       if (pressed[0]) hand.triggerClicked = true;
       if (tapTarget !== hand.target) hand.triggerClicked = false;
@@ -569,7 +571,7 @@ export class Player {
         }
       }
     }
-    const triggerGrabs = !hand.left && !prop?.use && !hand.nearControl && !tapTarget;
+    const triggerGrabs = !this.game.menu && !hand.left && !prop?.use && !hand.nearControl && !tapTarget;
     // It takes a firm squeeze to take hold, and a clear opening to let go: fingers tire while they pull.
     const still = (i: number) => now[i] || (hand.gripping && (pad.buttons[i]?.value ?? 0) > LETS_GO);
     const gripping = still(1) || (triggerGrabs && still(0));
@@ -670,7 +672,8 @@ export class Player {
   private point(hand: Hand) {
     const from = hand.hold.getWorldPosition(new Vector3());
     const ahead = new Vector3(0, 0, -1).applyQuaternion(hand.hold.getWorldQuaternion(new Quaternion()));
-    let hit = hand.nearControl || hand.carrying?.prop.use || hand.grip ? null : this.selectableAt(new Raycaster(from, ahead));
+    const blocked = !this.game.menu && (hand.nearControl || hand.carrying?.prop.use || hand.grip);
+    let hit = blocked ? null : this.selectableAt(new Raycaster(from, ahead));
     // What is close enough to take hold of is not only for looking at.
     if (hit?.selectable.look && (hand.carrying || this.inReach(hand))) hit = null;
     if (hit && hit.selectable !== hand.target) hand.pulse(0.15, 15);

@@ -115,12 +115,13 @@ export class SceneBridge {
     return item.id;
   }
 
-  draw(root: Object3D | null) {
+  draw(root: Object3D | null, heldRoots: readonly Object3D[] = []) {
     ++this.epoch;
     root?.updateMatrixWorld();
     const added: SceneObject[] = [], updated: SceneObject[] = [];
     const removed: number[] = [], ids: number[] = [], matrices: number[] = [], visible: number[] = [];
-    const visit = (object: Object3D, shown: boolean) => {
+    const visit = (object: Object3D, shown: boolean, held: boolean) => {
+      held ||= heldRoots.includes(object);
       shown &&= object.visible;
       const id = object.id;
       const parent = object.parent?.id ?? 0;
@@ -142,7 +143,7 @@ export class SceneBridge {
       const skeleton = mesh.isSkinnedMesh ? mesh.skeleton : undefined;
       const morph = mesh.morphTargetInfluences;
       const roadsideFirstIndex = Number(object.userData.roadsideFirstIndex ?? 0);
-      const version: Version = [parent, object.name, object.type, object.renderOrder, shape, roadsideFirstIndex, ...(materials ?? [])];
+      const version: Version = [parent, object.name, object.type, object.renderOrder, shape, roadsideFirstIndex, held, object.castShadow, object.receiveShadow, ...(materials ?? [])];
       if (lighting) version.push(...lighting.color, lighting.intensity, lighting.distance, lighting.decay, lighting.angle,
         lighting.penumbra, lighting.target, ...(lighting.targetPosition ?? []), ...(lighting.ground ?? []));
       if (instances) version.push(instances.count, instances.matrices, mesh.instanceMatrix!.version, instances.colors, mesh.instanceColor?.version);
@@ -162,7 +163,7 @@ export class SceneBridge {
           bind: Float32Array.from(mesh.bindMatrix!.elements),
         };
         const data = { id, parent, name: object.name, kind: object.type, order: object.renderOrder, shape, materials, roadsideFirstIndex,
-          light: lighting, instances, skin, morph: morph?.slice() };
+          held, castShadow: object.castShadow, receiveShadow: object.receiveShadow, light: lighting, instances, skin, morph: morph?.slice() };
         (entry ? updated : added).push(data);
         entry = { data, version, matrix: matrix.slice(), visible: drawn, seen: this.epoch };
         this.objects.set(id, entry);
@@ -171,9 +172,9 @@ export class SceneBridge {
         entry.visible = drawn;
         entry.seen = this.epoch;
       }
-      for (const child of object.children) visit(child, shown);
+      for (const child of object.children) visit(child, shown, held);
     };
-    if (root) visit(root, true);
+    if (root) visit(root, true, false);
     for (const [id, entry] of this.objects) {
       if (entry.seen !== this.epoch) {
         removed.push(id);
