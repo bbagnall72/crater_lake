@@ -57,13 +57,23 @@ namespace CraterLake
                 var panel = picture.text;
                 var look = panel.look;
                 Rect(0, 0, width, height, Ink(look.paper));
-                var size = Mathf.Max(9, Mathf.RoundToInt(look.line > 0 ? look.line * height / look.height : height / 12f));
-                var y = size * 1.5f;
-                foreach (var row in (panel.text ?? "").Split('\n'))
+                // The same arithmetic as the browser's Panel.write.
+                var line = (look.line > 0 ? look.line : 0.05f) / look.height * height;
+                var margin = Mathf.Min(line * 0.6f, width * 0.08f);
+                List<string> rows = null;
+                for (; line > 8; line *= 0.92f)
                 {
-                    Text(row, look.centred ? width / 2f : size / 2f, y, size, Ink(look.ink), look.centred ? "center" : "left");
-                    y += size * 1.25f;
+                    rows = Wrap(panel.text ?? "", Mathf.RoundToInt(line * 0.78f), width - margin * 2);
+                    if (rows.Count * line + line * 0.4f <= height) break;
                 }
+                if (rows == null) return pixels;
+                var rest = (height - rows.Count * line) / 2;
+                var top = look.centred || rows.Count == 1 ? rest : Mathf.Min(margin, rest);
+                var size = Mathf.RoundToInt(line * 0.78f);
+                var ink = Ink(look.ink ?? "#f3f1e4");
+                for (var i = 0; i < rows.Count; i++)
+                    Text(rows[i], look.centred ? width / 2f : margin, top + (i + 0.5f) * line + size * 0.35f, size, ink,
+                        look.centred ? "center" : "left");
                 return pixels;
             }
 
@@ -160,6 +170,38 @@ namespace CraterLake
             return pixels;
         }
 
+        private List<string> Wrap(string text, int size, float room)
+        {
+            var rows = new List<string>();
+            foreach (var paragraph in text.Split('\n'))
+            {
+                var row = "";
+                foreach (var word in paragraph.Split(' '))
+                {
+                    var longer = row == "" ? word : row + " " + word;
+                    if (row != "" && Length(longer, size) > room)
+                    {
+                        rows.Add(row);
+                        row = word;
+                    }
+                    else row = longer;
+                }
+                rows.Add(row);
+            }
+            return rows;
+        }
+
+        private float Length(string text, int size)
+        {
+            font ??= Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            size = Mathf.Clamp(size, 8, 128);
+            font.RequestCharactersInTexture(text, size);
+            var length = 0f;
+            foreach (var c in text)
+                if (font.GetCharacterInfo(c, out var glyph, size)) length += glyph.advance;
+            return length;
+        }
+
         private void Text(string text, float x, float y, int size, Color32 ink, string align)
         {
             if (string.IsNullOrEmpty(text)) return;
@@ -181,9 +223,7 @@ namespace CraterLake
             Object.Destroy(copy);
             if (align == "center" || align == "right" || align == "end")
             {
-                var length = 0;
-                foreach (var c in text)
-                    if (font.GetCharacterInfo(c, out var glyph, size)) length += glyph.advance;
+                var length = Length(text, size);
                 x -= length / (align == "center" ? 2f : 1f);
             }
             foreach (var c in text)

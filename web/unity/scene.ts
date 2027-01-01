@@ -127,6 +127,8 @@ export class SceneBridge {
       const mesh = object as Mesh & Partial<import('three').InstancedMesh & import('three').SkinnedMesh>;
       const shape = mesh.geometry?.isBufferGeometry ? this.shape(mesh.geometry, object.type) : undefined;
       const materials = mesh.material ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => this.material(m)) : undefined;
+      // Places to grab are meshes whose material does not show. Their children still can.
+      const drawn = shown && (!mesh.material || [mesh.material].flat().some((m) => m.visible));
       const light = object as Light & Partial<import('three').SpotLight & import('three').HemisphereLight>;
       const target = light.target;
       const lighting = light.isLight ? {
@@ -148,10 +150,10 @@ export class SceneBridge {
       if (morph) version.push(...morph);
       let entry = this.objects.get(id);
       const matrix = object.matrixWorld.elements;
-      if (!entry || entry.visible !== shown || !equal(entry.matrix, matrix)) {
+      if (!entry || entry.visible !== drawn || !equal(entry.matrix, matrix)) {
         ids.push(id);
         matrices.push(...matrix);
-        visible.push(+shown);
+        visible.push(+drawn);
       }
       if (!entry || !equal(entry.version, version)) {
         const skin = skeleton && {
@@ -162,11 +164,11 @@ export class SceneBridge {
         const data = { id, parent, name: object.name, kind: object.type, order: object.renderOrder, shape, materials, roadsideFirstIndex,
           light: lighting, instances, skin, morph: morph?.slice() };
         (entry ? updated : added).push(data);
-        entry = { data, version, matrix: matrix.slice(), visible: shown, seen: this.epoch };
+        entry = { data, version, matrix: matrix.slice(), visible: drawn, seen: this.epoch };
         this.objects.set(id, entry);
       } else {
         for (let i = 0; i < 16; i++) entry.matrix[i] = matrix[i];
-        entry.visible = shown;
+        entry.visible = drawn;
         entry.seen = this.epoch;
       }
       for (const child of object.children) visit(child, shown);

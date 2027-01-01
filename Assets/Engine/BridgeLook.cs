@@ -54,7 +54,7 @@ namespace CraterLake
             }
             var lit = data.kind == "MeshStandardMaterial" || data.kind == "MeshPhysicalMaterial" ||
                 data.kind == "MeshLambertMaterial" || data.kind == "MeshPhongMaterial";
-            var shader = data.vertexColors || !data.depthTest || data.kind == "ShaderMaterial" ||
+            var shader = !data.visible || data.vertexColors || !data.depthTest || data.kind == "ShaderMaterial" ||
                 data.blending == 2 || !data.depthWrite || data.side == 1 ? shaders[0] :
                 !lit ? shaders[3] : data.kind == "MeshStandardMaterial" || data.kind == "MeshPhysicalMaterial" ? shaders[1] : shaders[2];
             if (surface.material == null) surface.material = new Material(shader) { enableInstancing = true };
