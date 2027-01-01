@@ -10,7 +10,7 @@ import { barkAt } from '../../nature/bark';
 import { change } from '../../engine/shaders';
 import { batchCells, tileSurfaceSteps } from './batches';
 import type { GroundReader } from './ground';
-import { dice, inland, THINGS, TREES, type TreeKind } from './layout';
+import { dice, inland, LAYOUT, THINGS, TREES, type TreeKind } from './layout';
 import { SUN } from './models/light';
 import { PICTURES } from './pictures';
 
@@ -155,7 +155,7 @@ const SWAY = `
 export function* addForest(area: Area, daylight: Daylight, read: GroundReader, time: IUniform<number>, gust: IUniform<number>, dark: boolean, joining: boolean) {
   const color = dark ? 0x687665 : 0xffffff;
   const leaves = () => daylight.paint({ map: PICTURES.foliage, color, alphaTest: 0.42, side: DoubleSide });
-  const leafPaint = leaves();
+  const leafPaint = daylight.paint({ map: PICTURES.foliage, alphaTest: 0.42, side: DoubleSide });
   change(leafPaint, 'camp leaves', { time, gust }, { head: 'attribute float gloss; uniform float time; uniform float gust;', place: SWAY, after: LIGHT });
   yield* addTrees(area, daylight, leaves(), daylight.paint({ map: PICTURES.bark }), time, gust, color, joining);
   yield;
@@ -188,16 +188,57 @@ function* addTrees(area: Area, daylight: Daylight,
       if (mouth < 4.5 || (mouth < 8 && z < -57)) continue;
       trees.push([scatter() < 0.72 ? 'spruce' : 'pine', px, z, 5.6 + row * 1.24 + 6.1 * scatter()]);
     }
+    // A crossed-card batch closes the west flank without adding near-tree draws.
+    const flank = new Builder();
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 13; i++) {
+      const z = -76 + i * 4.35 + scatter() * 3;
+      const x = 12 - row * 6 + Math.sin(z * 0.31) * 2.5 + scatter() * 3;
+      const column = (scatter() < 0.8 ? 2 : 0) + i % 2;
+      const tall = row === 0 && i % 3 !== 0 ? 3 + scatter() * 3 : 8.5 + scatter() * 7;
+      const wide = tall * FRAME[0] * Math.SQRT1_2;
+      for (const turn of [-1, 1]) {
+        flank.surface(1, 1, (u, v) => [x + (u - 0.5) * wide, v * tall * FRAME[1], z + turn * (u - 0.5) * wide],
+          { uvAt: (u, v) => [(column + 0.008 + 0.984 * u) / 4, (0.008 + 0.984 * v) / 2], tintAt: (_, v) => 0.78 + 0.22 * v });
+      }
+    }
+    const edge = new Mesh(flank.build(), daylight.paint({ map: PICTURES.treeCards, color: 0xc0ccbb, alphaTest: 0.4, side: DoubleSide }));
+    edge.renderOrder = 5;
+    area.scene.add(edge);
+    area.rooms.occludable(edge, 0.3);
     for (let i = 0; i < 76; i++) {
       const z = -52 + (i % 22) * 4.1 + scatter() * 3;
       trees.push(['spruce', 48 + Math.floor(i / 22) * 7 + scatter() * 7, z, 8 + scatter() * 8]);
     }
   }
-  const stands = trees.map(([kind, x, z, tall], i) => ({
-    form: KINDS.indexOf(kind) * FORMS + (i % FORMS), at: new Vector3(x, 0, z), tall, near: false, away: 0,
-    place: new Matrix4().compose(new Vector3(x, 0, z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), roll() * 6.28), new Vector3().setScalar(tall / DRAWN[kind])),
-    tint: new Color().setHSL(0.18 + roll() * 0.12, 0.25, 0.86 + roll() * 0.1),
-  }));
+  const entryX = LAYOUT.roads[0].line[0][0];
+  const stands = trees.map(([kind, x, z, tall], i) => {
+    const form = KINDS.indexOf(kind) * FORMS + (i % FORMS);
+    const scale = tall / DRAWN[kind];
+    const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), roll() * 6.28);
+    // Set back any low crown that could reach the straight part of the driveway.
+    if (joining && z < -22 && Math.abs(x - entryX) < 10) {
+      const { position, gloss } = forms[form].leaves.attributes;
+      const outside = Math.sign(x - entryX) || 1;
+      let setback = 0;
+      for (let at = 0; at < position.count; at += 4) {
+        let bottom = Infinity, inward = 0;
+        for (let corner = at; corner < at + 4; corner++) {
+          C.fromBufferAttribute(position, corner).applyQuaternion(turn).multiplyScalar(scale);
+          const wind = gloss.getX(corner) * scale;
+          bottom = Math.min(bottom, C.y - wind);
+          inward = Math.max(inward, -outside * C.x + wind * 2);
+        }
+        if (bottom < 2.1) setback = Math.max(setback, 4 + inward - Math.abs(x - entryX));
+      }
+      x += setback * outside;
+    }
+    const at = new Vector3(x, 0, z);
+    return {
+      form, at, tall, near: false, away: 0,
+      place: new Matrix4().compose(at, turn, new Vector3().setScalar(scale)),
+      tint: new Color().setHSL(0.18 + roll() * 0.12, 0.25, 0.86 + roll() * 0.1),
+    };
+  });
   for (const [i, { at, tall }] of stands.entries()) {
     if (i % 32 === 0) yield;
     if (at.x > -63 && at.x < 42 && at.z > -41 && at.z < 40) area.block({ cylinder: [Math.max(0.16, tall * 0.014), 3], at: [at.x, 1.5, at.z] });
@@ -256,6 +297,7 @@ function* addTrees(area: Area, daylight: Daylight,
   cross.geometry.setAttribute('cell', crossCell);
   cross.frustumCulled = false;
   cross.renderOrder = 5;
+  cross.count = 0;
   cross.setColorAt(0, new Color());
   cross.instanceMatrix.setUsage(DynamicDrawUsage);
   area.scene.add(cross);
@@ -362,6 +404,11 @@ function* addUndergrowth(area: Area, paint: MeshBasicMaterial, read: GroundReade
     else plant('dead', x, z, 1.3, 0.9 + roll() * 0.6, 3, 0xc4b8a8, 0.8);
   }
   if (joining) {
+    for (let i = 0; i < 34; i++) {
+      const z = -65 + roll() * 39;
+      const x = 15 + Math.sin(z * 0.31) * 2.5 + roll() * 6;
+      plant('shrub', x, z, 0.8 + roll() * 0.65, 0.55 + roll() * 0.58, 3, 0xe4f0c2, 0.45);
+    }
     for (let i = 0; i < 330; i++) {
       const x = 7 + roll() * 65, z = -65 + roll() * 20;
       if (Math.abs(x - 36.7) < 2.7 + roll() * 0.9) continue;

@@ -16,6 +16,32 @@ const TRACKS = [-4.2, -3.1, -2.2, -1.2, -0.85, 0, 0.85, 1.2, 2.2, 3.1, 4.2];
 const COLUMNS = [-1, -0.77, -0.51, -0.28, ...TRACKS, 0.28, 0.51, 0.77, 1];
 const fork = roadPoint(CAMPGROUND_TURN);
 
+/** Remove whole branch cards whose wind-swept bounds can reach the headroom envelope. */
+function* clearBranches(geometry: BufferGeometry, junction: boolean) {
+  const { position, uv } = geometry.attributes;
+  const kept: number[] = [];
+  for (let i = 0; i < position.count; i += 4) {
+    if (i % 256 === 0) yield;
+    if (uv.getY(i) < 0.5) {
+      const x = (position.getX(i) + position.getX(i + 2)) / 2;
+      const z = (position.getZ(i) + position.getZ(i + 2)) / 2;
+      let radius = 0, bottom = Infinity;
+      for (let j = i; j < i + 4; j++) {
+        radius = Math.max(radius, Math.hypot(position.getX(j) - x, position.getZ(j) - z));
+        bottom = Math.min(bottom, position.getY(j));
+      }
+      const reach = radius + 0.15;
+      const threatens = (gate: boolean) => {
+        const road = shorePosition(x, z, gate);
+        return road && road.distance < (4 + reach) ** 2 && bottom < road.y + 2.1 + 0.1 * (reach + 4);
+      };
+      if (threatens(false) || (junction && threatens(true))) continue;
+    }
+    kept.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+  geometry.setIndex(kept);
+}
+
 function floor(area: Area, geometry: BufferGeometry) {
   const collider = area.physics.addFixed(new Object3D(), RAPIER.ColliderDesc.trimesh(
     geometry.attributes.position.array as Float32Array, Uint32Array.from(geometry.index!.array), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
@@ -170,6 +196,7 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
   group.add(new Mesh(rocksGeometry, stones));
   yield;
   for (const tree of grove.meshes(paints)) {
+    if (tree.material === paints.foliage) yield* clearBranches(tree.geometry, joining);
     tree.geometry.computeBoundingSphere();
     group.add(tree);
     yield;
@@ -316,16 +343,19 @@ export function addShoreSigns(area: Area, paints: Paints) {
   const gate = frame(p.x, p.z, p.heading);
   const metal = new Builder();
   for (const x of [-4.28, 4.28]) {
-    metal.box([0.25, 1.65, 0.25], [x, 0.75, 0], { color: 0x79776a });
-    metal.box([0.267, 0.045, 0.267], [x, 1.586, 0], { color: 0x999586 });
-    metal.box([0.026, 1.57, 0.008], [x - 0.103, 0.761, 0.126], { color: 0x918e7e });
-    metal.box([0.46, 0.2, 0.44], [x, 0.08, 0], { color: 0xb2a995 });
+    metal.box([0.25, 1.65, 0.25], [x, 0.75, 0], { color: 0x858583 });
+    metal.box([0.267, 0.045, 0.267], [x, 1.586, 0], { color: 0x939391 });
+    metal.box([0.026, 1.57, 0.008], [x - 0.103, 0.761, 0.126], { color: 0x8c8c8a });
+    metal.box([0.46, 0.2, 0.44], [x, 0.08, 0], { color: 0x8a8884, gloss: 0.3 });
   }
-  for (const h of [0.57, 1.25]) metal.box([8.43, 0.12, 0.14], [0, h, 0], { color: 0x777d78 });
-  for (const x of [-4.1, -2.15, 0, 2.15, 4.1]) metal.box([0.09, 0.74, 0.11], [x, 0.9, 0], { color: 0x68706e });
+  for (const h of [0.57, 1.25]) metal.box([8.43, 0.12, 0.14], [0, h, 0], { color: 0x848482 });
+  for (const x of [-4.1, -2.15, 0, 2.15, 4.1]) metal.box([0.09, 0.74, 0.11], [x, 0.9, 0], { color: 0x747472 });
+  for (const x of [-4.1, -2.15, 0, 2.15, 4.1]) for (const y of [0.57, 1.25]) {
+    metal.box([0.115, 0.028, 0.146], [x, y, 0], { color: 0x7a7975, gloss: 0.44 });
+  }
   const reflective = new Builder();
   for (const x of [-3.85, -2.5, 2.5, 3.85]) reflective.box([0.17, 0.09, 0.015], [x, 1.25, 0.081], { color: 0xdcb578 });
-  metal.box([0.3, 0.045, 0.09], [4.1, 1.22, 0.075], { color: 0x505653 });
+  metal.box([0.3, 0.045, 0.09], [4.1, 1.22, 0.075], { color: 0x626260, gloss: 0.48 });
   for (const x of [3.933, 4.007]) metal.box([0.02, 0.093, 0.023], [x, 1.213, 0.138], { color: 0xa3a8a2 });
   metal.box([0.074, 0.022, 0.023], [3.97, 1.253, 0.138], { color: 0xa3a8a2 });
   metal.box([0.12, 0.16, 0.09], [3.97, 1.12, 0.12], { color: 0x9d8351 });

@@ -18,7 +18,7 @@ export function* addGround(area: Area, daylight: Daylight, entrance = -FAR, terr
   const entryX = LAYOUT.roads[0].line[0][0].toFixed(2);
   const grain = (further: boolean) => {
     const material = daylight.paint(further ? {} : { map: PICTURES.ground });
-    change(material, further ? `camp forest floor ${joining}` : 'camp ground', {
+    change(material, `camp ground ${further} ${joining}`, {
       fine: { value: PICTURES.fine }, ...(further && { groundMap: { value: PICTURES.ground } }), surfaceOffset: { value: area.scene.position },
     }, {
       head: 'uniform vec3 surfaceOffset;',
@@ -27,6 +27,10 @@ export function* addGround(area: Area, daylight: Daylight, entrance = -FAR, terr
       last: `
         vec3 close = texture2D(fine, vPlace * 0.83).rgb;
         vec3 broad = texture2D(fine, vPlace.yx * 0.19 + 0.37).rgb;
+        ${joining ? `
+          vec2 mouth = vPlace - vec2(${entryX}, ${entrance}.0);
+          float verge = smoothstep(2.6, 4.2, abs(mouth.x)) * (1.0 - smoothstep(31.0, 47.0, length(mouth)));
+        ` : ''}
         ${further ? `
           vec2 edge = (vPlace - vec2(${X0}.0, ${Z0}.0)) / vec2(${WIDE}.0, ${DEEP}.0);
           vec3 edgeColor = texture2D(groundMap, clamp(edge, vec2(0.001), vec2(0.999))).rgb;
@@ -39,9 +43,10 @@ export function* addGround(area: Area, daylight: Daylight, entrance = -FAR, terr
           float away = length(edge - clamp(edge, 0.0, 1.0)) * 112.0;
           vec3 forestFloor = mix(edgeColor, soil, smoothstep(0.0, 12.0, away));
           ${joining ? `
-            vec2 mouth = vPlace - vec2(${entryX}, ${entrance}.0);
             float approach = (1.0 - smoothstep(15.0, 24.0, abs(mouth.x))) * (1.0 - smoothstep(2.0, 11.0, mouth.y));
             forestFloor = mix(forestFloor, approachGround(mouth), approach);
+            vec3 turf = mix(vec3(0.2, 0.165, 0.082), vec3(0.13, 0.15, 0.05), smoothstep(0.35, 0.65, broad.r)) * (0.42 + close.g * 0.72);
+            forestFloor = mix(forestFloor, turf, verge * (1.0 - smoothstep(${Z0 - 4}.0, ${Z0}.0, vPlace.y)));
           ` : ''}
           outgoingLight = forestFloor * diffuse;
         ` : ''}
@@ -49,7 +54,12 @@ export function* addGround(area: Area, daylight: Daylight, entrance = -FAR, terr
         float green = smoothstep(0.0, 0.14, (outgoingLight.g - outgoingLight.r) / most);
         float brown = smoothstep(0.34, 0.6, (outgoingLight.r - outgoingLight.b) / most) * (1.0 - green);
         float grain = mix(mix((close.r - 0.5) * 1.5, (close.b - 0.5) * 1.1, brown), (close.g - 0.5) * 1.25, green);
-        outgoingLight *= 1.0 + grain + (mix(broad.b, broad.g, green) - 0.5) * 0.3;`,
+        grain += (mix(broad.b, broad.g, green) - 0.5) * 0.3;
+        ${joining ? `
+          // Keep the grass mottling at blade scale at the entrance.
+          grain = mix(grain, (texture2D(fine, vPlace * 2.49).r - 0.5) * 0.9, verge);
+        ` : ''}
+        outgoingLight *= 1.0 + grain;`,
     });
     return material;
   };

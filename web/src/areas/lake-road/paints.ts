@@ -42,13 +42,17 @@ export function makePaints(area: Area, daylight: Daylight) {
   const road = (look: MeshBasicMaterialParameters) => lit(daylight.paint(look), 'plain', {});
 
   const weatheredSteel = lit(daylight.paint(), 'weathered steel', { wear: { value: PICTURES.grit } }, {
+    head: 'attribute float gloss;',
+    varying: 'varying float jointWear; varying vec3 steelFace;',
+    after: 'jointWear = gloss; steelFace = position;',
     paintHead: 'uniform sampler2D wear;',
     paint: `
-      vec2 face = vec2(vThere.x + 0.81 * vThere.z, vThere.y);
-      float scuff = texture2D(wear, face * vec2(7.0, 1.8)).r;
-      float stain = texture2D(wear, face * vec2(2.1, 0.67)).b;
-      float rust = smoothstep(0.41, 0.64, stain + 0.12 * (1.0 - clamp(vThere.y, 0.0, 1.0)));
-      diffuseColor.rgb *= mix(vec3(0.78 + 0.37 * scuff), vec3(0.79, 0.53, 0.34), rust);`,
+      vec2 face = vec2(steelFace.x + steelFace.z, steelFace.y);
+      float zinc = texture2D(wear, face * vec2(14.0, 11.0)).r;
+      float stain = texture2D(wear, face * 6.0).g;
+      float rust = jointWear * smoothstep(0.43, 0.68, stain);
+      diffuseColor.rgb *= mix(vec3(0.92 + 0.16 * zinc), vec3(0.82, 0.64, 0.52), rust);`,
+    last: 'outgoingLight *= vec3(1.06, 1.0, 0.88);',
   });
 
   /** Leaves, needles and grass. `gloss` is how far each corner moves in the wind. */
