@@ -5,7 +5,7 @@ import { STONE, WOOD, type Prop } from '../../engine/physics';
 import { BOULDER, STICK } from '../../objects/roadblock';
 import { barkAt } from '../../nature/bark';
 import type { Grove } from './forest';
-import { slopeAt } from './gorge';
+import { FOOT, RIVER_HALF, slopeAt } from './gorge';
 import { Splinters } from '../../engine/splinters';
 import { CliffFall, Splash } from './cliffFall';
 import { onlyPeople } from './ground';
@@ -34,6 +34,7 @@ const LEAN = -0.014;
 const GRAVITY = 7.6;
 
 const radiusAt = (x: number) => THICK[1] + (THICK[0] - THICK[1]) * (0.5 - x / LONG);
+const FALL_SECTIONS = [-LONG / 2, 0, LONG / 2].map((reach) => ({ reach, radius: radiusAt(reach) }));
 const cut = (u: number, v: number): [number, number] => { const [x, y, w, h] = THINGS.sawn; return [x + (0.5 + u * 0.44) * w, y + (0.5 + v * 0.44) * h]; };
 
 /** The dead tree, grey where its bark has come off, with stubs of branches. It lies along x with its sawn end at -x. */
@@ -85,6 +86,7 @@ function drawTrunk(): { bark: Builder; ends: Builder } {
 export function buildBlockage(area: Area, paints: Paints, grove: Grove, cleared: () => void) {
   const { bark: barkPaint, things: thingsPaint } = paints;
   const trunk = area.group(REST);
+  trunk.name = 'fallen_tree';
   trunk.rotation.set(0, YAW, -0.014, 'YZX');
   const drawn = drawTrunk();
   trunk.add(new Mesh(drawn.bark.build(), barkPaint), new Mesh(drawn.ends.build(), thingsPaint));
@@ -315,6 +317,9 @@ class Tumble {
   private quiet = 0;
   private tilt: number;
   private roll: number;
+  private axis = new Vector3();
+  private entry = new Vector3();
+  private afloat = 0;
   private hush: () => void = () => {};
   private gravel: Splinters;
   private wood: Splinters;
@@ -361,15 +366,14 @@ class Tumble {
     this.time += dt;
     this.quiet -= dt;
     while (this.next < this.events.length && this.time >= this.events[this.next][0]) this.events[this.next++][1]();
-    if (!this.over) this.slide(dt);
+    if (!this.over) this.slide();
     else if (!this.wet) this.fall(dt);
     else this.drift(dt);
   }
 
-  private slide(dt: number) {
-    const { trunk, time } = this;
-    const before = trunk.position.clone();
-    const lean = trunk.rotation.z;
+  private slide() {
+    const { trunk } = this;
+    const time = Math.min(this.time, GOES);
     const tipping = Math.max(0, (time - SECOND) / (GOES - SECOND));
     const sliding = Math.max(0, (time - TIPS) / (GOES - TIPS));
     const gone = FAR * 1.02 * (0.42 * ease(0.2, FIRST, time) + 0.58 * ease(FIRST + 0.7, SECOND, time)) + (OUT - FAR) * sliding ** 2.8;
@@ -380,8 +384,17 @@ class Tumble {
     if (time < GOES) return;
     this.over = true;
     // It goes on just as it was moving.
-    this.speed.copy(trunk.position).sub(before).divideScalar(dt);
-    this.turning = (trunk.rotation.z - lean) / dt;
+    const slidingSpeed = (OUT - FAR) * 2.8 / (GOES - TIPS);
+    this.turning = -(TIPPED + this.tilt) * 3.4 / (GOES - SECOND);
+    const left = FAR - gone;
+    const lean = trunk.rotation.z;
+    this.speed.set(
+      slidingSpeed * Math.cos(lean) + left * Math.sin(lean) * this.turning,
+      slidingSpeed * Math.sin(lean) - left * Math.cos(lean) * this.turning,
+      -slidingSpeed * Math.sin(YAW),
+    );
+    const remaining = this.time - GOES;
+    if (remaining > 0) this.fall(remaining);
   }
 
   private fall(dt: number) {
@@ -392,25 +405,37 @@ class Tumble {
     trunk.rotation.x += dt * 1.1;
     trunk.rotation.y += dt * 0.12;
     const { x, y, z } = trunk.position;
-    const shore = riverAt(z) - 7;
-    for (const end of [-1, 1]) {
-      const reach = (LONG / 2) * end;
-      const [ex, ey] = [x + Math.cos(trunk.rotation.z) * reach, y + Math.sin(trunk.rotation.z) * reach];
-      if (ex > shore) continue;
-      const deep = slopeAt(Math.max(ex, lipAt(z) + 2.5), z) + 0.3 - ey;
-      if (deep <= 0) continue;
-      trunk.position.y += deep;
-      if (speed.y > 0) continue;
-      const hard = -speed.y;
-      this.bang(hard);
-      speed.set(Math.min(8, speed.x + hard * 0.2 + 0.8), hard * 0.33, speed.z * 0.9);
-      this.turning = this.turning * 0.5 - 0.5 + end * 0.35;
+    const axis = this.axis.set(1, 0, 0).applyQuaternion(trunk.quaternion);
+    let depth = 0;
+    let contact = 0;
+    for (const { reach, radius } of FALL_SECTIONS) {
+      const ex = x + axis.x * reach;
+      const ez = z + axis.z * reach;
+      if (ex >= riverAt(ez) - RIVER_HALF) continue;
+      const deep = slopeAt(Math.max(ex, lipAt(ez) + FOOT.out), ez) - (y + axis.y * reach - radius);
+      if (deep <= depth) continue;
+      depth = deep;
+      contact = reach;
     }
-    if (trunk.position.y > RIVER + 0.4 || trunk.position.x < shore - 1) return;
-    this.wet = true;
-    this.area.sound.play('log_splash', trunk, 0.75, 1, 30);
-    this.splash.at(trunk.position, 5.5);
-    speed.set(1.2, -2, 0.9);
+    if (depth > 0) {
+      trunk.position.y += depth;
+      if (speed.y < 0) {
+        const hard = -speed.y;
+        this.bang(hard);
+        // A hit sends it downhill, but flexing wood and loose gravel take energy out of each rebound.
+        speed.set(Math.min(5.8, speed.x * 0.92 + hard * 0.19 + 0.75), hard * 0.25, speed.z * 0.9);
+        this.turning = this.turning * 0.5 - 0.5 + Math.sign(contact) * 0.35;
+      }
+    }
+    for (const { reach, radius } of FALL_SECTIONS) {
+      const ex = x + axis.x * reach;
+      const ez = z + axis.z * reach;
+      if (Math.abs(ex - riverAt(ez)) >= RIVER_HALF || trunk.position.y + axis.y * reach - radius > RIVER) continue;
+      this.wet = true;
+      this.area.sound.play('log_splash', trunk, 0.75, 1, 30);
+      this.splash.at(this.entry.set(ex, RIVER, ez), 5.5);
+      break;
+    }
   }
 
   private bang(hard: number) {
@@ -426,15 +451,19 @@ class Tumble {
     const { trunk, speed } = this;
     const settle = Math.min(1, dt * 1.4);
     const { z } = trunk.position;
-    speed.y += ((RIVER + 0.05 - trunk.position.y) * 6 - speed.y * 2.4) * dt;
-    speed.x += ((riverAt(z) - trunk.position.x) * 0.25 - speed.x) * settle;
+    // Water absorbs the remaining impact speed over the first moments of immersion.
+    const impact = Math.max(0, 1 - this.afloat);
+    this.afloat += dt;
+    speed.y += ((RIVER + 0.05 - trunk.position.y) * 6 - speed.y * (2.4 + impact * 4)) * dt;
+    speed.x += ((riverAt(z) - trunk.position.x) * 0.25 - speed.x) * (settle + dt * impact * 2.1);
     speed.z += (2.1 - speed.z) * settle;
     trunk.position.addScaledVector(speed, dt);
     const flat = Math.round(trunk.rotation.z / Math.PI) * Math.PI;
-    trunk.rotation.z += (flat - trunk.rotation.z) * settle;
+    this.turning += ((flat - trunk.rotation.z) * 1.4 - this.turning) * Math.min(1, dt * 5);
+    trunk.rotation.z += this.turning * dt;
     const bend = riverAt(z + 1) - riverAt(z - 1); // two metres of river
-    trunk.rotation.y += (Math.atan2(2, -bend) - trunk.rotation.y) * settle * 0.4;
-    trunk.rotation.x += dt * 0.15;
+    trunk.rotation.y += (0.12 * impact + (Math.atan2(2, -bend) - trunk.rotation.y) * 0.56 * (1 - impact)) * dt;
+    trunk.rotation.x += dt * (0.15 + 0.95 * impact);
     if (z > 104) trunk.visible = false;
   }
 }

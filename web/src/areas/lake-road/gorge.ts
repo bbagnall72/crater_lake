@@ -16,6 +16,7 @@ const pictures = await loadPictures({ bluff: bluffUrl, gravel: gravelUrl });
 const [FROM, TO] = [GORGE[0] + 92, GORGE[1] - 104];
 /** Half the width of the river. */
 const HALF = 8;
+export { HALF as RIVER_HALF };
 /** The foot of the cliff, as metres out from its edge, and how high that is. */
 export const FOOT = { out: 2.4, y: -13 };
 
