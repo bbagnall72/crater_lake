@@ -85,7 +85,7 @@ def bake(art, obj, name, samples):
     nodes.remove(node)
 
 
-def build(art, layout, outside, inside, blockers):
+def build(art, layout, outside, inside, blockers, unity=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -109,13 +109,15 @@ def build(art, layout, outside, inside, blockers):
     for obj in (outer, inner):
         obj.select_set(True)
     bpy.ops.export_scene.gltf(
-        filepath=str((art / "shack.glb").resolve()),
+        filepath=str((unity or art / "shack.glb").resolve()),
         use_selection=True,
         export_materials="NONE",
-        export_normals=False,
+        export_normals=unity is not None,
         export_vertex_color="ACTIVE",
         export_active_vertex_color_when_no_material=True,
     )
+    if unity is not None:
+        return
     bake(art, outer, "day", 16)
     # Soft sky fill through the broken west sash and reflected sunlight from the floor.
     sun.data.energy = 6

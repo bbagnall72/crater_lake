@@ -136,6 +136,7 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_CI_LOG: ${{ github.workspace }}/Logs/unity-android.log
+          UNITY_SOFTWARE_RENDERER: '1'
         with:
           unityVersion: 6000.3.31f1
           customImage: ${{ env.UNITY_IMAGE }}
@@ -149,7 +150,9 @@ jobs:
           androidKeyaliasName: androiddebugkey
           androidKeyaliasPass: android
           runAsHostUser: true
-          customParameters: -nographics -craterOutput Build/Android
+          enableGpu: true
+          manualExit: true
+          customParameters: -force-glcore -craterOutput Build/Android
       - name: Publish the APK
         env:
           GH_TOKEN: ${{ github.token }}
@@ -224,13 +227,25 @@ jobs:
           manualExit: true
           runAsHostUser: true
           customParameters: -force-glcore -craterOutput Build/Pictures
+      - name: Assemble scene pictures
+        if: ${{ !cancelled() }}
+        run: |
+          if [[ -f Build/Pictures/unity-budget.csv ]] && [[ $(find Build/Pictures -name 'unity-*.png' | wc -l) -eq 11 ]]; then
+            command -v montage >/dev/null || sudo apt-get install -y imagemagick
+            bash .github/scripts/unity-compare Build/Pictures
+          fi
       - name: Publish scene pictures
+        if: ${{ !cancelled() && hashFiles('Build/Pictures/compare.jpg') != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          command -v montage >/dev/null || sudo apt-get install -y imagemagick
-          bash .github/scripts/unity-compare Build/Pictures
           bash .github/scripts/unity-release pictures Build/Pictures
+      - name: Save failed picture diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: roadside-picture-diagnostics
+          path: Build/Pictures
       - name: Summarize Unity log
         if: ${{ !cancelled() }}
         env:

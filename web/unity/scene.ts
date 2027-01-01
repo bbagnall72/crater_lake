@@ -139,7 +139,8 @@ export class SceneBridge {
       } : undefined;
       const skeleton = mesh.isSkinnedMesh ? mesh.skeleton : undefined;
       const morph = mesh.morphTargetInfluences;
-      const version: Version = [parent, object.name, object.type, object.renderOrder, shape, ...(materials ?? [])];
+      const roadsideFirstIndex = Number(object.userData.roadsideFirstIndex ?? 0);
+      const version: Version = [parent, object.name, object.type, object.renderOrder, shape, roadsideFirstIndex, ...(materials ?? [])];
       if (lighting) version.push(...lighting.color, lighting.intensity, lighting.distance, lighting.decay, lighting.angle,
         lighting.penumbra, lighting.target, ...(lighting.targetPosition ?? []), ...(lighting.ground ?? []));
       if (instances) version.push(instances.count, instances.matrices, mesh.instanceMatrix!.version, instances.colors, mesh.instanceColor?.version);
@@ -158,7 +159,7 @@ export class SceneBridge {
           inverses: Float32Array.from(skeleton.boneInverses.flatMap((inverse) => inverse.elements)),
           bind: Float32Array.from(mesh.bindMatrix!.elements),
         };
-        const data = { id, parent, name: object.name, kind: object.type, order: object.renderOrder, shape, materials,
+        const data = { id, parent, name: object.name, kind: object.type, order: object.renderOrder, shape, materials, roadsideFirstIndex,
           light: lighting, instances, skin, morph: morph?.slice() };
         (entry ? updated : added).push(data);
         entry = { data, version, matrix: matrix.slice(), visible: shown, seen: this.epoch };

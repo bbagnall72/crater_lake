@@ -30,6 +30,9 @@ export function addSky(area: Area, daylight: Daylight, wind: Wind) {
   dome.renderOrder = 10; // last, so that only what shows is drawn
   const [far, near] = [hills(), trees()].map((builder) => new Mesh(builder.build(), daylight.paint({ fog: false })));
   const [disc, mist] = [sunDisc(), addMist(area, wind)];
+  dome.name = 'roadside_sky';
+  far.name = near.name = 'roadside_hills';
+  disc.name = mist.name = 'roadside_browser_air';
   area.scene.add(dome, far, near, disc, mist);
   area.register('horizon', { dome, hills: far, trees: near, sun: disc, mist } satisfies Horizon);
 }

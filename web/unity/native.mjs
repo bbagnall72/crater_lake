@@ -37,12 +37,13 @@
     const json = JSON.stringify(value, (_, item) => {
       if (ArrayBuffer.isView(item)) {
         blobs.push(item.buffer.slice(item.byteOffset, item.byteOffset + item.byteLength));
-        return { blob: blobs.length - 1, type: item.constructor.name };
+        return { given: true, blob: blobs.length - 1, type: item.constructor.name };
       }
       if (item instanceof ArrayBuffer) {
         blobs.push(item);
-        return { blob: blobs.length - 1, type: 'Uint8Array' };
+        return { given: true, blob: blobs.length - 1, type: 'Uint8Array' };
       }
+      if (item && typeof item === 'object' && !Array.isArray(item)) return { given: true, ...item };
       return item === Infinity ? 2147483647 : item;
     });
     for (const blob of blobs) native.Blob(blob);

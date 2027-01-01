@@ -55,6 +55,10 @@ const browser = await page.evaluate(async (proof) => {
     const original = game.player.camera;
     const camera = new original.constructor(70, 960 / 600, 0.05, original.far);
     const take = (view) => {
+      renderer.setSize(960, view.height, false);
+      camera.aspect = 960 / view.height;
+      camera.fov = view.fov;
+      camera.updateProjectionMatrix();
       camera.position.set(view.x, view.y, view.z);
       camera.rotation.set(view.pitch * Math.PI / 180, view.yaw * Math.PI / 180, 0, 'YXZ');
       renderer.render(game.area.scene, camera);
@@ -188,7 +192,8 @@ execFileSync(process.execPath, ['unity/build.mjs', '--test'], { stdio: 'inherit'
 const test = await boot('tests/out/unity-test.js');
 try {
   const start = performance.now();
-  const result = await test.api.test();
+  const captured = [];
+  const result = await test.api.test(proofDir ? async ({ name }) => { captured.push(name); } : undefined);
   const ms = performance.now() - start;
   const changed = test.host.changed.slice(1);
   const meanChanges = changed.reduce((a, b) => a + b, 0) / changed.length;
@@ -197,14 +202,16 @@ try {
     `${result.leftFor}, ${result.flags.join(', ')}`);
   check('the host receives music and timed positional speech', test.host.sounds.some(({ kind }) => kind === 'music') &&
     test.host.sounds.some(({ kind, object, duration }) => kind === 'speech' && object !== undefined && duration > 0));
+  if (proofDir) assert.deepEqual(captured, Object.keys(browser.pictures));
   console.log(`${test.host.objects.size} objects, ${test.host.shapes.size} shapes, ${meanChanges.toFixed(2)} changed objects/frame, ${(ms / changed.length).toFixed(2)} ms/frame across ${changed.length} frames`);
 } finally {
   await test.api.stop();
 }
 if (proofDir) {
   await mkdir(proofDir, { recursive: true });
-  assert.equal(Object.keys(browser.pictures).length, 10);
+  assert.equal(Object.keys(browser.pictures).length, 11);
   await Promise.all([
+    copyFile('../docs/art_reference/01.old shack scene.jpeg', join(proofDir, 'reference-shack-reference.jpg')),
     writeFile(join(proofDir, 'browser-result.json'), JSON.stringify({ leftFor: browser.leftFor, flags: browser.flags })),
     writeFile('dist-unity/assets.json', JSON.stringify([...assets].sort(), null, 2)),
     copyFile('tests/out/unity-test.js', 'dist-unity/unity-test.js'),

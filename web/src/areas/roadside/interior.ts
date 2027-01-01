@@ -66,14 +66,16 @@ export function addInterior(area: Area, woodPaint: Material, sheetPaint: Materia
   area.scene.add(shell);
 
   // The shell spans both rooms. Furniture can be drawn independently.
-  for (const [builder, paint, room] of [[furniture, woodPaint, living], [rest, sheetPaint, living], [tools, objectPaint(), living], [workshop, objectPaint(), shop]] as const) {
+  for (const [builder, paint, room, name] of [[furniture, woodPaint, living, 'shack_furniture'], [rest, sheetPaint, living, 'shack_furnishings'], [tools, objectPaint(), living, 'shack_tools'], [workshop, objectPaint(), shop, 'shack_workshop']] as const) {
     const mesh = new Mesh(builder.shade(shade).build(), paint);
+    mesh.name = name;
     area.scene.add(mesh);
     area.rooms.track(mesh, room);
   }
 
   // Daylight that falls in through the broken window.
   const patch = new Mesh(new PlaneGeometry(1, 0.62), new MeshBasicMaterial({ color: 0x4a3b26, transparent: true, blending: AdditiveBlending, depthWrite: false }));
+  patch.name = 'roadside_browser_air';
   patch.rotation.set(-Math.PI / 2, 0, 0.12);
   patch.position.set(w + 1.25, FLOOR + 0.012, z + 0.75);
   area.scene.add(patch);

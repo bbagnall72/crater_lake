@@ -11,6 +11,7 @@ namespace CraterLake
         {
             internal GameObject game;
             internal SceneData data;
+            internal RoadsideArt.Finish finish;
             internal Matrix4x4 world = Matrix4x4.identity;
             internal Light light;
             internal BridgeMesh shape;
@@ -32,14 +33,16 @@ namespace CraterLake
         private readonly Camera camera;
         private readonly Transform rig;
         private readonly bool proof;
+        private readonly RoadsideArt roadside;
         private int cameraID, rigID;
 
-        internal BridgeScene(Camera camera, Transform rig, BridgeLook look, bool proof)
+        internal BridgeScene(Camera camera, Transform rig, BridgeLook look, bool proof, RoadsideArt roadside)
         {
             this.look = look;
             this.camera = camera;
             this.rig = rig;
             this.proof = proof;
+            this.roadside = roadside;
         }
 
         internal void Shape(int id, ShapeData data, List<byte[]> blobs)
@@ -49,7 +52,9 @@ namespace CraterLake
             foreach (var node in nodes.Values)
             {
                 if (node.shape != shape || node.data.materials.Length != 1 || node.boneIDs != null) continue;
-                node.mesh = shape.Single;
+                if (node.mesh != null && !shape.Owns(node.mesh) && node.finish == RoadsideArt.Finish.TrimmedWood)
+                    Object.Destroy(node.mesh);
+                node.mesh = MeshFor(node, shape);
                 if (node.renderer is MeshRenderer) node.game.GetComponent<MeshFilter>().sharedMesh = node.mesh;
             }
         }
@@ -62,9 +67,13 @@ namespace CraterLake
 
         internal void Change(SceneChanges changes, List<byte[]> blobs)
         {
+            changes.removed ??= System.Array.Empty<int>();
+            changes.added ??= System.Array.Empty<SceneData>();
+            changes.updated ??= System.Array.Empty<SceneData>();
             foreach (var id in changes.removed)
             {
                 if (!nodes.Remove(id, out var node)) continue;
+                if (node.finish == RoadsideArt.Finish.TrimmedWood) roadside.Show(false);
                 instanced.Remove(node);
                 lights.Remove(node);
                 if (node.mesh != null && !node.shape.Owns(node.mesh)) Object.Destroy(node.mesh);
@@ -82,6 +91,8 @@ namespace CraterLake
         {
             var previous = node.data;
             node.data = data;
+            node.finish = roadside != null ? RoadsideArt.Find(data.name) : RoadsideArt.Finish.Bridge;
+            if (node.finish == RoadsideArt.Finish.Hide) return;
             if (data.kind == "PerspectiveCamera")
             {
                 cameraID = data.id;
@@ -97,7 +108,7 @@ namespace CraterLake
             {
                 if (node.mesh != null && !node.shape.Owns(node.mesh)) Object.Destroy(node.mesh);
                 node.shape = shape;
-                node.mesh = data.materials.Length == 1 ? shape.Single : shape.Mesh;
+                node.mesh = MeshFor(node, shape);
                 if (data.skin?.bones != null)
                 {
                     node.mesh = Object.Instantiate(node.mesh);
@@ -115,7 +126,7 @@ namespace CraterLake
                 for (var i = 0; i < node.materials.Length; i++)
                 {
                     var slot = node.materials.Length == 1 ? 0 : shape.Groups[i].materialIndex;
-                    node.materials[i] = look.Get(data.materials[Mathf.Clamp(slot, 0, data.materials.Length - 1)]);
+                    node.materials[i] = look.Get(data.materials[Mathf.Clamp(slot, 0, data.materials.Length - 1)], node.finish);
                 }
             }
 
@@ -175,6 +186,17 @@ namespace CraterLake
             }
             node.renderer.sharedMaterials = node.materials;
             node.renderer.sortingOrder = data.order;
+            roadside?.Dress(node.finish, node.renderer, node.mesh.bounds);
+        }
+
+        private static Mesh MeshFor(Node node, BridgeMesh shape)
+        {
+            var mesh = node.data.materials.Length == 1 ? shape.Single : shape.Mesh;
+            var first = node.data.roadsideFirstIndex;
+            if (node.finish != RoadsideArt.Finish.TrimmedWood || first <= 0) return mesh;
+            var tail = Object.Instantiate(mesh);
+            tail.SetIndices(mesh.GetIndices(0)[first..], MeshTopology.Triangles, 0);
+            return tail;
         }
 
         private static bool Same(int[] a, int[] b)
@@ -205,6 +227,7 @@ namespace CraterLake
 
         private void SetLight(Node node, SceneData data)
         {
+            if (node.finish == RoadsideArt.Finish.BrowserLight) return;
             var d = data.light;
             if (data.kind == "AmbientLight" || data.kind == "HemisphereLight")
             {
@@ -232,6 +255,7 @@ namespace CraterLake
                 light.innerSpotAngle = Mathf.Acos(Mathf.Lerp(Mathf.Cos(d.angle), 1, d.penumbra)) * Mathf.Rad2Deg * 2;
             }
             if (light.type == LightType.Directional) RenderSettings.sun = light;
+            roadside?.Dress(node.finish, light, d.intensity);
         }
 
         internal void Commit(double[] packet, int count, int end, bool tracked)
@@ -243,6 +267,7 @@ namespace CraterLake
                 if (!nodes.TryGetValue(id, out var node)) continue;
                 node.world = Space.Matrix(packet, at + 2);
                 node.visible = packet[at + 1] != 0;
+                if (node.finish == RoadsideArt.Finish.TrimmedWood) roadside.Show(node.visible);
                 if (node.game != null)
                 {
                     Space.Place(node.game.transform, node.world);

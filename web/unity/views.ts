@@ -2,6 +2,7 @@ import { Euler, Vector3 } from 'three';
 import type { Tester } from '../tests/tester';
 
 const views = {
+  'shack-reference': [-5, 1.82, 9.2, -27, -5],
   ditch: [3, 1.7, 3, 30, -6],
   yard: [8, 1.7, 1.8, -15, -3],
   truck: [2.6, 1.7, -2.7, 83, -9],
@@ -15,12 +16,13 @@ const views = {
 } as const;
 
 export type ViewName = keyof typeof views;
-export const initialViews: ViewName[] = ['ditch', 'yard', 'truck', 'shack-front', 'road'];
-export type View = { name: ViewName; x: number; y: number; z: number; yaw: number; pitch: number };
+export const initialViews: ViewName[] = ['shack-reference', 'ditch', 'yard', 'truck', 'shack-front', 'road'];
+export type View = { name: ViewName; x: number; y: number; z: number; yaw: number; pitch: number; fov: number; height: number };
 
 export function viewOf(name: ViewName): View {
   const [x, y, z, yaw, pitch] = views[name];
-  return { name, x, y, z, yaw, pitch };
+  const photo = name === 'shack-reference';
+  return { name, x, y, z, yaw, pitch, fov: photo ? 41 : 70, height: photo ? 540 : 600 };
 }
 
 // The picture harness aims the game's own beam so both hosts show the same light.

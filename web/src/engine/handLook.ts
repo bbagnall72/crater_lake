@@ -63,6 +63,7 @@ export class HandLook extends Group {
     this.skin.map = picture;
     const bones = source.skeleton.bones.map((b) => new Bone().copy(b, false));
     const mesh = new SkinnedMesh(source.geometry, this.skin);
+    mesh.name = 'player_hand';
     mesh.frustumCulled = false; // its size is measured with straight fingers
     const holder = new Group();
     holder.add(mesh, ...bones);

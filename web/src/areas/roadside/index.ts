@@ -199,7 +199,11 @@ function buildSurroundings(area: Area): Daylight {
   for (const object of [...area.scene.children]) if (object instanceof Mesh) object.visible = false;
   const fog = area.scene.fog as Fog;
   [fog.near, fog.far] = [25, 620];
-  for (const light of area.scene.children) if (light instanceof DirectionalLight) light.position.set(...SUN).multiplyScalar(20);
+  area.beam.name = 'roadside_flashlight';
+  for (const light of area.scene.children) {
+    if (light instanceof DirectionalLight) light.position.set(...SUN).multiplyScalar(20);
+    if (light.type === 'DirectionalLight' || light.type === 'HemisphereLight') light.name = 'roadside_browser_light';
+  }
 
   const daylight = new Daylight(1, new Vector3(...SUN));
   area.register('daylight', daylight);
@@ -209,17 +213,21 @@ function buildSurroundings(area: Area): Daylight {
   const baker = new Baker(SUN, WEATHER);
   shackBlocks(baker);
   const [wood, tin, sheet] = [new Builder(), new Builder(), new Builder(onSheet(PLAIN))];
-  drawShack(wood, tin, sheet, baker);
+  const keepFrom = drawShack(wood, tin, sheet, baker);
   addVerge(area, wood, sheet, baker, daylight);
   addVane(area, wind, daylight);
   addWildlife(area);
   for (const [builder, map, name] of [[wood, PICTURES.boards, 'shack_wood'], [tin, PICTURES.tin, 'shack_tin'], [sheet, SHEET, 'shack_sheet']] as const) {
     const mesh = new Mesh(builder.build(), daylight.paint({ map, side: map === PICTURES.tin ? DoubleSide : FrontSide }));
     mesh.name = name;
+    if (builder === wood) mesh.userData.roadsideFirstIndex = keepFrom;
     area.scene.add(mesh);
   }
   const [works, glass] = meter(baker);
-  area.scene.add(new Mesh(works.build(), daylight.paint({ map: OBJECTS, gloss: true })), new Mesh(glass.build(), daylight.paint({ map: OBJECTS, gloss: true, transparent: true, opacity: 0.28 })));
+  const meterCase = new Mesh(works.build(), daylight.paint({ map: OBJECTS, gloss: true }));
+  const meterGlass = new Mesh(glass.build(), daylight.paint({ map: OBJECTS, gloss: true, transparent: true, opacity: 0.28 }));
+  meterGlass.name = 'shack_meter_glass';
+  area.scene.add(meterCase, meterGlass);
   // The painted board on the gable comes into view on the way to the house.
   area.zone({ name: 'path', at: [6.2, 1, -3], size: [2.4, 2, 9], once: true, onEnter: () => area.remark('sign') });
   return daylight;

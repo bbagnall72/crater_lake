@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$1"
-images=()
+images=(-label 'Reference / old shack' reference-shack-reference.jpg
+  -label 'Unity / old shack' unity-shack-reference.png)
 for view in ditch yard truck shack-front road hood door-open inside-day workbench flashlight; do
   images+=(-label "Browser / $view" "browser-$view.png" -label "Unity / $view" "unity-$view.png")
 done

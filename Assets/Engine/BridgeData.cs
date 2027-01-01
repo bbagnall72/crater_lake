@@ -1,22 +1,65 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 
 namespace CraterLake
 {
-    [Serializable] internal sealed class BlobRef { public int blob; public string type; }
-    [Serializable] internal sealed class AttributeData
+    /// <summary>JsonUtility fills in what the game left out with empty objects, so that what was given says so.</summary>
+    [Serializable] internal class Part { [UnityEngine.Scripting.Preserve] public bool given; }
+
+    internal static class Json
+    {
+        private static readonly Dictionary<Type, FieldInfo[]> fields = new();
+
+        /// <summary>Reads a message. Objects, lists and texts that were left out or empty are null.</summary>
+        internal static T Read<T>(string json) where T : Part
+        {
+            var value = JsonUtility.FromJson<T>(json);
+            Prune(value);
+            return value;
+        }
+
+        private static void Prune(Part part)
+        {
+            var type = part.GetType();
+            if (!fields.TryGetValue(type, out var known))
+                fields[type] = known = type.GetFields(BindingFlags.Instance | BindingFlags.Public);
+            foreach (var field in known)
+            {
+                if (field.FieldType.IsValueType) continue;
+                switch (field.GetValue(part))
+                {
+                    case string { Length: 0 }:
+                    case Array { Length: 0 }:
+                    case Part { given: false }:
+                        field.SetValue(part, null);
+                        break;
+                    case Part inner:
+                        Prune(inner);
+                        break;
+                    case Part[] list:
+                        foreach (var item in list) Prune(item);
+                        break;
+                }
+            }
+        }
+    }
+
+    [Serializable] internal sealed class BlobRef : Part { public int blob; public string type; }
+    [Serializable] internal sealed class AttributeData : Part
     {
         public BlobRef array;
         public int size, stride, offset;
         public bool normalized;
     }
-    [Serializable] internal sealed class Attributes
+    [Serializable] internal sealed class Attributes : Part
     {
         public AttributeData position, normal, uv, uv1, uv2, color, tangent, skinIndex, skinWeight;
     }
-    [Serializable] internal sealed class Slice { public int start, count, materialIndex; }
-    [Serializable] internal sealed class MorphData { public AttributeData[] position, normal, tangent; }
-    [Serializable] internal sealed class ShapeData
+    [Serializable] internal sealed class Slice : Part { public int start, count, materialIndex; }
+    [Serializable] internal sealed class MorphData : Part { public AttributeData[] position, normal, tangent; }
+    [Serializable] internal sealed class ShapeData : Part
     {
         public Attributes attributes;
         public string topology;
@@ -26,21 +69,21 @@ namespace CraterLake
         public MorphData morph;
         public bool relativeMorphs;
     }
-    [Serializable] internal sealed class LightData
+    [Serializable] internal sealed class LightData : Part
     {
         public float[] color, ground, targetPosition;
         public float intensity, distance, decay, angle, penumbra;
         public int target;
     }
-    [Serializable] internal sealed class InstanceData
+    [Serializable] internal sealed class InstanceData : Part
     {
         public int count;
         public BlobRef matrices, colors;
     }
-    [Serializable] internal sealed class SkinData { public BlobRef bones, inverses, bind; }
-    [Serializable] internal sealed class SceneData
+    [Serializable] internal sealed class SkinData : Part { public BlobRef bones, inverses, bind; }
+    [Serializable] internal sealed class SceneData : Part
     {
-        public int id, parent, shape, order;
+        public int id, parent, shape, order, roadsideFirstIndex;
         public int[] materials;
         public string name, kind;
         public LightData light;
@@ -48,12 +91,12 @@ namespace CraterLake
         public SkinData skin;
         public float[] morph;
     }
-    [Serializable] internal sealed class SceneChanges { public SceneData[] added, updated; public int[] removed; }
-    [Serializable] internal sealed class Maps
+    [Serializable] internal sealed class SceneChanges : Part { public SceneData[] added, updated; public int[] removed; }
+    [Serializable] internal sealed class Maps : Part
     {
         public int map, alphaMap, normalMap, emissiveMap, aoMap, roughnessMap, metalnessMap, texture, tMap, atlas;
     }
-    [Serializable] internal sealed class SurfaceData
+    [Serializable] internal sealed class SurfaceData : Part
     {
         public string kind, name;
         public float[] color, emissive;
@@ -62,14 +105,14 @@ namespace CraterLake
         public int side, blending;
         public bool transparent, visible, vertexColors, depthWrite, depthTest;
     }
-    [Serializable] internal sealed class PanelStyle
+    [Serializable] internal sealed class PanelStyle : Part
     {
         public float width, height, line;
         public string ink, paper;
         public bool handwritten, centred;
     }
-    [Serializable] internal sealed class PanelData { public string text; public PanelStyle look; }
-    [Serializable] internal sealed class PictureData
+    [Serializable] internal sealed class PanelData : Part { public string text; public PanelStyle look; }
+    [Serializable] internal sealed class PictureData : Part
     {
         public string path, colorSpace;
         public BlobRef bytes, pixels;
@@ -81,15 +124,15 @@ namespace CraterLake
         public PanelData text;
         public DrawCommand[] drawing;
     }
-    [Serializable] internal sealed class DrawCommand
+    [Serializable] internal sealed class DrawCommand : Part
     {
         public string op, key, text;
         public float[] points;
         public int gradient, source;
     }
-    [Serializable] internal sealed class AmbienceData { public float filter, wobble, tone; }
-    [Serializable] internal sealed class SynthData { public float noise, tone, end, seconds; }
-    [Serializable] internal sealed class SoundData
+    [Serializable] internal sealed class AmbienceData : Part { public float filter, wobble, tone; }
+    [Serializable] internal sealed class SynthData : Part { public float noise, tone, end, seconds; }
+    [Serializable] internal sealed class SoundData : Part
     {
         public string kind, file, effect;
         public float duration, offset, loud, pitch, reach, wall, rolloff;

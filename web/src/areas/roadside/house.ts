@@ -101,12 +101,16 @@ function addDoor(area: Area, paint: Material, metal: Material) {
   for (const x of [-0.06, -0.82]) board(look, [0.1, 2, 0.045], [x, 1.02, 0], { color: 0xbca791 });
   board(look, [0.05, 0.85, 0.04], [-0.44, 1.54, 0], { color: 0xbca791 });
   look.shade((p) => 0.42 + 0.1 * p.y);
-  door.part.add(new Mesh(look.build(), paint));
+  const leaf = new Mesh(look.build(), paint);
+  leaf.name = 'shack_door_wood';
+  door.part.add(leaf);
   const fittings = new Builder(onSheet(PLAIN));
   fittings.box([0.7, 0.78, 0.008], [-0.44, 1.53, 0], { color: 0x14181a });
   for (const knob of HOUSE_KNOBS) fittings.ball(0.03, knob, { color: 0x9b7a42 });
   fittings.box([0.05, 0.16, 0.056], [-0.8, 1.0, 0], { color: 0x5a4a30 });
-  door.part.add(new Mesh(fittings.shade(() => 0.7).build(), metal));
+  const hardware = new Mesh(fittings.shade(() => 0.7).build(), metal);
+  hardware.name = 'shack_door_hardware';
+  door.part.add(hardware);
 
   // Three boards, nailed on. The crowbar pries them off and the axe knocks them off; once they are off they stay off.
   let nailed = 0;
@@ -162,6 +166,7 @@ function addDoor(area: Area, paint: Material, metal: Material) {
 function cover(area: Area, prop: Prop, paint: Material, size: V3, row: number, tint = 0xe6d2ba) {
   const mesh = prop.mesh as Mesh;
   const geometry = board(new Builder(), size, [0, 0, 0], { row, color: tint }).shade(() => 0.8).build();
+  mesh.name = 'shack_pry_wood';
   mesh.geometry = geometry;
   area.whenGone(prop, () => geometry.dispose());
   mesh.material = paint;
@@ -296,7 +301,9 @@ function addLivingRoom(area: Area) {
   const paint = objectPaint();
   DRAWERS.forEach(([middle, tall], i) => {
     const drawer = area.slider({ name: `drawer_${i + 1}`, parent: chest, at: [0, middle, 0.213], slide: [0, 0, 0.3], sounds: DRAWER_SOUNDS });
-    drawer.part.add(new Mesh(drawDrawer(i).shade((p, n) => (p.z < -0.02 ? 0.35 + 0.15 * n.y : 0.75)).build(), paint));
+    const front = new Mesh(drawDrawer(i).shade((p, n) => (p.z < -0.02 ? 0.35 + 0.15 * n.y : 0.75)).build(), paint);
+    front.name = 'shack_drawer_wood';
+    drawer.part.add(front);
     const block = (box: V3, place: V3) => area.block({ parent: drawer.part, box, at: place });
     block([0.95, tall - 0.01, 0.022], [0, 0, 0]);
     block([0.93, 0.02, 0.38], [0, -tall / 2 + 0.008, -0.2]);
@@ -338,7 +345,9 @@ function addBenchDrawer(area: Area) {
   const { wide, high, deep, middle, front } = BENCH_DRAWER;
   const bench = area.group(at(...BENCH));
   const drawer = area.slider({ name: 'bench_drawer', parent: bench, at: [0, middle, front], slide: [0, 0, 0.24], sounds: DRAWER_SOUNDS });
-  drawer.part.add(new Mesh(drawBenchDrawer().shade((p, n) => (p.z < -0.02 ? 0.4 + 0.15 * n.y : 0.85)).build(), objectPaint()));
+  const frontMesh = new Mesh(drawBenchDrawer().shade((p, n) => (p.z < -0.02 ? 0.4 + 0.15 * n.y : 0.85)).build(), objectPaint());
+  frontMesh.name = 'shack_bench_wood';
+  drawer.part.add(frontMesh);
   const block = (box: V3, place: V3) => area.block({ parent: drawer.part, box, at: place });
   block([wide, high, 0.022], [0, 0, -0.011]);
   block([wide - 0.02, 0.016, deep], [0, -high / 2 + 0.008, -deep / 2]);
@@ -399,6 +408,7 @@ function addGenerator(area: Area) {
   halo.name = 'generator_bulb_glow';
   fixture.add(bulb, halo);
   const lamp = area.lamp([-0.3, -0.05, 0.1], { strength: LAMP, reach: 9, parent: fixture });
+  lamp.name = 'generator_light';
   bulbSwing(area, pivot, bulb);
   const eerie = area.decor({ box: [0.3, 0.012, 0.004], at: [gx - 0.16, gy + 0.13, gz + 0.253], color: 0x5ff0d0, glow: 0.9 });
 

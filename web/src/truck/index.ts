@@ -119,9 +119,14 @@ function* truckBodySteps(area: Area, truck: Object3D, place?: Outdoors, hazards 
   steering.name = 'steering'; // an area where the player drives hangs it on something that turns
   const body = new Mesh(made.body, paint);
   const cabin = new Mesh(made.cabin, leather);
-  truck.add(steering, body, new Mesh(made.glass, pane), new Mesh(made.covers, tinted), signals[0], cabin);
+  body.name = 'truck_finish';
+  cabin.name = 'truck_cabin_finish';
+  const glass = new Mesh(made.glass, pane);
+  glass.name = 'truck_glass';
+  truck.add(steering, body, glass, new Mesh(made.covers, tinted), signals[0], cabin);
   for (const section of made.bodySections) {
     const mesh = new Mesh(section, paint);
+    mesh.name = 'truck_finish';
     truck.add(mesh);
     section.computeBoundingBox();
     const bounds = new Box3();
@@ -185,7 +190,9 @@ function* truckBodySteps(area: Area, truck: Object3D, place?: Outdoors, hazards 
     rooms.portal(cab, rooms.outside, [x, 0.58, hinge[2]], [x, 1.69, hinge[2] + long], truck, () => door.value > 0);
     const panel = new Mesh(made[`panel_${name}`].clone(), leather);
     panel.name = `door_panel_${name}`;
-    door.part.add(new Mesh(made[name], paint), panel);
+    const skin = new Mesh(made[name], paint);
+    skin.name = 'truck_finish';
+    door.part.add(skin, panel);
     addLockNub(area, door, panel, name, made.nubs[name], () => mayUnlock(name));
     const pivot = pivotOf(name);
     const { long: grip } = handlePlace(panelSize(name));
@@ -226,6 +233,7 @@ function* truckBodySteps(area: Area, truck: Object3D, place?: Outdoors, hazards 
   }
   controls = addDoorControls(area, truck, doors, mirrors, made.switches, leather, mayUnlock);
   const gate = new Mesh(made.tailgate, paint);
+  gate.name = 'truck_finish';
   gate.add(new Mesh(made.logo_tailgate, print));
   addTailgate(area, truck, gate, new Mesh(made.tailgate_handle, paint));
   const panel = area.group([0, 1 + DASH_UP, -0.939], 0, truck);
@@ -245,6 +253,7 @@ function* truckBodySteps(area: Area, truck: Object3D, place?: Outdoors, hazards 
   addHazards(area, truck, signals, hazards);
   area.surface = 'earth';
   const hood = new Mesh(made.hood, paint);
+  hood.name = 'truck_finish';
   hood.add(new Mesh(made.logo_hood, print));
   return hood;
 }

@@ -10,6 +10,7 @@ namespace CraterLake
         {
             internal Material material;
             internal SurfaceData data;
+            internal readonly Dictionary<RoadsideArt.Finish, Material> roadside = new();
         }
 
         private sealed class Picture
@@ -23,9 +24,26 @@ namespace CraterLake
         private readonly Shader[] shaders;
         private readonly BridgeCanvas canvas = new();
 
-        internal BridgeLook(Shader[] shaders) => this.shaders = shaders;
+        private readonly RoadsideArt roadside;
 
-        internal Material Get(int id) => surfaces.TryGetValue(id, out var surface) ? surface.material : null;
+        internal BridgeLook(Shader[] shaders, RoadsideArt roadside)
+        {
+            this.shaders = shaders;
+            this.roadside = roadside;
+        }
+
+        internal Material Get(int id, RoadsideArt.Finish finish)
+        {
+            if (!surfaces.TryGetValue(id, out var surface)) return null;
+            if (roadside == null || finish == RoadsideArt.Finish.Bridge) return surface.material;
+            if (!surface.roadside.TryGetValue(finish, out var material))
+            {
+                material = roadside.Make(finish);
+                surface.roadside.Add(finish, material);
+                RoadsideArt.Copy(finish, surface.material, material, surface.data);
+            }
+            return material;
+        }
 
         internal void SetSurface(int id, SurfaceData data)
         {
@@ -145,6 +163,8 @@ namespace CraterLake
             }
             if (maps != null && pictures.TryGetValue(maps.emissiveMap, out var emission))
                 m.SetTexture("_EmissionMap", emission.texture);
+            foreach (var finish in surface.roadside)
+                RoadsideArt.Copy(finish.Key, m, finish.Value, surface.data);
         }
 
         private static void Keyword(Material m, string name, bool active)

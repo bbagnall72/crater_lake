@@ -70,6 +70,7 @@ export function drawShack(wood: Builder, tin: Builder, sheet: Builder, baker: Ba
   windows(wood, sheet);
   roof(tin, wood, sheet);
   porch(wood, sheet);
+  const keepFrom = wood.indices.length;
   fittings(wood, sheet);
   junk(wood);
   // Under the porch, light comes back from the floor and the walls.
@@ -77,6 +78,7 @@ export function drawShack(wood: Builder, tin: Builder, sheet: Builder, baker: Ba
   wood.shade((at, normal) => baker.light(at, normal).add(thrown), w0);
   tin.shade(baker.light, t0);
   sheet.shade((at, normal) => baker.light(at, normal).add(thrown), s0);
+  return keepFrom;
 }
 
 const WALL = 0xe6d9cc;

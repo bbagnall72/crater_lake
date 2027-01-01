@@ -27,6 +27,7 @@ export function addSteam(area: Area, truck: Object3D, on: () => boolean) {
   const puffs = [0, 1, 2, 3, 4].map((i) => {
     const material = new MeshBasicMaterial({ map, color: 0xf4f1ec, transparent: true, depthWrite: false });
     const puff = new Mesh(plane, material);
+    puff.name = 'radiator_steam';
     puff.userData.at = i / 5;
     truck.add(puff);
     return puff;

@@ -1,4 +1,4 @@
-import { Group, Quaternion, Vector3, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { Group, MathUtils, PerspectiveCamera, Quaternion, Vector3, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { Game, isBuilt } from '../src/engine/game';
 import { handsReady } from '../src/engine/handLook';
 import { loadPhysics } from '../src/engine/physics';
@@ -7,6 +7,7 @@ import type { ControllerInput, FrameInput, Pose, UnityHost } from '../src/host/u
 import type { AreaId } from '../src/story';
 import { SceneBridge } from './scene';
 import type { Sound } from './sound';
+import type { View } from './views';
 
 declare const unityHost: UnityHost;
 declare const tickTimers: (dt: number) => void;
@@ -115,11 +116,42 @@ export async function create(area?: AreaId) {
   await handsReady;
 
   let opacity = game.fadeOpacity;
+  const viewCamera = new PerspectiveCamera(104, 1.5, .05, game.player.camera.far);
+  function draw(view?: View, tracked = false) {
+    const area = game.area;
+    if (area.id !== 'roadside' || (!view && !tracked)) {
+      bridge.draw(area.scene);
+      return;
+    }
+    area.scene.updateMatrixWorld();
+    if (view) {
+      viewCamera.position.set(view.x, view.y, view.z);
+      viewCamera.rotation.set(MathUtils.degToRad(view.pitch), MathUtils.degToRad(view.yaw), 0, 'YXZ');
+      viewCamera.fov = view.fov;
+      viewCamera.aspect = 960 / view.height;
+    } else {
+      game.player.camera.getWorldPosition(viewCamera.position);
+      game.player.camera.getWorldQuaternion(viewCamera.quaternion);
+      // Allow for both eyes and for shadows near the edge of the headset view.
+      viewCamera.fov = 104;
+      viewCamera.aspect = 1.5;
+    }
+    viewCamera.updateProjectionMatrix();
+    viewCamera.updateMatrixWorld();
+    try {
+      area.rooms.prepare(viewCamera);
+      area.rooms.drawWork();
+      bridge.draw(area.scene);
+    } finally {
+      area.rooms.restore();
+    }
+  }
+
   unityHost.fade(opacity);
-  bridge.draw(game.area.scene);
+  draw();
   return {
     game,
-    frame(dt: number, input?: FrameInput, displayDt?: number) {
+    frame(dt: number, input?: FrameInput, displayDt?: number, view?: View) {
       if (!Number.isFinite(dt) || dt < 0) throw new RangeError('Invalid frame duration');
       if (input) tracking.read(game, input);
       if (displayDt) game.frameRate.update(displayDt, true, !!input?.head);
@@ -127,7 +159,7 @@ export async function create(area?: AreaId) {
       game.update(dt);
       sound.step();
       if (opacity !== game.fadeOpacity) unityHost.fade(opacity = game.fadeOpacity);
-      bridge.draw(game.area.scene);
+      draw(view, !!input?.head);
     },
     stop() {
       try {

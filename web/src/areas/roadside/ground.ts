@@ -50,8 +50,9 @@ export function withDetail(material: MeshBasicMaterial, detail: Texture) {
 }
 
 export function addGround(area: Area, daylight: Daylight) {
-  const add = (builder: Builder, map: Texture, order: number) => {
+  const add = (builder: Builder, map: Texture, order: number, name: string) => {
     const mesh = new Mesh(builder.build(), withDetail(daylight.paint({ map }), PICTURES.detail));
+    mesh.name = name;
     mesh.renderOrder = order;
     area.scene.add(mesh);
   };
@@ -59,12 +60,12 @@ export function addGround(area: Area, daylight: Daylight) {
   const on = ([x0, z0, wide, deep]: number[]) => (at: { x: number; z: number }): [number, number] => [(at.x - x0) / wide, (at.z - z0) / deep];
 
   const [nx, nz, size] = LAYOUT.near;
-  add(new Builder(on([nx, nz, size, size])).quad(flat(nx, nz, nx + size, nz + size)), PICTURES.near, 3);
+  add(new Builder(on([nx, nz, size, size])).quad(flat(nx, nz, nx + size, nz + size)), PICTURES.near, 3, 'roadside_ground_near');
 
   const [sx, , wide, deep] = LAYOUT.strip;
   const strip = new Builder(on([sx, -END, wide, deep]));
   strip.quad(flat(sx, -END, sx + wide, nz), { cells: [1, 8] }).quad(flat(sx, nz + size, sx + wide, END), { cells: [1, 8] });
-  add(strip, PICTURES.strip, 3);
+  add(strip, PICTURES.strip, 3, 'roadside_ground_strip');
 
   const [fx, fz, all] = LAYOUT.far;
   const far = new Builder(on([fx, fz, all, all]));
@@ -87,7 +88,7 @@ export function addGround(area: Area, daylight: Daylight) {
       return [edgeAt(line, z), -0.05 + v * (WHEAT + 0.05), z];
     }, { tintAt: (_, v) => 0.3 + 0.5 * v });
   }
-  add(far, PICTURES.far, 2);
+  add(far, PICTURES.far, 2, 'roadside_ground_far');
 
   // Nobody can walk or throw anything through the wheat. index.ts closes the road.
   for (const [line, side] of [[WHEAT_RIGHT, 1], [WHEAT_LEFT, -1]] as const) {

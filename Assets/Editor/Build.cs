@@ -56,7 +56,11 @@ public static class Build
         PlayerSettings.Android.keyaliasPass = Argument("-androidKeyaliasPass");
 
         StageAssets(false);
-        ProofScene.Create();
+        ProofScene.Create(null, () => Run(BuildApk, true));
+    });
+
+    private static void BuildApk()
+    {
         ConfigureOpenXR();
         BridgeToV8();
         AssetDatabase.SaveAssets();
@@ -80,7 +84,7 @@ public static class Build
         }
         if (!File.Exists(output))
             throw new BuildFailedException("Unity returned success without producing CraterLake.apk.");
-    });
+    }
 
     public static void Pictures() => Run(() =>
     {
@@ -90,10 +94,12 @@ public static class Build
         var output = Path.GetFullPath(Argument("-craterOutput"));
         Directory.CreateDirectory(output);
         StageAssets(true);
-        ProofScene.Create(output);
-        SessionState.SetString("CraterLake.Proof", output);
-        SessionState.SetFloat("CraterLake.ProofDeadline", (float)EditorApplication.timeSinceStartup + 2400);
-        EditorApplication.EnterPlaymode();
+        ProofScene.Create(output, () => Run(() =>
+        {
+            SessionState.SetString("CraterLake.Proof", output);
+            SessionState.SetFloat("CraterLake.ProofDeadline", (float)EditorApplication.timeSinceStartup + 2400);
+            EditorApplication.EnterPlaymode();
+        }));
     });
 
     private static void StageAssets(bool proof)
@@ -140,8 +146,10 @@ public static class Build
             var actual = JsonUtility.FromJson<StoryResult>(bridge.Result);
             if (actual.leftFor != expected.leftFor || !actual.flags.SequenceEqual(expected.flags))
                 throw new BuildFailedException("Unity and browser story results differ. " + bridge.Result);
-            if (Directory.GetFiles(output, "unity-*.png").Length != 10)
-                throw new BuildFailedException("Expected ten scene 1 captures.");
+            if (Directory.GetFiles(output, "unity-*.png").Length != 11)
+                throw new BuildFailedException("Expected eleven scene 1 captures.");
+            if (bridge.PicturesOverBudget != 0)
+                throw new BuildFailedException($"{bridge.PicturesOverBudget} scene 1 captures exceeded or could not verify the drawing budget. See unity-budget.csv.");
             Debug.Log("Scene 1 playthrough matched the browser. " + bridge.Result);
             SessionState.EraseString("CraterLake.Proof");
             EditorApplication.Exit(0);
@@ -252,7 +260,7 @@ public static class Build
         return args[index + 1];
     }
 
-    private static void Run(Action action)
+    internal static void Run(Action action, bool exitWhenDone = false)
     {
         string lastError = null;
         Application.LogCallback capture = (message, stack, type) =>
@@ -267,6 +275,8 @@ public static class Build
             action();
             if (lastError != null)
                 throw new BuildFailedException(lastError);
+            if (exitWhenDone)
+                EditorApplication.Exit(0);
         }
         catch (Exception error)
         {

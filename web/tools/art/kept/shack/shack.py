@@ -284,4 +284,5 @@ for y in (1.2, 1.4, 1.72, 1.95, 2.2):
 
 from shack_bake import build
 
-build(art, layout, outside, inside, blockers)
+unity = Path(sys.argv[2]) if len(sys.argv) == 3 and sys.argv[1] == "--unity" else None
+build(art, layout, outside, inside, blockers, unity)

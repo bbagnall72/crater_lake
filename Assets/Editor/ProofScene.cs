@@ -12,7 +12,7 @@ internal static class ProofScene
 {
     internal const string Generated = "Assets/Engine/Generated";
     internal const string ScenePath = Generated + "/CraterLake.unity";
-    internal static void Create(string proofOutput = null)
+    internal static void Create(string proofOutput, System.Action finished)
     {
         if (!AssetDatabase.IsValidFolder(Generated))
             AssetDatabase.CreateFolder("Assets/Engine", "Generated");
@@ -27,12 +27,18 @@ internal static class ProofScene
         pipeline.mainLightShadowmapResolution = 1024;
         pipeline.shadowCascadeCount = 1;
         pipeline.shadowDistance = 25f;
-        pipeline.maxAdditionalLightsCount = 4;
+        pipeline.maxAdditionalLightsCount = 2;
+        pipeline.supportsAdditionalLightShadows = true;
+        pipeline.supportsSoftShadows = true;
+        pipeline.additionalLightsShadowmapResolution = 512;
+        pipeline.supportsCameraDepthTexture = false;
+        pipeline.supportsCameraOpaqueTexture = false;
+        var quest = new SerializedObject(pipeline);
+        quest.FindProperty("m_AdditionalLightsCookieResolution").intValue = 256;
+        quest.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(pipeline);
         GraphicsSettings.defaultRenderPipeline = pipeline;
         QualitySettings.renderPipeline = pipeline;
-        RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color32(142, 155, 175, 255);
 
         var rig = new GameObject("Tracking Space").transform;
         var camera = new GameObject("Main Camera").AddComponent<Camera>();
@@ -55,9 +61,12 @@ internal static class ProofScene
             Shader.Find("Universal Render Pipeline/Lit"),
             Shader.Find("Universal Render Pipeline/Simple Lit"),
             Shader.Find("Universal Render Pipeline/Unlit"),
+            Shader.Find("Crater Lake/Roadside"),
         };
         foreach (var shader in shaders)
             if (shader == null) throw new BuildFailedException("A Crater Lake bridge shader is missing.");
+        if (ShaderUtil.ShaderHasError(shaders[^1]))
+            throw new BuildFailedException("Roadside surface shader import failed.");
         var settings = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
         var included = settings.FindProperty("m_AlwaysIncludedShaders");
         foreach (var shader in shaders)
@@ -71,14 +80,26 @@ internal static class ProofScene
         }
         settings.ApplyModifiedPropertiesWithoutUndo();
 
-        rig.gameObject.AddComponent<UnityBridge>().Setup(camera, rig, shaders, proofOutput);
-        if (!EditorSceneManager.SaveScene(scene, ScenePath))
-            throw new BuildFailedException("Could not save the proof scene.");
+        rig.gameObject.AddComponent<UnityBridge>().Setup(camera, rig, shaders, proofOutput, RoadsideScene.ImportPictures());
+        var (roadside, sun) = RoadsideScene.Create(rig.gameObject, shaders[^1]);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-        AssetDatabase.SaveAssets();
+        Save();
+        RoadsideScene.Bake(sun, () =>
+        {
+            roadside.SetActive(false);
+            Save();
+            finished();
+        });
+
+        void Save()
+        {
+            if (!EditorSceneManager.SaveScene(scene, ScenePath))
+                throw new BuildFailedException("Could not save the proof scene.");
+            AssetDatabase.SaveAssets();
+        }
     }
 
-    private static T Asset<T>(string name, System.Func<T> create) where T : Object
+    internal static T Asset<T>(string name, System.Func<T> create) where T : Object
     {
         var path = $"{Generated}/{name}.asset";
         var asset = AssetDatabase.LoadAssetAtPath<T>(path);

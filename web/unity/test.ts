@@ -11,7 +11,7 @@ export async function create(area: AreaId) {
     async test(picture?: (view: View) => Promise<void>) {
       const t = new Tester(session.game, session.frame);
       const take = picture && ((name: Parameters<typeof observe>[1]) => observe(t, name, async (view) => {
-        session.frame(0);
+        session.frame(0, undefined, undefined, view);
         await picture(view);
       }));
       if (take) for (const view of initialViews) await take(view);
