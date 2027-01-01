@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -125,6 +126,35 @@ public static class Build
             ?? throw new BuildFailedException("OpenXR's Quest foveation setting has changed.");
         api.intValue = (int)OpenXRSettings.BackendFovationApi.SRPFoveation;
         serialized.ApplyModifiedPropertiesWithoutUndo();
+        AssetDatabase.SaveAssets();
+        RepairOpenXR(target);
+    }
+
+    /// <summary>The packages know what blocks a build and how to put it right.</summary>
+    private static void RepairOpenXR(BuildTargetGroup target)
+    {
+        var issues = new List<OpenXRFeature.ValidationRule>();
+        for (var round = 0; round < 3; round++)
+        {
+            OpenXRProjectValidation.GetCurrentValidationIssues(issues, target);
+            var blocking = issues.Where(issue => issue.error).ToList();
+            if (blocking.Count == 0)
+                return;
+            foreach (var issue in blocking)
+            {
+                Debug.Log($"OpenXR, repairing: {issue.message}");
+                issue.fixIt?.Invoke();
+            }
+            var settings = OpenXRSettings.GetSettingsForBuildTargetGroup(target);
+            EditorUtility.SetDirty(settings);
+            foreach (var feature in settings.GetFeatures())
+                EditorUtility.SetDirty(feature);
+            AssetDatabase.SaveAssets();
+        }
+        OpenXRProjectValidation.GetCurrentValidationIssues(issues, target);
+        var left = issues.Where(issue => issue.error).Select(issue => issue.message).ToList();
+        if (left.Count > 0)
+            throw new BuildFailedException("OpenXR still refuses to build:\n" + string.Join("\n", left));
     }
 
     private static T Enable<T>(OpenXRSettings settings) where T : OpenXRFeature
