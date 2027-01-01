@@ -3,7 +3,7 @@ import { Group, Vector3 } from 'three';
 import type { Hinge } from '../../engine/parts';
 
 /** Everything the player does in area 1, from the ditch to driving off. */
-export default async function play(t: Tester) {
+export default async function play(t: Tester, picture?: (name: 'hood' | 'door-open' | 'inside-day' | 'workbench' | 'flashlight') => Promise<void>) {
   await t.quiet();
 
   // The phone rings once the song is over. It is answered from the passenger's seat.
@@ -83,6 +83,7 @@ export default async function play(t: Tester) {
   hand.removeFromParent();
   await t.run(0.8); // it clicks and jumps up
   await t.move('hood', 1);
+  if (picture) await picture('hood');
   if (base.distanceTo(latch.part.getWorldPosition(new Vector3())) > 0.001) throw new Error('The red lever lifted with the hood');
   await t.unpack('wrench');
   await t.unscrew('radiator_thread');
@@ -116,8 +117,10 @@ export default async function play(t: Tester) {
   for (const board of [1, 2]) await t.pry('crowbar', `nails_${board}`);
   await t.stow('crowbar');
   await t.move('house_door', 1);
+  if (picture) await picture('door-open');
   await t.walkTo(11.9, -5.6);
   await t.quiet();
+  if (picture) await picture('inside-day');
   await t.walkTo(11.6, -8);
   await t.carry('hermit_note', [10.4, 1.5, -8.6], [11.2, 1.1, -8.2]);
   await t.walkTo(11.8, -8.8);
@@ -134,12 +137,14 @@ export default async function play(t: Tester) {
   await t.hold('spare_wrench');
   t.game.player.letGoOfAll();
   for (const [x, z] of [[15.3, -8.7], [15.3, -7], [14.7, -6.9]]) await t.walkTo(x, z);
+  if (picture) await picture('workbench');
   // A look into the dry tank.
   await t.unscrew('tank_thread');
   await t.fill('tank_cap', 'tank_filler');
   // Light off, light on.
   await t.move('light_string', 1);
   await t.run(1);
+  if (picture) await picture('flashlight');
   await t.move('light_string', 1);
   await t.unpack('wrench');
   await t.unscrew('generator_thread', 'wrench');

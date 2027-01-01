@@ -1,4 +1,5 @@
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, parseAst, Visitor } from 'vite';
@@ -33,7 +34,9 @@ const result = await build({
       if (id === campUploads) return 'export function* uploadCampTextures() {}';
     },
     transform(code, id) {
-      if (id.includes('/@dimforge/rapier3d-compat/')) return code.replace(/\bglobalThis\b/g, 'unityGlobal');
+      if (id.includes('/@dimforge/rapier3d-compat/')) return code
+        .replace(/\bglobalThis\b/g, 'unityGlobal')
+        .replace(/\bWebAssembly\b/g, 'rapierWebAssembly');
       if (!id.startsWith(root) || id.includes('/node_modules/')) return;
       code = code.replace(/new URL\('([^']+)', import\.meta\.url\)/g, (_, file) =>
         'new URL(' + JSON.stringify(pathOf(resolve(dirname(id), file))) + ')');
@@ -133,3 +136,15 @@ const folder = resolve(root, testing ? 'tests/out' : 'dist-unity');
 await mkdir(folder, { recursive: true });
 await writeFile(resolve(folder, testing ? 'unity-test.js' : 'game.js'), script);
 console.log(`Unity script: ${(script.length / 1024 / 1024).toFixed(2)} MiB`);
+
+if (!testing) {
+  const wasm = await readFile(resolve(root, 'node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm'));
+  if (createHash('sha256').update(wasm).digest('hex') !==
+      '17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b')
+    throw new Error('Rapier changed. Regenerate the Unity fallback with unity/rapier-fallback.mjs.');
+  await Promise.all([
+    copyFile(new URL('native.mjs', import.meta.url), resolve(folder, 'native.js')),
+    copyFile(new URL('vendor/rapier.js.gz', import.meta.url), resolve(folder, 'rapier.js.gz')),
+    copyFile(resolve(root, 'node_modules/@dimforge/rapier3d-compat/LICENSE'), resolve(folder, 'rapier-LICENSE.txt')),
+  ]);
+}

@@ -16,8 +16,8 @@ function createGame(boot, testing) {
       throw error;
     }
   }
-  function frame(dt, input) {
-    if (active && !active.stopped) active.game?.frame(dt, input);
+  function frame(dt, input, displayDt) {
+    if (active && !active.stopped) active.game?.frame(dt, input, displayDt);
   }
   async function stop() {
     const session = active;
@@ -28,6 +28,6 @@ function createGame(boot, testing) {
     return session.stopped;
   }
   const api = { start, frame, stop };
-  if (testing) api.test = () => active.game.test();
+  if (testing) api.test = (picture) => active.game.test(picture);
   return Object.freeze(api);
 }

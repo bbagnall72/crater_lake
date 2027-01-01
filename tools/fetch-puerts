@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../Packages"
+fetch() (
+  file=$1
+  hash=$2
+  if printf '%s  %s\n' "$hash" "$file" | sha256sum -c --status; then exit 0; fi
+  pending=$(mktemp)
+  trap 'rm -f "$pending"' EXIT
+  curl --fail --location --silent --show-error --retry 3 \
+    "https://github.com/Tencent/puerts/releases/download/Unity_v3.0.5/$file" -o "$pending"
+  printf '%s  %s\n' "$hash" "$pending" | sha256sum -c
+  mv "$pending" "$file"
+)
+fetch PuerTS_Core_3.0.5.tar.gz e03a587c114343b524e31e2640d376b4a242a8c3b6af9a3c4d9e74962351b8f5
+fetch PuerTS_V8_3.0.5.tar.gz 8a9899bfa623b4f2e4cce11a452fdaa3a10bfe5efe9f0e9c5c6ded7f96306b05

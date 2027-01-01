@@ -7,6 +7,15 @@ on:
       - 'Assets/**'
       - 'Packages/**'
       - 'ProjectSettings/**'
+      # What scene 1 is made of; other areas do not start this long build.
+      - 'web/src/engine/**'
+      - 'web/src/host/**'
+      - 'web/src/truck/**'
+      - 'web/src/nature/**'
+      - 'web/src/areas/roadside/**'
+      - 'web/unity/**'
+      - 'tools/fetch-puerts'
+      - '.github/workflows/unity.yml'
       - '.github/scripts/unity-*'
   workflow_dispatch:
 
@@ -50,6 +59,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fetch PuerTS and stage scene 1
+        run: |
+          tools/fetch-puerts
+          npm ci --prefix web
+          npm run build:unity --prefix web
+          npm install --prefix "$RUNNER_TEMP/crater-browser" --no-save playwright@1.63.0
+          export PW="$RUNNER_TEMP/crater-browser/node_modules/playwright"
+          node "$PW/cli.js" install --with-deps chromium
+          command -v ffmpeg >/dev/null || sudo apt-get install -y ffmpeg
+          export UNITY_PROOF_DIR="$GITHUB_WORKSPACE/Build/Pictures"
+          cd web
+          node tests/unity-host.mjs
+          node unity/stage.mjs
       - name: Free runner space
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
@@ -153,6 +178,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fetch PuerTS and stage scene 1
+        run: |
+          tools/fetch-puerts
+          npm ci --prefix web
+          npm run build:unity --prefix web
+          npm install --prefix "$RUNNER_TEMP/crater-browser" --no-save playwright@1.63.0
+          export PW="$RUNNER_TEMP/crater-browser/node_modules/playwright"
+          node "$PW/cli.js" install --with-deps chromium
+          command -v ffmpeg >/dev/null || sudo apt-get install -y ffmpeg
+          export UNITY_PROOF_DIR="$GITHUB_WORKSPACE/Build/Pictures"
+          cd web
+          node tests/unity-host.mjs
+          node unity/stage.mjs
       - name: Free runner space
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
@@ -178,12 +219,16 @@ jobs:
           buildMethod: Build.Pictures
           versioning: None
           enableGpu: true
+          manualExit: true
           runAsHostUser: true
           customParameters: -force-glcore -craterOutput Build/Pictures
       - name: Publish scene pictures
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/unity-release pictures Build/Pictures
+        run: |
+          command -v montage >/dev/null || sudo apt-get install -y imagemagick
+          bash .github/scripts/unity-compare Build/Pictures
+          bash .github/scripts/unity-release pictures Build/Pictures
       - name: Summarize Unity log
         if: ${{ !cancelled() }}
         env:

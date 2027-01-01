@@ -1,0 +1,6 @@
+<linker>
+  <assembly fullname="Assembly-CSharp">
+    <type fullname="CraterLake.UnityCalls" preserve="all" />
+  </assembly>
+  <assembly fullname="com.tencent.puerts.core" preserve="all" />
+</linker>

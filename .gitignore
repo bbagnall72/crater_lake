@@ -54,3 +54,7 @@ Thumbs.db
 
 # Voice model
 /web/tools/voices/node_modules/
+
+/Packages/PuerTS_*.tar.gz
+/Assets/StreamingAssets/CraterLake/
+/Assets/StreamingAssets/CraterLake.meta

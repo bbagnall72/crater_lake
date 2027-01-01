@@ -10,6 +10,12 @@ const unityHost = host;
 const unitySeconds = () => clock / 1000;
 const performance = { now: () => host.now() };
 const unityGlobal = Object.create(globalThis, { performance: { value: performance } });
+// PuerTS's V8 build omits the WebAssembly JavaScript API on Linux and Android.
+// Only Rapier uses the translated module. Other libraries see the real global.
+const rapierWebAssembly = globalThis.WebAssembly ?? {
+  Instance: class {},
+  instantiate: (_bytes, imports) => ({ instance: { exports: globalThis.craterRapier(imports) } }),
+};
 const navigator = { userAgent: '' };
 const localStorage = {
   getItem: (key) => host.read(key),

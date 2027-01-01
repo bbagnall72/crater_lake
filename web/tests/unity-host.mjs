@@ -1,11 +1,14 @@
 // Run from the repository root or web/. The two variants use exactly the same host.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContext, Script } from 'node:vm';
 import { launch } from './lib.mjs';
 
+const proofDir = process.env.UNITY_PROOF_DIR && resolve(process.env.UNITY_PROOF_DIR);
+const assets = new Set();
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const compare = (a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b));
 const { open, check, finish } = await launch(5274);
@@ -24,7 +27,7 @@ const clips = new Map(await page.evaluate(async (files) => {
   }));
 }, files));
 
-const browser = await page.evaluate(async () => {
+const browser = await page.evaluate(async (proof) => {
   const { Game } = await import('/src/engine/game.ts');
   const { handsReady } = await import('/src/engine/handLook.ts');
   const { Tester } = await import('/tests/tester.ts');
@@ -45,16 +48,37 @@ const browser = await page.evaluate(async () => {
   };
   visit(game.area.scene, true);
   const t = new Tester(game);
-  await play(t);
+  const pictures = {};
+  if (proof) {
+    const { initialViews, observe } = await import('/unity/views.ts');
+    const renderer = game.player.renderer;
+    const original = game.player.camera;
+    const camera = new original.constructor(70, 960 / 600, 0.05, original.far);
+    const take = (view) => {
+      camera.position.set(view.x, view.y, view.z);
+      camera.rotation.set(view.pitch * Math.PI / 180, view.yaw * Math.PI / 180, 0, 'YXZ');
+      renderer.render(game.area.scene, camera);
+      pictures[view.name] = renderer.domElement.toDataURL('image/png').split(',')[1];
+    };
+    for (const name of initialViews) await observe(t, name, take);
+    await play(t, (name) => observe(t, name, take));
+  } else {
+    await play(t);
+  }
   await t.run(1);
   const flags = [...new Set(STORY.flatMap((step) => [...step.sets]))].filter((flag) => game.progress.has(flag));
-  return { rows, flags, leftFor: t.leftFor };
-});
+  return { rows, flags, leftFor: t.leftFor, pictures };
+}, Boolean(proofDir));
 
 function recordingHost() {
   const objects = new Map(), shapes = new Map(), moves = new Map(), pictures = new Map(), materials = new Map();
   const storage = new Map(), sounds = [], fades = [], changed = [];
-  const bytes = async (file) => Uint8Array.from(await readFile(file.replace(/^\//, ''))).buffer;
+  const bytes = async (file) => {
+    const path = file.replace(/^\//, '');
+    const data = await readFile(path);
+    assets.add(path);
+    return Uint8Array.from(data).buffer;
+  };
   return {
     changed, objects, shapes, moves, pictures, materials, storage, sounds, fades,
     now: () => performance.now(),
@@ -80,7 +104,10 @@ function recordingHost() {
     },
     read: (key) => storage.get(key) ?? null,
     save: (key, value) => value === null ? storage.delete(key) : storage.set(key, value),
-    audioClip: (file) => clips.get(file) ?? null,
+    audioClip: (file) => {
+      if (clips.has(file)) assets.add(file);
+      return clips.get(file) ?? null;
+    },
     audioStart: (_id, audio) => sounds.push(audio),
     audioSet() {}, audioStop() {}, audioRelease() {}, audioShelter() {}, buzz() {},
     fade: (value) => fades.push(value),
@@ -173,5 +200,16 @@ try {
   console.log(`${test.host.objects.size} objects, ${test.host.shapes.size} shapes, ${meanChanges.toFixed(2)} changed objects/frame, ${(ms / changed.length).toFixed(2)} ms/frame across ${changed.length} frames`);
 } finally {
   await test.api.stop();
+}
+if (proofDir) {
+  await mkdir(proofDir, { recursive: true });
+  assert.equal(Object.keys(browser.pictures).length, 10);
+  await Promise.all([
+    writeFile(join(proofDir, 'browser-result.json'), JSON.stringify({ leftFor: browser.leftFor, flags: browser.flags })),
+    writeFile('dist-unity/assets.json', JSON.stringify([...assets].sort(), null, 2)),
+    copyFile('tests/out/unity-test.js', 'dist-unity/unity-test.js'),
+    ...Object.entries(browser.pictures).map(([name, png]) =>
+      writeFile(join(proofDir, 'browser-' + name + '.png'), Buffer.from(png, 'base64'))),
+  ]);
 }
 await finish();

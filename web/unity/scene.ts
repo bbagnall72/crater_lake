@@ -37,7 +37,7 @@ export class SceneBridge {
     return item;
   }
 
-  private shape(geometry: BufferGeometry) {
+  private shape(geometry: BufferGeometry, kind: string) {
     const item = this.resource(this.shapes, geometry);
     if (item.seen === this.epoch) return item.id;
     item.seen = this.epoch;
@@ -57,6 +57,7 @@ export class SceneBridge {
     if (!equal(item.version, version)) {
       item.version = version;
       const data: Shape = {
+        topology: kind === 'Line' || kind === 'LineSegments' || kind === 'LineLoop' || kind === 'Points' ? kind : undefined,
         attributes: Object.fromEntries(Object.entries(attributes).map(([name, attribute]) => [name, buffer(attribute)])),
         index: index && buffer(index), groups, range: drawRange, relativeMorphs: morphTargetsRelative,
         morph: Object.fromEntries(morph.map(([name, targets]) => [name, targets.map(buffer)])),
@@ -124,7 +125,7 @@ export class SceneBridge {
       const id = object.id;
       const parent = object.parent?.id ?? 0;
       const mesh = object as Mesh & Partial<import('three').InstancedMesh & import('three').SkinnedMesh>;
-      const shape = mesh.geometry?.isBufferGeometry ? this.shape(mesh.geometry) : undefined;
+      const shape = mesh.geometry?.isBufferGeometry ? this.shape(mesh.geometry, object.type) : undefined;
       const materials = mesh.material ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => this.material(m)) : undefined;
       const light = object as Light & Partial<import('three').SpotLight & import('three').HemisphereLight>;
       const target = light.target;

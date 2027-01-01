@@ -119,9 +119,10 @@ export async function create(area?: AreaId) {
   bridge.draw(game.area.scene);
   return {
     game,
-    frame(dt: number, input?: FrameInput) {
+    frame(dt: number, input?: FrameInput, displayDt?: number) {
       if (!Number.isFinite(dt) || dt < 0) throw new RangeError('Invalid frame duration');
       if (input) tracking.read(game, input);
+      if (displayDt) game.frameRate.update(displayDt, true, !!input?.head);
       tickTimers(dt);
       game.update(dt);
       sound.step();

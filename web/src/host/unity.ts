@@ -26,6 +26,7 @@ export interface FrameInput {
 }
 export type Attribute = { array: ArrayBufferView; size: number; normalized: boolean; stride?: number; offset?: number };
 export interface Shape {
+  topology?: 'Line' | 'LineSegments' | 'LineLoop' | 'Points';
   attributes: Record<string, Attribute>;
   index: Attribute | null;
   groups: readonly { start: number; count: number; materialIndex?: number }[];

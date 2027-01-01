@@ -1,0 +1,145 @@
+// Unity's only V8 adapter. The browser and the Node host use the original object API.
+(() => {
+  const native = CS.CraterLake.UnityCalls;
+  const shared = new Float64Array(globalThis.craterShared);
+  delete globalThis.craterShared;
+  const readPose = (at) => ({ position: shared.subarray(at + 1, at + 4),
+    orientation: shared.subarray(at + 4, at + 8) });
+  const head = readPose(0);
+  const controller = (at) => ({
+    grip: readPose(at), aim: readPose(at + 8), axes: shared.subarray(at + 16, at + 18),
+    buttons: Array.from({ length: 6 }, (_, i) => ({
+      get value() { return shared[at + 18 + i * 2]; },
+      get pressed() { return !!(shared[at + 19 + i * 2] & 1); },
+      get touched() { return !!(shared[at + 19 + i * 2] & 2); },
+    })),
+  });
+  const hands = [controller(8), controller(38)];
+  const sideNames = ['left', 'right'];
+  const activeHands = hands.map(({ axes, buttons }) => ({ axes, buttons, grip: null, aim: null }));
+  const input = { head: null, left: null, right: null };
+  const pending = new Map();
+  const structures = new Map();
+  let requestID = 0;
+  globalThis.craterResolve = (id, value, error) => {
+    const request = pending.get(id);
+    pending.delete(id);
+    if (error) request.reject(new Error(error));
+    else request.resolve(value);
+  };
+  const request = (kind, file, bytes = null) => new Promise((resolve, reject) => {
+    const id = ++requestID;
+    pending.set(id, { resolve, reject });
+    native.Request(id, kind, file?.replace(/^\/+/, '') ?? null, bytes);
+  });
+  const send = (kind, id, value) => {
+    const blobs = [];
+    const json = JSON.stringify(value, (_, item) => {
+      if (ArrayBuffer.isView(item)) {
+        blobs.push(item.buffer.slice(item.byteOffset, item.byteOffset + item.byteLength));
+        return { blob: blobs.length - 1, type: item.constructor.name };
+      }
+      if (item instanceof ArrayBuffer) {
+        blobs.push(item);
+        return { blob: blobs.length - 1, type: 'Uint8Array' };
+      }
+      return item === Infinity ? 2147483647 : item;
+    });
+    for (const blob of blobs) native.Blob(blob);
+    native.Resource(kind, id, json);
+  };
+  const host = {
+    now: () => native.Now(),
+    fetch: (file) => request(0, file),
+    image: async (asset) => {
+      const [width, height] = (await request(1, typeof asset === 'string' ? asset : null, asset.bytes ?? null)).split(',').map(Number);
+      return { width, height };
+    },
+    audioClip: async (file) => {
+      const duration = await request(2, file);
+      return duration ? { duration } : null;
+    },
+    read: (key) => native.Read(key),
+    save: (key, value) => native.Save(key, value),
+    audioStart: (id, sound) => send(4, id, { ...sound, follow: sound.object }),
+    audioSet: (id, loud, pitch, wall) => native.AudioSet(id, loud, pitch, wall),
+    audioStop: (id, fade) => native.AudioStop(id, fade),
+    audioRelease: (id) => native.AudioRelease(id),
+    audioShelter: (part, quiet) => native.AudioShelter(part, quiet),
+    buzz: (hand, strength, ms) => native.Buzz(hand === 'left', strength, ms),
+    fade: (opacity) => native.Fade(opacity),
+    shape: (id, data) => send(0, id, data),
+    material: (id, data) => send(1, id, data),
+    picture: (id, { file, drawing, ...data }) => send(2, id, {
+      ...data, path: typeof file === 'string' ? file.replace(/^\/+/, '') : null, bytes: file?.bytes,
+      drawing: drawing?.map(([op, ...args]) => ({
+        op, key: op === 'set' ? args[0] : null,
+        text: args.find((value, i) => typeof value === 'string' && (op !== 'set' || i > 0)),
+        points: args.filter((value) => typeof value === 'number'),
+      })),
+    }),
+    scene({ added, updated, removed, ids, matrices, visible }) {
+      const signature = ({ parent, name, kind, order, shape, materials }) =>
+        JSON.stringify([parent, name, kind, order, shape, materials]);
+      for (const id of removed) structures.delete(id);
+      for (const node of added) if (node.light || node.morph) structures.set(node.id, signature(node));
+      const structural = [];
+      const dynamic = [];
+      for (const node of updated) {
+        const key = signature(node);
+        if (!node.instances && !node.skin && (node.light || node.morph) && structures.get(node.id) === key)
+          dynamic.push(node);
+        else {
+          if (node.light || node.morph) structures.set(node.id, key);
+          structural.push(node);
+        }
+      }
+      if (added.length || structural.length || removed.length)
+        send(3, 0, { added, updated: structural, removed: [...removed] });
+      if (72 + ids.length * 18 > shared.length) throw new RangeError('Unity scene packet is full');
+      for (let i = 0, at = 72; i < ids.length; i++, at += 18) {
+        shared[at] = ids[i];
+        shared[at + 1] = visible[i];
+        for (let j = 0; j < 16; j++) shared[at + 2 + j] = matrices[i * 16 + j];
+      }
+      let at = 72 + ids.length * 18;
+      for (const { id, light, morph } of dynamic) {
+        if (at + 2 + (light ? 15 : morph.length) > shared.length) throw new RangeError('Unity scene packet is full');
+        shared[at++] = id;
+        shared[at++] = light ? -1 : morph.length;
+        if (light) {
+          for (const value of [light.intensity, light.distance, light.angle, light.penumbra, light.target,
+            ...light.color, ...(light.ground ?? [0, 0, 0]), +(!!light.targetPosition), ...(light.targetPosition ?? [0, 0, 0])])
+            shared[at++] = value ?? 0;
+        } else {
+          shared.set(morph, at);
+          at += morph.length;
+        }
+      }
+      native.Commit(ids.length, at);
+    },
+  };
+  globalThis.craterStart = (proof) => {
+    CraterLake.start(host, 'roadside').then(
+      () => native.Ready(), (error) => native.Failed(error.stack ?? String(error)));
+  };
+  globalThis.craterFrame = () => {
+    input.head = shared[0] ? head : null;
+    for (let i = 0; i < hands.length; i++) {
+      const at = 8 + i * 30;
+      const hand = activeHands[i];
+      hand.grip = shared[at] ? hands[i].grip : null;
+      hand.aim = shared[at + 8] ? hands[i].aim : null;
+      input[sideNames[i]] = hand.grip || hand.aim ? hand : null;
+    }
+    CraterLake.frame(1 / 72, input, shared[68]);
+  };
+  globalThis.craterStop = () => { CraterLake.stop().catch((error) => native.Failed(String(error))); };
+  globalThis.craterTest = () => {
+    CraterLake.test((view) => new Promise((resolve) => {
+      globalThis.craterCaptured = resolve;
+      native.Capture(JSON.stringify(view));
+    })).then((result) => native.TestResult(JSON.stringify(result)),
+      (error) => native.Failed(error.stack ?? String(error)));
+  };
+})();

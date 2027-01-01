@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$1"
+images=()
+for view in ditch yard truck shack-front road hood door-open inside-day workbench flashlight; do
+  images+=(-label "Browser / $view" "browser-$view.png" -label "Unity / $view" "unity-$view.png")
+done
+montage -font DejaVu-Sans -pointsize 15 -background '#171a20' -fill white \
+  "${images[@]}" -tile 2x -geometry 480x300+4+4 -quality 90 compare.jpg

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using CraterLake;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -54,6 +55,7 @@ public static class Build
         PlayerSettings.Android.keyaliasName = Argument("-androidKeyaliasName");
         PlayerSettings.Android.keyaliasPass = Argument("-androidKeyaliasPass");
 
+        StageAssets(false);
         ProofScene.Create();
         ConfigureOpenXR();
         AssetDatabase.SaveAssets();
@@ -84,9 +86,72 @@ public static class Build
         if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
             throw new BuildFailedException("Pictures need a graphics device. Run under Xvfb without -nographics.");
 
-        var (camera, left, right) = ProofScene.Create();
-        ProofScene.TakePictures(camera, left, right, Argument("-craterOutput"));
+        var output = Path.GetFullPath(Argument("-craterOutput"));
+        Directory.CreateDirectory(output);
+        StageAssets(true);
+        ProofScene.Create(output);
+        SessionState.SetString("CraterLake.Proof", output);
+        SessionState.SetFloat("CraterLake.ProofDeadline", (float)EditorApplication.timeSinceStartup + 2400);
+        EditorApplication.EnterPlaymode();
     });
+
+    private static void StageAssets(bool proof)
+    {
+        const string source = "web/dist-unity";
+        const string target = "Assets/StreamingAssets/CraterLake";
+        if (!Directory.Exists(Path.Combine(source, "files")))
+            throw new BuildFailedException("Scene 1 assets have not been staged by web/unity/stage.mjs.");
+        if (Directory.Exists(target)) Directory.Delete(target, true);
+        Directory.CreateDirectory(target);
+        foreach (var script in new[] { "native.js", "rapier.js.gz", "rapier-LICENSE.txt", proof ? "unity-test.js" : "game.js" })
+            File.Copy(Path.Combine(source, script), Path.Combine(target, script));
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(source, "files"), "*", SearchOption.AllDirectories))
+        {
+            var destination = Path.Combine(target, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination));
+            File.Copy(file, destination);
+        }
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+    }
+
+    [Serializable] private sealed class StoryResult { public string leftFor; public string[] flags; }
+
+    [InitializeOnLoadMethod]
+    private static void WatchProof() => EditorApplication.update += PollProof;
+
+    private static void PollProof()
+    {
+        var output = SessionState.GetString("CraterLake.Proof", "");
+        if (output.Length == 0) return;
+        try
+        {
+            if (EditorApplication.timeSinceStartup > SessionState.GetFloat("CraterLake.ProofDeadline", 0))
+                throw new BuildFailedException("Scene 1 proof timed out.");
+            if (!EditorApplication.isPlaying) return;
+            var bridge = UnityEngine.Object.FindFirstObjectByType<UnityBridge>();
+            if (bridge == null) return;
+            if (bridge.Error != null) throw new BuildFailedException(bridge.Error);
+            if (bridge.Result == null) return;
+
+            bridge.FlushLogs();
+            File.WriteAllText(Path.Combine(output, "unity-result.json"), bridge.Result);
+            var expected = JsonUtility.FromJson<StoryResult>(File.ReadAllText(Path.Combine(output, "browser-result.json")));
+            var actual = JsonUtility.FromJson<StoryResult>(bridge.Result);
+            if (actual.leftFor != expected.leftFor || !actual.flags.SequenceEqual(expected.flags))
+                throw new BuildFailedException("Unity and browser story results differ. " + bridge.Result);
+            if (Directory.GetFiles(output, "unity-*.png").Length != 10)
+                throw new BuildFailedException("Expected ten scene 1 captures.");
+            Debug.Log("Scene 1 playthrough matched the browser. " + bridge.Result);
+            SessionState.EraseString("CraterLake.Proof");
+            EditorApplication.Exit(0);
+        }
+        catch (Exception error)
+        {
+            SessionState.EraseString("CraterLake.Proof");
+            Debug.LogError(error);
+            EditorApplication.Exit(1);
+        }
+    }
 
     private static void ConfigureOpenXR()
     {
