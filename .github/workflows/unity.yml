@@ -23,7 +23,7 @@ permissions: {}
 
 concurrency:
   group: unity-latest
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   UNITY_IMAGE: unityci/editor:ubuntu-6000.3.31f1-android-4

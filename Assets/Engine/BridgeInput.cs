@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR;
 using UnityEngine.XR.OpenXR.Features.Meta;
+using CommonUsages = UnityEngine.XR.CommonUsages;
 using Device = UnityEngine.XR.InputDevice;
 
 namespace CraterLake
