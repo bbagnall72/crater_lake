@@ -83,7 +83,7 @@ function drawTrunk(): { bark: Builder; ends: Builder } {
 }
 
 /** The sawn tree across the road, the sign that points over the cliff, and what it takes to send the trunk after it. */
-export function buildBlockage(area: Area, paints: Paints, grove: Grove, cleared: () => void) {
+export function buildBlockage(area: Area, paints: Paints, grove: Grove, cleared: () => void, pastTree = 0) {
   const { bark: barkPaint, things: thingsPaint } = paints;
   const trunk = area.group(REST);
   trunk.name = 'fallen_tree';
@@ -125,7 +125,7 @@ export function buildBlockage(area: Area, paints: Paints, grove: Grove, cleared:
     const [dx, dz] = [Math.cos(a) * long, Math.sin(a) * long];
     litter.pipe([[x, 0.012, z], [x + dx * 0.5, 0.03 + roll() * 0.03, z + dz * 0.5 + 0.03], [x + dx, 0.012, z + dz]], 0.007 + roll() * 0.008, { sides: 4, color: 0xa3978a, uv: (p) => barkAt('bare', p.x * 3, p.z * 2) });
   }
-  addStump(area, paints, litter);
+  addStump(area, paints, litter, pastTree > 0);
   // Cracks follow the broken edge and taper off into the wheel track.
   const cracks = new Builder();
   const [cx, cy, cw, ch] = THINGS.white;
@@ -187,10 +187,11 @@ export function buildBlockage(area: Area, paints: Paints, grove: Grove, cleared:
   ];
   levers[0].done = true; // nothing to push against until a rock is there
   const pivot = area.socket({
+    locked: pastTree > 0,
     name: 'pivot', at: [BY_ROCK, BOULDER[1] / 2, middleAt(BY_ROCK) + 0.49], accepts: 'rock', reach: 0.4,
     onFill: () => {
       pivot.locked = true;
-      levers[0].done = false;
+      levers[0].done = falling;
       area.remark('rock_set');
     },
   });
@@ -200,17 +201,33 @@ export function buildBlockage(area: Area, paints: Paints, grove: Grove, cleared:
   });
   keepThings(area, [...boulders, ...branches], () => barrier.length > 0);
 
-  async function topple() {
-    if (falling) return;
+  if (pastTree) {
+    finishLevers();
+    clearRoad();
+    lift(1);
+    new Tumble(area, trunk, pastTree);
+  }
+
+  function finishLevers() {
     falling = true;
     for (const lever of levers) lever.done = true;
     for (const branch of branches) area.physics.free(branch);
+  }
+
+  function clearRoad() {
+    shadow.visible = false;
+    for (const collider of barrier.splice(0)) area.physics.removeCollider(collider);
+  }
+
+  async function topple() {
+    if (falling) return;
+    finishLevers();
     area.check('tree');
     const fall = new Tumble(area, trunk);
     await area.animate(3.5, (part) => { shadow.material.opacity = 0.7 * (1 - part); });
     shadow.visible = false;
     await area.until(() => fall.over);
-    for (const collider of barrier.splice(0)) area.physics.removeCollider(collider);
+    clearRoad();
     await area.until(() => fall.wet);
     area.sound.play('good');
     await area.wait(1.2);
@@ -219,7 +236,7 @@ export function buildBlockage(area: Area, paints: Paints, grove: Grove, cleared:
 }
 
 /** The stump it was cut from, with fresh sawdust around it. */
-function addStump(area: Area, paints: Paints, wood: Builder) {
+function addStump(area: Area, paints: Paints, wood: Builder, looked: boolean) {
   const [x, tall, z] = STUMP;
   const radius = 0.4;
   const rim = (a: number, grow = 0): V3 => [x + Math.cos(a) * (radius + grow) * (1 + 0.05 * Math.sin(a * 5)), 0, z - Math.sin(a) * (radius + grow) * (1 + 0.05 * Math.sin(a * 5))];
@@ -243,7 +260,6 @@ function addStump(area: Area, paints: Paints, wood: Builder) {
   area.surface = 'wood';
   area.block({ cylinder: [radius, tall], at: [x, tall / 2, z] });
   area.surface = 'earth';
-  let looked = false;
   area.selectable({
     name: 'stump', object: face, range: 10, label: 'Look at the stump',
     action: () => {
@@ -321,15 +337,20 @@ class Tumble {
   private entry = new Vector3();
   private afloat = 0;
   private hush: () => void = () => {};
-  private gravel: Splinters;
-  private wood: Splinters;
-  private splash: Splash;
+  private gravel?: Splinters;
+  private wood?: Splinters;
+  private splash?: Splash;
   private next = 0;
-  private events: [number, () => void][];
+  private events: [number, () => void][] = [];
 
-  constructor(private area: Area, private trunk: Object3D) {
+  constructor(private area: Area, private trunk: Object3D, pastTree = 0) {
     this.tilt = trunk.rotation.z;
     this.roll = trunk.rotation.x;
+    if (pastTree) {
+      for (let t = 0; t < GOES + pastTree; t += 1 / 90) this.step(1 / 90);
+      area.onUpdate((dt) => this.step(dt));
+      return;
+    }
     this.gravel = new Splinters(area, 0x9a8a78);
     this.wood = new Splinters(area, 0xa3937f);
     this.splash = new Splash(area);
@@ -356,10 +377,10 @@ class Tumble {
   }
 
   /** Gravel runs over the edge. */
-  private crumble(count: number) { this.gravel.fly(new Vector3(LIP + 0.1, 0.02, TREE + (Math.random() - 0.5) * 1.6), count, new Vector3(1.1, -0.9, 0), -20); }
+  private crumble(count: number) { this.gravel?.fly(new Vector3(LIP + 0.1, 0.02, TREE + (Math.random() - 0.5) * 1.6), count, new Vector3(1.1, -0.9, 0), -20); }
 
   /** A branch breaks off, so far from the middle of the trunk. */
-  private snap(x: number) { this.wood.fly(this.trunk.localToWorld(new Vector3(x, -0.2, 0.2)), 6, new Vector3(0.6, 0.4, 0.8), -20); }
+  private snap(x: number) { this.wood?.fly(this.trunk.localToWorld(new Vector3(x, -0.2, 0.2)), 6, new Vector3(0.6, 0.4, 0.8), -20); }
 
   private step(dt: number) {
     if (!this.trunk.visible) return;
@@ -432,14 +453,16 @@ class Tumble {
       const ez = z + axis.z * reach;
       if (Math.abs(ex - riverAt(ez)) >= RIVER_HALF || trunk.position.y + axis.y * reach - radius > RIVER) continue;
       this.wet = true;
-      this.area.sound.play('log_splash', trunk, 0.75, 1, 30);
-      this.splash.at(this.entry.set(ex, RIVER, ez), 5.5);
+      if (this.splash) {
+        this.area.sound.play('log_splash', trunk, 0.75, 1, 30);
+        this.splash.at(this.entry.set(ex, RIVER, ez), 5.5);
+      }
       break;
     }
   }
 
   private bang(hard: number) {
-    if (this.quiet > 0 || hard < 2) return;
+    if (!this.gravel || this.quiet > 0 || hard < 2) return;
     this.quiet = 0.35;
     this.gravel.fly(this.trunk.position, 8, new Vector3(1.5, 1, 0), RIVER);
     this.area.sound.play('log_hit', this.trunk, 0.7 + (hard % 0.25), Math.min(1, hard / 9), 22);

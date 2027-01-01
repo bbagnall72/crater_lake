@@ -66,6 +66,7 @@ export function addFireBoard(area: Area, paints: Paints, z: number) {
   group.add(hand);
   return {
     group,
+    raised: () => point(1),
     rise: () => area.animate(1.6, (part) => point(part + 0.07 * Math.sin(part * 26) * (1 - part))),
   };
 }

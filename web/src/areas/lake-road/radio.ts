@@ -102,6 +102,11 @@ export class Radio {
     }
   }
 
+  resumeAM() {
+    this.program = 'am';
+    this.powered = true; // the map has already returned
+  }
+
   async introduce() {
     await this.announce('fm_intro');
     if (this.program === 'fm_intro') this.program = 'fm';

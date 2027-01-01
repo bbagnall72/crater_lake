@@ -47,10 +47,10 @@ export function addHeadlights(area: Area, chassis: Group, cab: Group) {
   let on = false;
   indicator.visible = glow.visible = air.visible = false;
   return {
-    update(dt: number, powered: boolean, evening: number) {
+    update(dt: number, powered: boolean, evening: number, quiet = false) {
       dark ||= evening >= 0.63;
       const lit = powered && (knob.value > 0.75 || (knob.value >= 0.25 && dark));
-      if (lit !== on) area.sound.play('click', knob.part, 0.64, 0.85);
+      if (lit !== on && !quiet) area.sound.play('click', knob.part, 0.64, 0.85);
       on = lit;
       indicator.visible = glow.visible = air.visible = lit;
       if (lit) air.time.value += dt;

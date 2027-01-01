@@ -44,7 +44,7 @@ export function addRockfall(area: Area, paints: Paints, z: number, fullSpeed: nu
     return { mesh, radius, high: size * 0.1, spin, speed, fall: 0, rest, clear, crossing, gate, lead, started: false };
   });
   let started = false;
-  area.onUpdate((dt) => {
+  const rollStones = (dt: number, quiet = false) => {
     for (const stone of stones) {
       const { mesh, high } = stone;
       if (!stone.started || !stone.speed) continue;
@@ -59,13 +59,19 @@ export function addRockfall(area: Area, paints: Paints, z: number, fullSpeed: nu
       const floor = groundAt(mesh.position.x, z) + high;
       if (mesh.position.y < floor) {
         mesh.position.y = floor;
-        if (stone.fall < -1.6) area.sound.play('log_hit', mesh, 1.25 + 0.2 * high, Math.min(0.9, -stone.fall / 6), 9);
+        if (!quiet && stone.fall < -1.6) area.sound.play('log_hit', mesh, 1.25 + 0.2 * high, Math.min(0.9, -stone.fall / 6), 9);
         stone.fall = Math.max(0, -stone.fall * 0.42);
       }
       if (!stone.speed) mesh.position.y = floor;
     }
-  });
+  };
+  area.onUpdate(rollStones);
   return {
+    settle() {
+      started = true;
+      for (const stone of stones) stone.started = true;
+      while (stones.some((stone) => stone.speed > 0)) rollStones(1 / 72, true);
+    },
     positions: () => stones.map(({ mesh, radius }) => ({ x: mesh.position.x, z: mesh.position.z, radius })),
     /** Keep enough time for any stone still crossing, even when the driver adds throttle. */
     speedLimit(truckZ: number, speed: number, dt: number, trigger = true) {

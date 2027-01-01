@@ -141,7 +141,7 @@ export class Area {
   private palms: Palms;
   private shelters: { place: Object3D; half: Vector3; closed: () => number }[] = [];
 
-  constructor(readonly game: Game, readonly id: AreaId) {
+  constructor(readonly game: Game, readonly id: AreaId, readonly from?: string) {
     this.scene.add(this.beam, this.beam.target);
     this.scene.onBeforeRender = (renderer, _scene, camera) => {
       // Offscreen views (including the truck mirrors) have their own camera and draw all rooms.

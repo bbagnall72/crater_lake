@@ -1,5 +1,5 @@
 import { WebGLRenderer } from 'three';
-import { Game, isBuilt } from './engine/game';
+import { Game, isBuilt, startPlaces } from './engine/game';
 import { loadPhysics } from './engine/physics';
 import { restWhatIsStill, skipDarkLamps } from './engine/stillness';
 import { recordingPanel } from './recorder/panel';
@@ -44,9 +44,16 @@ function fillAreaList(game: Game) {
     const before = [...areaList.options].findIndex((option) => option.value === after);
     areaList.add(new Option(`     ${title}`, id), before + 1);
   }
+  for (const { id } of STORY) {
+    const before = [...areaList.options].findIndex((option) => option.value === id);
+    for (const [i, [place, title]] of startPlaces(id).entries()) {
+      areaList.add(new Option('     ' + title, id + ':' + place), before + 1 + i);
+    }
+  }
   add('test-room', 'Physics test room');
   areaList.onchange = () => {
-    if (areaList.value) void game.jump(areaList.value as AreaId);
+    const [id, from] = areaList.value.split(':');
+    if (id) void game.jump(id as AreaId, from);
   };
 }
 
@@ -70,8 +77,12 @@ async function boot() {
   addEventListener('pointermove', (e) => { hint.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 16}px)`; });
 
   const wanted = query.get('area') as AreaId | null;
-  if (wanted && isBuilt(wanted)) game.progress.assume(wanted);
-  await game.load(wanted && isBuilt(wanted) ? wanted : isBuilt(game.progress.area) ? game.progress.area : 'test-room');
+  if (wanted && isBuilt(wanted)) {
+    game.progress.assume(wanted);
+    await game.load(wanted, false, false, query.get('from') ?? undefined);
+  } else {
+    await game.load(isBuilt(game.progress.area) ? game.progress.area : 'test-room');
+  }
   fillAreaList(game);
   const recording = recordingPanel(game, query.has('record'));
   game.toggleRecording = recording.toggle;

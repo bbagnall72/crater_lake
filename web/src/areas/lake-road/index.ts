@@ -26,7 +26,7 @@ import { addFireBoard, addGauge, addSign } from './signs';
 import { addSky } from './sky';
 import { Radio } from './radio';
 import { HEAD, KEY_OFF, Pickup } from './truck';
-import { wavingMan } from './wavingMan';
+import { MAN_Z, wavingMan } from './wavingMan';
 import { Fields } from './wheat';
 import { vehicleRoad, type RoadObstacle } from './vehicleRoad';
 import { addShoreCabins } from './shoreCabins';
@@ -43,6 +43,12 @@ const CLOSE = 12;
 const CROWS = 1076;
 /** Where the road may flood, and where rocks fall. */
 const [FLOOD, ROCKS] = [-152, 206];
+const PULSE_NOTES = [
+  ['roadside.pulse', 'What was that light in the sky?'],
+  ['roadside.noise', 'Who are "they", and why do they hate noise?'],
+] as const;
+const TOWN_NOTE = 'Get to Crater Lake.';
+const TREE_NOTE = 'A tree blocks the road. Find a way to move it.';
 
 /** What `build` puts in the scene is drawn only between these places: elsewhere the forest and the fog hide it. */
 function shownBetween<T>(area: Area, south: number, north: number, build: () => T, allow = () => true, lakeScenery = false): T {
@@ -72,7 +78,10 @@ export default function build(area: Area) {
   const sun = new DirectionalLight(0xfff6e8, 1.1);
   sun.position.set(...SUN).multiplyScalar(20);
   area.scene.add(sun);
-  area.start = { at: [START_X + HEAD[0], 0, START + HEAD[2]], turn: 0 };
+  const midway = area.from === 'tree' || area.from === 'man';
+  const pastTree = area.from === 'man';
+  const [x, z] = midway ? [0, pastTree ? MAN_Z + 100 : TREE + 120] : [START_X, START];
+  area.start = { at: [x + HEAD[0], 0, z + HEAD[2]], turn: 0 };
 
   const daylight = new Daylight(1, new Vector3(...SUN));
   const paints = makePaints(area, daylight);
@@ -98,25 +107,26 @@ export default function build(area: Area) {
   addLookoutTerrain(area, paints);
   addShoreSigns(area, paints);
   addShoreCabins(area, paints);
-  const fields = new Fields(area, paints, daylight);
+  const fields = new Fields(area, paints, daylight, z);
   addShoreScenery(area, paints);
   const sky = addSky(area, paints);
 
-  const eye = new Vector3(START_X + HEAD[0], HEAD[1], START + HEAD[2]);
+  const eye = new Vector3(x + HEAD[0], HEAD[1], z + HEAD[2]);
   const level = { value: 0 };
   const roadShift = new Vector2();
   roadMirrors(area, {
     road: PICTURES.road, trees: TREES.forest, wheat: FIELDS.plants, forestAt: FOREST, eye, level, roadShift, haze: fog.color, light: paints.day,
   });
-  let cleared = false;
-  const truck = new Pickup(area, [START_X, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void turnOn(), () => turnOff(), (volume) => radio.setVolume(volume), vehicleRoad(area, gorgeObstacles, () => cleared, () => rocks.positions(),
+  let cleared = pastTree;
+  const truck = new Pickup(area, [x, 0, z], { daylight, sun: SUN, weather: WEATHER }, () => void turnOn(), () => turnOff(), (volume) => radio.setVolume(volume), vehicleRoad(area, gorgeObstacles, () => cleared, () => rocks.positions(),
     () => -Infinity, () => camp.ready ? Infinity : CAMP_GATE - 0.2));
-  truck.gas.locked = true;
+  truck.gas.locked = !midway;
+  if (midway) truck.key.setPosition(0.5);
   /**
    * `engine`: it runs, and that is up to whoever holds the key. `stopped`: the truck cannot be driven, because nobody sits in it
    * or something else goes on. `evening`: how late it is, from 0 to 1. It stays 0 until the tree is gone.
    */
-  const state = { speed: 0, stopAt: AT_TREE, stopped: true, engine: false, evening: 0, night: 0 };
+  const state = { speed: 0, stopAt: pastTree ? AT_LAKE : AT_TREE, stopped: !midway, engine: midway, evening: pastTree ? 1 : 0, night: 0 };
   area.register('drive', state);
   area.register('pickup', truck);
   const camp = new CampArrival(area, sky);
@@ -144,8 +154,8 @@ export default function build(area: Area) {
   const screen = area.find<TruckScreen>('truck_screen');
   const speedometer = area.find<Speedometer>('speedometer');
   const radio = new Radio(area, screen);
-  const events: [z: number, run: () => void][] = [
-    [FOREST, () => screen.moveTo('forest')],
+  const events: [z: number, run: () => void, restore?: () => void][] = [
+    [FOREST, () => screen.moveTo('forest'), () => screen.moveTo('forest')],
     [1284, () => area.remark('sign_first')],
     [1244, () => void area.say('whisper_home')],
     [1194, () => void area.say('sign_second')],
@@ -153,21 +163,33 @@ export default function build(area: Area) {
     [CROWS + 22, () => { watching = true; void area.say('crows'); }],
     [CROWS + 4, () => sound.play('crow_3', flock, 0.95, 0.7, 8)],
     [1000, () => void area.say('bears')],
-    [938, () => void radio.retune()],
+    [938, () => void radio.retune(), () => radio.resumeAM()],
     [514, () => void area.say('fire')],
-    [508.6, () => { sound.play('squeak', fire.group, 0.8); void fire.rise(); }],
-    [420, () => { back.turn(); sound.play('squeak', back.group, 0.7, 0.5); void area.say('sign_back'); }],
+    [508.6, () => { sound.play('squeak', fire.group, 0.8); void fire.rise(); }, fire.raised],
+    [420, () => { back.turn(); sound.play('squeak', back.group, 0.7, 0.5); void area.say('sign_back'); }, back.turn],
     [FLOOD + 34, () => void area.say('flood')],
     [FLOOD + 9, () => sound.play('log_splash', truck.group, 1.45, 0.5, 6)],
     [-222, () => void area.say('speed')],
-    [-237, () => { speed.turn(); sound.play('squeak', speed.group, 0.9, 0.5); }],
+    [-237, () => { speed.turn(); sound.play('squeak', speed.group, 0.9, 0.5); }, speed.turn],
     [-326, () => void area.say('eyes')],
-    [-415, () => { welcome.turn(); sound.play('squeak', welcome.group, 0.75, 0.5); void area.say('sign_third'); }],
+    [-415, () => { welcome.turn(); sound.play('squeak', welcome.group, 0.75, 0.5); void area.say('sign_third'); }, welcome.turn],
     [-440, () => { lake.clear(); screen.moveTo('shore'); }],
     [-466, () => void area.say('lake')],
     [-491, () => void area.say('round')],
   ];
   events.sort(([a], [b]) => b - a);
+  if (midway) {
+    while (events.length && z < events[0][0]) events.shift()![2]?.();
+    rocks.settle();
+    area.set('pulse.seen');
+    for (const [id, text] of PULSE_NOTES) area.progress.note(id, text);
+    area.progress.note('lake-road.town', TOWN_NOTE);
+    if (pastTree) {
+      area.progress.note('lake-road.tree', TREE_NOTE);
+      area.progress.check('lake-road.tree');
+      area.progress.note('lake-road.sawn', 'Who sawed down the tree?');
+    }
+  }
 
   // --- Driving ------------------------------------------------------------------------------------------------------
   area.recordings('lake-road');
@@ -183,10 +205,11 @@ export default function build(area: Area) {
   let idle = 0;
   let verge = 0;
   let arriving = false;
-  let [seated, trying, begun, seen] = [false, false, false, false];
+  let [seated, trying, begun, seen] = [false, false, midway, pastTree];
   area.onUpdate((dt) => {
     // The incoming player is put in the same seat as at the shack.
-    if (!seated) truck.sit();
+    const first = !seated;
+    if (first) truck.sit();
     seated = true;
     truck.carry(dt);
     truck.shake(trying ? area.time : null);
@@ -204,7 +227,7 @@ export default function build(area: Area) {
       const shore = Math.min(1, Math.max(0, (beforeLane.at - 270) / 900));
       state.night = Math.max(state.night, 0.7 * descent + 0.3 * shore);
     }
-    const lamps = truck.headlights.update(dt, truck.key.value >= KEY_OFF, state.evening);
+    const lamps = truck.headlights.update(dt, truck.key.value >= KEY_OFF, state.evening, midway && first);
     paints.evening(state.evening, state.night);
     paints.beam.set(position, truck.heading, truck.group.rotation.x, lamps);
     truck.cabLight.update(dt, lamps > 0);
@@ -324,8 +347,7 @@ export default function build(area: Area) {
       await skyPulse(area, crop, new Vector3(SHACK.x, -12, SHACK.z));
       crop.busy = false;
       area.set('pulse.seen');
-      area.note('roadside.pulse', 'What was that light in the sky?');
-      area.note('roadside.noise', 'Who are "they", and why do they hate noise?');
+      for (const [id, text] of PULSE_NOTES) area.note(id, text);
       await area.wait(1);
       await area.say('after_pulse');
       sound.play('pickup_start', truck.group, 1, 0.4);
@@ -337,7 +359,7 @@ export default function build(area: Area) {
     state.stopped = false;
     state.engine = true;
     truck.key.locked = false;
-    area.note('town', 'Get to Crater Lake.');
+    area.note('town', TOWN_NOTE);
     await radio.introduce();
     await area.say('drive');
     await area.say('start');
@@ -346,7 +368,7 @@ export default function build(area: Area) {
   function lookAtTree() {
     seen = true;
     if (cleared) return;
-    area.note('tree', 'A tree blocks the road. Find a way to move it.');
+    area.note('tree', TREE_NOTE);
     void area.say('tree');
   }
 
@@ -374,7 +396,8 @@ export default function build(area: Area) {
     area.physics.outOfWorld = LAKE_LEVEL - 15;
     state.stopAt = AT_LAKE;
     await area.say('rolled');
-  });
+  }, pastTree ? (AT_TREE - z) / SPEED + 5 : 0);
+  if (pastTree) area.physics.outOfWorld = LAKE_LEVEL - 15;
   gorgeGrove.finish(area, paints);
   lakeGrove.finish(area, paints);
 
@@ -382,7 +405,7 @@ export default function build(area: Area) {
   wavingMan(area, paints, truck, () => state.speed);
 
   warmRoad(area);
-  void area.wait(1).then(() => area.say('seated'));
+  if (!midway) void area.wait(1).then(() => area.say('seated'));
 }
 
 /** Give the road's existing meshes their buffers and programs while still at the shack. */

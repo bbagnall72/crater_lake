@@ -43,7 +43,7 @@ export class Fields {
   private field = new Group();
   private cloud = -1;
 
-  constructor(private area: Area, private paints: Paints, private daylight: Daylight) {
+  constructor(private area: Area, private paints: Paints, private daylight: Daylight, start = START) {
     const { scene, game } = area;
     scene.add(this.field);
     const view = this.view = roadsideView(game);
@@ -77,7 +77,7 @@ export class Fields {
     });
     area.recordings('wind');
     wheatWind(area, edges, () => this.busy ? 0 : view.force.value);
-    this.update(START);
+    this.update(start);
   }
 
   /** The light of the fields and of the truck in them. */
@@ -92,7 +92,6 @@ export class Fields {
 
   private update(z: number) {
     this.field.visible = z >= GONE;
-    if (!this.field.visible) return;
     const { area, view } = this;
     view.details.visible = Math.abs(z - SHACK.z) < 27;
     view.plants.visible = Math.abs(z - SHACK.z) < 66;

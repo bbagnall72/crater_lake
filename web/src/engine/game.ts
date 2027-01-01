@@ -20,6 +20,9 @@ import { FrameRate } from './frameRate';
 const builders = import.meta.glob<BuildArea>('../areas/*/index.ts', { import: 'default' });
 const scripts = import.meta.glob<Script>('../areas/*/script.json', { import: 'default' });
 
+const starts = import.meta.glob<Readonly<Record<string, string>>>('../areas/*/starts.ts', { import: 'default', eager: true });
+export const startPlaces = (id: string) => Object.entries(starts[`../areas/${id}/starts.ts`] ?? {});
+
 export const isBuilt = (id: string) => `../areas/${id}/index.ts` in builders;
 
 /** The first area at or after this one in the story that can be played. */
@@ -92,14 +95,14 @@ export class Game {
   }
 
   /** Loads an area straight away, without a fade. */
-  async load(id: AreaId, keepPlace = false, seamless = false) {
+  async load(id: AreaId, keepPlace = false, seamless = false, from?: string) {
     const path = `../areas/${id}/index.ts`;
     const [build, script] = await Promise.all([builders[path](), scripts[path.replace('index.ts', 'script.json')]?.()]);
     const restoreHands = seamless ? this.player.transferHands() : undefined;
     const feet = keepPlace ? this.player.feet() : null;
     this.closeMenu();
     this.leave(seamless);
-    const area = new Area(this, id);
+    const area = new Area(this, id, startPlaces(id).some(([place]) => place === from) ? from : undefined);
     this.area = area;
     this.recorder?.enter(area.id);
     area.script = script ?? {};
@@ -148,14 +151,14 @@ export class Game {
   retireScenery(steps: Generator) { this.retired.push(steps); }
 
   /** Fades to another area. When it has not been built yet, the story skips ahead to the next one that has. */
-  async go(id: AreaId, keepPlaceOrHandoff: boolean | (() => void | Promise<void>) = false) {
+  async go(id: AreaId, keepPlaceOrHandoff: boolean | (() => void | Promise<void>) = false, from?: string) {
     if (this.changing) return;
     const wanted = id === 'test-room' || isBuilt(id) ? id : nextBuilt(id);
     if (!wanted) return this.toast(`"${titleOf(id)}" has not been built yet. You have reached the end for now.`, 6);
     this.changing = true;
     try {
       if (typeof keepPlaceOrHandoff === 'function') await keepPlaceOrHandoff();
-      else await this.fade(() => this.load(wanted, keepPlaceOrHandoff));
+      else await this.fade(() => this.load(wanted, keepPlaceOrHandoff, false, from));
     } finally {
       this.changing = false;
     }
@@ -163,8 +166,8 @@ export class Game {
   }
 
   /** Jumps to an area as if everything before it has been done. */
-  async jump(id: AreaId) {
-    await this.startAfresh(id, () => this.progress.assume(id));
+  async jump(id: AreaId, from?: string) {
+    await this.startAfresh(id, () => this.progress.assume(id), from);
   }
 
   /** Starts the current area again from its beginning. What was brought along stays in the backpack. */
@@ -330,13 +333,13 @@ export class Game {
   }
 
   /** Changes the progress and moves on, without taking along what the player has in their hands. */
-  private async startAfresh(id: AreaId, change: () => void) {
+  private async startAfresh(id: AreaId, change: () => void, from?: string) {
     if (this.changing) return;
     this.player.letGoOfAll();
     change();
     this.keepItems = false;
-    await this.go(id);
-    this.keepItems = true;
+    try { await this.go(id, false, from); }
+    finally { this.keepItems = true; }
   }
 
   private openMenu(rows: MenuRow[], title = '') {

@@ -17,8 +17,10 @@ const QUESTIONS = [
 ];
 const ANSWERS = ['lookout_wave', 'lookout_sky', 'lookout_lake', 'lookout_directions', 'lookout_time'];
 
+export const MAN_Z = FORK_Z - 4.8;
+
 export function wavingMan(area: Area, paints: Paints, truck: Pickup, speed: () => number) {
-  const [x, z] = [-3.2, FORK_Z - 4.8];
+  const [x, z] = [-3.2, MAN_Z];
   const turn = 27;
   const fork = roadPoint(27);
   // The clip extends the arm 60° to the right of the figure's forward axis.
