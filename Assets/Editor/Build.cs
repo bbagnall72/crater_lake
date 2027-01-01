@@ -58,6 +58,7 @@ public static class Build
         StageAssets(false);
         ProofScene.Create();
         ConfigureOpenXR();
+        BridgeToV8();
         AssetDatabase.SaveAssets();
 
         var output = Path.Combine(Argument("-craterOutput"), "CraterLake.apk");
@@ -151,6 +152,15 @@ public static class Build
             Debug.LogError(error);
             EditorApplication.Exit(1);
         }
+    }
+
+    /// <summary>PuerTS calls C# from V8 through C++ that it writes for this project; IL2CPP compiles it along.</summary>
+    private static void BridgeToV8()
+    {
+        var folder = Puerts.Editor.Generator.PathHelper.GetIl2cppPluginPath();
+        Directory.CreateDirectory(folder);
+        Puerts.Editor.Generator.CSharpFileExporter.GenAll(folder, false, true);
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
     }
 
     private static void ConfigureOpenXR()

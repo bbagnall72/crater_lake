@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../Packages"
 fetch() (
   file=$1 folder=$2 package=$3 hash=$4
-  [[ "$(cat "$package/.fetched" 2>/dev/null)" == "$hash" ]] && exit 0
+  [[ "$(cat "$package/.fetched" 2>/dev/null)" == "$hash-2" ]] && exit 0
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   curl --fail --location --silent --show-error --retry 3 \
@@ -12,9 +12,11 @@ fetch() (
   printf '%s  %s\n' "$hash" "$work/archive" | sha256sum -c
   mkdir "$work/files"
   tar -xzf "$work/archive" -C "$work/files" --no-same-owner
+  # Systems this game does not run on; the files for OpenHarmony are also broken.
+  rm -rf "$work/files/$folder/Plugins/"{OpenHarmony,iOS,macOS,WebGL,tvOS,visionOS}{,.meta}
   rm -rf "$package"
   mv "$work/files/$folder" "$package"
-  echo "$hash" > "$package/.fetched"
+  echo "$hash-2" > "$package/.fetched"
 )
 fetch PuerTS_Core_3.0.5.tar.gz core com.tencent.puerts.core e03a587c114343b524e31e2640d376b4a242a8c3b6af9a3c4d9e74962351b8f5
 fetch PuerTS_V8_3.0.5.tar.gz v8 com.tencent.puerts.v8 8a9899bfa623b4f2e4cce11a452fdaa3a10bfe5efe9f0e9c5c6ded7f96306b05
