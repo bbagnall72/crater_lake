@@ -21,7 +21,7 @@ import { Motor } from './motor';
 import { addNature } from './nature';
 import { addEyes, addPuddle, addRockfall } from './omens';
 import { makePaints } from './paints';
-import { forgetShorePictures, PICTURES, restoreShorePictures } from './pictures';
+import { PICTURES } from './pictures';
 import { addFireBoard, addGauge, addSign } from './signs';
 import { addSky } from './sky';
 import { Radio } from './radio';
@@ -29,10 +29,10 @@ import { HEAD, KEY_OFF, Pickup } from './truck';
 import { wavingMan } from './wavingMan';
 import { Fields } from './wheat';
 import { vehicleRoad, type RoadObstacle } from './vehicleRoad';
+import { addShoreCabins } from './shoreCabins';
 import { addShoreScenery, addShoreSigns } from './shoreScenery';
-import { addCampApproach } from './campApproach';
 import { CampArrival } from './campArrival';
-import { CAMP_GATE, CAMP_ORIGIN, CAMPGROUND_END, CAMPGROUND_TURN, DESCENT, FORK_Z, inCampLot, inCampRoad, junctionSpeed, LAKE_LEVEL, REAR_BARRIER, roadPoint, SHORE_RELEASE, shorePosition } from './shoreRoute';
+import { CAMP_GATE, CAMP_ORIGIN, CAMPGROUND_END, CAMPGROUND_TURN, CAMP_REVEAL, DESCENT, FORK_Z, inCampLot, inCampRoad, junctionSpeed, LAKE_LEVEL, roadPoint, SHORE_END, SHORE_HIDDEN, shorePosition } from './shoreRoute';
 
 /** Metres a second with the lever right forward: 22 miles an hour, as the speedometer says too. Steady, so that nobody gets sick. */
 const SPEED = 10;
@@ -45,14 +45,15 @@ const CROWS = 1076;
 const [FLOOD, ROCKS] = [-152, 206];
 
 /** What `build` puts in the scene is drawn only between these places: elsewhere the forest and the fog hide it. */
-function shownBetween<T>(area: Area, south: number, north: number, build: () => T): T {
+function shownBetween<T>(area: Area, south: number, north: number, build: () => T, allow = () => true, lakeScenery = false): T {
   const before = new Set(area.scene.children);
   const made = build();
   const added = area.scene.children.filter((object) => !before.has(object));
+  if (lakeScenery) for (const object of added) object.userData.lakeScenery = true;
   let shown: boolean | null = null;
   area.onUpdate(() => {
     const { z } = area.game.player.head();
-    const now = z < south && z > north;
+    const now = z < south && z > north && allow();
     if (now !== shown) for (const object of added) object.visible = now;
     shown = now;
   });
@@ -65,11 +66,6 @@ function shownBetween<T>(area: Area, south: number, north: number, build: () => 
  * something is wrong. In the middle a fallen tree has to be levered off the road and over a cliff. After that it gets dark.
  */
 export default function build(area: Area) {
-  const restoring = restoreShorePictures();
-  return restoring ? restoring.then(() => buildRoad(area)) : buildRoad(area);
-}
-
-function buildRoad(area: Area) {
   area.indoors({ dark: HAZE, light: 0.85, ambience: 'none' });
   const fog = area.scene.fog as Fog;
   [fog.near, fog.far] = [14, 165];
@@ -81,7 +77,6 @@ function buildRoad(area: Area) {
   const daylight = new Daylight(1, new Vector3(...SUN));
   const paints = makePaints(area, daylight);
   // The plain road, and the forests of its own that it has at the gorge and at the lake.
-  const endLandscape = area.scenery();
   const loop = new RoadLoop(area);
   addGround(area, paints, loop);
   addForestWall(area, paints, loop);
@@ -95,16 +90,17 @@ function buildRoad(area: Area) {
   shownBetween(area, 250, -290, () => addGorge(area, daylight, gorgeGrove, paints, gorgeObstacles));
   const lakeGrove = new Grove(31, false, true);
   addForest(lakeGrove, LAKE_ZONE[0], AT_LAKE + 8, 920);
-  const lake = shownBetween(area, LAKE_ZONE[0] + 90, -1e4, () => addLake(area, paints));
+  const lake = shownBetween(area, LAKE_ZONE[0] + 90, -1e4, () => addLake(area, paints), () => {
+    const eye = area.game.player.head();
+    return (shorePosition(eye.x, eye.z, false)?.at ?? -Infinity) < SHORE_HIDDEN;
+  }, true);
   area.register('lake', lake);
   addLookoutTerrain(area, paints);
   addShoreSigns(area, paints);
-  let fields: Fields | undefined = new Fields(area, paints, daylight);
-  const releaseLandscape = endLandscape();
-  const releaseShore = addShoreScenery(area, paints);
-  addSky(area, paints);
-  const approach = addCampApproach(area, paints);
-  let released = false;
+  addShoreCabins(area, paints);
+  const fields = new Fields(area, paints, daylight);
+  addShoreScenery(area, paints);
+  const sky = addSky(area, paints);
 
   const eye = new Vector3(START_X + HEAD[0], HEAD[1], START + HEAD[2]);
   const level = { value: 0 };
@@ -113,8 +109,8 @@ function buildRoad(area: Area) {
     road: PICTURES.road, trees: TREES.forest, wheat: FIELDS.plants, forestAt: FOREST, eye, level, roadShift, haze: fog.color, light: paints.day,
   });
   let cleared = false;
-  const truck = new Pickup(area, [START_X, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void turnOn(), () => turnOff(), (volume) => radio.setVolume(volume), vehicleRoad(area, gorgeObstacles, () => cleared, () => rocks?.positions() ?? [],
-    () => released ? REAR_BARRIER + 0.2 : -Infinity, () => approach.open ? Infinity : CAMP_GATE - 0.2));
+  const truck = new Pickup(area, [START_X, 0, START], { daylight, sun: SUN, weather: WEATHER }, () => void turnOn(), () => turnOff(), (volume) => radio.setVolume(volume), vehicleRoad(area, gorgeObstacles, () => cleared, () => rocks.positions(),
+    () => -Infinity, () => camp.ready ? Infinity : CAMP_GATE - 0.2));
   truck.gas.locked = true;
   /**
    * `engine`: it runs, and that is up to whoever holds the key. `stopped`: the truck cannot be driven, because nobody sits in it
@@ -123,10 +119,9 @@ function buildRoad(area: Area) {
   const state = { speed: 0, stopAt: AT_TREE, stopped: true, engine: false, evening: 0, night: 0 };
   area.register('drive', state);
   area.register('pickup', truck);
-  const camp = new CampArrival(area);
+  const camp = new CampArrival(area, sky);
 
   // --- One strange thing on every stretch ---------------------------------------------------------------------------
-  const endRoadside = area.scenery();
   addSign(area, paints, 1270, ['miles']);
   addSign(area, paints, 1174, ['miles']);
   let watching = false;
@@ -135,7 +130,7 @@ function buildRoad(area: Area) {
   const fire = addFireBoard(area, paints, 494);
   const back = addSign(area, paints, 406, ['miles', 'back']);
   addSign(area, paints, ROCKS + 41, ['rocks'], { high: 1.8 });
-  let rocks: ReturnType<typeof addRockfall> | undefined = addRockfall(area, paints, ROCKS, SPEED, () => void area.say('rocks'));
+  const rocks = addRockfall(area, paints, ROCKS, SPEED, () => void area.say('rocks'));
   addSign(area, paints, FLOOD + 14, ['flood'], { high: 1.8 });
   addGauge(area, paints, FLOOD + 3);
   addPuddle(area, paints, FLOOD, 15);
@@ -145,7 +140,6 @@ function buildRoad(area: Area) {
   const welcome = addSign(area, paints, -430, ['back', 'welcome']);
   const nature = addNature(area, () => (state.stopped ? 0 : 0.4 + (0.6 * state.speed) / SPEED), () => paints.dusk.value > 0.45, () => truck.group.position.z > FOREST);
 
-  const releaseRoadside = endRoadside();
   const { sound } = area;
   const screen = area.find<TruckScreen>('truck_screen');
   const speedometer = area.find<Speedometer>('speedometer');
@@ -217,19 +211,8 @@ function buildRoad(area: Area) {
     const feet = truck.riding ? position : area.game.player.feet();
     const station = truck.riding ? beforeLane?.at : cleared ? shorePosition(feet.x, feet.z, false)?.at : undefined;
     if (cleared) {
-      camp.update(station ?? -20);
-      approach.update(dt, station ?? -20, camp.ready);
-      if (station !== undefined) fog.far = MathUtils.lerp(165, 85, MathUtils.smoothstep(station, CAMPGROUND_TURN + 40, SHORE_RELEASE));
-      if (!released && (station ?? 0) > SHORE_RELEASE + (truck.riding ? 0.55 : 0)) {
-        released = true;
-        approach.closeRear();
-        for (const release of shoreScenery.splice(0)) camp.retire(release());
-        gorgeObstacles.length = 0;
-        events.length = 0;
-        fields = undefined;
-        rocks = undefined;
-        forgetShorePictures();
-      }
+      camp.update(station ?? -20, dt, truck, lamps);
+      fog.far = MathUtils.lerp(165, 102, MathUtils.smoothstep(station ?? 0, SHORE_HIDDEN - 36, SHORE_HIDDEN));
     }
     sun.intensity = 1.1 * (1 - 0.8 * state.evening) * (1 - 0.68 * state.night);
     speedometer.show(state.speed, truck.parked && state.speed === 0);
@@ -246,7 +229,7 @@ function buildRoad(area: Area) {
     truck.gas.locked = state.stopped || interlock;
     const before = position.z;
     const at = beforeLane?.at ?? FORK_Z - before;
-    const atGate = at > CAMPGROUND_TURN && !approach.open;
+    const atGate = at > CAMP_REVEAL - 35 && !camp.ready;
     const left = cleared ? (atGate ? CAMP_GATE - 3.65 : CAMPGROUND_END) - at : before - state.stopAt;
     if (!state.stopped && !interlock) truck.checkTakeover();
     if (state.stopped || interlock) {
@@ -255,7 +238,7 @@ function buildRoad(area: Area) {
       const power = state.engine ? truck.power * SPEED : 0;
       const wish = Math.min(cleared ? junctionSpeed(at, power) : power, Math.sqrt(2 * ACCELERATION * Math.max(0, left)));
       state.speed += Math.max(-ACCELERATION * 1.5 * dt, Math.min(ACCELERATION * dt, wish - state.speed));
-      if (rocks) state.speed = Math.min(state.speed, rocks.speedLimit(before, state.speed, dt, state.speed > 0));
+      state.speed = Math.min(state.speed, rocks.speedLimit(before, state.speed, dt, state.speed > 0));
       const speed = Math.min(state.speed, Math.max(0, left) / dt);
       verge = truck.drive(speed, dt, left);
       state.speed = truck.motion.jammed ? 0 : speed;
@@ -264,14 +247,14 @@ function buildRoad(area: Area) {
       const forward = !truck.reversing && state.engine && truck.power > 0 && Math.cos(truck.heading) > 0.25;
       const trySpeed = forward ? Math.min(truck.power * SPEED, Math.max(0, truck.motion.speed) + ACCELERATION * dt) : 0;
       const limit = atGate && at > CAMP_GATE - 26 ? Math.sqrt(2 * ACCELERATION * Math.max(0, left))
-        : forward && rocks ? rocks.speedLimit(before, trySpeed, dt) : Infinity;
+        : forward ? rocks.speedLimit(before, trySpeed, dt) : Infinity;
       verge = truck.manual(dt, state.engine, limit);
       state.speed = Math.abs(truck.motion.speed);
     }
     const goingOn = position.z < before && truck.motion.speed >= 0 && Math.cos(truck.heading) > 0.25;
     truck.group.localToWorld(eye.set(...HEAD));
     level.value = position.y;
-    if (beforeLane && beforeLane.at >= CAMPGROUND_TURN) {
+    if (beforeLane && beforeLane.at >= SHORE_END) {
       const { x, z } = roadPoint(beforeLane.at);
       roadShift.set(-x, -beforeLane.at - z);
     } else roadShift.set(0, 0);
@@ -292,7 +275,7 @@ function buildRoad(area: Area) {
       state.evening = 0.3;
       void area.say('late');
     }
-    if (!truck.riding && approach.open && camp.ready && feet.z > CAMP_ORIGIN.z - 12 && inCampRoad(feet.x, feet.z)) {
+    if (!truck.riding && camp.ready && feet.z > CAMP_ORIGIN.z - 12 && inCampRoad(feet.x, feet.z)) {
       area.set('town.reached');
       area.check('town');
       camp.enter(truck, inCampLot(position.x, position.z));
@@ -331,7 +314,7 @@ function buildRoad(area: Area) {
   async function start() {
     truck.key.locked = true;
     const crop = fields;
-    if (!area.has('pulse.seen') && crop) {
+    if (!area.has('pulse.seen')) {
       await area.say('try_start');
       trying = false;
       sound.ambience('none');
@@ -385,7 +368,6 @@ function buildRoad(area: Area) {
   }
 
   addExamined(area, truck.group, () => !truck.riding, () => state.stopAt === AT_TREE);
-  const endGorge = area.scenery();
   buildBlockage(area, paints, gorgeGrove, async () => {
     nature.startle([4, 9, TREE - 6]);
     cleared = true;
@@ -398,7 +380,6 @@ function buildRoad(area: Area) {
 
   // --- The cheerful man on the island between the barricade and the right-hand road. --------
   wavingMan(area, paints, truck, () => state.speed);
-  const shoreScenery = [releaseShore, releaseLandscape, releaseRoadside, endGorge()];
 
   warmRoad(area);
   void area.wait(1).then(() => area.say('seated'));

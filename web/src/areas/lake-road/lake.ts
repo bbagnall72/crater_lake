@@ -2,7 +2,7 @@ import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Group, MathUt
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import { dropAt, groundAt } from './layout';
-import { AT_LAKE, bankWidth, CAMPGROUND_TURN, DESCENT, FORK_Z, LAKE_LEVEL, roadPoint } from './shoreRoute';
+import { AT_LAKE, bankWidth, SHORE_END, DESCENT, FORK_Z, LAKE_LEVEL, roadPoint } from './shoreRoute';
 import { change } from '../../engine/shaders';
 import { type Paints } from './paints';
 import { PICTURES } from './pictures';
@@ -230,7 +230,11 @@ ${basinDepth}`,
   const head = rimFoot(join);
   mark(head.x, head.z);
   mark(186, -1630);
-  for (let at = CAMPGROUND_TURN; at > DESCENT - 112; at -= 8) {
+  const shore = roadPoint(SHORE_END, -5.6);
+  mark(shore.x - 96, shore.z - 97);
+  mark(shore.x - 41, shore.z - 25);
+  mark(shore.x - 16, shore.z - 8);
+  for (let at = SHORE_END; at > DESCENT - 112; at -= 8) {
     const p = roadPoint(at, -5.6);
     mark(p.x, p.z);
   }

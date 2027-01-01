@@ -7,30 +7,56 @@ import { FAR, terrainForestFloor, terrainLand, terrainStones, terrainWater } fro
 import type { Terrain } from './terrain';
 import { tileSurfaceSteps } from './batches';
 import { PICTURES } from './pictures';
+import { APPROACH_GROUND } from '../../nature/approachGround';
 import groundSample from './art/ground-sample.bin?url';
 
 const [X0, Z0, WIDE, DEEP] = LAYOUT.near;
 /** The land: the picture from above where people walk, and plain forest floor further away. */
 export function* addGround(area: Area, daylight: Daylight, entrance = -FAR, terrain?: Terrain) {
   const surface = terrain?.land ?? (yield* terrainLand());
-  const material = daylight.paint({ map: PICTURES.ground });
-  change(material, 'camp ground', { fine: { value: PICTURES.fine }, surfaceOffset: { value: area.scene.position } }, {
-    head: 'uniform vec3 surfaceOffset;',
-    varying: 'varying vec2 vPlace;', after: 'vPlace = (modelMatrix * vec4(transformed, 1.0)).xz - surfaceOffset.xz;', paintHead: 'uniform sampler2D fine;',
-    // Grass where it is green, gravel where it is grey, needles or sand where it is brown.
-    paint: `
-      vec3 close = texture2D(fine, vPlace * 0.83).rgb;
-      vec3 broad = texture2D(fine, vPlace.yx * 0.19 + 0.37).rgb;
-      float most = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) + 0.001;
-      float green = smoothstep(0.0, 0.14, (diffuseColor.g - diffuseColor.r) / most);
-      float brown = smoothstep(0.34, 0.6, (diffuseColor.r - diffuseColor.b) / most) * (1.0 - green);
-      float grain = mix(mix((close.r - 0.5) * 1.5, (close.b - 0.5) * 1.1, brown), (close.g - 0.5) * 1.25, green);
-      diffuseColor.rgb *= 1.0 + grain + (mix(broad.b, broad.g, green) - 0.5) * 0.3;`,
-  });
-  const land = new Mesh(surface, material);
+  const joining = entrance > -FAR;
+  const entryX = LAYOUT.roads[0].line[0][0].toFixed(2);
+  const grain = (further: boolean) => {
+    const material = daylight.paint(further ? {} : { map: PICTURES.ground });
+    change(material, further ? `camp forest floor ${joining}` : 'camp ground', {
+      fine: { value: PICTURES.fine }, ...(further && { groundMap: { value: PICTURES.ground } }), surfaceOffset: { value: area.scene.position },
+    }, {
+      head: 'uniform vec3 surfaceOffset;',
+      varying: 'varying vec2 vPlace;', after: 'vPlace = (modelMatrix * vec4(transformed, 1.0)).xz - surfaceOffset.xz;', paintHead: `uniform sampler2D fine; uniform sampler2D groundMap; ${further && joining ? APPROACH_GROUND : ''}`,
+      // Grass where it is green, gravel where it is grey, needles or sand where it is brown.
+      last: `
+        vec3 close = texture2D(fine, vPlace * 0.83).rgb;
+        vec3 broad = texture2D(fine, vPlace.yx * 0.19 + 0.37).rgb;
+        ${further ? `
+          vec2 edge = (vPlace - vec2(${X0}.0, ${Z0}.0)) / vec2(${WIDE}.0, ${DEEP}.0);
+          vec3 edgeColor = texture2D(groundMap, clamp(edge, vec2(0.001), vec2(0.999))).rgb;
+          float litter = texture2D(fine, vPlace * 0.062).g;
+          vec3 needles = mix(vec3(0.075, 0.064, 0.042), vec3(0.143, 0.155, 0.073), smoothstep(0.27, 0.73, litter));
+          float sides = abs(vPlace.x - ${entryX}) + (broad.g - 0.5) * 0.9;
+          float dirtRoad = 1.0 - smoothstep(1.25, 3.65, sides);
+          dirtRoad *= smoothstep(-85.0, -78.0, vPlace.y) * (1.0 - step(${Z0}.0, vPlace.y));
+          vec3 soil = mix(needles, vec3(0.227, 0.174, 0.118) * (0.86 + broad.r * 0.27), dirtRoad);
+          float away = length(edge - clamp(edge, 0.0, 1.0)) * 112.0;
+          vec3 forestFloor = mix(edgeColor, soil, smoothstep(0.0, 12.0, away));
+          ${joining ? `
+            vec2 mouth = vPlace - vec2(${entryX}, ${entrance}.0);
+            float approach = (1.0 - smoothstep(15.0, 24.0, abs(mouth.x))) * (1.0 - smoothstep(2.0, 11.0, mouth.y));
+            forestFloor = mix(forestFloor, approachGround(mouth), approach);
+          ` : ''}
+          outgoingLight = forestFloor * diffuse;
+        ` : ''}
+        float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) + 0.001;
+        float green = smoothstep(0.0, 0.14, (outgoingLight.g - outgoingLight.r) / most);
+        float brown = smoothstep(0.34, 0.6, (outgoingLight.r - outgoingLight.b) / most) * (1.0 - green);
+        float grain = mix(mix((close.r - 0.5) * 1.5, (close.b - 0.5) * 1.1, brown), (close.g - 0.5) * 1.25, green);
+        outgoingLight *= 1.0 + grain + (mix(broad.b, broad.g, green) - 0.5) * 0.3;`,
+    });
+    return material;
+  };
+  const land = new Mesh(surface, grain(false));
   land.renderOrder = 3;
 
-  const further = new Mesh(terrainForestFloor(entrance), daylight.paint());
+  const further = new Mesh(terrainForestFloor(entrance), grain(true));
   further.renderOrder = 3;
   area.scene.add(land, further);
   yield* tileSurfaceSteps(area, land, 8);

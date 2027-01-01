@@ -8,8 +8,6 @@ import things from './art/things.webp?url';
 import { loadPictures } from '../../engine/art';
 
 /** Everything that is drawn on the surfaces of this area, besides the trees in src/nature. tools/art/lake_road.py makes them, and says how big each one is. */
-const shorePictures = { lake, rock, signs, things };
-
 export const PICTURES = await loadPictures({ grit, lake, moon, road, rock, signs, things }, ['grit']);
 
 /** Parts of `things`: left, top, width and height, from 0 to 1. */
@@ -27,14 +25,3 @@ export const SIGNS = {
   rocks: [768, 320, 384, 384], flood: [1152, 320, 384, 384], bear: [1536, 320, 512, 704], fire: [0, 640, 768, 384], gauge: [768, 704, 96, 320], white: [896, 736, 256, 256],
 } as const;
 export type SignName = Exclude<keyof typeof SIGNS, 'size'>;
-
-export function forgetShorePictures() {
-  for (const name of Object.keys(shorePictures) as (keyof typeof shorePictures)[]) {
-    PICTURES[name].dispose();
-    PICTURES[name].image = null;
-  }
-}
-
-export function restoreShorePictures() {
-  if (!PICTURES.lake.image) return loadPictures(shorePictures).then((textures) => { Object.assign(PICTURES, textures); });
-}

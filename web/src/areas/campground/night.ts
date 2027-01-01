@@ -114,7 +114,7 @@ export class Night {
   private officeFollow = { value: new Vector4() };
   private officePaints = new Set<MeshLambertMaterial>();
 
-  constructor(private area: Area) {
+  constructor(private area: Area, joining: boolean) {
     const [x, z, wide, deep] = LAYOUT.near;
     this.uniforms = {
       lampLight: { value: PICTURES.lamps }, lampSide: { value: PICTURES.lampsides }, lampPlace: { value: new Vector4(x, z, 1 / wide, 1 / deep) },
@@ -131,7 +131,7 @@ export class Night {
       ...this.uniforms, glowCount: this.officeGlows, glowAt: { value: this.officeAt },
       glowShine: { value: this.officeShine }, glowRoom: { value: this.officeRooms },
     };
-    this.addSky();
+    if (!joining) this.addSky();
     this.addLamps();
     this.followPlayer();
     area.onPreview(() => this.update());
@@ -295,7 +295,7 @@ export class Night {
       colors.push(c.r, c.g, c.b);
     }
     const sky = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(places, 3)).setAttribute('color', new Float32BufferAttribute(colors, 3));
-    const stars = new Points(sky, new PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false, blending: AdditiveBlending }));
+    const stars = new Points(sky, new PointsMaterial({ size: 1.1, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false, blending: AdditiveBlending }));
     stars.renderOrder = 11;
     stars.frustumCulled = false;
     area.onPreview(() => { const { x, z } = area.eyes(); stars.position.set(x, 0, z); });

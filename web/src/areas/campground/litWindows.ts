@@ -73,9 +73,9 @@ export function* addLitWindows(area: Area) {
       void main() {
         vSpot = spot; vPane = pane; vLook = look;
         // The look from the eye, measured along the window: right, up and into the room.
-        vec3 ray = position - cameraPosition;
+        vec3 ray = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;
         vRay = vec3(dot(ray.xz, way), ray.y, dot(ray.xz, vec2(way.y, -way.x)));
-        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
       uniform float time;

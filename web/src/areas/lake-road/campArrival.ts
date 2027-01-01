@@ -1,5 +1,5 @@
 import type { PreparedModels } from '../campground/models/prepare';
-import { BackSide, DoubleSide, FrontSide, Light, Material, Mesh, Object3D, Scene, Texture } from 'three';
+import { BackSide, DoubleSide, FrontSide, Light, Material, Mesh, MeshBasicMaterial, Object3D, Scene, Texture, Vector3, type WebGLRenderer } from 'three';
 import type { Area } from '../../engine/area';
 import type { Hinge } from '../../engine/parts/mechanism';
 import { shaderTextures } from '../../engine/shaders';
@@ -7,15 +7,13 @@ import { peopleReady } from '../../objects/person';
 import { prepareTruckGeometry } from '../../truck/prepareGeometry';
 import type { TruckScreen } from '../../truck/screen';
 import type { addSeats } from '../../truck/parkedSeats';
-import { CAMP_ORIGIN, ENTRY_Z } from './shoreRoute';
+import { CAMP_ORIGIN, CAMP_REVEAL, CANYON_START, ENTRY_Z } from './shoreRoute';
 import { CampBuffers } from './campBuffers';
 import { uploadCampTextures } from './campUploads';
 import type { Pickup } from './truck';
 
 type Build = typeof import('../campground').buildSteps;
 type Camp = ReturnType<Build> extends Generator<unknown, infer Result> ? Result : never;
-// There is ample drive left to stage the camp after the player leaves the lookout.
-const START_BUILDING = 215;
 const FRAME_BUDGET = 3;
 const STEP_MARGIN = 1;
 const PARTS = ['glove_box', 'console_lid', 'tailgate', 'toolbox', ...['front_left', 'front_right', 'rear_left', 'rear_right'].map((door) => `truck_door_${door}`)];
@@ -24,24 +22,48 @@ export class CampArrival {
   readonly timing = { steps: 0, worst: 0, slowestStep: 0, stepMs: 0, phase: '', uploaded: 0, compiled: 0 };
   private staged?: Area;
   private steps?: Generator<string | void, Camp | undefined>;
-  private readonly retirement: Generator[] = [];
   private camp?: Camp;
   private loading = false;
   private leaving = false;
   private joined = false;
   private readonly buffers: CampBuffers;
+  private readonly details: Mesh[] = [];
+  private readonly localTruck = new Vector3();
   private phase = 'ground';
 
-  constructor(private road: Area) {
+  constructor(private road: Area, private sky: Mesh) {
     const { renderer, camera } = road.game.player;
     this.buffers = new CampBuffers(renderer, camera);
     road.register('camp_stream', this.timing);
+    const before = road.scene.onBeforeRender;
+    const after = road.scene.onAfterRender;
+    const viewer = new Vector3();
+    const centre = new Vector3();
+    const offscreen = (renderer: WebGLRenderer) => renderer.xr.isPresenting ? !renderer.xr.enabled : !!renderer.getRenderTarget();
+    road.scene.onBeforeRender = (...args) => {
+      before(...args);
+      const [renderer, , eye] = args;
+      if (!this.camp || !this.staged?.scene.visible || offscreen(renderer)) return;
+      this.staged.rooms.prepare(eye, CAMP_ORIGIN);
+      viewer.setFromMatrixPosition(eye.matrixWorld);
+      // Small fittings and furnishings read once the truck is near their building.
+      for (const mesh of this.details) {
+        if (!mesh.visible) continue;
+        const sphere = mesh.geometry.boundingSphere!;
+        centre.copy(sphere.center).applyMatrix4(mesh.matrixWorld);
+        const radius = sphere.radius * mesh.matrixWorld.getMaxScaleOnAxis();
+        if (centre.distanceToSquared(viewer) > Math.max(14, radius * 32) ** 2) this.staged.rooms.suppress(mesh);
+      }
+      this.staged.rooms.drawWork();
+    };
+    road.scene.onAfterRender = (...args) => {
+      if (this.camp && this.staged?.scene.visible && !offscreen(args[0])) this.staged.rooms.restore();
+      after(...args);
+    };
     road.onLeave(() => {
       this.leaving = true;
       this.steps?.return(undefined);
       this.buffers.dispose();
-      for (const job of this.retirement) road.game.retireScenery(job);
-      this.retirement.length = 0;
       this.steps = undefined;
       if (this.staged && !this.joined) road.game.retire(this.staged);
     });
@@ -49,11 +71,9 @@ export class CampArrival {
 
   get ready() { return !!this.camp; }
 
-  retire(job: Generator) { this.retirement.push(job); }
-
-  update(at: number) {
+  update(at: number, dt: number, truck: Pickup, lamps: number) {
     const { road } = this;
-    if (!this.loading && at >= START_BUILDING) {
+    if (!this.loading && at >= CANYON_START) {
       this.loading = true;
       const scenery = Promise.all([import('../campground/terrain'), import('../campground/layout'), import('../campground/models/light')]).then(
         ([{ prepareTerrain }, { TRUCK }, { WEATHER, sunFor }]) => Promise.all([
@@ -69,13 +89,16 @@ export class CampArrival {
         this.steps = this.prepare(buildSteps(area, ENTRY_Z, terrain, truck, models), area);
       });
     }
+    if (this.camp && this.staged) {
+      this.staged.scene.visible = at >= CAMP_REVEAL;
+      if (this.staged.scene.visible) {
+        this.localTruck.copy(truck.group.position).sub(CAMP_ORIGIN);
+        this.camp.night?.headlights(this.localTruck, truck.heading, lamps, truck.group.rotation.x);
+        this.staged.preview(dt);
+      }
+    }
     const start = performance.now();
     const until = start + FRAME_BUDGET;
-    // Release a few old objects over successive frames. Preparation and
-    // retirement share the same deadline, including time spent in WebGL.
-    for (let i = 0; i < 2 && this.retirement.length && performance.now() + STEP_MARGIN < until; i++) {
-      if (this.retirement[0].next().done) this.retirement.shift();
-    }
     if (!this.steps || performance.now() + STEP_MARGIN >= until) return;
     do {
       const before = performance.now();
@@ -93,6 +116,12 @@ export class CampArrival {
       } else {
         this.steps = undefined;
         this.camp = step.value;
+        if (this.camp && this.staged) {
+          this.staged.scene.name = 'Campground on approach';
+          this.staged.scene.position.copy(CAMP_ORIGIN);
+          this.staged.scene.visible = false;
+          road.scene.add(this.staged.scene);
+        }
       }
     } while (this.steps && performance.now() + STEP_MARGIN < until);
     this.timing.worst = Math.max(this.timing.worst, performance.now() - start);
@@ -131,6 +160,11 @@ export class CampArrival {
       for (const child of object.children) nodes.push(child);
       if (!(object instanceof Mesh)) continue;
       meshes.push(object);
+      if (object.type === 'Mesh' && object.material instanceof MeshBasicMaterial && object.material.map && !object.material.transparent) {
+        const { geometry } = object;
+        if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+        if (geometry.boundingSphere!.radius <= 1.5) this.details.push(object);
+      }
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
         if (!materials.has(material)) {
           materials.add(material);
@@ -207,6 +241,9 @@ export class CampArrival {
       const feet = game.player.feet().sub(CAMP_ORIGIN);
       const { truck } = camp;
       this.joined = true;
+      staged.scene.position.set(0, 0, 0);
+      staged.scene.add(this.sky);
+      staged.scene.visible = true;
       game.handoff(staged, () => {
         if (transferTruck) {
           truck.position.copy(pickup.group.position).sub(CAMP_ORIGIN);

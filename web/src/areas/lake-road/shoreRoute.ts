@@ -5,12 +5,14 @@ export const AT_LAKE = -523;
 export const FORK_Z = AT_LAKE + 6;
 export const DESCENT = 700;
 export const CAMPGROUND_TURN = 1200;
-export const BEND_ONE_END = CAMPGROUND_TURN + 82;
-export const STRAIGHT_END = BEND_ONE_END + 120;
-export const CAMPGROUND_ENTRANCE = STRAIGHT_END + 48;
-export const SHORE_RELEASE = BEND_ONE_END + 3.3;
-export const REAR_BARRIER = BEND_ONE_END - 5;
-export const CAMP_GATE = CAMPGROUND_ENTRANCE + 7;
+export const SHORE_END = 780;
+export const CANYON_START = 855;
+export const SHORE_HIDDEN = 840;
+export const CAMPGROUND_ENTRANCE = 1320;
+export const CAMP_REVEAL = 1280;
+export const CAMP_GATE = CAMP_REVEAL - 4;
+export const GATE_AT = CAMPGROUND_TURN + 24;
+export const GATE_END = GATE_AT + 33;
 export const ENTRY_X = camp.roads[0].line[0][0];
 export const ENTRY_Z = -62;
 const [PARK_X, PARK_Z] = camp.truck;
@@ -18,7 +20,6 @@ const PARK_RADIUS = ENTRY_X - PARK_X;
 const PARK_BEND = PARK_Z - PARK_RADIUS;
 const PARK_START = CAMPGROUND_ENTRANCE + PARK_BEND - ENTRY_Z;
 export const CAMPGROUND_END = PARK_START + PARK_RADIUS * Math.PI / 2;
-export const GATE_AT = 1232;
 export const SHORE_SHOULDER = 4.22;
 export const FORK_BARRIER = { x: -4.35, z: FORK_Z - 9, width: 7.1 };
 
@@ -28,18 +29,18 @@ const CELL = 20;
 
 const bends = [
   [0, 0], [29, 78], [108, 66], [190, 26], [275, -19], [362, 23],
-  [448, 49], [531, 19], [627, -24], [DESCENT, 4], [790, 17],
-  [900, 8], [1010, -3], [1110, -25], [CAMPGROUND_TURN, -51],
+  [448, 49], [531, 19], [627, -24], [DESCENT, 4], [753, 4], [824, 49],
+  [888, 75], [951, 99], [1008, 152], [1064, 163], [1112, 205], [1156, 216],
+  [CAMPGROUND_TURN, 237], [1238, 167], [1252, 157], [1280, 180], [CAMPGROUND_ENTRANCE, 180],
 ] as const;
 
 /** Horizontal distance along the road, in metres. The heading eases into and out of each bend. */
 function headingAt(at: number, gate: boolean) {
   if (at < 0) return 0;
-  if (at >= CAMPGROUND_TURN) {
-    if (gate) return MathUtils.degToRad(MathUtils.lerp(51, 57, MathUtils.smoothstep(at, CAMPGROUND_TURN, CAMPGROUND_TURN + 26)));
-    if (at < BEND_ONE_END) return MathUtils.degToRad(MathUtils.lerp(51, 207, MathUtils.smoothstep(at, CAMPGROUND_TURN, BEND_ONE_END)));
-    return MathUtils.degToRad(MathUtils.lerp(207, 180, MathUtils.smoothstep(at, STRAIGHT_END, CAMPGROUND_ENTRANCE)));
+  if (gate && at >= CAMPGROUND_TURN) {
+    return -MathUtils.degToRad(237 + 24 * MathUtils.smoothstep(at, GATE_AT + 4, GATE_END));
   }
+  if (at >= 1280) return -Math.PI;
   const next = bends.findIndex(([s]) => s > at);
   const [[a, from], [b, to]] = [bends[next - 1], bends[next]];
   return -MathUtils.degToRad(MathUtils.lerp(from, to, MathUtils.smoothstep(at, a, b)));
@@ -118,7 +119,7 @@ const cells = new Map<number, Span[]>();
 const key = (x: number, z: number) => x * 4096 + z;
 for (const gate of [false, true]) {
   const start = gate ? CAMPGROUND_TURN : FIRST;
-  const end = gate ? GATE_AT + 8 : CAMPGROUND_END + 5;
+  const end = gate ? GATE_END : CAMPGROUND_END + 5;
   for (let at = start; at < end; at += 2) {
     const step = Math.min(2, end - at);
     const a = roadPoint(at, 0, gate), b = roadPoint(at + step, 0, gate);
@@ -170,7 +171,7 @@ export function onShoreRoad(x: number, z: number, min = -Infinity, max = Infinit
 }
 
 export function bankWidth(at: number, left: boolean) {
-  if (left) return 13.8 + 13 * MathUtils.smoothstep(at, 25, 82) - 15.4 * MathUtils.smoothstep(at, 570, 687);
+  if (left) return 15 * MathUtils.smoothstep(at, SHORE_END, CANYON_START) + 13.8 + 13 * MathUtils.smoothstep(at, 25, 82) - 15.4 * MathUtils.smoothstep(at, 570, 687);
   return 24 - 14.5 * MathUtils.smoothstep(at, 0, 14) + 22 * MathUtils.smoothstep(at, 34, 90);
 }
 
@@ -189,9 +190,13 @@ export function shoreHeight(at: number, side: number, y: number) {
   const bank = MathUtils.smoothstep(out, 4.7, 12);
   const bumps = 0.43 * Math.sin(at * 0.19 + side * 0.41) * Math.sin(at * 0.071 + 2);
   const coast = MathUtils.smoothstep(at, 555, 696);
-  const slope = side < 0 ? MathUtils.lerp(-1.1 + bumps, -2.65 + bumps * 0.35, coast) : 0.95 + bumps;
+  const distantSlope = MathUtils.smoothstep(at, 38, 104) * (1 - MathUtils.smoothstep(at, 630, 717))
+    * MathUtils.smoothstep(out, 11, 29) * (2.2 + 1.1 * Math.sin(at * 0.029) ** 2);
+  const slope = side < 0 ? MathUtils.lerp(-1.1 + bumps, -2.65 + bumps * 0.35, coast) : 0.95 + bumps + distantSlope;
   const first = MathUtils.smoothstep(at, 0, 10);
   const verge = (side < 0 ? 1 : 0.6) * MathUtils.smoothstep(out, 4.7, 11.7) * 0.2;
-  const junction = MathUtils.smoothstep(at, 1179, 1200);
-  return y - 0.012 + rut + MathUtils.lerp(verge, bank * slope, first) * (1 - junction);
+  const woods = MathUtils.smoothstep(at, SHORE_END, CANYON_START);
+  const opening = MathUtils.smoothstep(at, CAMPGROUND_ENTRANCE - 21, CAMPGROUND_ENTRANCE);
+  const rise = MathUtils.smoothstep(out, 4.6, 13) * (2.7 + 1.1 * Math.sin(at * 0.16 + side * 0.34) + 0.7 * Math.sin(at * 0.053));
+  return y - 0.012 + rut + MathUtils.lerp(MathUtils.lerp(verge, bank * slope, first), rise, woods) * (1 - opening);
 }

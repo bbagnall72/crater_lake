@@ -89,7 +89,7 @@ export class Grove {
       return [x + Math.cos(a) * r + lean[0] * bend, y - 0.1 + v * tall, z - Math.sin(a) * r + lean[1] * bend];
     };
     const look = { uvAt: (u: number, v: number) => barkAt(kind, u, v * tall), tintAt: (_: number, v: number) => dark * (0.62 + 0.38 * Math.min(1, v * tall / 1.5)) * (1 - 0.35 * v) };
-    this.piece(this.wood, x, z).surface(compact ? 5 : sides, rows, point, look);
+    this.piece(this.wood, x, z).surface(compact ? 6 : sides, rows, point, look);
     if (this.distanceDetail) this.piece(this.distantWood, x, z).surface(4, 1, point, look);
   }
 

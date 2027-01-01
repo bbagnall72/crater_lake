@@ -37,6 +37,10 @@ export function terrainForestFloor(entrance: number) {
   const rest = new Builder();
   const quad = (x0: number, z0: number, x1: number, z1: number, color = 0x3f3b28, y = -0.02) => rest.quad([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], { color });
   quad(-FAR, entrance, FAR, Z0);
+  if (entrance > -FAR) {
+    quad(-FAR, entrance - 33, 8, entrance, 0x3f3b28, -0.49);
+    quad(65, entrance - 33, FAR, entrance, 0x3f3b28, -0.49);
+  }
   // On both sides the land goes on up to the water.
   for (const [i, [x1, z1]] of SHORE.entries()) {
     const [x0, z0] = SHORE[Math.min(SHORE.length - 1, i + 1)];
@@ -47,7 +51,6 @@ export function terrainForestFloor(entrance: number) {
       rest.quad([[west, -0.02, at(west)], [east, -0.02, at(east)], [east, -0.02, Z0], [west, -0.02, Z0]], { color: 0x3f3b28 });
     }
   }
-  quad(34.4, Math.max(entrance, -84), 39, Z0, 0x8d8272, -0.012); // the road to town goes on
   return rest.build();
 }
 

@@ -6,6 +6,8 @@ import { HEADLIGHT_BEAM, HeadlightBeam } from '../../truck/headlightBeam';
 import { DUSK_HAZE, HAZE } from './layout';
 import { PICTURES as TREES } from '../../nature/pictures';
 import { PICTURES } from './pictures';
+import { CAMP_ORIGIN, ENTRY_X, ENTRY_Z } from './shoreRoute';
+import { APPROACH_GROUND } from '../../nature/approachGround';
 
 /** The materials of this area. All of them have their light in their colours already. */
 export function makePaints(area: Area, daylight: Daylight) {
@@ -39,6 +41,16 @@ export function makePaints(area: Area, daylight: Daylight) {
   };
   const road = (look: MeshBasicMaterialParameters) => lit(daylight.paint(look), 'plain', {});
 
+  const weatheredSteel = lit(daylight.paint(), 'weathered steel', { wear: { value: PICTURES.grit } }, {
+    paintHead: 'uniform sampler2D wear;',
+    paint: `
+      vec2 face = vec2(vThere.x + 0.81 * vThere.z, vThere.y);
+      float scuff = texture2D(wear, face * vec2(7.0, 1.8)).r;
+      float stain = texture2D(wear, face * vec2(2.1, 0.67)).b;
+      float rust = smoothstep(0.41, 0.64, stain + 0.12 * (1.0 - clamp(vThere.y, 0.0, 1.0)));
+      diffuseColor.rgb *= mix(vec3(0.78 + 0.37 * scuff), vec3(0.79, 0.53, 0.34), rust);`,
+  });
+
   /** Leaves, needles and grass. `gloss` is how far each corner moves in the wind. */
   const foliage = daylight.paint({ map: TREES.foliage, alphaTest: 0.4, side: DoubleSide });
   lit(foliage, 'foliage', { time }, {
@@ -51,13 +63,14 @@ export function makePaints(area: Area, daylight: Daylight) {
 
   /** The road and the forest floor, with stones or leaves over it that are too small for the picture. */
   const dirt = (look: MeshBasicMaterialParameters = {}, shore = false) => lit(daylight.paint({ map: PICTURES.road, ...look }), shore ? 'shore dirt' : 'dirt', { grit: { value: PICTURES.grit } }, {
-    paintHead: 'uniform sampler2D grit;',
+    paintHead: `uniform sampler2D grit; ${shore ? APPROACH_GROUND : ''}`,
     paint: `
       vec2 vPlace = vThere.xz;
       vec3 fine = texture2D(grit, vPlace * 0.71).rgb;
       vec3 broad = texture2D(grit, vPlace.yx * 0.23 + 0.3).rgb;
       ${shore ? `
-        float verge = smoothstep(0.25, 0.43, abs(vMapUv.x - 0.5));
+        float shoulder = abs(vMapUv.x - 0.5) + (broad.g - 0.5) * 0.09;
+        float verge = smoothstep(0.19, 0.51, shoulder);
         if (verge > 0.0) {
           // Use only the litter on either shoulder of the road photo, at the same scale in both directions.
           vec2 left = 1.0 - abs(fract(vPlace * 0.21) * 2.0 - 1.0);
@@ -67,6 +80,13 @@ export function makePaints(area: Area, daylight: Daylight) {
           float patches = smoothstep(0.22, 0.72, texture2D(grit, vPlace * 0.057).g);
           vec3 soil = mix(leaves, moss, 0.20 + 0.62 * patches);
           diffuseColor.rgb = mix(diffuseColor.rgb, soil * diffuse * vColor.rgb, verge);
+        }
+      ` : ''}
+      ${shore ? `
+        vec2 camp = vPlace - vec2(${CAMP_ORIGIN.x + ENTRY_X}, ${CAMP_ORIGIN.z + ENTRY_Z});
+        if (abs(camp.x) < 25.0 && camp.y > -11.0 && camp.y < 1.0) {
+          float entrance = (1.0 - smoothstep(15.0, 24.0, abs(camp.x))) * smoothstep(-11.0, -0.5, camp.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb, approachGround(camp) * diffuse, entrance);
         }
       ` : ''}
       float side = smoothstep(1.7, 2.7, abs(vPlace.x));
@@ -121,7 +141,7 @@ export function makePaints(area: Area, daylight: Daylight) {
   const moonlight = new Color(0.55, 0.69, 1.08);
   const tint = new Color();
   return {
-    foliage, ground: dirt(), shoreGround: dirt({}, true), branchGround: dirt({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    foliage, weatheredSteel, ground: dirt(), shoreGround: dirt({}, true), branchGround: dirt({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     rock: far('rock'), canopy: far('canopy'), farForest: far('forest'), river, puddle, time, dusk, night, day, road, beam,
     person: (material: MeshBasicMaterial) => lit(daylight.follow(material), 'person', {}),
     reflector: (material: MeshBasicMaterial) => lit(daylight.follow(material), 'reflector', {}, {}, 'retro'),

@@ -79,15 +79,15 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
   area.onPreview((dt) => { time.value += dt; gust.value = wind.force; });
 
   const daylight = new Daylight(1, new Vector3(...SUN), 6);
-  const night = dark ? new Night(area) : undefined;
+  const night = dark ? new Night(area, joining) : undefined;
   yield 'sky';
-  yield* addSky(area, daylight, dark);
+  yield* addSky(area, daylight, dark, joining);
   yield 'ground';
   yield* addGround(area, daylight, entrance, terrain);
   yield 'lake';
   yield* addLake(area, daylight, time, ring, dark, terrain);
   yield 'forest';
-  yield* addForest(area, daylight, groundReader, time, gust);
+  yield* addForest(area, daylight, groundReader, time, gust, dark, joining);
   addGroundSounds(area);
   yield 'buildings';
   const placed = yield* placeThings(area, daylight, dark, night, bakedModels);
@@ -97,6 +97,7 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
   yield 'truck';
   const parkingLight = { daylight, sun: sunFor(turn), weather: WEATHER, detailsWithin: 5 };
   const truck = yield* parkTruckSteps(area, [tx, 0, tz], turn, parkingLight, joining || (!dark && !back), joining, bakedTruck);
+  truck.visible = !joining;
   const cabLight = new CabLight(truck);
   const key = joining ? addIgnition(area, truck) : undefined;
   area.onUpdate((dt) => cabLight.update(dt));

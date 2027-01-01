@@ -5,15 +5,16 @@ import { Builder } from '../../engine/build';
 import { drawBoulder, ROADBLOCK } from '../../objects/roadblock';
 import { CampBuffers } from './campBuffers';
 import { Grove } from './forest';
-import { across } from './ground';
 import { dice, groundAt, PIECE } from './layout';
+import { CABINS } from './shoreCabins';
 import type { Paints } from './paints';
-import { bankWidth, CAMPGROUND_TURN, DESCENT, FORK_BARRIER, FORK_Z, GATE_AT, roadPoint, shorePosition } from './shoreRoute';
+import { bankWidth, CAMPGROUND_ENTRANCE, CAMPGROUND_TURN, CAMP_REVEAL, CANYON_START, DESCENT, SHORE_END, FORK_BARRIER, FORK_Z, GATE_AT, GATE_END, SHORE_HIDDEN, roadPoint, shoreHeight, shorePosition } from './shoreRoute';
 
 const KEEP = 178;
 const KIND = ['spruce', 'pine', 'spruce', 'pine', 'birch'] as const;
 const TRACKS = [-4.2, -3.1, -2.2, -1.2, -0.85, 0, 0.85, 1.2, 2.2, 3.1, 4.2];
 const COLUMNS = [-1, -0.77, -0.51, -0.28, ...TRACKS, 0.28, 0.51, 0.77, 1];
+const fork = roadPoint(CAMPGROUND_TURN);
 
 function floor(area: Area, geometry: BufferGeometry) {
   const collider = area.physics.addFixed(new Object3D(), RAPIER.ColliderDesc.trimesh(
@@ -27,14 +28,20 @@ function floor(area: Area, geometry: BufferGeometry) {
 function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Builder, trees: Grove[], index: number, path: 'coast' | 'gate', group: Group, colliders: Collider[], buffers: CampBuffers) {
   const gate = path === 'gate';
   const from = path === 'coast' ? index * PIECE : CAMPGROUND_TURN;
-  const to = path === 'coast' ? Math.min(from + PIECE, CAMPGROUND_TURN) : GATE_AT + 7;
+  const to = path === 'coast' ? Math.min(from + PIECE, CAMPGROUND_ENTRANCE) : GATE_END;
   const sideAt = (at: number, col: number) => {
     const width = bankWidth(at, col < 0);
     if (Math.abs(col) >= 3.1 || Math.abs(col) === 2.2 || col === 0 || Math.abs(col) === 1.2 || Math.abs(col) === 0.85) return col;
     return Math.sign(col) * (4.2 + (width - 4.2) * Math.abs(col));
   };
-  const shoreDirt = !gate && from < 1010;
   const surface = new Builder();
+  const joining = from >= CAMPGROUND_TURN - PIECE && from <= GATE_END + PIECE;
+  const otherRoad = (at: number, side: number) => {
+    if (!joining) return;
+    const { x, z } = roadPoint(at, side, gate);
+    const other = shorePosition(x, z, !gate);
+    if (other && other.distance < 64) return other;
+  };
   for (let start = from; start < to; start += 2) {
     const end = Math.min(to, start + 2);
     const at = (v: number) => MathUtils.lerp(start, end, v);
@@ -45,18 +52,34 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
       const p = at(v);
       const side = MathUtils.lerp(sideAt(p, COLUMNS[i]), sideAt(p, COLUMNS[i + 1]), u * (COLUMNS.length - 1) - i);
       const point = roadPoint(p, side, gate);
-      return [point.x, groundAt(point.x, point.z), point.z];
+      const other = otherRoad(p, side);
+      const height = shoreHeight(p, side, point.y);
+      const overlap = other ? 1 - MathUtils.smoothstep(other.distance, 18, 64) : 0;
+      const lower = other ? Math.min(height, shoreHeight(other.at, other.side, other.y)) : height;
+      return [point.x, MathUtils.lerp(height, lower, overlap) - (gate ? 0.018 : 0), point.z];
     }, {
       uvAt: (u, v) => {
-        const side = sideAt(at(v), column(u));
-        return [shoreDirt ? side / 12 + 0.5 : across(side), (FORK_Z - at(v)) / 48];
+        const p = at(v), side = sideAt(p, column(u));
+        if (!joining) return [side / 12 + 0.5, (FORK_Z - p) / 48];
+        const point = roadPoint(p, side, gate);
+        const x = point.x - fork.x, z = point.z - fork.z;
+        const across = x * Math.cos(fork.heading) - z * Math.sin(fork.heading);
+        const along = CAMPGROUND_TURN - x * Math.sin(fork.heading) - z * Math.cos(fork.heading);
+        // Both surfaces use the same gravel coordinates through the junction and beyond the gate.
+        const blend = MathUtils.smoothstep(Math.hypot(x, z), 30, 46);
+        return [MathUtils.lerp(across, side, blend) / 12 + 0.5, (FORK_Z - MathUtils.lerp(along, p, blend)) / 48];
       },
-      tintAt: (u, v) => 1 - 0.28 * MathUtils.smoothstep(Math.abs(sideAt(at(v), column(u))), 3, 8),
+      tintAt: (u, v) => {
+        const p = at(v), side = sideAt(p, column(u));
+        const other = otherRoad(p, side);
+        const shoulder = Math.abs(side);
+        const reach = other ? MathUtils.lerp(Math.min(shoulder, Math.abs(other.side)), shoulder, MathUtils.smoothstep(other.distance, 18, 64)) : shoulder;
+        return 1 - 0.28 * MathUtils.smoothstep(reach, 3, 8);
+      },
     });
     yield;
   }
-  const ground = new Mesh(surface.build(), shoreDirt ? paints.shoreGround : paints.ground);
-  ground.renderOrder = shoreDirt ? 0 : 3;
+  const ground = new Mesh(surface.build(), paints.shoreGround);
   ground.geometry.computeBoundingSphere();
   group.add(ground);
   yield;
@@ -69,35 +92,77 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
   const grove = new Grove(413 + seed * 523, true);
   const rocks = new Builder();
   for (const side of [-1, 1]) {
-    const count = side < 0 && from >= DESCENT - 20 ? 0 : 14;
-    for (let i = 0; i < count; i++) {
-      const at = from + (to - from) * ((i % 7 + 0.18 + roll() * 0.64) / 7);
-      const near = i < 7 ? 5.5 + roll() * 5 : 12 + roll() * 16;
-      const { x, z } = roadPoint(at, side * Math.min(near, bankWidth(at, side < 0) - 0.7), gate);
-      const other = from >= CAMPGROUND_TURN - 18 && shorePosition(x, z, !gate);
-      if ((other && other.distance < 28) || (at < 20 && x < 0 && z > FORK_Z - 19)) continue;
-      const y = groundAt(x, z);
-      const tall = 7.8 + roll() * 6.8;
-      const kind = (i * 3 + seed) % KIND.length;
-      const form = kind * 2 + (i < 7 ? 0 : 1);
-      if (!trees[form]) {
-        const tree = new Grove(917 + form * 61, true);
-        tree.tree(KIND[kind], 0, 0, 0, 10, i < 7 ? 0.76 : 0.46, 0.9);
-        trees[form] = tree;
-        yield;
+    const enclosed = gate || to > SHORE_END;
+    const rows = enclosed ? [[5.5, 2.2, 3.4], [9, 3.4, 3.5], [15, 5, 4.4], [22, 5, 5.3]] : [[5.5, 5, 3.5], [12, 11, 3.5]];
+    if (!enclosed && side > 0 && from >= 26) rows.push([9, 4.6, 4.5], [25, 6, 4.6]);
+    for (const [row, [reach, spread, gap]] of rows.entries()) {
+      const count = Math.ceil((to - from) / gap);
+      for (let i = 0; i < count; i++) {
+        const at = from + (to - from) * ((i + 0.12 + roll() * 0.75) / count);
+        if (side < 0 && at >= DESCENT - 20 && at < SHORE_END - (row === 0 ? 0 : 9)) continue;
+        const out = Math.min(reach + roll() * spread, bankWidth(at, side < 0) - 0.7);
+        if (side > 0 && CABINS.some((cabin) => Math.abs(cabin.at - at + 1) < 6.3 && out < cabin.side + 3.4)) continue;
+        const { x, z, y: level } = roadPoint(at, side * out, gate);
+        const other = from >= CAMPGROUND_TURN - PIECE && shorePosition(x, z, !gate);
+        if ((other && other.distance < 27) || (at < 20 && x < 0 && z > FORK_Z - 19)) continue;
+        if (at > CAMPGROUND_ENTRANCE - 12 && row < 2 && roll() < 0.48) continue;
+        const y = shoreHeight(at, side * out, level);
+        const tall = enclosed ? 11 + roll() * 7.1 : row === 2 ? 3 + roll() * 3.1 : 7.8 + roll() * 6.8;
+        const kind = (i * 3 + seed + row) % KIND.length;
+        const form = kind * 2 + Number(row > 0);
+        if (!trees[form]) {
+          const tree = new Grove(917 + form * 61, true);
+          tree.tree(KIND[kind], 0, 0, 0, 10, row === 0 ? 1.04 : 0.62, 0.9);
+          trees[form] = tree;
+          yield;
+        }
+        grove.plantTree(trees[form], x, y, z, tall / 10, roll() * 360);
+        if (row === 0) {
+          grove.plant('fern', x, y, z, 0.78 + roll() * 0.37, 0.55 + roll() * 0.31, 4, 0xc5cbb0, 0.7);
+          if (enclosed) area.block({ cylinder: [tall * 0.02, 3], at: [x, y + 1.5, z] });
+        }
       }
-      grove.plantTree(trees[form], x, y, z, tall / 10, roll() * 360);
-      if (i < 7) grove.plant(i % 2 ? 'fern' : 'grass', x - side * 0.6, y, z, 0.6, 0.5, 2, 0xd4d4ad, 0.5);
       yield;
+    }
+    if (enclosed || side > 0) for (let at = from + 1; at < to; at += 2.25) {
+      if (side < 0 && at < SHORE_END) continue;
+      const out = side * (4.2 + roll() * 2.25);
+      const p = roadPoint(at, out, gate);
+      const other = from >= CAMPGROUND_TURN - PIECE && shorePosition(p.x, p.z, !gate);
+      if (other && other.distance < 27) continue;
+      if (side > 0 && CABINS.some((cabin) => Math.abs(cabin.at - at) < 4.3)) continue;
+      const y = shoreHeight(at, out, p.y);
+      grove.plant('fern', p.x, y, p.z, 0.67 + roll() * 0.48, 0.61 + roll() * 0.35, 4, 0xaeb8a1, 0.72);
+      const second = roadPoint(at + 0.35, out + side * 0.55, gate);
+      grove.plant('grass', second.x, shoreHeight(at + 0.35, out + side * 0.55, second.y), second.z, 0.34 + roll() * 0.29, 0.34 + roll() * 0.36, 3, 0xc2c9a1, 0.45);
+    }
+    if (enclosed) for (let at = from + 3; at < to; at += 6) {
+      if (!gate && (at < CANYON_START - 15 || at >= CAMP_REVEAL)) continue;
+      const out = 12 * side;
+      const p = roadPoint(at, out, gate);
+      const other = from >= CAMPGROUND_TURN - PIECE && shorePosition(p.x, p.z, !gate);
+      if (other && other.distance < 63) continue;
+      const y = shoreHeight(at, out, p.y);
+      area.block({ box: [1, 4.6, 6.9], at: [p.x, y + 1.3, p.z], turn: [0, MathUtils.radToDeg(p.heading), 0] });
     }
     for (let i = 0; i < 5; i++) {
       const at = from + (to - from) * roll();
-      const p = roadPoint(at, side * (5.6 + roll() * (side < 0 ? 4.5 : 6.5)), gate);
+      const out = side * (5.6 + roll() * (side < 0 ? 4.5 : 6.5));
+      const p = roadPoint(at, out, gate);
       const other = from >= CAMPGROUND_TURN - 18 && shorePosition(p.x, p.z, !gate);
       if (other && other.distance < 24) continue;
       const size = 0.16 + 0.48 * roll() ** 2;
-      rocks.join(stone, [p.x, groundAt(p.x, p.z) - size * 0.14, p.z], [0, roll() * 360, 0], false, [size * 4, size * 2.3, size * 4]);
+      rocks.join(stone, [p.x, shoreHeight(at, out, p.y) - size * 0.14, p.z], [0, roll() * 360, 0], false, [size * 4, size * 2.3, size * 4]);
       yield;
+    }
+  }
+  if (gate) {
+    for (let i = 0; i < 13; i++) {
+      const out = i - 6 + roll() * 0.55;
+      const end = to - roll() * 3;
+      const p = roadPoint(end, out, true);
+      grove.tree(i % 3 ? 'spruce' : 'pine', p.x, p.y - 0.04, p.z, 9 + roll() * 6, 0.7);
+      grove.plant('fern', p.x, p.y - 0.04, p.z, 1.13, 1.08, 4, 0xa5b19c);
     }
   }
   const rocksGeometry = rocks.build();
@@ -109,7 +174,7 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
     group.add(tree);
     yield;
   }
-  if (shoreDirt) yield* buffers.upload(group.children.filter((object): object is Mesh => object instanceof Mesh));
+  yield* buffers.upload(group.children.filter((object): object is Mesh => object instanceof Mesh));
 }
 
 /** Keep a clear horizon in both directions, including before anyone turns right at the lookout. */
@@ -117,18 +182,21 @@ export function addShoreScenery(area: Area, paints: Paints) {
   const { renderer, camera } = area.game.player;
   const buffers = new CampBuffers(renderer, camera);
   area.onLeave(() => buffers.dispose());
+  const behind = new Group();
+  behind.visible = false;
+  area.scene.add(behind);
   const stones = paints.road({ map: ROADBLOCK, color: 0xd8cabb });
   const stone = drawBoulder(2);
   const trees: Grove[] = [];
-  const coast = Array.from({ length: CAMPGROUND_TURN / PIECE }, (_, index) => ({ index, path: 'coast' as const, at: (index + 0.5) * PIECE }));
-  const sections = [...coast, { index: coast.length, path: 'gate' as const, at: CAMPGROUND_TURN + 12 }];
+  const coast = Array.from({ length: Math.ceil(CAMPGROUND_ENTRANCE / PIECE) }, (_, index) => ({ index, path: 'coast' as const, at: (index + 0.5) * PIECE }));
+  const sections = [...coast, { index: coast.length, path: 'gate' as const, at: GATE_AT }];
   const pieces = sections.map(({ index, path, at }) => ({ index, path, at, group: new Group(), done: false }));
   let job: Generator | undefined;
   let building: typeof pieces[number] | undefined;
   const stats = { built: 0, peakMs: 0 };
   area.register('shore_stream', stats);
   const colliders: Collider[] = [];
-  const stop = area.onUpdate(() => {
+  area.onUpdate(() => {
     const { x, z } = area.game.player.head();
     if (z > FORK_Z + 238) {
       for (const p of pieces) p.group.visible = false;
@@ -138,7 +206,12 @@ export function addShoreScenery(area: Area, paints: Paints) {
     let nearest = KEEP + 20;
     for (const p of pieces) {
       const distance = Math.abs(p.at - at);
-      if (p.done) p.group.visible = distance < KEEP;
+      if (p.done) {
+        const visible = distance < (p.at >= CANYON_START || at >= CANYON_START ? 92 : KEEP);
+        const parent = p.at < SHORE_HIDDEN - 90 && at >= CANYON_START ? behind : area.scene;
+        if (p.group.parent !== parent) parent.add(p.group);
+        p.group.visible = visible;
+      }
       else if (!job && distance < nearest) {
         nearest = distance;
         building = p;
@@ -159,25 +232,6 @@ export function addShoreScenery(area: Area, paints: Paints) {
     }
     stats.peakMs = Math.max(stats.peakMs, performance.now() - start);
   });
-  return () => {
-    stop();
-    for (const { group } of pieces) group.removeFromParent();
-    job = undefined;
-    building = undefined;
-    trees.length = 0;
-    return (function* () {
-      for (const collider of colliders.splice(0)) {
-        if (collider.isValid()) area.physics.removeCollider(collider);
-        yield;
-      }
-      for (const { group } of pieces.splice(0)) for (const object of [...group.children]) {
-        object.removeFromParent();
-        if (object instanceof Mesh) object.geometry.dispose();
-        yield;
-      }
-      stones.dispose();
-    })();
-  };
 
 }
 
@@ -262,7 +316,9 @@ export function addShoreSigns(area: Area, paints: Paints) {
   const gate = frame(p.x, p.z, p.heading);
   const metal = new Builder();
   for (const x of [-4.28, 4.28]) {
-    metal.box([0.25, 1.65, 0.25], [x, 0.75, 0], { color: 0x485052 });
+    metal.box([0.25, 1.65, 0.25], [x, 0.75, 0], { color: 0x79776a });
+    metal.box([0.267, 0.045, 0.267], [x, 1.586, 0], { color: 0x999586 });
+    metal.box([0.026, 1.57, 0.008], [x - 0.103, 0.761, 0.126], { color: 0x918e7e });
     metal.box([0.46, 0.2, 0.44], [x, 0.08, 0], { color: 0xb2a995 });
   }
   for (const h of [0.57, 1.25]) metal.box([8.43, 0.12, 0.14], [0, h, 0], { color: 0x777d78 });
@@ -273,7 +329,7 @@ export function addShoreSigns(area: Area, paints: Paints) {
   for (const x of [3.933, 4.007]) metal.box([0.02, 0.093, 0.023], [x, 1.213, 0.138], { color: 0xa3a8a2 });
   metal.box([0.074, 0.022, 0.023], [3.97, 1.253, 0.138], { color: 0xa3a8a2 });
   metal.box([0.12, 0.16, 0.09], [3.97, 1.12, 0.12], { color: 0x9d8351 });
-  lit(metal, gate);
+  gate.add(new Mesh(metal.build(), paints.weatheredSteel));
   gate.add(new Mesh(reflective.build(), paints.reflector(new MeshBasicMaterial({ vertexColors: true }))));
   sign(gate, 'ROAD CLOSED, DUSK TO DAWN\nTHE ROAD NEEDS ITS SLEEP', 3.22, 0.72, [0, 1.17, 0.088], '#d4d0bd', '#292c29');
   for (const [group, width, offset] of [[fork, FORK_BARRIER.width, -0.8], [gate, 8.8, 0]] as const) {
