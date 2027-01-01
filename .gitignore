@@ -55,6 +55,6 @@ Thumbs.db
 # Voice model
 /web/tools/voices/node_modules/
 
-/Packages/PuerTS_*.tar.gz
+/Packages/com.tencent.puerts.*/
 /Assets/StreamingAssets/CraterLake/
 /Assets/StreamingAssets/CraterLake.meta
