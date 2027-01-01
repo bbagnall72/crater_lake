@@ -21,10 +21,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: unity-latest
-  cancel-in-progress: true
-
 env:
   UNITY_IMAGE: unityci/editor:ubuntu-6000.3.31f1-android-4
 
@@ -51,6 +47,9 @@ jobs:
     name: Build Quest APK
     needs: license
     if: needs.license.outputs.ready == 'true'
+    concurrency:
+      group: unity-app
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 330
     permissions:
@@ -170,6 +169,9 @@ jobs:
     name: Render scene pictures
     needs: license
     if: needs.license.outputs.ready == 'true'
+    concurrency:
+      group: unity-pictures
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
