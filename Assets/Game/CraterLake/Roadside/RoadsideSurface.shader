@@ -223,6 +223,9 @@ Shader "Crater Lake/Roadside"
                     half torch = _Mode == 20 ? saturate(_RoadsideBeamPosition.w) * Beam(ray, length(ray)) : 0;
                     half nearFade = smoothstep(.25, .85, distance(i.world, _WorldSpaceCameraPos));
                     half floorFade = smoothstep(.3, .62, i.world.y);
+                    // A card of dust that is seen from its edge would draw its specks as long lines.
+                    half3 across = normalize(cross(ddx(i.world), ddy(i.world)));
+                    if (_Mode == 20) nearFade *= smoothstep(.2, .55, abs(dot(across, normalize(GetWorldSpaceViewDir(i.world)))));
                     return half4(lerp(half3(.84, .63, .38), half3(.99, .91, .72), torch),
                         base.a * edge * lengthFade * nearFade * floorFade * (_Mode == 20 ? torch * fleck * .54 : .11 + fleck * .27));
                 }
