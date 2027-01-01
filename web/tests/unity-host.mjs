@@ -1,0 +1,177 @@
+// Run from the repository root or web/. The two variants use exactly the same host.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { createContext, Script } from 'node:vm';
+import { launch } from './lib.mjs';
+
+process.chdir(fileURLToPath(new URL('../', import.meta.url)));
+const compare = (a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b));
+const { open, check, finish } = await launch(5274);
+const page = await open('?area=roadside', 960, 600);
+await page.evaluate(() => window.game.player.renderer.setAnimationLoop(null));
+
+const dirs = ['src/sounds', 'src/sounds/roadside', 'src/areas/roadside/voice'];
+const files = (await Promise.all(dirs.map(async (dir) =>
+  (await readdir(dir)).filter((file) => file.endsWith('.mp3')).map((file) => dir + '/' + file)))).flat();
+const clips = new Map(await page.evaluate(async (files) => {
+  const audio = new OfflineAudioContext(1, 1, 44100);
+  return Promise.all(files.map(async (file) => {
+    const response = await fetch('/' + file);
+    const clip = await audio.decodeAudioData(await response.arrayBuffer());
+    return [file, { duration: clip.duration, sampleRate: clip.sampleRate }];
+  }));
+}, files));
+
+const browser = await page.evaluate(async () => {
+  const { Game } = await import('/src/engine/game.ts');
+  const { handsReady } = await import('/src/engine/handLook.ts');
+  const { Tester } = await import('/tests/tester.ts');
+  const { STORY } = await import('/src/story.ts');
+  const { default: play } = await import('/src/areas/roadside/playthrough.ts');
+  const game = new Game(window.game.player.renderer);
+  game.progress.assume('roadside');
+  await game.load('roadside');
+  await handsReady;
+  const rows = [];
+  game.area.scene.updateMatrixWorld();
+  const visit = (object, visible) => {
+    visible &&= object.visible;
+    const shape = object.geometry;
+    const triangles = shape ? Math.min(shape.index?.count ?? shape.attributes.position?.count ?? 0, shape.drawRange.start + shape.drawRange.count) - shape.drawRange.start : 0;
+    rows.push([object.name, [...object.matrixWorld.elements], +visible, Math.floor(triangles / 3) * (object.isInstancedMesh ? object.count : 1)]);
+    for (const child of object.children) visit(child, visible);
+  };
+  visit(game.area.scene, true);
+  const t = new Tester(game);
+  await play(t);
+  await t.run(1);
+  const flags = [...new Set(STORY.flatMap((step) => [...step.sets]))].filter((flag) => game.progress.has(flag));
+  return { rows, flags, leftFor: t.leftFor };
+});
+
+function recordingHost() {
+  const objects = new Map(), shapes = new Map(), moves = new Map(), pictures = new Map(), materials = new Map();
+  const storage = new Map(), sounds = [], fades = [], changed = [];
+  const bytes = async (file) => Uint8Array.from(await readFile(file.replace(/^\//, ''))).buffer;
+  return {
+    changed, objects, shapes, moves, pictures, materials, storage, sounds, fades,
+    now: () => performance.now(),
+    fetch: bytes,
+    image: async (file) => {
+      const data = Buffer.from(typeof file === 'string' ? await bytes(file) : file.bytes);
+      if (data.toString('ascii', 1, 4) === 'PNG') return { width: data.readUInt32BE(16), height: data.readUInt32BE(20) };
+      if (data.toString('ascii', 8, 12) === 'WEBP') {
+        const kind = data.toString('ascii', 12, 16);
+        if (kind === 'VP8X') return { width: 1 + data.readUIntLE(24, 3), height: 1 + data.readUIntLE(27, 3) };
+        if (kind === 'VP8 ') return { width: data.readUInt16LE(26) & 16383, height: data.readUInt16LE(28) & 16383 };
+        if (kind === 'VP8L') {
+          const bits = data.readUInt32LE(21);
+          return { width: 1 + (bits & 16383), height: 1 + (bits >>> 14 & 16383) };
+        }
+      }
+      return page.evaluate(async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        return { width: image.width, height: image.height };
+      }, 'data:image/jpeg;base64,' + data.toString('base64'));
+    },
+    read: (key) => storage.get(key) ?? null,
+    save: (key, value) => value === null ? storage.delete(key) : storage.set(key, value),
+    audioClip: (file) => clips.get(file) ?? null,
+    audioStart: (_id, audio) => sounds.push(audio),
+    audioSet() {}, audioStop() {}, audioRelease() {}, audioShelter() {}, buzz() {},
+    fade: (value) => fades.push(value),
+    shape: (id, value) => shapes.set(id, value),
+    material: (id, value) => materials.set(id, value),
+    picture: (id, value) => pictures.set(id, value),
+    scene(frame) {
+      for (const id of frame.removed) { objects.delete(id); moves.delete(id); }
+      for (const object of frame.added) objects.set(object.id, object);
+      for (const object of frame.updated) objects.set(object.id, object);
+      changed.push(frame.ids.length);
+      for (let i = 0; i < frame.ids.length; i++) {
+        const id = frame.ids[i];
+        const move = moves.get(id) ?? { matrix: new Float64Array(16), visible: 0 };
+        for (let n = 0; n < 16; n++) move.matrix[n] = frame.matrices[i * 16 + n];
+        move.visible = frame.visible[i];
+        moves.set(id, move);
+      }
+    },
+    dump() {
+      return Array.from(objects, ([id, object]) => {
+        const shape = shapes.get(object.shape);
+        const attr = shape?.index ?? shape?.attributes.position;
+        const length = attr ? attr.array.length / (attr.stride ?? attr.size) : 0;
+        const start = shape?.range.start ?? 0;
+        const triangles = Math.floor((Math.min(length, start + (shape?.range.count ?? 0)) - start) / 3);
+        const { matrix, visible } = moves.get(id);
+        return [object.name, Array.from(matrix), visible, triangles * (object.instances?.count ?? 1)];
+      }).sort(compare);
+    },
+  };
+}
+
+async function boot(file) {
+  const context = createContext({});
+  const script = new Script(await readFile(file, 'utf8'), { filename: file });
+  script.runInContext(context);
+  assert.deepEqual(Object.keys(context), ['CraterLake']);
+  assert.equal(new Script('[typeof document, typeof navigator, typeof fetch, typeof performance].join()').runInContext(context),
+    'undefined,undefined,undefined,undefined');
+  const host = recordingHost();
+  await context.CraterLake.start(host, 'roadside');
+  return { api: context.CraterLake, host };
+}
+
+execFileSync(process.execPath, ['unity/build.mjs'], { stdio: 'inherit' });
+const { api, host } = await boot('dist-unity/game.js');
+try {
+  assert.deepEqual(Object.keys(api).sort(), ['frame', 'start', 'stop']);
+  const unity = host.dump();
+  const browserRows = browser.rows.sort(compare);
+  await Promise.all([
+    writeFile('tests/out/unity-roadside.json', JSON.stringify(unity)),
+    writeFile('tests/out/browser-roadside.json', JSON.stringify(browserRows)),
+  ]);
+  const mismatch = unity.findIndex((row, i) => JSON.stringify(row) !== JSON.stringify(browserRows[i]));
+  check('roadside start scene matches the browser exactly', mismatch === -1 && unity.length === browserRows.length,
+    mismatch === -1 ? `${unity.length} / ${browserRows.length} objects` : `row ${mismatch}: ${JSON.stringify(unity[mismatch])} vs ${JSON.stringify(browserRows[mismatch])}`);
+  check('shape, material, lights, instances, skin, pictures and text reach the host',
+    host.shapes.size > 0 && host.materials.size > 0 &&
+    ['light', 'instances', 'skin'].every((key) => Array.from(host.objects.values()).some((object) => object[key])) &&
+    ['file', 'text', 'drawing'].every((key) => Array.from(host.pictures.values()).some((picture) => picture[key])));
+  const neutral = { position: [0, 1.7, 0], orientation: [0, 0, 0, 1] };
+  const left = { grip: { ...neutral, position: [-0.3, 1.4, -0.2] }, aim: neutral, buttons: [], axes: [0, 0] };
+  const camera = Array.from(host.objects.values()).find(({ kind }) => kind === 'PerspectiveCamera');
+  api.frame(1 / 72, { head: neutral, left, right: null });
+  const before = host.moves.get(camera?.id)?.matrix[13];
+  api.frame(1 / 72, { head: { ...neutral, position: [0, 1.95, 0] }, left, right: null });
+  const after = host.moves.get(camera?.id)?.matrix[13];
+  check('the public frame API exports tracked pose changes in a sparse update',
+    Math.abs(after - before - 0.25) < 1e-6 && host.changed.at(-1) < host.objects.size);
+} finally {
+  await api.stop();
+}
+check('stop removes the scene and saves progress', host.objects.size === 0 && host.storage.has('crater-lake-progress'));
+
+execFileSync(process.execPath, ['unity/build.mjs', '--test'], { stdio: 'inherit' });
+const test = await boot('tests/out/unity-test.js');
+try {
+  const start = performance.now();
+  const result = await test.api.test();
+  const ms = performance.now() - start;
+  const changed = test.host.changed.slice(1);
+  const meanChanges = changed.reduce((a, b) => a + b, 0) / changed.length;
+  check('roadside plays to the browser exit with the same flags',
+    result.leftFor === browser.leftFor && JSON.stringify(result.flags) === JSON.stringify(browser.flags),
+    `${result.leftFor}, ${result.flags.join(', ')}`);
+  check('the host receives music and timed positional speech', test.host.sounds.some(({ kind }) => kind === 'music') &&
+    test.host.sounds.some(({ kind, object, duration }) => kind === 'speech' && object !== undefined && duration > 0));
+  console.log(`${test.host.objects.size} objects, ${test.host.shapes.size} shapes, ${meanChanges.toFixed(2)} changed objects/frame, ${(ms / changed.length).toFixed(2)} ms/frame across ${changed.length} frames`);
+} finally {
+  await test.api.stop();
+}
+await finish();

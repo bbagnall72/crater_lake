@@ -12,7 +12,8 @@
     "test:area": "node tests/area.mjs",
     "test:story": "node tests/story.mjs",
     "look": "node tests/look.mjs",
-    "voices": "node tools/voices/voices.mjs"
+    "voices": "node tools/voices/voices.mjs",
+    "build:unity": "node unity/build.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

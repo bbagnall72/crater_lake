@@ -588,3 +588,5 @@ export class Sound {
     return buffer;
   }
 }
+
+export { EFFECTS, FILES, RECORDED, filesOf, OUTDOORS, AMBIENCES };

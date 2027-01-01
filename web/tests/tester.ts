@@ -24,7 +24,7 @@ export class Tester {
   /** Area crossings that are part of the current playthrough. */
   readonly through = new Set<AreaId>();
 
-  constructor(readonly game: Game) {
+  constructor(readonly game: Game, private frame = (dt: number) => game.update(dt)) {
     const go = game.go.bind(game);
     game.go = (id, keepPlace) => {
       if (id === game.area.id || this.through.has(id)) return go(id, keepPlace);
@@ -44,7 +44,7 @@ export class Tester {
       for (let i = 0; i < seconds / FRAME; i++) {
         if (until()) return;
         if (i % 20 === 19) this.game.dialogue.skip();
-        this.game.update(FRAME);
+        this.frame(FRAME);
         await new Promise<void>((done) => { tick = done; port2.postMessage(0); });
       }
     } finally {

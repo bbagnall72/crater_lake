@@ -175,6 +175,15 @@ export class Game {
     await this.startAfresh(id, () => this.progress.forget(id));
   }
 
+  stop() {
+    this.closeMenu();
+    this.leave();
+    for (const steps of this.retired) for (const _ of steps) { void _; }
+    this.retired.length = 0;
+  }
+
+  get fadeOpacity() { return this.darkness; }
+
   get fading() { return this.darknessWish > 0 || this.darkness > 0; }
 
   /** Darkens the view, does something, and brings the view back. */

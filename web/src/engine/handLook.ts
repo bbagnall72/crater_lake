@@ -29,7 +29,7 @@ interface Joint { bone: Bone; /** From the joint before it. */ from: Matrix4; }
 type Finger = Joint[];
 
 /** The left hand; the right one is its mirror image. Loaded once, in the background. */
-const loading = Promise.all([new GLTFLoader().loadAsync(model), new TextureLoader().loadAsync(skinPicture)]).then(([{ scene }, picture]) => {
+export const handsReady = Promise.all([new GLTFLoader().loadAsync(model), new TextureLoader().loadAsync(skinPicture)]).then(([{ scene }, picture]) => {
   picture.flipY = false;
   picture.colorSpace = SRGBColorSpace;
   picture.anisotropy = 4;
@@ -56,7 +56,7 @@ export class HandLook extends Group {
 
   constructor(readonly side: 'left' | 'right') {
     super();
-    void loading.then((made) => made && this.dress(made.mesh, made.picture));
+    void handsReady.then((made) => made && this.dress(made.mesh, made.picture));
   }
 
   private dress(source: SkinnedMesh, picture: MeshLambertMaterial['map']) {
