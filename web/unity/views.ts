@@ -17,7 +17,7 @@ const views = {
 
 export type ViewName = keyof typeof views;
 export const initialViews: ViewName[] = ['shack-reference', 'ditch', 'yard', 'truck', 'shack-front', 'road'];
-export type View = { name: ViewName; x: number; y: number; z: number; yaw: number; pitch: number; fov: number; height: number };
+export type View = { name: ViewName; x: number; y: number; z: number; yaw: number; pitch: number; fov: number; height: number; setting?: string };
 
 export function viewOf(name: ViewName): View {
   const [x, y, z, yaw, pitch] = views[name];

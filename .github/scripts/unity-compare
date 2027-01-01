@@ -8,3 +8,9 @@ for view in ditch yard truck shack-front road hood door-open inside-day workbenc
 done
 montage -font DejaVu-Sans -pointsize 15 -background '#171a20' -fill white \
   "${images[@]}" -tile 2x -geometry 480x300+4+4 -quality 90 compare.jpg
+settings=()
+for setting in quest3 quest2 browser; do
+  for view in yard flashlight; do settings+=(-label "$setting / $view" "setting-$view-$setting.png"); done
+done
+montage -font DejaVu-Sans -pointsize 15 -background '#171a20' -fill white \
+  "${settings[@]}" -tile 2x -geometry 720x450+4+4 -quality 90 settings.jpg

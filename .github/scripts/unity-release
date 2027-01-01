@@ -34,7 +34,7 @@ case "$mode" in
     ;;
   pictures)
     release
-    gh release upload "$tag" "$path/compare.jpg" "$path/crater-frame.log" "$path/frame-times.csv" "$path/unity-budget.csv" --clobber
+    gh release upload "$tag" "$path/compare.jpg" "$path/settings.jpg" "$path/crater-frame.log" "$path/frame-times.csv" "$path/unity-budget.csv" --clobber
     ;;
   log)
     if [[ -s "$path.log" ]]; then

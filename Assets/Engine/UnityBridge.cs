@@ -354,6 +354,7 @@ namespace CraterLake
                 {
                     capturePending = captures.Dequeue();
                     var v = JsonUtility.FromJson<ProofView>(capturePending);
+                    if (!string.IsNullOrEmpty(v.setting)) graphics.Show(v.setting);
                     eye.transform.position = Space.Point(v.x, v.y, v.z);
                     eye.transform.rotation = Quaternion.Euler(-v.pitch, -v.yaw, 0);
                     eye.fieldOfView = v.fov;
@@ -373,7 +374,7 @@ namespace CraterLake
             catch (Exception error) { Fail(error); }
         }
 
-        [Serializable] private sealed class ProofView { public string name; public float x, y, z, yaw, pitch, fov; public int height; }
+        [Serializable] private sealed class ProofView { public string name, setting; public float x, y, z, yaw, pitch, fov; public int height; }
 
         private void SaveCapture(string json)
         {
@@ -383,15 +384,17 @@ namespace CraterLake
             var triangleLimit = view.name == "shack-reference" ? 200000 : PictureTriangleLimit;
             var withinBudget = drawCount > 0 && drawCount <= PictureDrawLimit &&
                 triangleCount > 0 && triangleCount <= triangleLimit;
+            var setting = !string.IsNullOrEmpty(view.setting);
+            var title = setting ? $"{view.name}-{view.setting}" : view.name;
             if (!withinBudget) PicturesOverBudget++;
-            budgetLog.WriteLine(FormattableString.Invariant($"{view.name},{drawCount},{triangleCount},{withinBudget}"));
+            budgetLog.WriteLine(FormattableString.Invariant($"{title},{drawCount},{triangleCount},{withinBudget}"));
             Debug.Log($"Roadside picture {view.name} {drawCount} draws, {triangleCount} triangles");
             var previous = RenderTexture.active;
             RenderTexture.active = captureTexture;
             var bitmap = new Texture2D(PictureWidth, view.height, TextureFormat.RGB24, false);
             bitmap.ReadPixels(new Rect(0, 0, PictureWidth, view.height), 0, 0);
             RenderTexture.active = previous;
-            File.WriteAllBytes(Path.Combine(proofOutput, $"unity-{view.name}.png"), bitmap.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(proofOutput, $"{(setting ? "setting" : "unity")}-{title}.png"), bitmap.EncodeToPNG());
             Destroy(bitmap);
         }
 

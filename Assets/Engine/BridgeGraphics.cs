@@ -122,6 +122,14 @@ namespace CraterLake
             Apply();
         }
 
+        /// <summary>Draws the test pictures as the app would with these settings.</summary>
+        internal void Show(string setting)
+        {
+            values = Defaults(setting == "quest2");
+            if (setting == "browser") values[(int)Option.Look] = 1;
+            Apply();
+        }
+
         internal void Update(XRDisplaySubsystem active)
         {
             if (proof || Time.unscaledTime < nextPoll) return;
