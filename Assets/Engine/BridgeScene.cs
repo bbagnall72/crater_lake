@@ -466,7 +466,7 @@ namespace CraterLake
                     for (var start = 0; start < node.instances.Length; start += Batch)
                     {
                         parameters.matProps = node.batchProperties[start / Batch];
-                        Graphics.RenderMeshInstanced(parameters, node.mesh, slot, node.instances,
+                        UnityEngine.Graphics.RenderMeshInstanced(parameters, node.mesh, slot, node.instances,
                             Mathf.Min(Batch, node.instances.Length - start), start);
                     }
                 }
