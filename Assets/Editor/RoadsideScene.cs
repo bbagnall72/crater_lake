@@ -45,7 +45,9 @@ internal static class RoadsideScene
             importer.alphaIsTransparency = true;
             importer.sRGBTexture = !game.Contains("_bumps.");
             importer.GetSourceTextureWidthAndHeight(out var width, out var height);
-            Configure(importer, 1024);
+            var surface = game.Contains("/roadside/art/", StringComparison.Ordinal)
+                && (game.Contains("/ground_") || game.EndsWith("/boards.webp") || game.EndsWith("/tin.webp"));
+            Configure(importer, 1024, surface ? 8 : 0);
             pictures.Add(new UnityBridge.ScenePicture
             {
                 path = game, texture = AssetDatabase.LoadAssetAtPath<Texture2D>(asset), width = width, height = height,
@@ -56,19 +58,19 @@ internal static class RoadsideScene
 
     internal static (GameObject root, Light sun) Create(GameObject rig, Shader shader)
     {
-        var wood = Texture<Texture2D>("Wood");
-        var grain = Texture<Texture2D>("WoodDetail", linear: true);
-        var tin = Texture<Texture2D>("Tin");
-        var rust = Texture<Texture2D>("TinDetail", linear: true);
-        var gravel = Texture<Texture2D>("GravelDetail", linear: true, size: 256);
+        var wood = Texture<Texture2D>("Wood", anisotropy: 8);
+        var grain = Texture<Texture2D>("WoodDetail", linear: true, anisotropy: 8);
+        var tin = Texture<Texture2D>("Tin", anisotropy: 8);
+        var rust = Texture<Texture2D>("TinDetail", linear: true, anisotropy: 8);
+        var ground = Texture<Texture2D>("GroundDetail", linear: true, size: 1024, anisotropy: 8, fine: true);
+        var gravel = Texture<Texture2D>("GravelDetail", linear: true, size: 1024, anisotropy: 8, fine: true);
         var day = Texture<Texture2D>("DayBake", linear: true, clamp: true);
         var room = Texture<Texture2D>("RoomBake", linear: true, clamp: true);
-        var sky = Texture<Texture2D>("Sky");
-        var cookie = Texture<Texture2D>("Flashlight", linear: true, clamp: true, size: 128);
+        var sky = Texture<Texture2D>("Sky", size: 2048);
         var reflection = Texture<Cubemap>("Reflection", clamp: true);
 
         var root = new GameObject("Roadside dressing");
-        rig.AddComponent<RoadsideArt>().Setup(shader, root, grain, gravel, sky, cookie, reflection);
+        var art = rig.AddComponent<RoadsideArt>();
         var model = AssetDatabase.LoadAssetAtPath<GameObject>(Art + "Shack.glb");
         if (model == null) throw new BuildFailedException("Could not import the Blender shack.");
         var shack = (GameObject)PrefabUtility.InstantiatePrefab(model, root.transform);
@@ -95,6 +97,25 @@ internal static class RoadsideScene
             GameObjectUtility.SetStaticEditorFlags(surface.gameObject, StaticEditorFlags.ContributeGI);
         }
 
+        // The terrain tiles stop at the wheat. A single soil quad backs any gap
+        // exposed at a grazing angle, where a sky pixel would make a white seam.
+        var soil = Material(shader, "Soil below wheat", 8);
+        soil.SetColor("_BaseColor", new Color(.39f, .32f, .20f));
+        soil.SetFloat("_Cull", (float)CullMode.Off);
+        Cards(root.transform, "Soil below wheat", soil,
+            new Vector3(0, -.09f, 256), new Vector3(0, -.09f, -256), Vector3.right * 256, Vector3.right * 256);
+
+        // The parked pickup keeps its full visible mesh. Its body and cab can
+        // cast the same broad contact shadow with three silhouette plates.
+        var shadow = Material(shader, "Pickup shadow", 13);
+        shadow.SetFloat("_Cull", (float)CullMode.Off);
+        var pickupShadow = Cards(root.transform, "Pickup shadow", shadow,
+            new Vector3(.2f, 1.08f, 3.94f), new Vector3(.2f, 1.19f, .57f), Vector3.right * .79f, Vector3.right * .90f,
+            new Vector3(.2f, 1.19f, .57f), new Vector3(.2f, 1.19f, -1.10f), Vector3.right * .90f, Vector3.right * .85f,
+            new Vector3(.2f, 1.65f, 2.15f), new Vector3(.2f, 1.65f, .67f), Vector3.right * .73f, Vector3.right * .76f);
+        pickupShadow.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+
+        QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
         RenderSettings.ambientMode = AmbientMode.Trilight;
         RenderSettings.ambientSkyColor = new Color32(154, 173, 200, 255);
         RenderSettings.ambientEquatorColor = new Color32(124, 114, 98, 255);
@@ -137,9 +158,11 @@ internal static class RoadsideScene
             slit, slit + along * 3.65f, Vector3.forward * .034f, Vector3.forward * .13f);
         var dust = Material(shader, "Beam dust", 20);
         Transparent(dust, BlendMode.One);
-        Cards(root.transform, "Beam dust in the workshop", dust,
-            new Vector3(9.04f, 1.04f, 6.1f), new Vector3(12.65f, 1.32f, 8.65f), Vector3.up * .59f, Vector3.up * .80f,
-            new Vector3(13.32f, .95f, 5.35f), new Vector3(15.3f, 1.35f, 8.94f), Vector3.up * .54f, Vector3.up * .76f);
+        var beam = Cards(root.transform, "Beam dust in the workshop", dust,
+            Vector3.zero, Vector3.forward, Vector3.zero, Vector3.right,
+            Vector3.zero, Vector3.forward, Vector3.zero, Vector3.up);
+        beam.gameObject.SetActive(false);
+        art.Setup(shader, root, grain, ground, gravel, sky, reflection, beam);
 
         var glass = Material(shader, "Dusty sash", 21);
         glass.SetColor("_BaseColor", new Color(.61f, .69f, .64f, .18f));
@@ -228,7 +251,8 @@ internal static class RoadsideScene
         }
     }
 
-    private static T Texture<T>(string name, bool linear = false, bool clamp = false, int size = 512) where T : Texture
+    private static T Texture<T>(string name, bool linear = false, bool clamp = false, int size = 512,
+        int anisotropy = 0, bool fine = false) where T : Texture
     {
         var path = Art + name + ".png";
         if (AssetImporter.GetAtPath(path) is not TextureImporter importer)
@@ -241,18 +265,23 @@ internal static class RoadsideScene
             importer.textureShape = TextureImporterShape.TextureCube;
             importer.generateCubemap = TextureImporterGenerateCubemap.AutoCubemap;
         }
-        Configure(importer, size);
+        Configure(importer, size, anisotropy, fine);
         return AssetDatabase.LoadAssetAtPath<T>(path) ?? throw new BuildFailedException("Could not import " + path);
     }
 
-    private static void Configure(TextureImporter importer, int size)
+    private static void Configure(TextureImporter importer, int size, int anisotropy = 0, bool fine = false)
     {
         importer.mipmapEnabled = true;
         importer.maxTextureSize = size;
+        if (anisotropy > 0)
+        {
+            importer.filterMode = FilterMode.Trilinear;
+            importer.anisoLevel = anisotropy;
+        }
         var quest = importer.GetPlatformTextureSettings("Android");
         quest.overridden = true;
         quest.maxTextureSize = size;
-        quest.format = TextureImporterFormat.ASTC_6x6;
+        quest.format = fine ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6;
         importer.SetPlatformTextureSettings(quest);
         importer.SaveAndReimport();
     }
@@ -280,7 +309,7 @@ internal static class RoadsideScene
         material.renderQueue = (int)RenderQueue.Transparent;
     }
 
-    private static void Cards(Transform root, string name, Material material, params Vector3[] cards)
+    private static Transform Cards(Transform root, string name, Material material, params Vector3[] cards)
     {
         var points = new List<Vector3>();
         var uv = new List<Vector2>();
@@ -305,5 +334,6 @@ internal static class RoadsideScene
         var renderer = obj.AddComponent<MeshRenderer>();
         renderer.sharedMaterial = material;
         renderer.shadowCastingMode = ShadowCastingMode.Off;
+        return obj.transform;
     }
 }

@@ -179,6 +179,7 @@ export function mirror(area: Area, geometry: BufferGeometry, turned = 0, aside =
       }`,
   });
   const glass = new Mesh(geometry, material);
+  glass.name = 'mirror_glass';
   const { renderer, rig } = area.game.player;
   const before = waiting.get(area) ?? 0;
   waiting.set(area, before + 1);

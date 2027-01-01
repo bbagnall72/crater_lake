@@ -9,7 +9,7 @@ namespace CraterLake
         internal enum Finish
         {
             Bridge, Wood, Road, Plants, Truck, Glass, Skin, Sky, Hills, Shell, Room,
-            Steam, Shafts, Props, Bulb, TrimmedWood, Hide, BrowserLight, Flashlight, Lamp
+            Steam, Shafts, Props, Bulb, TrimmedWood, Hide, BrowserLight, Flashlight, Lamp, RoadNear, Mirror = 22
         }
 
         // Bridge objects keep their geometry, transform and visibility unless their look is replaced here.
@@ -29,7 +29,7 @@ namespace CraterLake
             ["shack_tools"] = Finish.Props,
             ["shack_workshop"] = Finish.Props,
             ["shack_meter_glass"] = Finish.Glass,
-            ["roadside_ground_near"] = Finish.Road,
+            ["roadside_ground_near"] = Finish.RoadNear,
             ["roadside_ground_strip"] = Finish.Road,
             ["roadside_ground_far"] = Finish.Road,
             ["roadside_plant_cell"] = Finish.Plants,
@@ -44,6 +44,8 @@ namespace CraterLake
             ["truck_cabin_finish"] = Finish.Props,
             ["steering"] = Finish.Props,
             ["truck_glass"] = Finish.Glass,
+            ["side_window_glass"] = Finish.Glass,
+            ["mirror_glass"] = Finish.Mirror,
             ["player_hand"] = Finish.Skin,
             ["radiator_steam"] = Finish.Steam,
         };
@@ -51,20 +53,52 @@ namespace CraterLake
         public static readonly Vector3 SunDirection = new Vector3(-.66f, .44f, -.61f).normalized;
         [SerializeField] private Shader shader;
         [SerializeField] private GameObject dressing;
-        [SerializeField] private Texture2D woodDetail, gravelDetail, sky, cookie;
+        [SerializeField] private Texture2D woodDetail, groundDetail, gravelDetail, sky;
+        [SerializeField] private Transform beamDust;
         [SerializeField] private Cubemap reflection;
         private Light flashlight;
+        private float flashlightIntensity;
         private bool active;
+        private readonly Dictionary<Renderer, ShadowCastingMode> props = new();
+        private readonly List<Renderer> removed = new();
 
-        public void Setup(Shader surface, GameObject root, Texture2D wood, Texture2D gravel,
-            Texture2D skies, Texture2D beam, Cubemap site)
+        private readonly struct Wall
+        {
+            public readonly bool depth;
+            public readonly float plane, left, right;
+            public readonly Rect first, second;
+
+            public Wall(bool depth, float plane, float left, float right, Rect first = default, Rect second = default)
+            {
+                this.depth = depth;
+                this.plane = plane;
+                this.left = left;
+                this.right = right;
+                this.first = first;
+                this.second = second;
+            }
+        }
+
+        // A margin around every opening retains objects visible near the edge in either eye.
+        private static readonly Wall[] Walls =
+        {
+            new(true, 4.64f, 8.72f, 15.68f, Rect.MinMaxRect(11.56f, .21f, 12.72f, 2.46f),
+                Rect.MinMaxRect(13.76f, 1.04f, 14.88f, 2.36f)),
+            new(true, 10.14f, 8.72f, 15.68f),
+            new(false, 8.66f, 4.75f, 10.05f, Rect.MinMaxRect(6.31f, .98f, 8.19f, 2.42f)),
+            new(false, 15.74f, 4.75f, 10.05f),
+        };
+
+        public void Setup(Shader surface, GameObject root, Texture2D wood, Texture2D ground,
+            Texture2D gravel, Texture2D skies, Cubemap site, Transform dust)
         {
             shader = surface;
             dressing = root;
             woodDetail = wood;
+            groundDetail = ground;
             gravelDetail = gravel;
             sky = skies;
-            cookie = beam;
+            beamDust = dust;
             reflection = site;
         }
 
@@ -76,16 +110,91 @@ namespace CraterLake
             if (active == shown) return;
             active = shown;
             dressing.SetActive(shown);
+            if (shown) return;
+            foreach (var entry in props)
+            {
+                if (entry.Key == null) continue;
+                entry.Key.forceRenderingOff = false;
+                entry.Key.shadowCastingMode = entry.Value;
+            }
+        }
+
+        private void OnEnable() => RenderPipelineManager.beginCameraRendering += CullProps;
+        private void OnDisable() => RenderPipelineManager.beginCameraRendering -= CullProps;
+
+        private void CullProps(ScriptableRenderContext context, Camera camera)
+        {
+            if (!active) return;
+            var eye = camera.transform.position;
+            foreach (var entry in props)
+            {
+                var renderer = entry.Key;
+                if (renderer == null)
+                {
+                    removed.Add(renderer);
+                    continue;
+                }
+                if (!renderer.gameObject.activeInHierarchy) continue;
+                var box = renderer.bounds;
+                var size = box.size.sqrMagnitude;
+                if (size <= 2.25f) renderer.shadowCastingMode = ShadowCastingMode.Off;
+                // The closest point and a stereo margin avoid dropping a prop as the player turns.
+                var distance = Mathf.Max(0, Mathf.Sqrt(box.SqrDistance(eye)) - .1f);
+                renderer.forceRenderingOff = size < distance * distance * .000012f ||
+                    size <= 36 && BehindWall(eye, box);
+            }
+            foreach (var renderer in removed) props.Remove(renderer);
+            removed.Clear();
+        }
+
+        private static bool BehindWall(Vector3 eye, Bounds box)
+        {
+            // Project the bounding box onto each facade between it and the camera.
+            // The projection must fit completely inside the siding and miss every opening.
+            box.Expand(.12f);
+            var min = box.min;
+            var max = box.max;
+            foreach (var wall in Walls)
+            {
+                var from = wall.depth ? eye.z : eye.x;
+                var low = wall.depth ? min.z : min.x;
+                var high = wall.depth ? max.z : max.x;
+                if (!(from < wall.plane - .12f && low > wall.plane + .05f ||
+                      from > wall.plane + .12f && high < wall.plane - .05f)) continue;
+                var across = wall.depth ? eye.x : eye.z;
+                var edge0 = wall.depth ? min.x : min.z;
+                var edge1 = wall.depth ? max.x : max.z;
+                var t0 = (wall.plane - from) / (low - from);
+                var t1 = (wall.plane - from) / (high - from);
+                var left = Mathf.Min(Mathf.Lerp(across, edge0, t0), Mathf.Lerp(across, edge0, t1));
+                var right = Mathf.Max(Mathf.Lerp(across, edge1, t0), Mathf.Lerp(across, edge1, t1));
+                var bottom = Mathf.Min(Mathf.Lerp(eye.y, min.y, t0), Mathf.Lerp(eye.y, min.y, t1));
+                var top = Mathf.Max(Mathf.Lerp(eye.y, max.y, t0), Mathf.Lerp(eye.y, max.y, t1));
+                if (left < wall.left || right > wall.right || bottom < .32f || top > 2.71f) continue;
+                var projected = Rect.MinMaxRect(left, bottom, right, top);
+                if (!projected.Overlaps(wall.first) && !projected.Overlaps(wall.second)) return true;
+            }
+            return false;
         }
 
         internal Material Make(Finish finish)
         {
             var material = new Material(shader) { enableInstancing = true };
-            var mode = finish == Finish.TrimmedWood ? Finish.Wood : finish;
+            var mode = finish switch
+            {
+                Finish.TrimmedWood => Finish.Wood,
+                Finish.RoadNear => Finish.Road,
+                _ => finish
+            };
             material.SetFloat("_Mode", (int)mode);
             material.SetTexture("_Reflection", reflection);
             if (mode == Finish.Wood) material.SetTexture("_Detail", woodDetail);
-            if (mode == Finish.Road) material.SetTexture("_Detail", gravelDetail);
+            if (mode == Finish.Road)
+            {
+                material.SetTexture("_GroundDetail", groundDetail);
+                material.SetTexture("_Detail", gravelDetail);
+                material.SetFloat("_Foundation", finish == Finish.RoadNear ? 1 : 0);
+            }
             if (mode == Finish.Sky) material.SetTexture("_BaseMap", sky);
             return material;
         }
@@ -93,6 +202,9 @@ namespace CraterLake
         internal static void Copy(Finish finish, Material source, Material target, SurfaceData data)
         {
             target.SetColor("_BaseColor", source.GetColor("_BaseColor"));
+            // The browser mixes this glass in a shader of its own, so it brings no colour.
+            if (finish == Finish.Glass && data.kind == "ShaderMaterial")
+                target.SetColor("_BaseColor", new Color(.35f, .45f, .38f, .12f));
             target.SetFloat("_Vertex", data.vertexColors ? 1 : 0);
             target.SetFloat("_Cull", data.side == 2 ? 0 : data.side == 1 ? 1 : 2);
             target.SetFloat("_Test", (float)(data.depthTest ? CompareFunction.LessEqual : CompareFunction.Always));
@@ -124,13 +236,20 @@ namespace CraterLake
 
         internal void Dress(Finish finish, Renderer renderer, Bounds bounds)
         {
-            if (finish == Finish.Bridge) return;
-            var caster = finish == Finish.TrimmedWood || finish == Finish.Wood || finish == Finish.Truck ||
-                finish == Finish.Props && bounds.size.sqrMagnitude > .09f ||
-                finish == Finish.Plants && bounds.min.x < 17 && bounds.max.x > -8 &&
-                bounds.min.z < 18 && bounds.max.z > -8;
+            if (finish == Finish.Bridge)
+            {
+                // Keep the original shadow setting when the bridge changes areas.
+                if (bounds.size.sqrMagnitude <= 36 && !props.ContainsKey(renderer))
+                    props.Add(renderer, renderer.shadowCastingMode);
+                return;
+            }
+            var caster = finish == Finish.TrimmedWood || finish == Finish.Wood && bounds.size.sqrMagnitude > 1 ||
+                finish == Finish.Props && bounds.size.sqrMagnitude > 2.25f;
             renderer.shadowCastingMode = caster ? ShadowCastingMode.On : ShadowCastingMode.Off;
             renderer.lightProbeUsage = LightProbeUsage.BlendProbes;
+            if ((finish == Finish.Props || finish == Finish.Glass || finish == Finish.Wood)
+                && bounds.size.sqrMagnitude <= 36)
+                props.TryAdd(renderer, renderer.shadowCastingMode);
         }
 
         internal void Dress(Finish finish, Light light, float intensity)
@@ -138,12 +257,11 @@ namespace CraterLake
             if (finish == Finish.Flashlight)
             {
                 flashlight = light;
-                light.cookie = cookie;
-                light.shadows = LightShadows.Soft;
-                light.shadowResolution = LightShadowResolution.Medium;
-                light.shadowBias = .09f;
-                light.shadowNormalBias = .19f;
-                light.intensity = intensity * .72f;
+                flashlightIntensity = intensity;
+                // The workshop beam is evaluated by the surface shader. It must
+                // survive the per-object light limit and geometry at the emitter.
+                light.shadows = LightShadows.None;
+                light.intensity = 0;
             }
             if (finish == Finish.Lamp)
             {
@@ -156,14 +274,27 @@ namespace CraterLake
         {
             Shader.SetGlobalVector("_RoadsideSun", SunDirection);
             Shader.SetGlobalFloat("_RoadsideWind", .52f + .34f * Mathf.Sin(Time.time * .37f));
-            if (!active || flashlight == null || !flashlight.isActiveAndEnabled || flashlight.intensity <= 0)
+            var lit = active && flashlight != null && flashlight.isActiveAndEnabled && flashlightIntensity > 0;
+            if (beamDust != null && beamDust.gameObject.activeSelf != lit) beamDust.gameObject.SetActive(lit);
+            if (!lit)
             {
                 Shader.SetGlobalVector("_RoadsideBeamPosition", Vector4.zero);
                 return;
             }
-            var p = flashlight.transform.position;
-            Shader.SetGlobalVector("_RoadsideBeamPosition", new Vector4(p.x, p.y, p.z, 1));
-            Shader.SetGlobalVector("_RoadsideBeamDirection", flashlight.transform.forward);
+
+            var pose = flashlight.transform;
+            var p = pose.position;
+            var direction = pose.forward;
+            var range = Mathf.Max(.1f, flashlight.range);
+            var angle = flashlight.spotAngle * .5f * Mathf.Deg2Rad;
+            Shader.SetGlobalVector("_RoadsideBeamPosition", new Vector4(p.x, p.y, p.z, flashlightIntensity / 24f));
+            Shader.SetGlobalVector("_RoadsideBeamDirection", new Vector4(direction.x, direction.y, direction.z, Mathf.Cos(angle)));
+            Shader.SetGlobalFloat("_RoadsideBeamRange", range);
+            if (beamDust == null) return;
+            var length = Mathf.Min(5, range);
+            var radius = length * Mathf.Tan(angle);
+            beamDust.SetPositionAndRotation(p, pose.rotation);
+            beamDust.localScale = new Vector3(radius, radius, length);
         }
     }
 }

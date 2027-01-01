@@ -41,6 +41,8 @@ def box(x, y, z, w, h, d, tint=1, rx=0, rz=0, warp=None):
             parts.append((points, uv, corners, size[a], size[b], tint))
 
 
+unity = Path(sys.argv[2]) if len(sys.argv) == 3 and sys.argv[1] == "--unity" else None
+
 door = (3.12, 4.02, 0.3, 2.36)
 front = (5.3, 6.15, 1.15, 2.25)
 side = (2.15, 3.75, 1.1, 2.3)
@@ -58,6 +60,11 @@ def wall(a, y, out, w, h, d, tint=1, lean=0):
     c = line + sign * out
     if vertical:
         box(c, y, a, d, h, w, tint, rx=-lean, rz=sign * 0.041 if lean else 0)
+        if unity and line == 4.44:
+            # Fit the partition inside the siding while preserving its bake charts.
+            for points, *_ in parts[-6:]:
+                for point in points:
+                    point.z = min(5.48, max(0.12, point.z))
     else:
         box(a, y, c, w, h, d, tint, rx=-sign * 0.041 if lean else 0, rz=lean)
 
@@ -284,5 +291,4 @@ for y in (1.2, 1.4, 1.72, 1.95, 2.2):
 
 from shack_bake import build
 
-unity = Path(sys.argv[2]) if len(sys.argv) == 3 and sys.argv[1] == "--unity" else None
 build(art, layout, outside, inside, blockers, unity)

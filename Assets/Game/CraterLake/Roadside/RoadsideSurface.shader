@@ -10,6 +10,8 @@ Shader "Crater Lake/Roadside"
         _Vertex("Vertex tint", Float) = 0
         _Cutoff("Cutout", Float) = 0
         _Mode("Finish", Float) = 0
+        _GroundDetail("Ground stones and straw", 2D) = "gray" {}
+        _Foundation("Foundation shading", Float) = 0
         _Detail("Normal XY, roughness", 2D) = "gray" {}
         _Tin("Tin", 2D) = "white" {}
         _TinDetail("Tin normal XY, roughness", 2D) = "gray" {}
@@ -33,9 +35,10 @@ Shader "Crater Lake/Roadside"
 
         CBUFFER_START(UnityPerMaterial)
         float4 _BaseColor, _Uv, _UvTurn;
-        float _Vertex, _Cutoff, _Mode, _Cull, _Depth, _Src, _Dst;
+        float _Vertex, _Cutoff, _Mode, _Cull, _Depth, _Src, _Dst, _Foundation;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_GroundDetail); SAMPLER(sampler_GroundDetail);
         TEXTURE2D(_Detail); SAMPLER(sampler_Detail);
         TEXTURE2D(_Tin); SAMPLER(sampler_Tin);
         TEXTURE2D(_TinDetail); SAMPLER(sampler_TinDetail);
@@ -44,7 +47,23 @@ Shader "Crater Lake/Roadside"
 
         float4 _RoadsideBeamPosition, _RoadsideBeamDirection;
         float4 _RoadsideSun;
-        float _RoadsideWind;
+        float _RoadsideWind, _RoadsideBeamRange;
+
+        half Beam(float3 ray, float distanceToLamp)
+        {
+            // The partition at x = 13.04 has a single opening into the workshop.
+            float fromPartition = _RoadsideBeamPosition.x - 13.04;
+            if (fromPartition * (fromPartition + ray.x) < 0)
+            {
+                float2 crossing = _RoadsideBeamPosition.yz - fromPartition / ray.x * ray.yz;
+                if (crossing.x < .30 || crossing.x > 2.35 || crossing.y < 8.20 || crossing.y > 9.20)
+                    return 0;
+            }
+            float aim = dot(ray / max(distanceToLamp, .001), _RoadsideBeamDirection.xyz);
+            float core = lerp(_RoadsideBeamDirection.w, 1, .86);
+            half cone = smoothstep(_RoadsideBeamDirection.w, core, aim);
+            return cone * cone * (1 - smoothstep(_RoadsideBeamRange * .65, _RoadsideBeamRange, distanceToLamp));
+        }
 
         struct Vertex
         {
@@ -113,7 +132,7 @@ Shader "Crater Lake/Roadside"
         half3 Haze(half3 colour, float3 world)
         {
             half haze = 1 - exp2(-max(0, distance(world, _WorldSpaceCameraPos) - 21) * .009);
-            return lerp(colour, half3(.66, .65, .58), haze * .74);
+            return lerp(colour, half3(.61, .59, .50), haze * .65);
         }
         ENDHLSL
 
@@ -177,7 +196,7 @@ Shader "Crater Lake/Roadside"
                 half3 v = SafeNormalize(GetWorldSpaceViewDir(i.world));
                 if (_Mode == 7)
                 {
-                    float3 direction = -v;
+                    float3 direction = -normalize(GetWorldSpaceViewDir(i.world));
                     float2 skyUV = float2(atan2(direction.x, direction.z) * (.5 / PI) + .5,
                         1 - acos(clamp(direction.y, -1, 1)) / PI);
                     half3 sky = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, skyUV).rgb;
@@ -200,36 +219,54 @@ Shader "Crater Lake/Roadside"
                     half seed = frac(sin(dot(floor(motes), float2(13.27, 51.71))) * 4375.19);
                     half fleck = (1 - smoothstep(.04, .14, length(frac(motes) - float2(seed, .56))));
                     float3 ray = i.world - _RoadsideBeamPosition.xyz;
-                    half torch = _RoadsideBeamPosition.w * smoothstep(.91, .993, dot(SafeNormalize(ray), _RoadsideBeamDirection.xyz));
-                    torch *= 1 - smoothstep(2, 5, length(ray));
+                    half torch = _Mode == 20 ? saturate(_RoadsideBeamPosition.w) * Beam(ray, length(ray)) : 0;
                     half nearFade = smoothstep(.25, .85, distance(i.world, _WorldSpaceCameraPos));
                     half floorFade = smoothstep(.3, .62, i.world.y);
                     return half4(lerp(half3(.84, .63, .38), half3(.99, .91, .72), torch),
-                        base.a * edge * lengthFade * nearFade * floorFade * (_Mode == 20 ? torch * fleck * .32 : .11 + fleck * .27));
+                        base.a * edge * lengthFade * nearFade * floorFade * (_Mode == 20 ? torch * (.016 + fleck * .54) : .11 + fleck * .27));
                 }
                 if (_Mode == 14) return half4(Film(base.rgb * (1 + base.a)), base.a);
 
                 half3 n = SafeNormalize(i.normal) * IS_FRONT_VFACE(face, 1, -1);
+                if (_Mode == 22)
+                    return half4(SAMPLE_TEXTURECUBE_LOD(_Reflection, sampler_Reflection, reflect(-v, n), 0).rgb * half3(.86, .89, .92), 1);
                 half rough = .78, metal = 0;
                 half plant = 0;
-                bool indoor = i.world.x > 8.70 && i.world.x < 15.73
-                    && i.world.z > 4.73 && i.world.z < 10.08 && i.world.y < 2.75;
-                if (_Mode == 1 || _Mode == 2 || _Mode == 9 || _Mode == 10)
+                bool indoor = i.world.x > 8.58 && i.world.x < 15.82
+                    && i.world.z > 4.61 && i.world.z < 10.23 && i.world.y < 2.83;
+                half foundation = 1;
+                if (_Mode == 2)
+                {
+                    // The bridge reflects Z. Use the same planar coordinates and data as the browser.
+                    float2 place = i.world.xz * float2(1, -1);
+                    float2 fineUV = place * .52;
+                    float2 gritUV = float2(place.y - place.x * .4, place.x + place.y * .4) * 1.37;
+                    half3 fine = SAMPLE_TEXTURE2D(_GroundDetail, sampler_GroundDetail, fineUV).rgb;
+                    half grit = SAMPLE_TEXTURE2D(_GroundDetail, sampler_GroundDetail, gritUV).r;
+                    half3 broad = SAMPLE_TEXTURE2D(_GroundDetail, sampler_GroundDetail, place.yx * .147 + .37).rgb;
+                    half most = max(base.r, max(base.g, base.b));
+                    half least = min(base.r, min(base.g, base.b));
+                    half strong = (most - least) / (most + .001);
+                    half bare = 1 - smoothstep(.6, .72, strong);
+                    half loose = 1 - smoothstep(.38, .52, strong);
+                    half straw = (fine.g + broad.g - 1) * 1.1;
+                    half stones = (grit - .5) * .75 + (fine.r - .5) * lerp(.45, 2.1, loose);
+                    base.rgb *= 1 + lerp(straw, stones, bare) + (broad.b - .5) * .1;
+                    half3 textureNormal = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, fineUV).rgb;
+                    n = Perturb(n, i.world, fineUV, (textureNormal.rg * 2 - 1) * lerp(.24, 1.25, bare * loose));
+                    rough = textureNormal.b;
+                    float2 edge = max(abs(place - float2(12.2, -6.45)) - float2(3.6, 3.75), 0);
+                    foundation = lerp(1, lerp(.26, 1, smoothstep(0, .58, dot(edge, edge))), _Foundation);
+                }
+                if (_Mode == 1 || _Mode == 9 || _Mode == 10)
                 {
                     bool tin = _Mode == 9 && i.uv.x > 9;
-                    float2 detailUV = _Mode == 2 ? i.world.xz * 1.82 : tin ? i.uv - float2(10, 0) : MapUV(i.uv);
+                    float2 detailUV = tin ? i.uv - float2(10, 0) : MapUV(i.uv);
                     half3 detail = tin ? SAMPLE_TEXTURE2D(_TinDetail, sampler_TinDetail, detailUV).rgb
                         : SAMPLE_TEXTURE2D(_Detail, sampler_Detail, detailUV).rgb;
-                    half bump = _Mode == 2 ? .57 : .71;
-                    n = Perturb(n, i.world, detailUV, (detail.rg * 2 - 1) * bump);
+                    n = Perturb(n, i.world, detailUV, (detail.rg * 2 - 1) * .71);
                     rough = detail.b;
                     metal = tin ? saturate((.68 - rough) * 2.1) : 0;
-                    if (_Mode == 2)
-                    {
-                        float lane = i.world.x + 2.4 - .04 * sin(i.world.z * .19);
-                        half road = (1 - smoothstep(2.85, 3.65, abs(lane))) * smoothstep(.62, .91, n.y);
-                        n = SafeNormalize(n + half3(sin((lane + .13) * 4.15) * road * .12, 0, 0));
-                    }
                 }
                 if (_Mode == 3)
                 {
@@ -265,10 +302,10 @@ Shader "Crater Lake/Roadside"
                 #ifdef LIGHTMAP_ON
                     ambient = SAMPLE_GI(i.lightUV.xy, half3(0,0,0), n);
                 #else
-                    if (_Mode == 9 || _Mode == 10)
+                    if (_Mode == 9)
                     {
                         half3 bake = SAMPLE_TEXTURE2D(_Fallback, sampler_Fallback, i.lightUV.zw).rgb;
-                        ambient = bake * bake * (_Mode == 10 ? 1.55 : .48) + (_Mode == 10 ? .075 : .25);
+                        ambient = bake * bake * .48 + .25;
                     }
                     else if (indoor)
                     {
@@ -278,6 +315,17 @@ Shader "Crater Lake/Roadside"
                     else if (_Mode == 6 || _Mode == 1 || _Mode == 4)
                         ambient = lerp(ambient, min(1, max(0, SampleSH(n))), .38);
                 #endif
+                if (_Mode == 10)
+                {
+                    // Keep portal bounce even where Unity's lightmap has an unlit texel.
+                    half3 bake = SAMPLE_TEXTURE2D(_Fallback, sampler_Fallback, i.lightUV.zw).rgb;
+                    half3 bounce = bake * bake * 1.55 + half3(.115, .105, .093);
+                    #ifdef LIGHTMAP_ON
+                        ambient = max(ambient, bounce);
+                    #else
+                        ambient = bounce;
+                    #endif
+                }
                 half3 colour = base.rgb * ambient;
                 colour += Direct(sun, base.rgb, n, v, rough, metal, plant);
                 #ifdef _ADDITIONAL_LIGHTS
@@ -287,6 +335,14 @@ Shader "Crater Lake/Roadside"
                     colour += Direct(light, base.rgb, n, v, rough, metal, plant);
                 LIGHT_LOOP_END
                 #endif
+                if (indoor && _RoadsideBeamPosition.w > 0)
+                {
+                    float3 ray = i.world - _RoadsideBeamPosition.xyz;
+                    float range = length(ray);
+                    half spot = Beam(ray, range) * _RoadsideBeamPosition.w / (1 + .38 * range * range);
+                    half incidence = saturate(dot(n, -ray / max(.001, range)));
+                    colour += base.rgb * half3(1, .77, .48) * spot * (1.2 + 3.4 * incidence);
+                }
                 if (_Mode == 4 || _Mode == 5 || _Mode == 21 || (_Mode == 9 && metal > .1))
                 {
                     half3 reflected = SAMPLE_TEXTURECUBE_LOD(_Reflection, sampler_Reflection, reflect(-v, n), rough * 5).rgb;
@@ -294,7 +350,7 @@ Shader "Crater Lake/Roadside"
                     colour += reflected * fresnel * (1 - rough) * lerp(.7, 1.35, metal);
                     if (_Mode == 5) base.a = saturate(base.a + fresnel * .35);
                 }
-                return half4(Haze(Film(colour), i.world), base.a);
+                return half4(Haze(Film(colour * foundation), i.world), base.a);
             }
             ENDHLSL
         }
