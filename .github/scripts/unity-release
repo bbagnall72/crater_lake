@@ -59,7 +59,11 @@ if developer_data:
         pass
 
 with open(sys.argv[1], encoding="utf-8", errors="replace") as source:
-    log = "".join(deque(source, maxlen=200))
+    # Compiler arguments and keyboard warnings push the errors out of sight.
+    noise = re.compile(r'^(-r:|-define:|-analyzer|> Warning: *Could not resolve keysym)')
+    lines = [line for line in source if not noise.match(line)]
+errors = dict.fromkeys(line for line in lines if re.search(r'error CS\d+|Exception: |^Error|BuildFailed|Shader error', line))
+log = "".join(["Errors:\n", *list(errors)[:60], "\n", *deque(lines, maxlen=300)])
 for value in values:
     if value:
         log = log.replace(value, "[redacted]")
@@ -69,14 +73,12 @@ PY
       echo "Unity did not start. See the failed workflow step." > "$path.txt"
     fi
     {
-      echo "### Unity log (last 200 lines)"
+      echo "### Unity log (errors and last 300 lines)"
       echo '<pre>'
       sed -e 's/\&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' "$path.txt"
       echo '</pre>'
     } >> "$GITHUB_STEP_SUMMARY"
-    if [[ "$UNITY_JOB_STATUS" == failure ]]; then
-      release
-      gh release upload "$tag" "$path.txt" --clobber
-    fi
+    release
+    gh release upload "$tag" "$path.txt" --clobber
     ;;
 esac

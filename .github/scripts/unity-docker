@@ -8,7 +8,9 @@ if [[ "${1:-}" == run && -n "${UNITY_CI_LOG:-}" ]]; then
   if [[ "${UNITY_SOFTWARE_RENDERER:-}" == 1 ]]; then
     renderer=(--env LIBGL_ALWAYS_SOFTWARE=1 --env GALLIUM_DRIVER=llvmpipe)
   fi
-  /usr/bin/docker run "${renderer[@]}" "$@" 2>&1 | tee "$UNITY_CI_LOG"
+  /usr/bin/docker run "${renderer[@]}" "$@" 2>&1 |
+    sed -uE -e 's/[A-Z0-9]{2}(-[A-Z0-9]{4}){4,5}/[serial]/g' -e 's/(Machine Id: *).*/\1[hidden]/' -e 's/(access token ).*/\1[hidden]/' |
+    tee "$UNITY_CI_LOG"
 else
   exec /usr/bin/docker "$@"
 fi

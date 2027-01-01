@@ -27,7 +27,6 @@ internal static class ProofScene
         var pipeline = Asset("Quest", () => UniversalRenderPipelineAsset.Create(renderer));
         pipeline.msaaSampleCount = 4;
         pipeline.supportsHDR = false;
-        pipeline.supportsMainLightShadows = true;
         pipeline.mainLightShadowmapResolution = 1024;
         pipeline.shadowCascadeCount = 1;
         pipeline.shadowDistance = 25f;
