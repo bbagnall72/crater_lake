@@ -97,6 +97,8 @@ internal static class RoadsideScene
             GameObjectUtility.SetStaticEditorFlags(surface.gameObject, StaticEditorFlags.ContributeGI);
         }
 
+        RoadsideMailbox.Hang(root.transform, reflection);
+
         // The terrain tiles stop at the wheat. A single soil quad backs any gap
         // exposed at a grazing angle, where a sky pixel would make a white seam.
         var soil = Material(shader, "Soil below wheat", 8);
