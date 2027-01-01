@@ -5,6 +5,7 @@ import { launch } from './lib.mjs';
 const { open, check, finish } = await launch(5276);
 const play = '?emulate&record&area=test-room';
 const ordinary = '?emulate&area=test-room';
+const fixture = process.env.PLAY_FIXTURE;
 const secret = 'test_recorder_secret_7p1';
 const api = 'https://api.github.com/**';
 const unpack = (bytes) => gunzipSync(Buffer.from(bytes)).toString();
@@ -48,7 +49,7 @@ async function end(page) {
 const local = await open(play, 480, 300);
 await storage(local);
 await enter(local);
-const measurement = await local.evaluate(async () => {
+const measurement = await local.evaluate(async (makeFixture) => {
   const { player, area, recorder } = game;
   const { right, left } = xrDevice.controllers;
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -78,6 +79,69 @@ const measurement = await local.evaluate(async () => {
   await wait(20000);
   const elapsed = performance.now() - start;
   for (const [name, original] of originals) recorder[name] = original;
+  let reference;
+  if (makeFixture) {
+    const { PerspectiveCamera, Quaternion, Vector3, Vector2, Vector4 } = await import('/node_modules/three/build/three.module.js');
+    const { closeView } = await import('/tools/play/replay.mjs');
+    const { renderer } = game;
+    // Slide the lower crate clear of the stack before lifting it into view.
+    for (let i = 0; i < 22; i++) {
+      right.position.z += 0.028;
+      await wait(35);
+    }
+    for (let i = 0; i < 12; i++) {
+      right.position.y += 0.027;
+      await wait(35);
+    }
+    const head = xrDevice.position;
+    const target = crate.mesh.position.clone().sub(player.rig.position);
+    const look = new PerspectiveCamera();
+    look.position.set(head.x, head.y, head.z);
+    look.lookAt(target);
+    xrDevice.quaternion.set(...look.quaternion.toArray());
+    await wait(250);
+    const render = renderer.render;
+    reference = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => { renderer.render = render; resolve(null); }, 4000);
+      renderer.render = function (scene, camera) {
+        render.call(this, scene, camera);
+        const row = recorder.pool[recorder.used - 1];
+        if (!row || row[recorder.header.columns.indexOf('right.held')] !== 'crate.low') return;
+        renderer.render = render;
+        clearTimeout(timeout);
+        const target = renderer.getRenderTarget();
+        const size = renderer.getSize(new Vector2());
+        const viewport = renderer.getViewport(new Vector4());
+        const ratio = renderer.getPixelRatio();
+        const fov = 2 * Math.atan(1 / renderer.xr.getCamera().cameras[0].projectionMatrix.elements[5]) * 180 / Math.PI;
+        const photo = new PerspectiveCamera(fov, 16 / 9, player.camera.near, player.camera.far);
+        photo.position.fromArray(row, 5);
+        photo.quaternion.fromArray(row, 8).normalize();
+        const eye = photo.position.clone();
+        const hand = player.hands.find((hand) => hand.source?.handedness === 'right');
+        renderer.xr.enabled = false;
+        renderer.setRenderTarget(null);
+        renderer.setDrawingBufferSize(640, 360, 1);
+        const snap = () => {
+          render.call(renderer, scene, photo);
+          return renderer.domElement.toDataURL('image/jpeg', 0.93);
+        };
+        try {
+          const viewer = snap();
+          closeView(photo, eye, hand.look.getWorldPosition(new Vector3()), crate.mesh.getWorldPosition(new Vector3()),
+            hand.look.getWorldQuaternion(new Quaternion()), 'right');
+          resolve({ time: row[0], viewer, close: snap() });
+        } catch (error) {
+          reject(error);
+        } finally {
+          renderer.setDrawingBufferSize(size.x, size.y, ratio);
+          renderer.setViewport(viewport);
+          renderer.xr.enabled = true;
+          renderer.setRenderTarget(target);
+        }
+      };
+    });
+  }
   right.updateButtonValue('squeeze', 0);
   await wait(180);
   right.position.set(0, 2.8, 0);
@@ -88,8 +152,8 @@ const measurement = await local.evaluate(async () => {
   left.updateButtonValue('thumbstick', 1);
   await wait(180);
   left.updateButtonValue('thumbstick', 0);
-  return { held, elapsed, frames, average: Object.values(cost).reduce((sum, value) => sum + value, 0) / frames, cost };
-});
+  return { held, elapsed, frames, reference, average: Object.values(cost).reduce((sum, value) => sum + value, 0) / frames, cost };
+}, Boolean(fixture));
 console.log(`Recorder: ${measurement.average.toFixed(3)} ms/frame over ${(measurement.elapsed / 1000).toFixed(1)} s (${measurement.frames} emulated frames)`);
 check('Recorder stays under 0.15 ms per held frame', measurement.held && measurement.frames > 50 && measurement.average < 0.15, JSON.stringify(measurement.cost));
 await local.evaluate(async () => {
@@ -103,6 +167,12 @@ await end(local);
 const savedParts = await parts(local, 1, (parts) => parts.some((part) =>
   unpack(part.bytes).includes('"event":"mark"')));
 const [saved] = savedParts;
+if (fixture) {
+  check('Live reference shows a held crate', !!measurement.reference);
+  fs.mkdirSync(fixture, { recursive: true });
+  for (const part of savedParts) fs.writeFileSync(fixture + '/' + part.name.split('/').at(-1), Buffer.from(part.bytes));
+  fs.writeFileSync(fixture + '/reference.json', JSON.stringify(measurement.reference));
+}
 const batches = savedParts.map((part) => records(unpack(part.bytes)));
 const header = batches[0][0];
 const rows = batches.flatMap(([, ...rows]) => rows);
