@@ -21,8 +21,9 @@
   #recording summary { cursor: pointer; }
   #recording[open] { background: #16242b; border-radius: 8px; padding: 8px 12px; }
   #recording div:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; }
-  #recording button, #record-token { font: inherit; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid #6f8f97; border-radius: 6px; background: #26404a; color: #eef3ee; }
+  #recording button, #record-create, #record-token { font: inherit; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid #6f8f97; border-radius: 6px; background: #26404a; color: #eef3ee; }
   #recording .record-disclosure { flex-basis: 100%; }
+  #record-create { display: inline-flex; align-items: center; font-size: 19px; padding: 8px 24px; border-color: #f0c674; text-decoration: none; }
   #record-token { width: min(15em, 46vw); }
   #record-token::placeholder { color: #bacccd; }
   #hint { position: fixed; left: 0; top: 0; pointer-events: none; font-size: 17px; text-shadow: 0 0 4px #000, 0 0 4px #000; }
@@ -37,8 +38,10 @@
   <details id="recording">
     <summary>Record my play</summary>
     <div id="record-credentials">
-      <span class="record-disclosure">A saved token publishes play recordings to the public game repository.</span>
-      <input id="record-token" type="password" aria-label="Repository access token" placeholder="Repository token" autocomplete="off">
+      <span class="record-disclosure">A saved key sends your play recordings to the public game repository.</span>
+      <a id="record-create" href="https://github.com/settings/personal-access-tokens/new?name=crater-lake-recordings&amp;target_name=bbagnall72&amp;expires_in=90&amp;contents=write" target="_blank" rel="noopener noreferrer">Create a key</a>
+      <span class="record-disclosure">On the GitHub page: choose "Only select repositories" and crater_lake, press Generate token, then its copy button. Come back to this tab and press Paste, then Save.</span>
+      <input id="record-token" type="password" aria-label="Repository access token" placeholder="Key" autocomplete="off">
       <button id="record-paste" type="button">Paste</button>
       <button id="record-save" type="button">Save</button>
     </div>
