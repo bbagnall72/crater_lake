@@ -82,7 +82,7 @@ glyphWall('FISH FROG DEER', 2, 0.5);                                            
 ```
 **Worked by hand.** Brian's standard for every puzzle: the hand makes the real movement, tools snap on and pull off, and every bit of movement is seen, heard and felt. Read "Hands-on" in `docs/PROTOTYPE_PLAN.md`. These parts do the sounds, the buzzing, the snapping and the clicks on a normal screen for you.
 ```ts
-// A thread. Anticlockwise loosens. Keep it short: after 0.7 turns by hand it runs on by itself. With a tool, `stiff` turns need it to loosen and `tighten` turns to finish tightening.
+// A thread. Anticlockwise loosens. Keep it short: it only turns while a hand turns it, twice as far as the wrist, so leave about one turn for the fingers. With a tool, `stiff` turns need it to loosen and `tighten` turns to finish tightening.
 const hole = area.socket({ name: 'hole', at, accepts: 'plug', holds: plug });          // leave `locked` alone, the screw does it
 area.screw({ name: 'thread', socket: hole, turns: 2, stiff: 0.4, tighten: 0.25, tool: 'wrench', onLoose, onOut, onTight, onStiff });
 area.screw({ name: 'bolt', at, turn: [90, 0, 0], turns: 0.5, tool: 'wrench', onOut });     // a bolt of its own; its y axis points out: this one faces south

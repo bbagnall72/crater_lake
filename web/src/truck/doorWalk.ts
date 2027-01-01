@@ -7,6 +7,8 @@ import type { Player } from '../engine/player';
 export const DOOR_OPEN = 0.5;
 /** From inside, the shoulder does the rest. */
 const AJAR = 0.25;
+/** How firm a push has to be to get in, and how near the middle of the truck counts as at the door, in metres. */
+const [FIRM, AT_DOOR] = [0.35, 1.75];
 /** Seconds of pushing at closed doors before the player is told what to do, and before that is said again. */
 const [PUZZLED, TOLD] = [0.8, 25];
 
@@ -41,16 +43,19 @@ class DoorWalk {
     if (push.lengthSq() === 0) this.ready = true;
     if (direction !== this.direction) this.held = 0;
     this.direction = direction;
-    if (!(this.ready && direction && !player.locked && push.lengthSq() > 0.36)) {
+    if (!(this.ready && direction && !player.locked && push.length() > (direction < 0 ? 0.6 : FIRM))) {
       this.held = 0;
       return false;
     }
     const forward = -player.fromHead(player.head().add(push)).z;
     const across = this.side.setFromMatrixColumn(truck.matrixWorld, 0).normalize().dot(push);
     // Nobody turns squarely to the opening before getting out: on the seat, any push ahead that is not toward the other side means "out".
-    const meant = direction < 0 ? forward > 0.5 && across * this.sign > -0.35 : forward > 0.6 && across * -this.sign > 0.6;
+    // At the opening, anyone who walks at the truck wants to sit down, also at a slant, sideways or with half a push.
+    const into = across * -this.sign / push.length();
+    const near = truck.worldToLocal(player.feet()).x * this.sign < AT_DOOR;
+    const meant = direction < 0 ? forward > 0.5 && across * this.sign > -0.35 : into > (near ? 0.3 : 0.6);
     this.held = meant ? this.held + dt : 0;
-    if (this.held < (direction > 0 ? 0.22 : 0.45)) return false;
+    if (this.held < (direction < 0 ? 0.45 : near ? 0.06 : 0.22)) return false;
     this.reset();
     return true;
   }

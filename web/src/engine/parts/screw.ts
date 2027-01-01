@@ -9,23 +9,23 @@ import { Feel, TurnTracker } from './motion';
 import type { Socket } from './socket';
 
 const ROUND = Math.PI * 2;
-/** A tool jumps onto the head from this far. */
-const MAGNET = 0.14;
+/** A tool goes onto the head once its end is this near. From further away it feels torn out of the hand. */
+const MAGNET = 0.06;
+/** Seconds that it takes to slide on. */
+const SLIDES_ON = 0.12;
 /** Metres the hand has to go up, or in and out, to take the tool off again. */
 const LIFT_OFF = 0.12;
 const DRAW_OFF = 0.2;
+/** The same once the tool has done its work: then the slightest pull is enough. */
+const [LIFT_DONE, DRAW_DONE] = [0.025, 0.045];
+/** Metres of pull that lift something out once it is unscrewed. */
+const LOOSE_PULL = 0.03;
 /** After coming off, the tool has to be this far away before it fits again. */
-const AWAY = 0.17;
-/** How quickly a loose thread that was flicked stops spinning. */
-const DRAG = 1.4;
-const MOST_SPIN = 14;
+const AWAY = 0.09;
 /** With fewer turns in than this it can be pulled straight out. */
 const BARELY = 0.15;
 /** Fingers roll a thread further than the wrist turns. */
 const FINGERS = 2;
-/** After this many turns by hand a loose thread goes on by itself, this many radians a second. */
-const RUNS_AFTER = 0.7;
-const RUNNING = 9;
 /** Radians of wrist before it counts: a little the way the job goes, more the other way. */
 const [ONWARD, BACKWARD] = [0.06, 0.5];
 
@@ -85,7 +85,7 @@ export interface ScrewOptions {
 /**
  * A thread. The tool snaps onto the head, follows the hand while it turns, and comes off when the hand is pulled away, so
  * that the player can go back for the next stroke; going back with the tool still on works too, like a ratchet. Loose, it is
- * turned with the fingers. Once it clearly goes well it runs on by itself, so that nobody has to count turns.
+ * turned with the fingers, and it never turns unless a hand turns it: keep threads short, so that nobody has to count turns.
  * Anticlockwise loosens, clockwise tightens.
  */
 export class Screw implements WorkSpot, Handle {
@@ -102,16 +102,14 @@ export class Screw implements WorkSpot, Handle {
   /** Which way clicks turn it: out once it has been tight, in once something new has been put in. */
   private clickWay: 1 | -1 = 1;
   private ratchet: Ratchet | null = null;
-  /** Turns done by hand, and whether it goes on by itself since. */
-  private byHandSoFar = 0;
-  private running = 0;
-  private spin = 0;
-  private coasting = false;
   private base = new Vector3();
   protected baseTurn = new Quaternion();
   private bolt: Object3D;
   private tracker: TurnTracker | null = null;
   private seat = { up: 0, out: 0 };
+  /** Nothing is left for the tool to do, so it comes off easily. */
+  private finished = false;
+  private slide: { at: Vector3; turn: Quaternion; part: number } | null = null;
   protected refused = false;
   /** Busy by itself after a click on a normal screen. */
   private auto: 'tool' | 'fingers' | null = null;
@@ -141,7 +139,7 @@ export class Screw implements WorkSpot, Handle {
     this.feel = new Feel(area, this.bolt, 'squeak', 0.25);
     if (socket) {
       if (socket.prop && this.in) this.hold(socket.prop);
-      socket.onSeat = (prop) => { this.wasTight = false; this.clickWay = -1; this.byHandSoFar = 0; this.in = 0.01; this.hold(prop); };
+      socket.onSeat = (prop) => { this.wasTight = false; this.clickWay = -1; this.in = 0.01; this.hold(prop); };
     }
     area.workSpots.push(this);
     area.register(options.name, this);
@@ -180,23 +178,17 @@ export class Screw implements WorkSpot, Handle {
     }
     const tracker = new TurnTracker(hand, this.position(), this.axis(), 'twist', true);
     const ratchet = new Ratchet(this.likely);
-    this.spin = 0;
-    this.coasting = false;
     return {
       recordValue: () => this.in,
-      update: (dt) => {
+      update: () => {
         const step = ratchet.pass(tracker.update()) * FINGERS;
-        this.spin += (step / dt - this.spin) * 0.3;
-        if (!this.running) {
-          this.byHandSoFar += Math.abs(this.turnBy(step, hand));
-          if (this.byHandSoFar > RUNS_AFTER) this.running = Math.sign(step) || this.likely;
-        }
+        this.turnBy(step, hand);
         const { socket } = this.options;
         if (!socket?.prop) return;
         if (!this.out && step > 0 && this.in < Math.min(BARELY, this.turns / 10)) this.turnBy(Infinity, hand); // it had hardly caught
         if (this.out) player.swapGrip(hand, socket.prop); // it is in the player's hand now
       },
-      release: () => { this.spin = Math.max(-MOST_SPIN, Math.min(MOST_SPIN, this.spin)); this.coasting = true; },
+      release() {},
     };
   }
 
@@ -257,18 +249,26 @@ export class Screw implements WorkSpot, Handle {
     this.options.onTurn?.(this.in / this.turns);
     if (wasStiff && !this.stiff && moved < 0) {
       this.wasTight = false;
+      this.finish();
       this.area.sound.play('good', this.bolt, 0.8);
       this.options.onLoose?.();
     }
     if (this.tight && !this.wasTight) {
       this.wasTight = true;
+      this.finish();
       this.area.sound.play('good', this.bolt);
       this.area.game.player.pulse(hand, 0.9, 80);
       this.options.onTight?.();
     }
-    if (this.out || this.tight || (wasStiff && !this.stiff)) this.byHandSoFar = this.running = 0;
     if (this.out) this.comeOut();
     return moved;
+  }
+
+  private finish() {
+    const hand = this.tool && this.area.physics.handOf(this.tool);
+    if (!hand) return;
+    this.finished = true;
+    this.seat = this.reachOf(hand);
   }
 
   private comeOut() {
@@ -278,6 +278,7 @@ export class Screw implements WorkSpot, Handle {
     if (socket) {
       if (socket.prop) socket.prop.worked = undefined;
       socket.locked = false;
+      if (socket.prop) socket.prop.stuck = LOOSE_PULL;
     }
     this.options.onOut?.();
   }
@@ -288,46 +289,53 @@ export class Screw implements WorkSpot, Handle {
   }
 
   private update(dt: number) {
-    if (this.running) {
-      if (this.stiff || !this.turnBy(this.running * RUNNING * dt, null)) this.running = this.byHandSoFar = 0;
-    } else if (this.coasting) {
-      this.spin -= this.spin * Math.min(1, DRAG * dt);
-      if (Math.abs(this.spin) < 0.4 || this.stiff || !this.turnBy(this.spin * dt, null)) this.coasting = false;
-    }
     if (!this.auto) this.followTool(dt);
     else this.marker.visible = false;
     this.show();
   }
 
-  protected followTool(_dt: number) {
+  protected followTool(dt: number) {
     const { physics } = this.area;
     if (this.tool) {
       const hand = this.tool.held && physics.handOf(this.tool);
       if (!hand) return this.letGo();
       if (this.pulledAway(hand)) return this.takeOff();
       this.angle += this.follow(this.tracker!.update(), hand);
-      if (this.tool) physics.fit(this.tool, this.poseInHand(this.tool));
+      if (this.tool) physics.fit(this.tool, this.slideOn(this.poseInHand(this.tool), dt));
       return;
     }
     const tool = physics.props.find((p) => p.held && !p.fitted && this.takes(p));
-    this.marker.visible = !!tool && (this.stiff || this.in >= this.byHand - 0.01); // loose, the fingers are quicker
+    const useful = this.stiff || this.in >= this.byHand - 0.01; // loose, it is a job for the fingers
+    this.marker.visible = !!tool && useful;
     if (!tool) return;
     const far = this.gap(tool);
     if (far > this.magnet + AWAY - MAGNET) this.refused = false;
-    if (far > this.magnet || this.refused) return;
+    if (far > this.magnet || this.refused || !useful) return;
     const tip = tool.mesh.localToWorld((tool.tip ?? new Vector3()).clone());
     const hand = physics.handOf(tool)!;
     this.tool = tool;
     this.marker.visible = false;
     this.angle = 0;
     this.seat = this.reachOf(hand);
+    this.finished = false;
+    this.slide = { at: tool.mesh.position.clone(), turn: tool.mesh.quaternion.clone(), part: 0 };
     this.tracker = new TurnTracker(hand, this.position(), this.axis());
     this.ratchet = new Ratchet(this.likely);
     const arm = tool.mesh.position.clone().sub(tip).projectOnPlane(this.axis());
     this.side.copy(arm.length() > 0.02 ? arm : new Vector3(0, 0, 1).projectOnPlane(this.axis())).normalize();
     this.area.sound.play('click', this.bolt);
     this.area.game.player.pulse(hand, 0.7, 40);
-    physics.fit(tool, this.toolPose(tool, this.side));
+    physics.fit(tool, this.slideOn(this.toolPose(tool, this.side), dt));
+  }
+
+  /** The way from the hand to the head, instead of a jump. */
+  private slideOn(pose: { at: Vector3; turn: Quaternion }, dt: number) {
+    const { slide } = this;
+    if (!slide) return pose;
+    slide.part += dt / SLIDES_ON;
+    if (slide.part >= 1) { this.slide = null; return pose; }
+    const part = slide.part * slide.part * (3 - 2 * slide.part);
+    return { at: slide.at.clone().lerp(pose.at, part), turn: slide.turn.clone().slerp(pose.turn, part) };
   }
 
   protected magnet = MAGNET;
@@ -355,6 +363,11 @@ export class Screw implements WorkSpot, Handle {
 
   protected pulledAway(hand: Object3D) {
     const { up, out } = this.reachOf(hand);
+    if (this.finished) {
+      // Measured from the nearest that the hand has been since: it may still settle after the last stroke.
+      this.seat = { up: Math.min(this.seat.up, up), out: Math.min(this.seat.out, out) };
+      return up - this.seat.up > LIFT_DONE || out - this.seat.out > DRAW_DONE;
+    }
     return Math.abs(up - this.seat.up) > LIFT_OFF || Math.abs(out - this.seat.out) > DRAW_OFF;
   }
 

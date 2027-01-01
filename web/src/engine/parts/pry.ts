@@ -45,6 +45,7 @@ interface Stroke {
 /** A bar turns around its seat and stays wedged when the hands open. */
 export class Pry extends Screw {
   done = false;
+  protected magnet = 0.14;
   private pushed = 0;
   private seatTurn = new Quaternion();
   private tip = new Vector3();
