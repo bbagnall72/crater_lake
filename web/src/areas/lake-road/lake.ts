@@ -105,6 +105,15 @@ ${basinDepth}`,
     return { x: EYE.x + Math.sin(way) * far, z: EYE.z - Math.cos(way) * far };
   };
   const { lerp, smoothstep } = MathUtils;
+  // Continue behind the east bank and join the west slope behind the lookout.
+  const eastEnd = rimFoot(to);
+  const eastWay = Math.atan2(eastEnd.x - EYE.x, EYE.z - eastEnd.z);
+  const eastFar = Math.hypot(eastEnd.x - EYE.x, eastEnd.z - EYE.z);
+  const eastRing = (u: number) => {
+    const way = lerp(eastWay, westWay + MathUtils.degToRad(255), u);
+    const far = lerp(eastFar, westFar * 0.28, smoothstep(u, 0, 1));
+    return { x: EYE.x + Math.sin(way) * far, z: EYE.z - Math.cos(way) * far };
+  };
   // The high points, shoulders and saddles of the crater. Angles are from the lookout.
   const crest = [[-155, 0.025], [-118, 0.065], [-92, 0.089], [-77, 0.073], [-69, 0.125], [-56, 0.205],
     [-49, 0.174], [-46, 0.187], [-42, 0.14], [-32, 0.126], [-23, 0.095], [-19, 0.112],
@@ -118,7 +127,10 @@ ${basinDepth}`,
   };
   const drawRim = (columns: number, base: (u: number) => { x: number; z: number }, rear: boolean) => {
     const first = land.corners;
-    land.surface(columns, 20, (u, v) => {
+    // Continue the wall below the basin so oblique views cannot see under its toe.
+    const altitudeAt = (v: number) => Math.max(0, (20 * v - 1) / 19);
+    land.surface(columns, 20, (u, row) => {
+      const v = altitudeAt(row);
       const { x, z } = base(u);
       const dx = x - EYE.x, dz = z - EYE.z;
       const distance = Math.hypot(dx, dz);
@@ -128,18 +140,21 @@ ${basinDepth}`,
         ? crestAt(angle - 12) * 0.58 + 0.094 + 0.047 * Math.sin(a * 0.76 + 2) + 0.015 * Math.sin(a * 2.7)
         : crestAt(angle);
       const spurs = Math.sin(a * 2.1 + 0.42 * Math.sin(a * 3.8)) + 0.3 * Math.sin(a * 6.8 + 0.4);
-      const gully = Math.sin(a * 3.6 + 1.3 * Math.sin(a * 0.9) + (1 - v) * 1.4);
+      const channel = a * 2.9 + 1.3 * Math.sin(a * 0.9) + 1.1 * Math.sin(a * 1.4 + v * 4);
+      const gully = Math.sin(channel) + smoothstep(v, 0.24, 0.72) * 0.36 * Math.sin(2 * channel + v * 7);
       const reach = v * (126 + 39 * Math.sin(a) + 16 * spurs) + (rear ? 390 + 82 * Math.sin(a * 0.61) : 0);
-      const height = (distance + reach) * (peak + 0.0065 * spurs + 0.0027 * gully);
-      const rise = v ** (0.8 + 0.25 * Math.sin(a * 1.14)) * (height + EYE.y - LAKE_LEVEL);
+      const behind = smoothstep(Math.abs(angle), 90, 150);
+      const height = (distance + reach) * (peak * (1 - 0.84 * behind) + 0.0065 * spurs + 0.0027 * gully);
+      const rise = v ** (0.8 + 0.25 * Math.sin(a * 1.14)) * Math.max(0, height + EYE.y - LAKE_LEVEL - 54 * behind);
       const folds = Math.sin(Math.PI * v) * (6.5 * spurs + 5.8 * gully);
-      return [x + dx * reach / distance, LAKE_LEVEL - 2 + rise + folds, z + dz * reach / distance];
-    }, { uvAt: (_, v) => [rear ? 1 : 0, v] });
-    land.shade((_, n) => 0.85 + 0.34 * Math.abs(n.x * 0.63 + n.y * 0.41 + n.z * 0.66), first);
+      return [x + dx * reach / distance, LAKE_LEVEL - 2 + rise + folds - 160 * Math.max(0, 1 - 20 * row), z + dz * reach / distance];
+    }, { uvAt: (_, v) => [rear ? 1 : 0, altitudeAt(v)] });
+    land.shade((_, n) => 0.94 + 0.14 * Math.abs(n.x * 0.63 + n.y * 0.41 + n.z * 0.66), first);
   };
   for (const rear of [false, true]) {
     drawRim(110, u => ring(1 - u), rear);
-    drawRim(180, u => rimFoot(lerp(from, to, u)), rear);
+    drawRim(140, u => rimFoot(lerp(from, to, u)), rear);
+    drawRim(40, eastRing, rear);
   }
   // Wooded slopes from the water and the washout to that wall.
   const inner = [...westBank.map(([x, z]) => [x + 7, LAKE_LEVEL, z - 7]), // a little over the water
@@ -177,18 +192,29 @@ ${basinDepth}`,
     float rear = step(0.5, vPicture.x);
     float altitude = vPicture.y;
     vec2 place = vThere.xz;
-    vec3 broad = texture2D(grit, place * 0.0045).rgb;
-    vec3 fine = texture2D(grit, place * 0.019 + vThere.y * 0.002).rgb;
-    // Gullies follow the slope and hold a little snow on the highest reaches.
-    float channel = texture2D(grit, place * vec2(0.011, 0.003) + vec2(vThere.y * 0.006, 0.61)).g;
-    float woodline = smoothstep(0.19, 0.79, altitude + (broad.r - 0.5) * 0.3);
-    float snowLine = smoothstep(104.0, 227.0, vThere.y + 44.0 * (broad.b - 0.5));
-    float snow = snowLine * smoothstep(0.47, 0.77, channel + (fine.b - 0.5) * 0.24) * smoothstep(0.42, 0.86, altitude);
-    vec3 stone = mix(vec3(0.073, 0.087, 0.096), vec3(0.13, 0.139, 0.147), channel * 0.78 + fine.g * 0.22);
-    vec3 forest = mix(vec3(0.025, 0.035, 0.029), vec3(0.044, 0.056, 0.045), broad.g);
-    vec3 slope = mix(forest, stone, woodline);
-    slope = mix(slope, vec3(0.22, 0.235, 0.24), snow * 0.59);
-    slope *= vColor.rgb * (0.84 + 0.28 * fine.r + 0.14 * broad.b);
+    float angle = atan(place.x - (${EYE.x}), -(place.y - (${EYE.z})));
+    // Slope coordinates keep the grain from stretching on near-vertical faces.
+    vec2 face = vec2(angle, altitude);
+    vec3 broad = texture2D(grit, face * vec2(4.4, 0.84) + rear * 0.37).rgb;
+    vec3 fine = texture2D(grit, face * vec2(15.0, 3.1) + broad.rg * 0.14).rgb;
+    // Tributaries diverge uphill. Broken rock and talus soften the edges of the cuts.
+    float bend = sin(angle * 13.0 + altitude * 5.5);
+    float course = angle * 53.0 + bend * 1.6 + broad.r * 2.0;
+    float width = 0.14 + 0.25 * broad.b + 0.12 * (1.0 - altitude);
+    float mainCut = 1.0 - smoothstep(0.04, width, abs(sin(course)));
+    float fork = smoothstep(0.23, 0.84, altitude) * (0.6 + 0.8 * broad.g);
+    float sideCut = (1.0 - smoothstep(0.03, width * 0.7, abs(sin(course + fork))))
+      * smoothstep(0.23, 0.52, altitude);
+    float ravine = max(mainCut, sideCut * 0.78) * smoothstep(0.22, 0.63, fine.r) * smoothstep(0.08, 0.32, altitude);
+    float fan = (1.0 - smoothstep(0.1, width + 0.32, abs(sin(course + 0.16))))
+      * smoothstep(0.08, 0.26, altitude) * (1.0 - smoothstep(0.30, 0.62, altitude));
+    float bare = smoothstep(0.17, 0.65, altitude + (broad.g - 0.5) * 0.88 + fan * 0.26);
+    vec3 stone = mix(vec3(0.060, 0.077, 0.099), vec3(0.132, 0.151, 0.167), broad.r * 0.55 + fine.g * 0.45);
+    stone = mix(stone, vec3(0.054, 0.064, 0.078), ravine * 0.73);
+    vec3 scree = mix(vec3(0.115, 0.111, 0.102), vec3(0.205, 0.187, 0.160), fine.b);
+    stone = mix(stone, scree, fan * smoothstep(0.27, 0.73, fine.g));
+    vec3 forest = mix(vec3(0.020, 0.031, 0.024), vec3(0.047, 0.060, 0.043), broad.b);
+    vec3 slope = mix(forest, stone, bare) * vColor.rgb * (0.79 + 0.39 * fine.r);
     float distanceHaze = smoothstep(420.0, 2100.0, distance(cameraPosition - roadOffset, vThere));
     float mist = 0.11 + 0.24 * distanceHaze + 0.29 * rear;
     vec3 air = mix(vec3(0.098, 0.123, 0.171), haze * 0.9, 0.55);
