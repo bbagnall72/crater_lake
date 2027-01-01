@@ -16,7 +16,9 @@ await page.addInitScript(() => {
     window.travel = async (id) => {
       let there = false;
       void game.go(id).then(() => { there = true; });
-      await t.run(20, () => there);
+      // Loading takes real time, which on a busy computer lasts longer than the same seconds of the game.
+      await t.run(240, () => there);
+      if (!there) throw new Error(`${id} did not load`);
       await t.run(1);
     };
     /** Where something is, as seen from the bed of the truck. */
