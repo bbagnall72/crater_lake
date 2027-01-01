@@ -55,7 +55,7 @@ namespace CraterLake
             var lit = data.kind == "MeshStandardMaterial" || data.kind == "MeshPhysicalMaterial" ||
                 data.kind == "MeshLambertMaterial" || data.kind == "MeshPhongMaterial";
             var shader = !data.visible || data.vertexColors || !data.depthTest || data.kind == "ShaderMaterial" ||
-                data.blending == 2 || !data.depthWrite || data.side == 1 ? shaders[0] :
+                data.blending == 2 || data.blending == 4 || !data.depthWrite || data.side == 1 ? shaders[0] :
                 !lit ? shaders[3] : data.kind == "MeshStandardMaterial" || data.kind == "MeshPhysicalMaterial" ? shaders[1] : shaders[2];
             if (surface.material == null) surface.material = new Material(shader) { enableInstancing = true };
             surface.material.shader = shader;
@@ -72,8 +72,9 @@ namespace CraterLake
             m.SetFloat("_Surface", data.transparent ? 1 : 0);
             m.SetFloat("_Smoothness", 1 - data.roughness);
             m.SetFloat("_Metallic", data.metalness);
-            var src = data.transparent ? BlendMode.SrcAlpha : BlendMode.One;
-            var dst = data.blending == 2 ? BlendMode.One : data.transparent ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero;
+            // three.js numbers: 2 adds, 4 multiplies (the coloured lenses over the lamps).
+            var src = data.blending == 4 ? BlendMode.DstColor : data.transparent ? BlendMode.SrcAlpha : BlendMode.One;
+            var dst = data.blending == 4 ? BlendMode.Zero : data.blending == 2 ? BlendMode.One : data.transparent ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero;
             m.SetFloat("_Src", (float)src); m.SetFloat("_SrcBlend", (float)src);
             m.SetFloat("_Dst", (float)dst); m.SetFloat("_DstBlend", (float)dst);
             var depth = data.depthWrite ? 1 : 0;

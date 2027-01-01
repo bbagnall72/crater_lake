@@ -103,7 +103,8 @@ namespace CraterLake
         }
 
         internal static Finish Find(string name) =>
-            name != null && Looks.TryGetValue(name, out var finish) ? finish : Finish.Bridge;
+            name == null ? Finish.Bridge : Looks.TryGetValue(name, out var finish) ? finish :
+            name.StartsWith("side_mirror_", System.StringComparison.Ordinal) ? Finish.Mirror : Finish.Bridge;
 
         internal void Show(bool shown)
         {

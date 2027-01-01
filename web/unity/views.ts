@@ -34,12 +34,13 @@ export async function observe(t: Tester, name: ViewName, take: (view: View) => v
     beam.position.set(view.x + 0.2, view.y - 0.26, view.z);
     beam.target.position.copy(beam.position).add(new Vector3(0, 0, -1).applyEuler(
       new Euler(view.pitch * Math.PI / 180, view.yaw * Math.PI / 180, 0, 'YXZ')));
-    beam.intensity = 24;
+    // A frame is drawn for the picture, and the item in the backpack switches its beam off in it.
+    Object.defineProperty(beam, 'intensity', { configurable: true, enumerable: true, get: () => 24, set: () => {} });
   }
   await take(view);
   if (name === 'flashlight') {
     beam.position.copy(position);
     beam.target.position.copy(target);
-    beam.intensity = intensity;
+    Object.defineProperty(beam, 'intensity', { configurable: true, enumerable: true, writable: true, value: intensity });
   }
 }
