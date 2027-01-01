@@ -54,7 +54,7 @@ export class Progress {
   private saved = fresh();
   private written = '';
 
-  constructor() {
+  constructor(private flagChanged?: (flag: StoryFlag, on: boolean) => void) {
     try {
       this.saved = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
       if (this.saved.area !== 'test-room' && !storyArea(this.saved.area)) this.saved = fresh();
@@ -72,6 +72,7 @@ export class Progress {
   has(flag: StoryFlag) { return this.saved.flags.includes(flag); }
 
   set(flag: StoryFlag, on = true) {
+    if (this.has(flag) !== on) this.flagChanged?.(flag, on);
     this.saved.flags = this.saved.flags.filter((f) => f !== flag);
     if (on) this.saved.flags.push(flag);
     this.save();

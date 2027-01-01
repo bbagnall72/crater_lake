@@ -86,7 +86,9 @@ export class Socket {
     this.area.physics.moveTo(prop, this.position(), this.place.getWorldQuaternion(new Quaternion()));
     this.area.physics.fix(prop, this.isLocked ? Infinity : PULL_OUT);
     prop.onRefuse = () => this.options.onLocked?.();
+    this.area.game.recorder?.propEvent('fitted', hand, prop);
     prop.onFree = () => {
+      this.area.game.recorder?.propEvent('unfitted', this.area.physics.handOf(prop), prop);
       this.prop = null;
       this.refused = prop; // it must be taken away before it can snap back in
       prop.onFree = prop.onRefuse = undefined;

@@ -53,13 +53,14 @@ export class Sack {
     return Math.max(x, y, z) < LARGEST;
   }
 
-  stow(prop: Prop, silently = false): boolean {
+  stow(prop: Prop, silently = false, hand?: Object3D): boolean {
     const { progress, area, player } = this.game;
     if (!this.fits(prop)) {
       this.game.toast('That does not fit in the backpack');
       return false;
     }
     const label = labelOf(prop);
+    this.game.recorder?.propEvent('backpackIn', hand ?? area.physics.handOf(prop), prop);
     player.letGo(prop);
     if (prop.item) {
       progress.putInSack(prop.item);
@@ -116,6 +117,7 @@ export class Sack {
     if (!key) return this.game.toast('Your backpack is empty');
     const prop = this.bring(key);
     this.game.player.give(prop);
+    this.game.recorder?.propEvent('backpackOut', this.game.area.physics.handOf(prop), prop);
     this.game.toast(labelOf(prop));
   }
 
@@ -176,8 +178,9 @@ export class Sack {
   }
 
   /** Takes something out of the open backpack, which closes. */
-  take(key: string): Prop {
+  take(key: string, hand?: Object3D): Prop {
     const prop = this.bring(key);
+    this.game.recorder?.propEvent('backpackOut', hand ?? null, prop);
     this.close();
     return prop;
   }

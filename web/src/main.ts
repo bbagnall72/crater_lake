@@ -2,6 +2,7 @@ import { WebGLRenderer } from 'three';
 import { Game, isBuilt } from './engine/game';
 import { loadPhysics } from './engine/physics';
 import { restWhatIsStill, skipDarkLamps } from './engine/stillness';
+import { recordingPanel } from './recorder/panel';
 import { VrStart } from './engine/vrStart';
 import { INTERLUDES, STORY, type AreaId } from './story';
 
@@ -72,6 +73,8 @@ async function boot() {
   if (wanted && isBuilt(wanted)) game.progress.assume(wanted);
   await game.load(wanted && isBuilt(wanted) ? wanted : isBuilt(game.progress.area) ? game.progress.area : 'test-room');
   fillAreaList(game);
+  const recording = recordingPanel(game, query.has('record'));
+  game.toggleRecording = recording.toggle;
 
   const resize = () => {
     if (renderer.xr.isPresenting) return;
@@ -86,10 +89,12 @@ async function boot() {
   let playing = false;
   const play = () => {
     playing = true;
+    recording.enter();
     start.style.display = 'none';
     game.sound.wake();
   };
   const stop = () => {
+    recording.stop();
     playing = player.flat = false;
     start.style.display = 'flex';
     hint.textContent = '';
@@ -106,6 +111,7 @@ async function boot() {
       play();
     },
     ended: (problem, details) => {
+      recording.stop();
       player.switchView();
       resize();
       stop();
@@ -124,8 +130,21 @@ async function boot() {
     const dt = Math.min(0.05, Math.max(0.001, seconds));
     game.frameRate.update(seconds, playing, renderer.xr.isPresenting);
     const work = () => {
-      game.update(playing ? dt : 0.001); // the story waits behind the start page
-      try { renderer.render(game.area.scene, player.camera); }
+      try {
+        game.update(playing ? dt : 0.001); // the story waits behind the start page
+        game.recorder?.sample(dt, seconds);
+      } catch (error) {
+        if (renderer.xr.isPresenting) game.recorder?.event('error', null, error instanceof Error ? error.stack : String(error));
+        throw error;
+      }
+      try {
+        if (game.recorder) recording.showDot();
+        renderer.render(game.area.scene, player.camera);
+      }
+      catch (error) {
+        if (renderer.xr.isPresenting) game.recorder?.event('error', null, error instanceof Error ? error.stack : String(error));
+        throw error;
+      }
       finally { game.area.rooms.restore(); }
     };
     if (!renderer.xr.isPresenting) {

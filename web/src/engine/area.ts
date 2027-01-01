@@ -95,7 +95,7 @@ export interface Examined extends Partial<Pick<Selectable, 'enabled' | 'range' |
 export class Area {
   scene = new Scene();
   readonly rooms = new Rooms();
-  physics = new Physics();
+  physics = new Physics(() => this.game.area === this ? this.game.recorder : null);
   readonly footsteps = new Footsteps(this);
   script: Script = {};
   /** Seconds since the player arrived. */
@@ -660,6 +660,10 @@ export class Area {
     if (this.named.has(name)) throw new Error(`Two things in ${this.id} are called "${name}"`);
     this.named.set(name, thing);
     if (thing && typeof thing === 'object' && 'body' in thing && 'name' in thing) thing.name = name;
+  }
+
+  recordingName(thing: object) {
+    for (const [name, named] of this.named) if (named === thing) return name;
   }
 
   unregister(name: string) { this.named.delete(name); }

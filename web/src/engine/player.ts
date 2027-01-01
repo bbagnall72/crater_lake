@@ -7,6 +7,7 @@ import { Hand } from './hand';
 import type { Handle, Selectable } from './hands';
 import { settings } from './settings';
 import type { Prop } from './physics';
+import { StickClicks } from '../recorder/sticks';
 
 const WALK_SPEED = 2;
 const SNAP_TURN = Math.PI / 6;
@@ -47,7 +48,12 @@ export class Player {
   climbing = 0;
   /** Lowered by a button, for crawling while seated. */
   crouched = false;
-  private flatHand = new Hand('right');
+  readonly flatHand = new Hand('right');
+  private stickClicks = new StickClicks(
+    () => this.game.toggleRecording?.(),
+    (hand) => this.game.recorder?.mark(hand),
+    (hand) => this.crouch(hand),
+  );
   private keys = new Set<string>();
   private turned = false;
   private yaw = 0;
@@ -139,6 +145,7 @@ export class Player {
 
   /** Keeps the player's place and direction when the headset takes over the camera, or gives it back. */
   switchView() {
+    this.stickClicks.reset();
     this.leaveBed();
     this.referenceSpace?.removeEventListener('reset', this.recenter);
     this.referenceSpace = this.renderer.xr.isPresenting ? this.renderer.xr.getReferenceSpace() : null;
@@ -260,7 +267,8 @@ export class Player {
     const hand = this.all.find((h) => h.hold === hold);
     if (!hand?.gripping || hand === this.flatHand) return; // a click does the whole job on a normal screen
     hand.grip = null;
-    if ('grab' in to) hand.grip = to.grab(hold, this);
+    this.releasePart(hand);
+    if ('grab' in to) this.grabPart(hand, to);
     else hand.carrying = this.physics.carry(to, hold, false, hand.pinched(to));
   }
 
@@ -319,6 +327,8 @@ export class Player {
       if (stopAtGlass) this.stopHands(false);
       this.updatePointing();
       for (const hand of this.hands) this.updateButtons(hand);
+      const left = this.hands[1].left || this.hands[0].source?.handedness === 'right' ? 1 : 0;
+      this.stickClicks.update(this.hands[left], this.hands[1 - left]);
     } else if (this.flat) {
       const key = (code: string) => (this.keys.has(code) ? 1 : 0);
       this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
@@ -335,6 +345,7 @@ export class Player {
     const { listener } = this.game.sound;
     const pose = inVr ? this.viewerPose()?.transform : null;
     // The XR renderer updates the camera after walking the scene graph, too late for its audio children.
+    if (this.game.recorder) this.game.recorder.view = pose;
     listener.position.copy(pose?.position ?? this.camera.position);
     listener.quaternion.copy(pose?.orientation ?? this.camera.quaternion);
     const { footsteps } = this.game.area;
@@ -457,12 +468,12 @@ export class Player {
     const pad = hand.source?.gamepad;
     if (!pad) return;
     const [x, y] = [pad.axes[2] ?? 0, pad.axes[3] ?? 0];
-    if (!hand.left) return this.snapTurn(x);
+    if (!hand.left) return this.snapTurn(x, hand);
     if (this.game.sack.open) this.game.sack.stick(x);
     this.walk(x, y, dt);
   }
 
-  private snapTurn(x: number) {
+  private snapTurn(x: number, hand: Hand) {
     if (Math.abs(x) < 0.4) this.turned = false;
     if (Math.abs(x) < 0.7 || this.turned || this.climbing) return;
     this.turned = true;
@@ -473,6 +484,7 @@ export class Player {
     this.rig.rotation.y += angle;
     this.settle();
     this.physics.jumpToHands();
+    this.game.recorder?.snapTurn(hand, angle);
   }
 
   // --- Hands in VR --------------------------------------------------------------------------------------------------
@@ -530,6 +542,7 @@ export class Player {
     const released = now.map((down, i) => !down && !!hand.buttons[i]);
     hand.buttons = now;
     this.point(hand);
+    const { recorder } = this.game;
     // One hand each frame: looking round costs a little time.
     if (this.frame++ % 4 === this.hands.indexOf(hand) * 3) this.lookRound(hand);
 
@@ -540,6 +553,7 @@ export class Player {
       if (released[0]) prop.use(false);
     } else if (this.game.menu && hand.target && pressed[0]) {
       hand.pulse();
+      recorder?.event('triggerSelect', hand, hand.target.name);
       this.game.select(hand.target);
       return;
     } else if (tapTarget) {
@@ -549,6 +563,7 @@ export class Player {
         hand.pointPress = null;
         if (hand.triggerClicked && this.game.area.time - hand.pointSince <= TAP) {
           hand.pulse();
+          recorder?.event('triggerSelect', hand, tapTarget.name);
           this.game.select(tapTarget);
           return;
         }
@@ -561,6 +576,9 @@ export class Player {
     if (gripping && !hand.gripping) this.close(hand);
     else if (!gripping && hand.gripping) this.open(hand);
     hand.gripping = gripping;
+    if (recorder && pressed[1] && !hand.carrying?.prop.held && !hand.grip) recorder.missed(hand);
+    if (recorder && pressed[0] && !prop?.use && !hand.nearControl && !tapTarget && !hand.target
+      && !(triggerGrabs && (hand.carrying?.prop.held || hand.grip))) recorder.event('triggerMiss', hand);
 
     if (hand.left) {
       if (pressed[0] && !prop?.use && !hand.nearControl && !tapTarget) this.game.sack.flip();
@@ -568,8 +586,13 @@ export class Player {
       if (pressed[5]) this.game.toggleMenu();
     } else {
       if (pressed[4]) this.game.dialogue.skip();
-      if (pressed[5] || pressed[3]) this.crouched = !this.crouched;
+      if (pressed[5]) this.crouch(hand);
     }
+  }
+
+  private crouch(hand: Hand) {
+    this.crouched = !this.crouched;
+    this.game.recorder?.event('crouch', hand, this.crouched);
   }
 
   /** Lights the hand up when it can take something, or let go of something into the backpack. */
@@ -589,7 +612,7 @@ export class Player {
     const packed = sack.at(hand.hold);
     if (packed) {
       hand.pulse();
-      const prop = sack.take(packed);
+      const prop = sack.take(packed, hand.hold);
       hand.carrying = this.physics.carry(prop, hand.hold, true, hand.pinched(prop));
       return;
     }
@@ -600,12 +623,12 @@ export class Player {
       return;
     }
     hand.pulse();
-    if ('grab' in near) hand.grip = near.grab(hand.hold, this);
-    else if (near.worked) hand.grip = near.worked.grab(hand.hold, this);
+    if ('grab' in near) this.grabPart(hand, near);
+    else if (near.worked) this.grabPart(hand, near.worked, near);
     else hand.carrying = this.physics.carry(near, hand.hold, false, hand.pinched(near));
   }
 
-  private inReach(hand: Hand): Prop | Handle | null {
+  inReach(hand: Hand): Prop | Handle | null {
     const at = hand.hold.getWorldPosition(new Vector3());
     const prop = this.physics.nearest(at, GRAB_REACH);
     let reach = prop ? at.distanceTo(prop.collider.projectPoint(at, true)!.point as Vector3) : GRAB_REACH;
@@ -617,9 +640,23 @@ export class Player {
     return best;
   }
 
+  private grabPart(hand: Hand, part: Handle, from?: Prop) {
+    hand.grip = part.grab(hand.hold, this);
+    if (this.game.recorder) {
+      hand.grippedPart = part;
+      this.game.recorder.grabbedPart(hand, part, from);
+    }
+  }
+
+  private releasePart(hand: Hand) {
+    if (hand.grippedPart) this.game.recorder?.partRelease(hand, hand.grippedPart);
+    hand.grippedPart = null;
+  }
+
   private open(hand: Hand) {
     hand.grip?.release();
     hand.grip = null;
+    this.releasePart(hand);
     const { carrying } = hand;
     hand.carrying = null;
     if (!carrying?.prop.held) return;
@@ -627,7 +664,7 @@ export class Player {
     const { sack } = this.game;
     const stows = hand !== this.flatHand && this.renderer.xr.isPresenting && sack.catches(hand.hold) && sack.fits(carrying.prop);
     this.physics.release(carrying);
-    if (stows) sack.stow(carrying.prop);
+    if (stows) sack.stow(carrying.prop, false, hand.hold);
   }
 
   private point(hand: Hand) {
@@ -685,7 +722,8 @@ export class Player {
         KeyQ: () => this.game.sack.next(carrying?.prop ?? null),
         KeyN: () => this.game.toggleNotepad(null),
         KeyM: () => this.game.toggleMenu(),
-        KeyC: () => { this.crouched = !this.crouched; },
+        KeyR: () => { if (!e.ctrlKey && !e.metaKey && !e.altKey) this.game.toggleRecording?.(); },
+        KeyC: () => this.crouch(this.flatHand),
         Space: () => this.game.dialogue.skip(),
       };
       actions[e.code]?.();

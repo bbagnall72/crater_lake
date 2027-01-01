@@ -22,7 +22,7 @@ export class Palms {
   private turn = new Quaternion();
 
   constructor(private area: Area) {
-    this.palms = area.game.player.hands.map((hand) => ({ hand, palm: area.physics.addPalm((push) => hand.pulse(Math.min(0.5, 0.12 + push * 0.12), 18)), idle: 0, on: false, inside: 0, last: new Vector3() }));
+    this.palms = area.game.player.hands.map((hand) => ({ hand, palm: area.physics.addPalm((push) => hand.pulse(Math.min(0.5, 0.12 + push * 0.12), 18), hand.hold), idle: 0, on: false, inside: 0, last: new Vector3() }));
   }
 
   update(dt: number) {

@@ -51,6 +51,7 @@ export class Ladder implements Handle {
     const start = hand.getWorldPosition(new Vector3());
     player.climbing++;
     return {
+      recordPoint: () => start,
       update: () => player.shift(start.clone().sub(hand.getWorldPosition(new Vector3()))),
       release: () => {
         player.climbing--;

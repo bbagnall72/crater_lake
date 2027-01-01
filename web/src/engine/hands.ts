@@ -8,6 +8,8 @@ export interface Grip {
   on?: Object3D;
   /** The point held, in the moving part. */
   at?: Vector3;
+  recordPoint?(): Vector3;
+  recordValue?(): number;
   /** Curl all fingers around a knob or similar grip. */
   fist?: boolean;
   update(dt: number): void;
@@ -18,8 +20,10 @@ export interface Grip {
 export interface Handle {
   /** The visible objects, for clicking on a normal screen. */
   meshes: Object3D[];
+  value?: number;
+  position?(): Vector3;
   /** Metres from a point to the nearest place to hold. */
-  distance(at: Vector3): number;
+  distance(at: Vector3, measureUnavailable?: boolean): number;
   grab(hand: Object3D, player: Player): Grip;
   /** On a normal screen a click does the whole movement by itself. */
   click(player: Player, point?: Vector3): void;

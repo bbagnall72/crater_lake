@@ -14,6 +14,7 @@ import { Things } from './things';
 import { OutsideWords } from './outsideWords';
 import { settings } from './settings';
 import { Panel } from './text';
+import type { Recorder } from '../recorder/recorder';
 import { FrameRate } from './frameRate';
 
 const builders = import.meta.glob<BuildArea>('../areas/*/index.ts', { import: 'default' });
@@ -29,7 +30,9 @@ function nextBuilt(id: string): AreaId | null {
 
 /** Runs one area at a time and everything that stays between them: the player, the sack, the notepad, menus and progress. */
 export class Game {
-  progress = new Progress();
+  recorder: Recorder | null = null;
+  toggleRecording?: () => void;
+  progress = new Progress((flag, on) => this.recorder?.event('flag', null, { flag, on }));
   sound = new Sound();
   dialogue = new Dialogue();
   sack = new Sack(this);
@@ -98,6 +101,7 @@ export class Game {
     this.leave(seamless);
     const area = new Area(this, id);
     this.area = area;
+    this.recorder?.enter(area.id);
     area.script = script ?? {};
     this.progress.enter(id);
     this.dialogue.prepare(area);
@@ -127,6 +131,7 @@ export class Game {
     this.closeMenu();
     this.leave(true, keepView);
     this.area = area;
+    this.recorder?.enter(area.id);
     area.scene.removeFromParent();
     this.progress.enter(area.id);
     this.dialogue.prepare(area);
@@ -183,6 +188,7 @@ export class Game {
 
   /** A short message in the middle of the view, where eyes in a headset can read it. One that comes while another is up waits its turn. */
   toast(text: string, seconds = 2.5) {
+    this.recorder?.event('toast', null, text);
     if (this.toastLeft > 0) {
       this.nextToasts = [...this.nextToasts, { text, seconds }].slice(-2);
       this.toastLeft = Math.min(this.toastLeft, seconds > 2.5 ? 1.5 : this.toastLeft);
@@ -255,8 +261,12 @@ export class Game {
       } },
       { name: 'close', text: 'Close this menu', action: () => this.closeMenu() },
       { name: 'quit', text: 'Quit the game', paper: '#8a3428', action: () => { this.closeMenu(); this.quit(); } },
-    ], `${titleOf(this.area.id)}  ${this.rate}`);
+    ], `${titleOf(this.area.id)}  ${this.recorder?.rate ?? this.rate}`);
     this.menuIsDebug = true;
+  }
+
+  recordingRate(rate: string) {
+    if (this.menuIsDebug) this.menu?.setTitle(`${titleOf(this.area.id)}  ${rate}`);
   }
 
   update(dt: number) {

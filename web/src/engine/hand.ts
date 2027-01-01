@@ -14,6 +14,7 @@ export class Hand {
   hold = new Group();
   carrying: Carry | null = null;
   grip: Grip | null = null;
+  grippedPart: Handle | null = null;
   gripping = false;
   buttons: boolean[] = [];
   source: XRInputSource | null = null;

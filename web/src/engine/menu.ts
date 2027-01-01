@@ -18,6 +18,7 @@ export interface MenuRow { name: string; text: string; faded?: boolean; paper?: 
 export class Menu extends Group {
   selectables: Selectable[] = [];
   private panels: Panel[] = [];
+  private heading?: Panel;
 
   constructor(rows: MenuRow[], player: Player, clearance: Clearance, title = '', mostRows = 9) {
     super();
@@ -28,7 +29,10 @@ export class Menu extends Group {
       this.add(panel);
       this.panels.push(panel);
     };
-    if (title) add(new Panel({ width: COLUMN * columns, height: ROW, paper: '#16242b', centred: true, onTop: true, line: 0.055 }, title), 0, (tall / 2 + 0.6) * ROW);
+    if (title) {
+      this.heading = new Panel({ width: COLUMN * columns, height: ROW, paper: '#16242b', centred: true, onTop: true, line: 0.055 }, title);
+      add(this.heading, 0, (tall / 2 + 0.6) * ROW);
+    }
     rows.forEach((row, i) => {
       const panel = new Panel({ width: COLUMN - 0.03, height: ROW - 0.015, paper: row.faded ? '#3a4448' : row.paper ?? '#26505e', ink: row.faded ? '#9aa5a8' : '#fff', line: 0.048, onTop: true }, row.text);
       add(panel, (Math.floor(i / mostRows) - (columns - 1) / 2) * COLUMN, ((tall - 1) / 2 - (i % mostRows)) * ROW);
@@ -58,6 +62,8 @@ export class Menu extends Group {
     this.position.copy(head).addScaledVector(ahead, best * this.scale.x).add(new Vector3(0, DOWN * this.scale.x, 0));
     this.rotation.y = Math.atan2(-ahead.x, -ahead.z);
   }
+
+  setTitle(title: string) { this.heading?.write(title); }
 
   /** Lights up the row that is pointed at. */
   highlight(target: Selectable | null) {

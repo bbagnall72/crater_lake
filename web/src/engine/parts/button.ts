@@ -60,12 +60,12 @@ export class Button implements Handle {
   private get rest() { return this.on ? this.travel * 0.4 : this.travel; }
 
   position() { return this.place.getWorldPosition(new Vector3()); }
-  distance(at: Vector3) { return this.options.fingerOnly ? Infinity : Math.max(0, at.distanceTo(this.position()) - 0.02); }
+  distance(at: Vector3, measureUnavailable = false) { return this.options.fingerOnly && !measureUnavailable ? Infinity : Math.max(0, at.distanceTo(this.position()) - 0.02); }
 
   /** A hand that closes on it has pressed it. */
   grab(hand: Object3D): Grip {
     this.press(hand);
-    return { update: () => { this.cap.position.z = 0; }, release() {} };
+    return { recordValue: () => Number(this.on), update: () => { this.cap.position.z = 0; }, release() {} };
   }
 
   click() {

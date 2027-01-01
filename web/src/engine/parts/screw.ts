@@ -183,6 +183,7 @@ export class Screw implements WorkSpot, Handle {
     this.spin = 0;
     this.coasting = false;
     return {
+      recordValue: () => this.in,
       update: (dt) => {
         const step = ratchet.pass(tracker.update()) * FINGERS;
         this.spin += (step / dt - this.spin) * 0.3;

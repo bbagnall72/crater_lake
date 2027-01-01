@@ -106,20 +106,20 @@ export abstract class Mechanism implements Handle {
     if (this.options.ghost) this.area.physics.setGhost(this.mover, this.options.ghost === 'always' || this.ajar);
   }
 
-  distance(at: Vector3) {
+  distance(at: Vector3, measureUnavailable = false) {
     const { handle, grips, knobs, outward } = this.options;
     if (grips) {
       const local = this.part.worldToLocal(at.clone());
       const gap = local.distanceTo(this.gripAt(local));
-      return gap < 0.115 ? gap : Infinity;
+      return measureUnavailable || gap < 0.115 ? gap : Infinity;
     }
     if (knobs) return Math.max(0, at.distanceTo(this.part.localToWorld(this.knobAt(at))) - HANDLE_REACH);
     if (handle && !this.ajar) {
       const place = new Vector3(...handle);
-      if (outward && this.part.worldToLocal(at.clone()).sub(place).dot(new Vector3(...outward)) < -BEHIND) return Infinity;
+      if (!measureUnavailable && outward && this.part.worldToLocal(at.clone()).sub(place).dot(new Vector3(...outward)) < -BEHIND) return Infinity;
       return Math.max(0, at.distanceTo(this.part.localToWorld(place)) - HANDLE_REACH);
     }
-    return Math.min(Infinity, ...this.mover.colliders.map((c) => at.distanceTo(c.projectPoint(at, true)!.point as Vector3)));
+    return Math.min(Infinity, ...this.mover.colliders.map((c) => at.distanceTo(c.projectPoint(at, !measureUnavailable)!.point as Vector3)));
   }
 
   click() {

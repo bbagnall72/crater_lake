@@ -8,7 +8,7 @@
 <style>
   html, body { margin: 0; height: 100%; background: #16242b; overflow: hidden; color: #eef3ee; font-family: system-ui, sans-serif; }
   canvas { display: block; }
-  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; background: rgba(16, 28, 34, .82); }
+  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; background: rgba(16, 28, 34, .82); }
   h1 { font-size: clamp(32px, 6vw, 68px); margin: 0; }
   p { margin: 0; max-width: 38em; line-height: 1.5; font-size: 18px; }
   button { font: inherit; font-size: 26px; padding: 16px 40px; min-width: 320px; border: 2px solid #f0c674; border-radius: 10px; background: #a5521f; color: #fff; cursor: pointer; }
@@ -17,6 +17,14 @@
   button:disabled { opacity: .5; cursor: default; }
   #log { display: none; margin: 0; max-width: 92vw; max-height: 38vh; overflow: auto; text-align: left; font: 15px/1.45 monospace; white-space: pre-wrap; background: #000a; border-radius: 8px; padding: 12px 16px; }
   select { font: inherit; font-size: 17px; padding: 8px 12px; border-radius: 8px; background: #26404a; color: #fff; border: 1px solid #6f8f97; }
+  #recording { font-size: 15px; max-width: 38em; color: #c5d2d1; }
+  #recording summary { cursor: pointer; }
+  #recording[open] { background: #16242b; border-radius: 8px; padding: 8px 12px; }
+  #recording div:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; }
+  #recording button, #record-token { font: inherit; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid #6f8f97; border-radius: 6px; background: #26404a; color: #eef3ee; }
+  #recording .record-disclosure { flex-basis: 100%; }
+  #record-token { width: min(15em, 46vw); }
+  #record-token::placeholder { color: #bacccd; }
   #hint { position: fixed; left: 0; top: 0; pointer-events: none; font-size: 17px; text-shadow: 0 0 4px #000, 0 0 4px #000; }
   .small { font-size: 15px; }
 </style>
@@ -26,6 +34,21 @@
   <h1>The Mystery of Crater Lake</h1>
   <button id="vr" disabled>Loading…</button>
   <button id="flat" class="alt" disabled>Look around on this screen</button>
+  <details id="recording">
+    <summary>Record my play</summary>
+    <div id="record-credentials">
+      <span class="record-disclosure">A saved token publishes play recordings to the public game repository.</span>
+      <input id="record-token" type="password" aria-label="Repository access token" placeholder="Repository token" autocomplete="off">
+      <button id="record-paste" type="button">Paste</button>
+      <button id="record-save" type="button">Save</button>
+    </div>
+    <div>In the game, click both thumbsticks in for one second to start, and again to stop. A short click of the left one marks "that felt wrong".</div>
+    <div>
+      <output aria-live="polite">Recording is off</output>
+      <button id="record-forget" type="button" hidden>Forget</button>
+      <button id="record-download" type="button">Save kept recordings</button>
+    </div>
+  </details>
   <label>Start at <select id="area"></select></label>
   <p id="note"></p>
   <pre id="log"></pre>

@@ -1,8 +1,9 @@
 name: Publish the playtest page
-# Every push to main replaces the live page.
+# Recording uploads do not replace the live page.
 on:
   push:
     branches: [main]
+    paths-ignore: ['play-logs/**']
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,5 +1,6 @@
 import RAPIER, { type Collider, type ColliderDesc, type ImpulseJoint, type RigidBody } from '@dimforge/rapier3d-compat';
 import type { Handle } from './hands';
+import type { Recorder } from '../recorder/recorder';
 import type { Made } from './progress';
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 
@@ -121,7 +122,7 @@ export interface Mover {
 }
 
 /** An open hand of the player. */
-export interface Palm { body: RigidBody; speed: Vector3 }
+export interface Palm { body: RigidBody; speed: Vector3; hand?: Object3D }
 
 /** `other` is null when the thing that touched is not a loose object. `push` is its weight times its speed. */
 export type Touched = (touch: { other: Prop | null; speed: number; push: number; surface: Surface }) => void;
@@ -163,11 +164,12 @@ export class Physics {
   private edges = new Set<number>();
   private surfaces = new Map<number, Surface>();
   private propByCollider = new Map<number, Prop>();
+  private recordedContacts = new WeakSet<Prop>();
   private palmByCollider = new Map<number, Palm>();
   private walker = this.world.createCharacterController(0.02);
   private playerShape = this.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, PLAYER_RADIUS).setCollisionGroups(0));
 
-  constructor() {
+  constructor(private recording?: () => Recorder | null) {
     this.walker.setMaxSlopeClimbAngle((60 * Math.PI) / 180);
   }
 
@@ -271,9 +273,9 @@ export class Physics {
   }
 
   /** A hand that pushes loose things: a palm, and fingers that reach forward (-z). `touched` gets how hard it hit something. */
-  addPalm(touched: (push: number) => void): Palm {
+  addPalm(touched: (push: number) => void, hand?: Object3D): Palm {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setCanSleep(false).setEnabled(false));
-    const palm: Palm = { body, speed: new Vector3() };
+    const palm: Palm = { body, speed: new Vector3(), hand };
     const along = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
     for (const shape of [ball(0.036), RAPIER.ColliderDesc.capsule(0.035, 0.022).setTranslation(0, 0, -0.065).setRotation(along)]) {
       const collider = this.world.createCollider(shape.setFriction(0.7).setRestitution(0).setCollisionGroups(PALM_GROUP), body);
@@ -472,8 +474,15 @@ export class Physics {
       spin: new Vector3(),
       from: prop.mesh.position.clone(),
     };
+    const recorder = this.recording?.();
+    recorder?.held(carry, centred, !!pinched, at);
+    if (recorder) this.recordedContacts.add(prop);
     prop.held = prop.taken = true;
-    for (let i = 0; i < prop.body.numColliders(); i++) prop.body.collider(i).setCollisionGroups(HELD_GROUP);
+    for (let i = 0; i < prop.body.numColliders(); i++) {
+      const collider = prop.body.collider(i);
+      collider.setCollisionGroups(HELD_GROUP);
+      if (recorder) collider.setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
+    }
     prop.body.setGravityScale(0, true);
     if (centred && prop.stuck !== Infinity) this.free(prop);
     if (centred && !prop.stuck) {
@@ -492,11 +501,16 @@ export class Physics {
     return this.carries.find((c) => c.prop === prop)?.hand ?? null;
   }
 
+  hasCarry(carry: Carry) { return this.carries.includes(carry); }
+
   carriesOf(prop: Prop) { return this.carries.filter((carry) => carry.prop === prop); }
 
   /** Sets a held tool on something. It leaves the hand's movement and touches nothing until `fit(tool, null)`. */
-  fit(tool: Prop, pose: { at: Vector3; turn: Quaternion } | null) {
-    if (!tool.fitted !== !pose) for (const collider of [tool.collider, tool.head]) collider?.setSensor(!!pose);
+  fit(tool: Prop, pose: { at: Vector3; turn: Quaternion } | null, hand?: Object3D) {
+    if (!tool.fitted !== !pose) {
+      for (const collider of [tool.collider, tool.head]) collider?.setSensor(!!pose);
+      this.recording?.()?.propEvent(pose ? 'fitted' : 'unfitted', hand ?? this.handOf(tool), tool);
+    }
     tool.fitted = pose ?? undefined;
     if (pose) this.moveTo(tool, pose.at, pose.turn);
   }
@@ -515,27 +529,38 @@ export class Physics {
   }
 
   /** Lets go. The prop keeps the speed and spin the hand gave it. */
-  release(carry: Carry) {
+  release(carry: Carry, slipped = false) {
     if (!this.carries.includes(carry)) return; // it already slipped out
+    const recorder = this.recording?.();
     this.carries.splice(this.carries.indexOf(carry), 1);
-    if (carry.prop.lever === 'seated' && this.handOf(carry.prop)) return;
+    if (carry.prop.lever === 'seated' && this.handOf(carry.prop)) {
+      recorder?.release(carry, slipped);
+      return;
+    }
     carry.prop.held = false;
     const { body } = carry.prop;
-    for (let i = 0; i < body.numColliders(); i++) body.collider(i).setCollisionGroups(LOOSE_GROUP);
+    const recorded = this.recordedContacts.delete(carry.prop);
+    for (let i = 0; i < body.numColliders(); i++) {
+      const collider = body.collider(i);
+      collider.setCollisionGroups(LOOSE_GROUP);
+      if (recorded && !this.listeners.has(collider.handle)) collider.setActiveEvents(RAPIER.ActiveEvents.NONE);
+    }
     if (carry.prop.lever) {
-      this.fit(carry.prop, null);
+      this.fit(carry.prop, null, carry.hand);
       if (carry.prop.lever === 'returning') this.free(carry.prop);
       carry.prop.body.setGravityScale(1, true);
+      recorder?.release(carry, slipped);
       carry.prop.onRelease?.();
       return;
     }
-    this.fit(carry.prop, null);
+    this.fit(carry.prop, null, carry.hand);
     if (carry.prop.stuck >= LEAST_GIVE && carry.prop.stuck !== Infinity) carry.prop.body.setTranslation(carry.from, true);
     carry.prop.body.setGravityScale(1, true);
     if (!carry.prop.stuck) {
       carry.prop.body.setLinvel(carry.velocity, true);
       carry.prop.body.setAngvel(carry.spin, true);
     }
+    recorder?.release(carry, slipped);
     carry.prop.onRelease?.();
   }
 
@@ -571,7 +596,7 @@ export class Physics {
       }
       const speeds = this.beforeImpact;
       speeds.clear();
-      if (this.listeners.size) for (const prop of this.props) {
+      if (this.listeners.size || this.carries.length && this.recording?.()) for (const prop of this.props) {
         if (!prop.body.isSleeping()) speeds.set(prop, prop.body.linvel() as Vector3);
       }
       this.world.step(this.events);
@@ -598,16 +623,21 @@ export class Physics {
 
   private reportTouches(speeds: Map<Prop, Vector3>) {
     const touches: (() => void)[] = [];
+    const recorder = this.recording?.();
     this.events.drainCollisionEvents((first, second, started) => {
       if (!started) return;
       for (const [own, other] of [[first, second], [second, first]]) {
         const listeners = this.listeners.get(own);
-        if (!listeners) continue;
-        const [me, prop] = [this.propByCollider.get(own), this.propByCollider.get(other) ?? null];
+        const me = this.propByCollider.get(own);
+        const hand = recorder && (this.palmByCollider.get(own)?.hand ?? (me?.held ? this.handOf(me) : null));
+        if (!listeners && !hand) continue;
+        const prop = this.propByCollider.get(other) ?? null;
         const speedOf = (handle: number, loose?: Prop | null) => this.palmByCollider.get(handle)?.speed ?? speeds.get(loose!) ?? new Vector3();
         const speed = new Vector3().subVectors(speedOf(other, prop), speedOf(own, me)).length();
-        if (speed < SOFT_TOUCH) continue;
-        const touch = { other: prop, speed, push: speed * (prop ?? me)!.body.mass(), surface: this.surfaces.get(other) ?? 'earth' };
+        const surface = this.surfaces.get(other) ?? 'earth';
+        if (hand) recorder.touch(hand, me, prop, surface, speed);
+        if (!listeners || speed < SOFT_TOUCH) continue;
+        const touch = { other: prop, speed, push: speed * (prop ?? me)!.body.mass(), surface };
         for (const listener of listeners) touches.push(() => listener(touch));
       }
     });
@@ -627,6 +657,7 @@ export class Physics {
   private pull(carry: Carry, seconds: number) {
     const { body } = carry.prop;
     const { at, turn } = this.target(carry);
+    this.recording?.()?.goal(carry, at, turn);
     const gap = at.sub(body.translation() as Vector3);
     if (carry.prop.fitted || carry.prop.lever) return;
     if (carry.prop.stuck) {
@@ -639,7 +670,7 @@ export class Physics {
       return;
     }
     if (gap.length() > (carry.prop.slip ?? SLIP_DISTANCE) || (this.keepHeld && gap.length() > SNAG_DISTANCE)) {
-      if (!this.keepHeld) return this.release(carry);
+      if (!this.keepHeld) return this.release(carry, true);
       const target = this.target(carry);
       body.setTranslation(target.at, true);
       body.setRotation(target.turn, true);

@@ -69,6 +69,7 @@ export class Tie implements WorkSpot, Handle {
   grab(hand: Object3D): Grip {
     const tracker = this.track(hand);
     return {
+      recordValue: () => this.wound,
       update: () => {
         if (!this.rope) return;
         const before = this.wound;
