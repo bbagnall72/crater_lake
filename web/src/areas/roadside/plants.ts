@@ -8,7 +8,7 @@ import { PICTURES } from './pictures';
 
 export type Kind = 'dry' | 'green' | 'wheat' | 'seed';
 const CELL: Record<Kind, [number, number]> = { dry: [0, 0], green: [0.5, 0], wheat: [0, 0.5], seed: [0.5, 0.5] };
-const PIECE = 16; // metres: each piece is drawn only when it is in view
+const PIECE = 32; // metres: each piece is drawn only when it is in view
 
 /** A tuft of flat pictures that stand on the ground at `x`, `y`, `z`. `roll` throws the dice for its small differences. */
 export function drawClump(piece: Builder, roll: () => number, kind: Kind, x: number, z: number, wide: number, high: number, cards: number, y = 0, tint = 0.85 + roll() * 0.3) {

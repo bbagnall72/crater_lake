@@ -290,3 +290,30 @@ public static class Build
         }
     }
 }
+
+#if UNITY_ANDROID
+internal sealed class QuestManifest : UnityEditor.Android.IPostGenerateGradleAndroidProject
+{
+    public int callbackOrder => int.MaxValue;
+
+    public void OnPostGenerateGradleAndroidProject(string path)
+    {
+        StripEyeTracking(Path.Combine(path, "src/main/AndroidManifest.xml"));
+        StripEyeTracking(Path.Combine(path, "../launcher/src/main/AndroidManifest.xml"));
+    }
+
+    private static void StripEyeTracking(string path)
+    {
+        if (!File.Exists(path)) return;
+        var manifest = System.Xml.Linq.XDocument.Load(path);
+        System.Xml.Linq.XNamespace android = "http://schemas.android.com/apk/res/android";
+        var entries = manifest.Root.Elements().Where(element =>
+            ((string)element.Attribute(android + "name"), element.Name.LocalName) is
+            ("com.oculus.permission.EYE_TRACKING", "uses-permission") or
+            ("oculus.software.eye_tracking", "uses-feature")).ToArray();
+        if (entries.Length == 0) return;
+        foreach (var entry in entries) entry.Remove();
+        manifest.Save(path);
+    }
+}
+#endif

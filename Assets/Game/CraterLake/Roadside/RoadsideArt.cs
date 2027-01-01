@@ -9,7 +9,7 @@ namespace CraterLake
         internal enum Finish
         {
             Bridge, Wood, Road, Plants, Truck, Glass, Skin, Sky, Hills, Shell, Room,
-            Steam, Shafts, Props, Bulb, TrimmedWood, Hide, BrowserLight, Flashlight, Lamp, RoadNear, Mirror = 22
+            Steam, Shafts, Props, Bulb, TrimmedWood, Hide, BrowserLight, Flashlight, Lamp, RoadNear, Mirror = 22, Chrome
         }
 
         // Bridge objects keep their geometry, transform and visibility unless their look is replaced here.
@@ -41,11 +41,13 @@ namespace CraterLake
             ["generator_light"] = Finish.Lamp,
             ["generator_bulb"] = Finish.Bulb,
             ["truck_finish"] = Finish.Truck,
+            ["truck_chrome"] = Finish.Chrome,
             ["truck_cabin_finish"] = Finish.Props,
             ["steering"] = Finish.Props,
             ["truck_glass"] = Finish.Glass,
             ["side_window_glass"] = Finish.Glass,
             ["mirror_glass"] = Finish.Mirror,
+            ["rear_mirror"] = Finish.Mirror,
             ["player_hand"] = Finish.Skin,
             ["radiator_steam"] = Finish.Steam,
         };
@@ -56,7 +58,7 @@ namespace CraterLake
         [SerializeField] private Texture2D woodDetail, groundDetail, gravelDetail, sky;
         [SerializeField] private Transform beamDust;
         [SerializeField] private Cubemap reflection;
-        private Light flashlight;
+        private Light flashlight, generator;
         private float flashlightIntensity;
         private bool active;
         private readonly Dictionary<Renderer, ShadowCastingMode> props = new();
@@ -141,7 +143,12 @@ namespace CraterLake
                 if (size <= 2.25f) renderer.shadowCastingMode = ShadowCastingMode.Off;
                 // The closest point and a stereo margin avoid dropping a prop as the player turns.
                 var distance = Mathf.Max(0, Mathf.Sqrt(box.SqrDistance(eye)) - .1f);
-                renderer.forceRenderingOff = size < distance * distance * .000012f ||
+                // Tiny loose objects around the shack can drop out at the roadside view.
+                // Keep the finer cutoff around the truck and when the player is close.
+                var shackDetail = box.min.x > 8.6f && box.max.x < 17.5f &&
+                    box.min.z > 4.5f && box.max.z < 10.2f && distance > 12;
+                var angularSize = shackDetail ? .000085f : .000012f;
+                renderer.forceRenderingOff = size < distance * distance * angularSize ||
                     size <= 36 && BehindWall(eye, box);
             }
             foreach (var renderer in removed) props.Remove(renderer);
@@ -266,6 +273,7 @@ namespace CraterLake
             }
             if (finish == Finish.Lamp)
             {
+                generator = light;
                 light.color = new Color32(255, 190, 115, 255);
                 light.intensity = intensity * .62f;
             }
@@ -275,6 +283,8 @@ namespace CraterLake
         {
             Shader.SetGlobalVector("_RoadsideSun", SunDirection);
             Shader.SetGlobalFloat("_RoadsideWind", .52f + .34f * Mathf.Sin(Time.time * .37f));
+            Shader.SetGlobalFloat("_RoadsideGeneratorOn",
+                generator != null && generator.isActiveAndEnabled && generator.intensity > 0 ? 1 : 0);
             var lit = active && flashlight != null && flashlight.isActiveAndEnabled && flashlightIntensity > 0;
             if (beamDust != null && beamDust.gameObject.activeSelf != lit) beamDust.gameObject.SetActive(lit);
             if (!lit)

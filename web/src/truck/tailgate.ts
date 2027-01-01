@@ -23,6 +23,7 @@ export function addTailgate(area: Area, truck: Object3D, look: Mesh, flap: Mesh)
     name: 'tailgate_handle', parent: gate.part, at: GATE_HANDLE.map((n, i) => n - GATE[i]) as V3, axis: 'x', degrees: -30, pull: [0, 0, 0.035],
     door: gate, sounds: { move: 'tick', open: 'tailgate_handle' }, onOpen: () => { gate.locked = false; },
   });
+  flap.name = 'truck_chrome';
   handle.part.add(flap);
   area.block({ parent: handle.part, box: [0.16, 0.055, 0.03], at: [0, -0.027, 0.008] });
 

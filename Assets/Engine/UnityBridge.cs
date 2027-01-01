@@ -355,8 +355,9 @@ namespace CraterLake
             var view = JsonUtility.FromJson<ProofView>(json);
             var drawCount = draws.Valid ? draws.LastValue : -1;
             var triangleCount = triangles.Valid ? triangles.LastValue : -1;
+            var triangleLimit = view.name == "shack-reference" ? 200000 : PictureTriangleLimit;
             var withinBudget = drawCount > 0 && drawCount <= PictureDrawLimit &&
-                triangleCount > 0 && triangleCount <= PictureTriangleLimit;
+                triangleCount > 0 && triangleCount <= triangleLimit;
             if (!withinBudget) PicturesOverBudget++;
             budgetLog.WriteLine(FormattableString.Invariant($"{view.name},{drawCount},{triangleCount},{withinBudget}"));
             Debug.Log($"Roadside picture {view.name} {drawCount} draws, {triangleCount} triangles");

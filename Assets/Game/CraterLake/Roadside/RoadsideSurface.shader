@@ -47,7 +47,7 @@ Shader "Crater Lake/Roadside"
 
         float4 _RoadsideBeamPosition, _RoadsideBeamDirection;
         float4 _RoadsideSun;
-        float _RoadsideWind, _RoadsideBeamRange;
+        float _RoadsideWind, _RoadsideBeamRange, _RoadsideGeneratorOn;
 
         half Beam(float3 ray, float distanceToLamp)
         {
@@ -60,9 +60,9 @@ Shader "Crater Lake/Roadside"
                     return 0;
             }
             float aim = dot(ray / max(distanceToLamp, .001), _RoadsideBeamDirection.xyz);
-            float core = lerp(_RoadsideBeamDirection.w, 1, .86);
+            float core = lerp(_RoadsideBeamDirection.w, 1, .66);
             half cone = smoothstep(_RoadsideBeamDirection.w, core, aim);
-            return cone * cone * (1 - smoothstep(_RoadsideBeamRange * .65, _RoadsideBeamRange, distanceToLamp));
+            return cone * (1 - smoothstep(_RoadsideBeamRange * .65, _RoadsideBeamRange, distanceToLamp));
         }
 
         struct Vertex
@@ -223,7 +223,7 @@ Shader "Crater Lake/Roadside"
                     half nearFade = smoothstep(.25, .85, distance(i.world, _WorldSpaceCameraPos));
                     half floorFade = smoothstep(.3, .62, i.world.y);
                     return half4(lerp(half3(.84, .63, .38), half3(.99, .91, .72), torch),
-                        base.a * edge * lengthFade * nearFade * floorFade * (_Mode == 20 ? torch * (.016 + fleck * .54) : .11 + fleck * .27));
+                        base.a * edge * lengthFade * nearFade * floorFade * (_Mode == 20 ? torch * fleck * .54 : .11 + fleck * .27));
                 }
                 if (_Mode == 14) return half4(Film(base.rgb * (1 + base.a)), base.a);
 
@@ -231,7 +231,7 @@ Shader "Crater Lake/Roadside"
                 if (_Mode == 22)
                     return half4(SAMPLE_TEXTURECUBE_LOD(_Reflection, sampler_Reflection, reflect(-v, n), 0).rgb * half3(.86, .89, .92), 1);
                 half rough = .78, metal = 0;
-                half plant = 0;
+                half plant = 0, paint = 0, chrome = 0;
                 bool indoor = i.world.x > 8.58 && i.world.x < 15.82
                     && i.world.z > 4.61 && i.world.z < 10.23 && i.world.y < 2.83;
                 half foundation = 1;
@@ -277,14 +277,14 @@ Shader "Crater Lake/Roadside"
                     base.rgb *= lerp(half3(.64, .61, .53), half3(1.12, 1.06, .91), tip);
                     plant = .48 + tip * .52;
                 }
-                if (_Mode == 4)
+                if (_Mode == 4 || _Mode == 23)
                 {
                     half brightness = max(base.r, max(base.g, base.b));
-                    half red = smoothstep(.035, .16, base.r - max(base.g, base.b));
-                    half chrome = smoothstep(.075, .39, brightness) * (1 - red);
-                    rough = lerp(.86, .24, max(red, chrome));
-                    metal = chrome * .82;
-                    base.rgb *= lerp(1, .88, red);
+                    paint = _Mode == 4 ? smoothstep(.035, .16, base.r - max(base.g, base.b)) : 0;
+                    chrome = _Mode == 23 ? 1 : smoothstep(.075, .39, brightness) * (1 - paint);
+                    rough = lerp(lerp(.86, .38, paint), .17, chrome);
+                    metal = chrome;
+                    base.rgb *= lerp(half3(1, 1, 1), half3(1.3, .91, 1.34), paint);
                 }
                 if (_Mode == 5) { rough = .32; metal = .32; }
                 if (_Mode == 21)
@@ -328,6 +328,8 @@ Shader "Crater Lake/Roadside"
                 }
                 half3 colour = base.rgb * ambient;
                 colour += Direct(sun, base.rgb, n, v, rough, metal, plant);
+                if (indoor) colour *= lerp(.3, 1, _RoadsideGeneratorOn);
+                colour += base.rgb * paint * half3(.22, .18, .24);
                 #ifdef _ADDITIONAL_LIGHTS
                 uint lightCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(lightCount)
@@ -341,13 +343,15 @@ Shader "Crater Lake/Roadside"
                     float range = length(ray);
                     half spot = Beam(ray, range) * _RoadsideBeamPosition.w / (1 + .38 * range * range);
                     half incidence = saturate(dot(n, -ray / max(.001, range)));
-                    colour += base.rgb * half3(1, .77, .48) * spot * (1.2 + 3.4 * incidence);
+                    colour += base.rgb * half3(1, .77, .48) * spot * (2.4 + 6.8 * incidence);
                 }
-                if (_Mode == 4 || _Mode == 5 || _Mode == 21 || (_Mode == 9 && metal > .1))
+                if (_Mode == 4 || _Mode == 23 || _Mode == 5 || _Mode == 21 || (_Mode == 9 && metal > .1))
                 {
                     half3 reflected = SAMPLE_TEXTURECUBE_LOD(_Reflection, sampler_Reflection, reflect(-v, n), rough * 5).rgb;
-                    half fresnel = (_Mode == 4 ? .087 : .055) + .50 * pow(1 - saturate(dot(n, v)), 4);
-                    colour += reflected * fresnel * (1 - rough) * lerp(.7, 1.35, metal);
+                    half fresnel = .055 + .50 * pow(1 - saturate(dot(n, v)), 4);
+                    fresnel += paint * .075;
+                    colour = lerp(colour, colour * .25, chrome);
+                    colour += reflected * (fresnel * (1 - rough) * .7 + chrome * .70);
                     if (_Mode == 5) base.a = saturate(base.a + fresnel * .35);
                 }
                 return half4(Haze(Film(colour * foundation), i.world), base.a);

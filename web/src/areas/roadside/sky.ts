@@ -14,7 +14,7 @@ export interface Horizon { dome: Mesh<SphereGeometry, MeshBasicMaterial>; hills:
 
 /** A hazy afternoon: pale blue-grey above, cream at the horizon, brighter toward the sun. */
 export function addSky(area: Area, daylight: Daylight, wind: Wind) {
-  const ball = new SphereGeometry(FAR, 40, 40);
+  const ball = new SphereGeometry(FAR, 24, 16);
   const colors = new Float32Array(ball.attributes.position.count * 3);
   const [low, mid, high, sun, c] = [new Color(HAZE), new Color(0xdbe2e9), new Color(0xb4c4d6), new Color(0xfff0d8), new Color()];
   for (let i = 0; i < ball.attributes.position.count; i++) {
@@ -140,7 +140,7 @@ function hills() {
       const north = Math.max(0, Math.cos(a + 0.35)) ** 2; // higher to the north-west, where the lake is
       return Math.max(1.5, base + tall * bumps(a, shift) + 8 * north);
     };
-    builder.surface(300, 7, (u, v) => {
+    builder.surface(240, 5, (u, v) => {
       const a = (1 - u) * Math.PI * 2;
       const r = far - 26 * (1 - v) ** 1.5;
       const trees = v > 0.95 ? Math.max(0, bumps(a * 9, 3)) * 0.8 : 0;
@@ -168,7 +168,7 @@ function trees() {
     const r = 170 + roll() * 40;
     const size = (0.6 + roll() ** 2 * 1.9) * (a > 0 ? 1 : 0.5);
     c.set(roll() > 0.5 ? 0x3d4632 : 0x4b523c).lerp(haze, 0.05 + r / 1100);
-    const crown = new IcosahedronGeometry(size, 1);
+    const crown = new IcosahedronGeometry(size, 0);
     const p = crown.attributes.position;
     for (let k = 0; k < p.count; k++) {
       const n = 1 + 0.28 * Math.sin(p.getX(k) * 5 + i) * Math.sin(p.getY(k) * 4 + i * 2) * Math.sin(p.getZ(k) * 5);
