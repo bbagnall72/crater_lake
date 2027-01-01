@@ -1,0 +1,197 @@
+name: Build Crater Lake for Quest
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: unity-latest
+  cancel-in-progress: false
+
+env:
+  UNITY_IMAGE: unityci/editor:ubuntu-6000.3.31f1-android-4
+
+jobs:
+  license:
+    name: Check Unity license
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.license.outputs.ready }}
+    steps:
+      - id: license
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [[ -z "$UNITY_LICENSE" ]]; then
+            echo "secrets missing (UNITY_LICENSE)" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  android:
+    name: Build Quest APK
+    needs: license
+    if: needs.license.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Free runner space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          docker image prune --all --force
+          df -h .
+      - name: Capture Unity output
+        run: |
+          mkdir -p Logs "$RUNNER_TEMP/unity-bin"
+          install -m 755 .github/scripts/unity-docker "$RUNNER_TEMP/unity-bin/docker"
+          echo "$RUNNER_TEMP/unity-bin" >> "$GITHUB_PATH"
+      - name: Cache Android Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: unity-library-android-6000.3.31f1-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: unity-library-android-6000.3.31f1-
+      - name: Restore signing cache
+        id: signing
+        uses: actions/cache/restore@v4
+        with:
+          path: .unity-signing/debug.keystore.enc
+          key: crater-lake-debug-signing-v1
+      - name: Prepare the debug signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          mkdir -p Build/signing .unity-signing
+          key=Build/signing/debug.keystore
+          encrypted=.unity-signing/debug.keystore.enc
+          if [[ -f "$encrypted" ]]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:UNITY_LICENSE -in "$encrypted" -out "$key"
+          else
+            bash .github/scripts/unity-release key-check unused
+            keytool -genkeypair -keystore "$key" -storetype JKS -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Crater Lake Debug"
+            # Base-branch caches can be visible to PR workflows. Cache ciphertext only.
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:UNITY_LICENSE -in "$key" -out "$encrypted"
+          fi
+          keytool -list -keystore "$key" -storepass android -alias androiddebugkey >/dev/null
+      - name: Save signing cache before building
+        if: steps.signing.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .unity-signing/debug.keystore.enc
+          key: crater-lake-debug-signing-v1
+      - name: Verify the signing cache was saved
+        if: steps.signing.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .unity-signing/debug.keystore.enc
+          key: crater-lake-debug-signing-v1
+          lookup-only: true
+          fail-on-cache-miss: true
+      - name: Build with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_CI_LOG: ${{ github.workspace }}/Logs/unity-android.log
+        with:
+          unityVersion: 6000.3.31f1
+          customImage: ${{ env.UNITY_IMAGE }}
+          targetPlatform: Android
+          buildMethod: Build.Android
+          versioning: None
+          androidVersionCode: ${{ github.run_number }}
+          androidTargetSdkVersion: AndroidApiLevel35
+          androidKeystoreName: Build/signing/debug.keystore
+          androidKeystorePass: android
+          androidKeyaliasName: androiddebugkey
+          androidKeyaliasPass: android
+          runAsHostUser: true
+          customParameters: -nographics -craterOutput Build/Android
+      - name: Publish the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/unity-release apk Build/Android/CraterLake.apk
+      - name: Summarize Unity log
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNITY_JOB_STATUS: ${{ job.status }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          mkdir -p Logs
+          bash .github/scripts/unity-release log Logs/unity-android
+
+  pictures:
+    name: Render scene pictures
+    needs: license
+    if: needs.license.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Free runner space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          docker image prune --all --force
+          df -h .
+      - name: Capture Unity output
+        run: |
+          mkdir -p Logs "$RUNNER_TEMP/unity-bin"
+          install -m 755 .github/scripts/unity-docker "$RUNNER_TEMP/unity-bin/docker"
+          echo "$RUNNER_TEMP/unity-bin" >> "$GITHUB_PATH"
+      - name: Render with Mesa under Xvfb
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_CI_LOG: ${{ github.workspace }}/Logs/unity-pictures.log
+          UNITY_SOFTWARE_RENDERER: '1'
+        with:
+          unityVersion: 6000.3.31f1
+          customImage: ${{ env.UNITY_IMAGE }}
+          targetPlatform: StandaloneLinux64
+          buildMethod: Build.Pictures
+          versioning: None
+          enableGpu: true
+          runAsHostUser: true
+          customParameters: -force-glcore -craterOutput Build/Pictures
+      - name: Publish scene pictures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/unity-release pictures Build/Pictures
+      - name: Summarize Unity log
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNITY_JOB_STATUS: ${{ job.status }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          mkdir -p Logs
+          bash .github/scripts/unity-release log Logs/unity-pictures

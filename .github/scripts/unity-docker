@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -o pipefail
+
+# GameCI streams stdout from an auto-removed container.
+if [[ "${1:-}" == run && -n "${UNITY_CI_LOG:-}" ]]; then
+  shift
+  renderer=()
+  if [[ "${UNITY_SOFTWARE_RENDERER:-}" == 1 ]]; then
+    renderer=(--env LIBGL_ALWAYS_SOFTWARE=1 --env GALLIUM_DRIVER=llvmpipe)
+  fi
+  /usr/bin/docker run "${renderer[@]}" "$@" 2>&1 | tee "$UNITY_CI_LOG"
+else
+  exec /usr/bin/docker "$@"
+fi

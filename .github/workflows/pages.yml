@@ -1,9 +1,13 @@
 name: Publish the playtest page
-# Recording uploads do not replace the live page.
+# Recording uploads and Unity-only changes leave the live page alone.
 on:
   push:
     branches: [main]
-    paths-ignore: ['play-logs/**']
+    paths-ignore:
+      - 'play-logs/**'
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
   workflow_dispatch:
 permissions:
   contents: read

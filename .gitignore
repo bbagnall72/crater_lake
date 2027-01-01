@@ -1,4 +1,11 @@
 # Unity
+/.unity-signing/
+*.keystore
+/Assets/Engine/Generated/
+/Assets/Engine/Generated.meta
+/Assets/XR/
+/Assets/XR.meta
+/Assets/UniversalRenderPipelineGlobalSettings.asset*
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/

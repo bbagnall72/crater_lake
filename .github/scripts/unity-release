@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mode=$1
+path=$2
+tag=unity-latest
+
+release() {
+  gh release view "$tag" >/dev/null 2>&1 ||
+    gh release create "$tag" --target "$GITHUB_SHA" --title "Crater Lake Unity" \
+      --notes "Rolling Quest development build and scene captures." --prerelease ||
+    gh release view "$tag" >/dev/null
+}
+
+case "$mode" in
+  key-check)
+    # An evicted cache must never silently rotate a published APK's key.
+    published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+      --jq '.[] | select(.tag_name == "unity-latest") | .assets[].name')
+    if grep -Fxq CraterLake.apk <<< "$published"; then
+      echo "::error::The signing cache is missing. Restore the original debug keystore before building another APK."
+      exit 1
+    fi
+    ;;
+  apk)
+    release
+    previous=$(gh release view "$tag" --json assets \
+      --jq '.assets[] | select(.name == "CraterLake.apk") | .label')
+    if [[ "$previous" =~ ^Version\ code\ ([0-9]+)$ ]] && ((BASH_REMATCH[1] > GITHUB_RUN_NUMBER)); then
+      echo "The rolling release already has a newer APK."
+      exit 0
+    fi
+    gh release upload "$tag" "$path#Version code $GITHUB_RUN_NUMBER" --clobber
+    ;;
+  pictures)
+    release
+    gh release upload "$tag" "$path/player-view.png" "$path/shadow-view.png" --clobber
+    ;;
+  log)
+    if [[ -s "$path.log" ]]; then
+      python3 - "$path.log" > "$path.txt" <<'PY'
+import base64
+import binascii
+from collections import deque
+import os
+import re
+import sys
+
+license_text = os.environ.get("UNITY_LICENSE", "")
+values = [license_text, os.environ.get("UNITY_EMAIL", ""), os.environ.get("UNITY_PASSWORD", "")]
+# GameCI derives the serial from this field before starting the editor.
+developer_data = re.search(r'<DeveloperData Value="([^"]+)"', license_text)
+if developer_data:
+    encoded = developer_data.group(1)
+    values.append(encoded)
+    try:
+        values.append(base64.b64decode(encoded + "===").decode("latin1")[4:])
+    except binascii.Error:
+        pass
+
+with open(sys.argv[1], encoding="utf-8", errors="replace") as source:
+    log = "".join(deque(source, maxlen=200))
+for value in values:
+    if value:
+        log = log.replace(value, "[redacted]")
+sys.stdout.write(log)
+PY
+    else
+      echo "Unity did not start. See the failed workflow step." > "$path.txt"
+    fi
+    {
+      echo "### Unity log (last 200 lines)"
+      echo '<pre>'
+      sed -e 's/\&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' "$path.txt"
+      echo '</pre>'
+    } >> "$GITHUB_STEP_SUMMARY"
+    if [[ "$UNITY_JOB_STATUS" == failure ]]; then
+      release
+      gh release upload "$tag" "$path.txt" --clobber
+    fi
+    ;;
+esac
