@@ -43,7 +43,9 @@ const browser = await page.evaluate(async (proof) => {
     visible &&= object.visible;
     const shape = object.geometry;
     const triangles = shape ? Math.min(shape.index?.count ?? shape.attributes.position?.count ?? 0, shape.drawRange.start + shape.drawRange.count) - shape.drawRange.start : 0;
-    rows.push([object.name, [...object.matrixWorld.elements], +visible, Math.floor(triangles / 3) * (object.isInstancedMesh ? object.count : 1)]);
+    // three.js does not draw a mesh whose material is switched off (the places to grab), but it does draw its children.
+    const drawn = visible && (!object.material || [object.material].flat().some((m) => m.visible));
+    rows.push([object.name, [...object.matrixWorld.elements], +drawn, Math.floor(triangles / 3) * (object.isInstancedMesh ? object.count : 1)]);
     for (const child of object.children) visit(child, visible);
   };
   visit(game.area.scene, true);
