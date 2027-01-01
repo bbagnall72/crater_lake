@@ -138,7 +138,7 @@ async function boot() {
         throw error;
       }
       try {
-        if (game.recorder) recording.showDot();
+        if (game.recorder) recording.showClock();
         renderer.render(game.area.scene, player.camera);
       }
       catch (error) {

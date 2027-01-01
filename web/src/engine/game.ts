@@ -242,6 +242,10 @@ export class Game {
           this.area.find<() => void>('skip_dream')();
         },
       }] : []),
+      ...(this.toggleRecording ? [{
+        name: 'record', text: this.recorder ? '● Stop recording' : '● Record my play', paper: this.recorder ? '#8a3428' : undefined,
+        action: () => { this.closeMenu(); this.toggleRecording?.(); },
+      }] : []),
       ...STORY.flatMap((a) => [
         jump(a.id, `${a.number}. ${a.title}`),
         ...INTERLUDES.filter((scene) => scene.after === a.id).map((scene) => jump(scene.id, scene.title)),
@@ -329,7 +333,7 @@ export class Game {
   private openMenu(rows: MenuRow[], title = '') {
     this.closeMenu();
     this.menuIsDebug = false;
-    this.menu = new Menu(rows, this.player, this.clearance, title);
+    this.menu = new Menu(rows, this.player, this.clearance, title, rows.length > 27 ? 10 : 9);
     this.area.scene.add(this.menu);
   }
 

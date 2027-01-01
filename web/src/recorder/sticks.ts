@@ -1,12 +1,15 @@
 import type { Hand } from '../engine/hand';
 
+/** Milliseconds within which the clicks of two thumbs count as one, and after which the next such click counts. */
+const [TOGETHER, AGAIN] = [500, 900];
+
+/** Both thumbsticks clicked: recording starts or stops. Nobody presses two sticks in the same frame, or holds both down for long. */
 export class StickClicks {
-  private leftDown = false;
-  private rightDown = false;
-  private leftAt = 0;
-  private togetherAt: number | null = null;
+  private down = [false, false];
+  private at = [-Infinity, -Infinity];
   private combined = false;
-  private toggled = false;
+  private toggledAt = -Infinity;
+  private crouchedAt = -Infinity;
 
   constructor(
     private toggle: () => void,
@@ -15,32 +18,36 @@ export class StickClicks {
   ) {}
 
   reset() {
-    this.leftDown = this.rightDown = this.combined = this.toggled = false;
-    this.togetherAt = null;
+    this.down = [false, false];
+    this.at = [-Infinity, -Infinity];
+    this.crouchedAt = -Infinity;
+    this.combined = false;
   }
 
   update(left: Hand, right: Hand) {
-    const leftDown = !!left.source?.gamepad?.buttons[3]?.pressed;
-    const rightDown = !!right.source?.gamepad?.buttons[3]?.pressed;
-    if (!leftDown && !rightDown && !this.leftDown && !this.rightDown) return;
     const now = performance.now();
-    if (leftDown && !this.leftDown) this.leftAt = now;
-    if (leftDown && rightDown) {
+    const hands = [left, right];
+    const down = hands.map((hand) => !!hand.source?.gamepad?.buttons[3]?.pressed);
+    const was = this.down;
+    this.down = down;
+    down.forEach((pressed, i) => { if (pressed && !was[i]) this.at[i] = now; });
+    const pressedNow = down.some((pressed, i) => pressed && !was[i]);
+    if (pressedNow && (down[0] && down[1] || Math.abs(this.at[0] - this.at[1]) < TOGETHER)) {
       this.combined = true;
-      this.togetherAt ??= now;
-      if (!this.toggled && now - this.togetherAt >= 1000) {
-        this.toggled = true;
-        this.toggle();
-      }
-    } else {
-      this.togetherAt = null;
-      if (!this.combined) {
-        if (left.source && this.leftDown && !leftDown && now - this.leftAt < 1000) this.mark(left);
-        if (right.source && this.rightDown && !rightDown) this.crouch(right);
+      if (now - this.crouchedAt < TOGETHER) this.crouch(right); // the right thumb was up again before the left one came
+      this.crouchedAt = -Infinity;
+      if (now - this.toggledAt < AGAIN) return;
+      this.toggledAt = now;
+      this.toggle();
+      return;
+    }
+    if (!this.combined) {
+      if (was[0] && !down[0] && left.source && now - this.at[0] < 1000) this.mark(left);
+      if (was[1] && !down[1] && right.source) {
+        this.crouchedAt = now;
+        this.crouch(right);
       }
     }
-    this.leftDown = leftDown;
-    this.rightDown = rightDown;
-    if (!leftDown && !rightDown) this.reset();
+    if (!down[0] && !down[1]) this.combined = false;
   }
 }

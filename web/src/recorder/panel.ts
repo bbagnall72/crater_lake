@@ -1,5 +1,5 @@
 import type { Game } from '../engine/game';
-import { recordingDot } from './indicator';
+import { RecordingClock } from './indicator';
 import { Recorder } from './recorder';
 import type { FromWorker, ToWorker } from './format';
 
@@ -23,7 +23,10 @@ export function recordingPanel(game: Game, automatic: boolean) {
   let message = '';
   let candidate = '';
   let local = true;
-  let dot: ReturnType<typeof recordingDot> | undefined;
+  const clock = new RecordingClock(game.player.camera);
+  /** Stopped in the game, and the player has not been told yet whether it arrived. */
+  let awaited = false;
+  let sentBefore: number | undefined;
   panel.open = !!token;
 
   function show() {
@@ -39,7 +42,16 @@ export function recordingPanel(game: Game, automatic: boolean) {
   }
 
   function receive({ data }: MessageEvent<FromWorker>) {
-    if (data.kind === 'status') last = data;
+    if (data.kind === 'status') {
+      last = data;
+      if (awaited && data.lastSent !== sentBefore) {
+        awaited = false;
+        game.toast('Recording sent', 4);
+      } else if (awaited && data.problem) {
+        awaited = false;
+        game.toast(`Recording kept on the headset. ${data.problem}`, 8);
+      }
+    }
     if (data.kind === 'validated') {
       save.disabled = false;
       message = data.problem ?? '';
@@ -132,7 +144,9 @@ export function recordingPanel(game: Game, automatic: boolean) {
     local = automatic || !token;
     game.recorder = new Recorder(game, automatic, send);
     for (const hand of game.player.hands) hand.pulse(0.65, 300);
-    game.toast(local ? 'Recording: kept on this device' : 'Recording');
+    game.toast(local ? 'Recording: kept on this device' : 'Recording', 4);
+    game.sound.play('radio_on', undefined, 1, 0.5);
+    clock.start();
     game.recordingRate(game.recorder.rate);
   }
 
@@ -140,7 +154,10 @@ export function recordingPanel(game: Game, automatic: boolean) {
     const recorder = game.recorder;
     if (!recorder) return;
     if (feedback) {
-      game.toast(local ? 'Recording stopped: kept on this device' : 'Recording stopped: sending it');
+      game.toast(local ? 'Recording stopped: kept on this device' : 'Recording stopped: sending it', 4);
+      game.sound.play('radio_off', undefined, 1, 0.5);
+      awaited = !local;
+      sentBefore = last.lastSent;
       for (const hand of game.player.hands) {
         const source = hand.source;
         hand.pulse(0.6, 40);
@@ -149,7 +166,7 @@ export function recordingPanel(game: Game, automatic: boolean) {
     }
     recorder.finish();
     game.recorder = null;
-    dot?.removeFromParent();
+    clock.stop();
     game.recordingRate(game.rate);
   }
 
@@ -165,9 +182,6 @@ export function recordingPanel(game: Game, automatic: boolean) {
     enter() { if (automatic) start(); },
     stop,
     toggle() { if (game.recorder) stop(true); else start(); },
-    showDot() {
-      dot ??= recordingDot();
-      if (dot.parent !== game.area.scene) game.area.scene.add(dot);
-    },
+    showClock: () => clock.update(),
   };
 }
