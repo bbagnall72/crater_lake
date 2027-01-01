@@ -28,6 +28,7 @@ The prototype is the WebXR page in `web/` (three.js, Rapier physics, TypeScript,
 - `web/src/story.ts` fixes the order, flags, items and exits. `web/src/engine` is shared by all areas.
 - Hand 3D models and larger coding tasks to GPT to save Claude usage, one at a time, cheapest model first (Brian, 2026-12-26: never run the 5-hour allowance dry): `web/tools/gpt/README.md`. Look its work over critically and send it back until the quality is high enough (Brian, 2026-12-26). Log what it did well and badly in `docs/GPT_NOTES.md`.
 - Before pushing, run `npm run build` and `npm run test:area <id>` in `web/`; after a change in `engine`, `npm test`.
+- Before changing how hands or things behave, look at Brian's recordings: `web/tools/play/README.md` (`play-logs/` on `main`; main moves while you work, fetch before pushing).
 Page: https://bbagnall72.github.io/crater_lake/ , published by `.github/workflows/pages.yml` on every push to `main`. `?area=<id>` opens an area.
 - [ ] Brian plays each area on the Quest 3 (area 1: 72 FPS everywhere, 2026-12-24). Record the frame rate (Y menu, top line) in `docs/HISTORY.md`.
 
