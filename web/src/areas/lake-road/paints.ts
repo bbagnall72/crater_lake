@@ -50,12 +50,25 @@ export function makePaints(area: Area, daylight: Daylight) {
   });
 
   /** The road and the forest floor, with stones or leaves over it that are too small for the picture. */
-  const dirt = (look: MeshBasicMaterialParameters = {}) => lit(daylight.paint({ map: PICTURES.road, ...look }), 'dirt', { grit: { value: PICTURES.grit } }, {
+  const dirt = (look: MeshBasicMaterialParameters = {}, shore = false) => lit(daylight.paint({ map: PICTURES.road, ...look }), shore ? 'shore dirt' : 'dirt', { grit: { value: PICTURES.grit } }, {
     paintHead: 'uniform sampler2D grit;',
     paint: `
       vec2 vPlace = vThere.xz;
       vec3 fine = texture2D(grit, vPlace * 0.71).rgb;
       vec3 broad = texture2D(grit, vPlace.yx * 0.23 + 0.3).rgb;
+      ${shore ? `
+        float verge = smoothstep(0.25, 0.43, abs(vMapUv.x - 0.5));
+        if (verge > 0.0) {
+          // Use only the litter on either shoulder of the road photo, at the same scale in both directions.
+          vec2 left = 1.0 - abs(fract(vPlace * 0.21) * 2.0 - 1.0);
+          vec2 right = 1.0 - abs(fract(mat2(0.6, -0.8, 0.8, 0.6) * vPlace * 0.18 + 0.37) * 2.0 - 1.0);
+          vec3 leaves = texture2D(map, vec2(0.025, 0.17) + left * vec2(0.195, 0.05)).rgb;
+          vec3 moss = texture2D(map, vec2(0.777, 0.62) + right * vec2(0.188, 0.048)).rgb;
+          float patches = smoothstep(0.22, 0.72, texture2D(grit, vPlace * 0.057).g);
+          vec3 soil = mix(leaves, moss, 0.20 + 0.62 * patches);
+          diffuseColor.rgb = mix(diffuseColor.rgb, soil * diffuse * vColor.rgb, verge);
+        }
+      ` : ''}
       float side = smoothstep(1.7, 2.7, abs(vPlace.x));
       diffuseColor.rgb *= 1.0 + mix(fine.r - 0.5, fine.g - 0.5, side) * 0.9 + (broad.r - 0.5) * 0.25 + (broad.b - 0.5) * 0.3;`,
     last: `
@@ -108,7 +121,7 @@ export function makePaints(area: Area, daylight: Daylight) {
   const moonlight = new Color(0.55, 0.69, 1.08);
   const tint = new Color();
   return {
-    foliage, ground: dirt(), branchGround: dirt({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    foliage, ground: dirt(), shoreGround: dirt({}, true), branchGround: dirt({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     rock: far('rock'), canopy: far('canopy'), farForest: far('forest'), river, puddle, time, dusk, night, day, road, beam,
     person: (material: MeshBasicMaterial) => lit(daylight.follow(material), 'person', {}),
     reflector: (material: MeshBasicMaterial) => lit(daylight.follow(material), 'reflector', {}, {}, 'retro'),

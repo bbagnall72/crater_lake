@@ -14,7 +14,8 @@ import type { Pickup } from './truck';
 
 type Build = typeof import('../campground').buildSteps;
 type Camp = ReturnType<Build> extends Generator<unknown, infer Result> ? Result : never;
-const START_BUILDING = -10;
+// There is ample drive left to stage the camp after the player leaves the lookout.
+const START_BUILDING = 215;
 const FRAME_BUDGET = 3;
 const STEP_MARGIN = 1;
 const PARTS = ['glove_box', 'console_lid', 'tailgate', 'toolbox', ...['front_left', 'front_right', 'rear_left', 'rear_right'].map((door) => `truck_door_${door}`)];

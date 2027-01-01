@@ -14,6 +14,7 @@ import { addGround } from './ground';
 import type { Speedometer } from '../../truck/speedometer';
 import type { TruckScreen } from '../../truck/screen';
 import { addLake } from './lake';
+import { addLookoutTerrain } from './lookoutTerrain';
 import { AT_LAKE, AT_TREE, FOREST, GORGE_ZONE, HAZE, LAKE_ZONE, LOOP, SHACK, START, START_X, SUN, TREE, TREE_APPROACH, WEATHER } from './layout';
 import { MADE, RoadLoop } from './loop';
 import { Motor } from './motor';
@@ -96,6 +97,7 @@ function buildRoad(area: Area) {
   addForest(lakeGrove, LAKE_ZONE[0], AT_LAKE + 8, 920);
   const lake = shownBetween(area, LAKE_ZONE[0] + 90, -1e4, () => addLake(area, paints));
   area.register('lake', lake);
+  addLookoutTerrain(area, paints);
   addShoreSigns(area, paints);
   let fields: Fields | undefined = new Fields(area, paints, daylight);
   const releaseLandscape = endLandscape();
@@ -392,8 +394,7 @@ function buildRoad(area: Area) {
     await area.say('rolled');
   });
   gorgeGrove.finish(area, paints);
-  // The painted forest behind the lookout carries the view once its individual trees are distant.
-  lakeGrove.finish(area, paints, undefined, 58);
+  lakeGrove.finish(area, paints);
 
   // --- The cheerful man on the island between the barricade and the right-hand road. --------
   wavingMan(area, paints, truck, () => state.speed);

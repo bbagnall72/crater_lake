@@ -26,6 +26,7 @@ export function addCampApproach(area: Area, paints: Paints) {
   const sections = intervals.slice(1).map((end, i) => {
     const start = intervals[i];
     const mesh = new Group();
+    mesh.visible = false;
     area.scene.add(mesh);
     const gravel = new Builder();
     const bank = new Builder();
@@ -79,6 +80,7 @@ export function addCampApproach(area: Area, paints: Paints) {
   });
 
   const local = area.group(CAMP_ORIGIN.toArray());
+  local.visible = false;
   addParking(area, local, paints.road, true);
   const station = (at: number, side = 0) => {
     const p = roadPoint(at, side);
@@ -93,6 +95,7 @@ export function addCampApproach(area: Area, paints: Paints) {
   };
 
   const notice = station(BEND_ONE_END + 62, 5);
+  notice.visible = false;
   const post = new Builder();
   post.box([0.15, 2.3, 0.2], [0, 1.13, 0], { color: 0x665648 });
   post.box([1.66, 0.78, 0.2], [0, 1.82, 0], { color: 0x4b3a2c });
@@ -100,6 +103,7 @@ export function addCampApproach(area: Area, paints: Paints) {
   sign(notice, 'CAMP ENTRANCE\nAHEAD', 1.6, 1.82, 0.112);
 
   const gate = station(CAMP_GATE);
+  gate.visible = false;
   const fixed = new Builder();
   for (const x of [-3.05, 3.05]) fixed.box([0.28, 3.95, 0.32], [x, 1.92, 0], { color: 0x705643 });
   fixed.box([6.65, 0.29, 0.38], [0, 3.56, 0], { color: 0x715640 });

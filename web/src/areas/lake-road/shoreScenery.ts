@@ -3,6 +3,7 @@ import { Group, MathUtils, Mesh, MeshBasicMaterial, Object3D, type BufferGeometr
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import { drawBoulder, ROADBLOCK } from '../../objects/roadblock';
+import { CampBuffers } from './campBuffers';
 import { Grove } from './forest';
 import { across } from './ground';
 import { dice, groundAt, PIECE } from './layout';
@@ -23,7 +24,7 @@ function floor(area: Area, geometry: BufferGeometry) {
 }
 
 /** A short length of the same rutted dirt, timber and firs used on the approach. It is built across several frames. */
-function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Builder, trees: Grove[], index: number, path: 'coast' | 'gate', group: Group, colliders: Collider[]) {
+function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Builder, trees: Grove[], index: number, path: 'coast' | 'gate', group: Group, colliders: Collider[], buffers: CampBuffers) {
   const gate = path === 'gate';
   const from = path === 'coast' ? index * PIECE : CAMPGROUND_TURN;
   const to = path === 'coast' ? Math.min(from + PIECE, CAMPGROUND_TURN) : GATE_AT + 7;
@@ -32,6 +33,7 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
     if (Math.abs(col) >= 3.1 || Math.abs(col) === 2.2 || col === 0 || Math.abs(col) === 1.2 || Math.abs(col) === 0.85) return col;
     return Math.sign(col) * (4.2 + (width - 4.2) * Math.abs(col));
   };
+  const shoreDirt = !gate && from < 1010;
   const surface = new Builder();
   for (let start = from; start < to; start += 2) {
     const end = Math.min(to, start + 2);
@@ -45,13 +47,16 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
       const point = roadPoint(p, side, gate);
       return [point.x, groundAt(point.x, point.z), point.z];
     }, {
-      uvAt: (u, v) => [across(sideAt(at(v), column(u))), FORK_Z / 48 - at(v) / 48],
+      uvAt: (u, v) => {
+        const side = sideAt(at(v), column(u));
+        return [shoreDirt ? side / 12 + 0.5 : across(side), (FORK_Z - at(v)) / 48];
+      },
       tintAt: (u, v) => 1 - 0.28 * MathUtils.smoothstep(Math.abs(sideAt(at(v), column(u))), 3, 8),
     });
     yield;
   }
-  const ground = new Mesh(surface.build(), paints.ground);
-  ground.renderOrder = 3;
+  const ground = new Mesh(surface.build(), shoreDirt ? paints.shoreGround : paints.ground);
+  ground.renderOrder = shoreDirt ? 0 : 3;
   ground.geometry.computeBoundingSphere();
   group.add(ground);
   yield;
@@ -104,10 +109,14 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
     group.add(tree);
     yield;
   }
+  if (shoreDirt) yield* buffers.upload(group.children.filter((object): object is Mesh => object instanceof Mesh));
 }
 
 /** Keep a clear horizon in both directions, including before anyone turns right at the lookout. */
 export function addShoreScenery(area: Area, paints: Paints) {
+  const { renderer, camera } = area.game.player;
+  const buffers = new CampBuffers(renderer, camera);
+  area.onLeave(() => buffers.dispose());
   const stones = paints.road({ map: ROADBLOCK, color: 0xd8cabb });
   const stone = drawBoulder(2);
   const trees: Grove[] = [];
@@ -137,7 +146,7 @@ export function addShoreScenery(area: Area, paints: Paints) {
     }
     if (!job) {
       if (nearest === KEEP + 20 || !building) return;
-      job = piece(area, paints, stones, stone, trees, building.index, building.path, building.group, colliders);
+      job = piece(area, paints, stones, stone, trees, building.index, building.path, building.group, colliders, buffers);
     }
     const start = performance.now();
     if (job.next().done) {
@@ -207,12 +216,17 @@ export function addShoreSigns(area: Area, paints: Paints) {
   const fork = frame(FORK_BARRIER.x + 0.8, FORK_BARRIER.z, 0);
   const timbers = new Builder();
   const spur = new Builder();
-  spur.surface(12, 8, (u, v) => {
+  spur.surface(32, 27, (u, v) => {
     const x = -8 + u * 9.4, z = FORK_Z - v * 17;
-    return [x, groundAt(x, z), z];
-  }, { uvAt: (u, v) => [0.2 + u * 0.56, (FORK_Z - v * 17) / 48], tintAt: (u, v) => 0.71 + 0.17 * (1 - v) * Math.sin(u * Math.PI) });
+    const route = shorePosition(x, z, false);
+    const covered = route ? 1 - MathUtils.smoothstep(Math.abs(route.side), 5, 8.3) : 0;
+    return [x, groundAt(x, z) - 0.065 * covered * MathUtils.smoothstep(v, 0, 0.09), z];
+  }, {
+    uvAt: (u, v) => [0.5 + (-8 + u * 9.4 - 11 * MathUtils.smoothstep(v, 0.12, 0.95)) / 12, (FORK_Z - v * 17) / 48],
+    tintAt: (u) => 1 - 0.28 * MathUtils.smoothstep(Math.abs(-8 + u * 9.4), 3, 8),
+  });
   const spurGeometry = spur.build();
-  area.scene.add(new Mesh(spurGeometry, paints.ground));
+  area.scene.add(new Mesh(spurGeometry, paints.shoreGround));
   floor(area, spurGeometry);
 
   // The footpath ends in timber fixed into the rim, against the washout barrier.

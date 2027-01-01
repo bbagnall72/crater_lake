@@ -1,15 +1,15 @@
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, ShapeUtils, Vector2, Vector3, type IUniform } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
-import { dropAt } from './layout';
-import { AT_LAKE, CAMPGROUND_TURN, DESCENT, FORK_Z, LAKE_LEVEL, roadPoint } from './shoreRoute';
+import { dropAt, groundAt } from './layout';
+import { AT_LAKE, bankWidth, CAMPGROUND_TURN, DESCENT, FORK_Z, LAKE_LEVEL, roadPoint } from './shoreRoute';
 import { change } from '../../engine/shaders';
 import { type Paints } from './paints';
 import { PICTURES } from './pictures';
 
 /**
- * The view is docs/art_reference/02.crater lake overview.jpeg, turned to dusk by tools/art/lake_view.py. It is laid over a
- * lake and land of the real size, from the place where the camera stood: the driver's eyes where the truck stops.
+ * The original camera in docs/art_reference/02.crater lake overview.jpeg fixes the shore and island positions.
+ * The water and crater rim have their own geometry and dusk colours.
  */
 const EYE = new Vector3(-0.47, dropAt(AT_LAKE) + 1.6, AT_LAKE - 0.3);
 /** The camera: how far it looked down, how long its lens was, and the middle and the used rows of the picture, all in dots. */
@@ -24,13 +24,6 @@ const ISLAND = [[536, 266], [622, 281], [648, 296], [694, 299], [746, 300], [796
 /** The cut-out of the island: left, top, right, bottom in the first picture. It lies below the rest. */
 const CUT = [536, 180, 952, 304];
 const SHEET = [2048, 1031];
-
-/** Beyond its sides the picture goes on with a strip of its edge, back and forth: this many dots of it. Mostly trees stand before it. */
-const [LEFT, RIGHT] = [70, 170];
-const fold = (x: number) => {
-  if (x < 0) return LEFT - Math.abs((-x % (2 * LEFT)) - LEFT);
-  return x > WIDE ? WIDE - RIGHT + Math.abs(((x - WIDE) % (2 * RIGHT)) - RIGHT) : x;
-};
 
 const line = (points: number[][], x: number) => {
   const next = points.findIndex(([px]) => px > x);
@@ -49,28 +42,27 @@ function onWater(x: number, y: number) {
   return way.multiplyScalar(-DEEP / way.y).add(EYE);
 }
 
+const basinDepth = `
+  float depth = gl_Position.w;
+  if (depth > 120.0) {
+    float distance = depth - 120.0;
+    float compressed = 120.0 + 70.0 * distance / (70.0 + distance);
+    gl_Position.z = -projectionMatrix[2][2] * depth + projectionMatrix[3][2] * depth / compressed;
+  }`;
+
 /** The lake with its island and its town at dusk, seen from the end of the road. Hidden in the haze until `clear`. */
 export function addLake(area: Area, paints: Paints) {
   const shown: IUniform<number> = { value: 0 };
-  /** `layer`: what has a higher one is drawn over the others. All of it lies behind everything else, however far it is. */
-  const picture = (layer: number, paint: string, hasPictureUV = false) => {
-    const material = new MeshBasicMaterial({ map: PICTURES.lake, fog: false, side: 2 });
+  /** Keep the distant basin inside the clip plane while preserving its depth order. */
+  const basin = (layer: number, paint: string) => {
+    const material = new MeshBasicMaterial({ map: layer === 2 ? PICTURES.lake : null, vertexColors: layer === 1, fog: false, side: 2 });
     change(material, `lake ${layer}`, { shown, night: paints.night, time: paints.time, grit: { value: PICTURES.grit }, haze: { value: area.scene.fog!.color }, roadOffset: { value: area.scene.position } }, {
       head: 'uniform vec3 roadOffset;',
       varying: 'varying vec3 vThere; varying vec2 vPicture;',
-      after: `vPicture = uv; vThere = (modelMatrix * vec4(transformed, 1.0)).xyz - roadOffset; gl_Position.z = gl_Position.w * ${(0.99996 - layer * 0.00002).toFixed(6)};`,
-      paintHead: `uniform float shown; uniform float night; uniform float time; uniform sampler2D grit; uniform vec3 haze; uniform vec3 roadOffset;
-        #define onSheet(at) texture2D(map, vec2((at).x, clamp((at).y, ${FIRST + 0.5}, ${LAST - 1}.0) - ${FIRST}.0) * ${(SHEET[0] / WIDE).toFixed(6)} / vec2(${SHEET.join('.0,')}.0))`,
-      // Where the camera saw this point, in dots.
-      paint: `
-        vec3 way = vThere - vec3(${EYE.toArray().map((n) => n.toFixed(3)).join()});
-        float deep = max(0.01, -way.z * ${Math.cos(DOWN).toFixed(6)} - way.y * ${Math.sin(DOWN).toFixed(6)});
-        float up = way.y * ${Math.cos(DOWN).toFixed(6)} - way.z * ${Math.sin(DOWN).toFixed(6)};
-        vec2 at = vec2(${MIDDLE_X}.0 + ${FOCAL}.0 * way.x / deep, ${MIDDLE_Y}.0 - ${FOCAL}.0 * up / deep);
-        if (at.x < 0.0) at.x = ${LEFT}.0 - abs(mod(-at.x, ${2 * LEFT}.0) - ${LEFT}.0);
-        else if (at.x > ${WIDE}.0) at.x = ${WIDE - RIGHT}.0 + abs(mod(at.x - ${WIDE}.0, ${2 * RIGHT}.0) - ${RIGHT}.0);
-        ${hasPictureUV ? 'at = vPicture;' : ''}
-        ${paint}
+      after: `vPicture = uv; vThere = (modelMatrix * vec4(transformed, 1.0)).xyz - roadOffset;
+${basinDepth}`,
+      paintHead: 'uniform float shown; uniform float night; uniform float time; uniform sampler2D grit; uniform vec3 haze; uniform vec3 roadOffset;',
+      paint: `${paint}
         diffuseColor.rgb = mix(haze, diffuseColor.rgb * mix(vec3(1.0), vec3(0.13, 0.19, 0.29), night), shown);`,
     });
     return material;
@@ -85,9 +77,10 @@ export function addLake(area: Area, paints: Paints) {
 
   // The land behind the water stands on its shore and leans back.
   const land = new Builder();
-  const [from, join, to] = [-1050, 934, 1460];
-  const photoX = (x: number) => x > join ? join - (x - join) * 0.39 : fold(x);
-  const footRow = (x: number) => line(SHORE, photoX(x)) + 4;
+  const [from, join, to] = [-1050, 934, 1850];
+  const footRow = (x: number) => x < 0
+    ? 266 + 8 * Math.sin(-x * 0.004)
+    : line(SHORE, x) + 4;
   const rimFoot = (x: number) => {
     const p = onWater(Math.min(x, join), footRow(Math.min(x, join)));
     const east = Math.min(1, Math.max(0, (x - 700) / (join - 700)));
@@ -103,36 +96,51 @@ export function addLake(area: Area, paints: Paints) {
   const inlet = roadPoint(DESCENT - 112, -5.6);
   const southBank = [[inlet.x, inlet.z, DESCENT - 112], [243, -951, 555], [220, -900, 490],
     [199, -837, 420], [157, -763, 340], [108, -692, 264], [61, -630, 192], [8, -580, 28], [-55, -592, 0]];
-  land.surface(192, 7, (u, v) => {
-    const x = from + (to - from) * u, p = rimFoot(x);
-    const slope = v * v * 82;
-    const height = onWater(Math.min(x, join), footRow(x)).distanceTo(EYE) *
-      (footRow(x) - FIRST - 3) / FOCAL;
-    return [p.x + slope * Math.max(-0.45, Math.min(0.6, x / 1000)), LAKE_LEVEL - 1 + height * v, p.z - slope];
-  }, {
-    uvAt: (u, v) => {
-      const x = from + (to - from) * u, row = footRow(x);
-      return [photoX(x), row + (FIRST + 3 - row) * v];
-    },
-  });
-  // West of the photograph the crater wall goes on round to the forest behind the lookout, equally high to the eye.
-  const westRow = footRow(from);
+  // Lay the two ridgelines back from the same shore, so the gullies run down into the basin.
   const westFar = Math.hypot(west.x - EYE.x, west.z - EYE.z);
-  const westSteep = (LAKE_LEVEL - 1 + west.distanceTo(EYE) * (westRow - FIRST - 3) / FOCAL - EYE.y) / westFar;
   const westWay = Math.atan2(west.x - EYE.x, -(west.z - EYE.z));
-  const ROUND = MathUtils.degToRad(105);
   const ring = (u: number) => {
-    const way = westWay - ROUND * u;
+    const way = westWay - MathUtils.degToRad(105) * u;
     const far = westFar * (1 - 0.72 * MathUtils.smoothstep(u, 0, 1));
-    return { x: EYE.x + Math.sin(way) * far, z: EYE.z - Math.cos(way) * far, far };
+    return { x: EYE.x + Math.sin(way) * far, z: EYE.z - Math.cos(way) * far };
   };
-  land.surface(48, 7, (u, v) => {
-    const { x, z, far } = ring(u);
-    const lean = 1 + v * v * 0.06 * MathUtils.smoothstep(u, 0, 0.2);
-    const foot = LAKE_LEVEL - 1;
-    const joint = 82 * v * v * (1 - MathUtils.smoothstep(u, 0, 0.2)); // it begins where the wall of the photograph ends
-    return [EYE.x + (x - EYE.x) * lean - 0.45 * joint, foot + (EYE.y + westSteep * far * lean - foot) * v, EYE.z + (z - EYE.z) * lean - joint];
-  }, { uvAt: (u, v) => [fold(from - ROUND * u * FOCAL), westRow + (FIRST + 3 - westRow) * v] });
+  const { lerp, smoothstep } = MathUtils;
+  // The high points, shoulders and saddles of the crater. Angles are from the lookout.
+  const crest = [[-155, 0.025], [-118, 0.065], [-92, 0.089], [-77, 0.073], [-69, 0.125], [-56, 0.205],
+    [-49, 0.174], [-46, 0.187], [-42, 0.14], [-32, 0.126], [-23, 0.095], [-19, 0.112],
+    [-12, 0.099], [-1, 0.087], [10, 0.119], [19, 0.104], [27, 0.129], [31, 0.151],
+    [36, 0.137], [52, 0.104], [71, 0.127], [100, 0.088]];
+  const crestAt = (angle: number) => {
+    const next = crest.findIndex(([at]) => at > angle);
+    const i = next < 0 ? crest.length - 2 : Math.max(next - 1, 0);
+    const [[a, lo], [b, hi]] = [crest[i], crest[i + 1]];
+    return lerp(lo, hi, smoothstep(angle, a, b) * 0.57 + MathUtils.clamp((angle - a) / (b - a), 0, 1) * 0.43);
+  };
+  const drawRim = (columns: number, base: (u: number) => { x: number; z: number }, rear: boolean) => {
+    const first = land.corners;
+    land.surface(columns, 20, (u, v) => {
+      const { x, z } = base(u);
+      const dx = x - EYE.x, dz = z - EYE.z;
+      const distance = Math.hypot(dx, dz);
+      const angle = MathUtils.radToDeg(Math.atan2(dx, -dz));
+      const a = angle * 0.138;
+      const peak = rear
+        ? crestAt(angle - 12) * 0.58 + 0.094 + 0.047 * Math.sin(a * 0.76 + 2) + 0.015 * Math.sin(a * 2.7)
+        : crestAt(angle);
+      const spurs = Math.sin(a * 2.1 + 0.42 * Math.sin(a * 3.8)) + 0.3 * Math.sin(a * 6.8 + 0.4);
+      const gully = Math.sin(a * 3.6 + 1.3 * Math.sin(a * 0.9) + (1 - v) * 1.4);
+      const reach = v * (126 + 39 * Math.sin(a) + 16 * spurs) + (rear ? 390 + 82 * Math.sin(a * 0.61) : 0);
+      const height = (distance + reach) * (peak + 0.0065 * spurs + 0.0027 * gully);
+      const rise = v ** (0.8 + 0.25 * Math.sin(a * 1.14)) * (height + EYE.y - LAKE_LEVEL);
+      const folds = Math.sin(Math.PI * v) * (6.5 * spurs + 5.8 * gully);
+      return [x + dx * reach / distance, LAKE_LEVEL - 2 + rise + folds, z + dz * reach / distance];
+    }, { uvAt: (_, v) => [rear ? 1 : 0, v] });
+    land.shade((_, n) => 0.85 + 0.34 * Math.abs(n.x * 0.63 + n.y * 0.41 + n.z * 0.66), first);
+  };
+  for (const rear of [false, true]) {
+    drawRim(110, u => ring(1 - u), rear);
+    drawRim(180, u => rimFoot(lerp(from, to, u)), rear);
+  }
   // Wooded slopes from the water and the washout to that wall.
   const inner = [...westBank.map(([x, z]) => [x + 7, LAKE_LEVEL, z - 7]), // a little over the water
     [-52, dropAt(FORK_Z - 18) - 2.5, FORK_Z - 19], [-62, dropAt(FORK_Z - 8) - 2, FORK_Z - 8], [-34, dropAt(FORK_Z) - 2, FORK_Z + 4], [-34, dropAt(FORK_Z + 25) - 2, FORK_Z + 25]];
@@ -144,33 +152,47 @@ export function addLake(area: Area, paints: Paints) {
     const out = ring(u);
     const hills = Math.sin(Math.PI * v) * Math.min(1, u * 5) * (3 + 2.2 * Math.sin(41 * u + 9 * v) + 1.4 * Math.sin(97 * u - 17 * v));
     return [MathUtils.lerp(x, out.x, v), MathUtils.lerp(y, LAKE_LEVEL - 1, v ** 0.7) + hills, MathUtils.lerp(z, out.z, v)];
-  }, { uvAt: (u, v) => [WIDE + 1 + u, 0.35 + 0.6 * v] });
-  // The foot of the wooded descent closes the basin behind the driver on the shore road.
-  const southRidge = southBank.map(([x, z, at], i) => {
-    const p = roadPoint(at, i === 0 ? -5.6 : -10);
-    return { x, z, top: at === 0 ? [-50, dropAt(FORK_Z - 18) - 2, FORK_Z - 19] : [p.x, p.y - 1.2, p.z] };
-  });
-  land.surface(72, 5, (u, v) => {
-    const span = u * (southRidge.length - 1);
-    const index = Math.min(southRidge.length - 2, Math.floor(span));
-    const [a, b] = [southRidge[index], southRidge[index + 1]];
-    const t = span - index;
+  }, { uvAt: () => [-1, 0] });
+  // The bluff starts at the same outer column as the road and ends below the waterline.
+  const bluff = new Builder();
+  bluff.surface(148, 7, (u, v) => {
+    const station = u * (DESCENT - 112);
+    const p = roadPoint(station, -bankWidth(station, true));
+    let i = southBank.findIndex(([, , at]) => station >= at);
+    i = Math.max(1, i);
+    const [[ax, az, from], [bx, bz, to]] = [southBank[i - 1], southBank[i]];
+    const t = (from - station) / (from - to);
     const { lerp } = MathUtils;
-    const crown = Math.sin(Math.PI * u) * (2.6 + 1.5 * Math.sin(47 * u) + 0.9 * Math.sin(119 * u));
-    return [lerp(lerp(a.x, b.x, t), lerp(a.top[0], b.top[0], t), v),
-      lerp(LAKE_LEVEL - 1, lerp(a.top[1], b.top[1], t) + crown, v),
-      lerp(lerp(a.z, b.z, t), lerp(a.top[2], b.top[2], t), v)];
-  }, { uvAt: (u, v) => [WIDE + 1 + u, v] });
-  add(land.build(), picture(1, `
-    if (at.x > ${WIDE}.0) {
-      float flecks = texture2D(grit, vThere.xz * 0.13 + vec2(0.0, vThere.y * 0.18)).r;
-      float canopy = smoothstep(0.11, 0.55, at.y + (flecks - 0.5) * 0.28);
-      diffuseColor.rgb = mix(vec3(0.12, 0.10, 0.082), vec3(0.040, 0.062, 0.058), canopy) * (0.4 + 1.1 * flecks);
-    } else {
-      vec4 there = onSheet(at);
-      if (there.a < 0.5 || at.y < ${FIRST + 1}.0) discard;
-      diffuseColor.rgb = there.rgb;
-    }`, true), 8);
+    const x = lerp(p.x - 0.12, lerp(ax, bx, t), v);
+    const z = lerp(p.z, lerp(az, bz, t), v);
+    const folds = 1.4 * Math.sin(station * 0.09 + v * 5) + 0.7 * Math.sin(station * 0.23 - v * 6);
+    const y = lerp(groundAt(p.x, p.z) - 0.12, LAKE_LEVEL - 2, v) + folds * Math.sin(Math.PI * v);
+    return [x, y, z];
+  }, { uvAt: (u, v) => [u * 125, v * 7], color: 0x94887a, tintAt: (u, v) => 0.72 + 0.19 * v + 0.09 * Math.sin(u * 82 + v * 5) });
+  const bank = add(bluff.build(), paints.road({ map: PICTURES.rock }), 0);
+  bank.frustumCulled = true;
+  bank.name = 'Shore bluff';
+
+  add(land.build(), basin(1, `
+    float rear = step(0.5, vPicture.x);
+    float altitude = vPicture.y;
+    vec2 place = vThere.xz;
+    vec3 broad = texture2D(grit, place * 0.0045).rgb;
+    vec3 fine = texture2D(grit, place * 0.019 + vThere.y * 0.002).rgb;
+    // Gullies follow the slope and hold a little snow on the highest reaches.
+    float channel = texture2D(grit, place * vec2(0.011, 0.003) + vec2(vThere.y * 0.006, 0.61)).g;
+    float woodline = smoothstep(0.19, 0.79, altitude + (broad.r - 0.5) * 0.3);
+    float snowLine = smoothstep(104.0, 227.0, vThere.y + 44.0 * (broad.b - 0.5));
+    float snow = snowLine * smoothstep(0.47, 0.77, channel + (fine.b - 0.5) * 0.24) * smoothstep(0.42, 0.86, altitude);
+    vec3 stone = mix(vec3(0.073, 0.087, 0.096), vec3(0.13, 0.139, 0.147), channel * 0.78 + fine.g * 0.22);
+    vec3 forest = mix(vec3(0.025, 0.035, 0.029), vec3(0.044, 0.056, 0.045), broad.g);
+    vec3 slope = mix(forest, stone, woodline);
+    slope = mix(slope, vec3(0.22, 0.235, 0.24), snow * 0.59);
+    slope *= vColor.rgb * (0.84 + 0.28 * fine.r + 0.14 * broad.b);
+    float distanceHaze = smoothstep(420.0, 2100.0, distance(cameraPosition - roadOffset, vThere));
+    float mist = 0.11 + 0.24 * distanceHaze + 0.29 * rear;
+    vec3 air = mix(vec3(0.098, 0.123, 0.171), haze * 0.9, 0.55);
+    diffuseColor.rgb = mix(slope, air, mist);`), 8).name = 'Crater rim';
 
   // The same world-space shoreline meets the road on the east and the projected crater wall on the west.
   const edge: Vector2[] = [];
@@ -192,17 +214,14 @@ export function addLake(area: Area, paints: Paints) {
   water.setAttribute('position', new Float32BufferAttribute(edge.flatMap(({ x, y }) => [x, LAKE_LEVEL, y]), 3));
   water.setAttribute('uv', new Float32BufferAttribute(edge.flatMap(() => [0, 0]), 2));
   water.setIndex(ShapeUtils.triangulateShape(edge, []).flat());
-  add(water, picture(0, `
-    float near = clamp((at.y - 183.0) / 200.0, 0.0, 1.0);
-    vec2 ripple = texture2D(grit, vThere.xz * vec2(0.011, 0.05) + time * vec2(0.004, 0.011)).rb + texture2D(grit, vThere.xz * vec2(0.021, 0.033) - time * vec2(0.006, 0.008)).br - 1.0;
-    vec4 there = onSheet(at + ripple * vec2(1.5, 3.5) * near);
-    float photo = smoothstep(0.7, 0.97, there.a) * (1.0 - smoothstep(925.0, 1070.0, at.x)) * (1.0 - smoothstep(560.0, 640.0, at.y));
-    float eyeAngle = abs(normalize(cameraPosition - roadOffset - vThere).y);
-    float sky = 1.0 - eyeAngle;
-    vec3 local = mix(vec3(0.034, 0.067, 0.108), vec3(0.125, 0.183, 0.277), sky * sky);
-    photo *= smoothstep(0.055, 0.22, eyeAngle);
-    diffuseColor.rgb = mix(local, there.rgb, photo) * (1.0 + (ripple.x + ripple.y) * 0.14);
-    diffuseColor.rgb += vec3(0.36, 0.39, 0.49) * night * pow(max(0.0, ripple.y + 0.29), 3.0);`), 7);
+  add(water, basin(0, `
+    vec2 flow = vThere.xz;
+    float longWave = texture2D(grit, flow * vec2(0.008, 0.087) + time * vec2(0.003, 0.011)).r - 0.5;
+    float shortWave = texture2D(grit, flow * vec2(0.027, 0.13) - time * vec2(0.006, 0.008)).g - 0.5;
+    float grazing = 1.0 - abs(normalize(cameraPosition - roadOffset - vThere).y);
+    vec3 local = mix(vec3(0.030, 0.064, 0.104), vec3(0.100, 0.142, 0.205), grazing * grazing);
+    diffuseColor.rgb = local * (1.0 + (longWave + shortWave * 0.54) * 0.20);
+    diffuseColor.rgb += vec3(0.018, 0.022, 0.034) * night * max(0.0, longWave);`), 7).name = 'Lake water';
 
   const island = new Builder();
   island.surface(40, 5, (u, v) => {
@@ -212,14 +231,17 @@ export function addLake(area: Area, paints: Paints) {
     return through(x, foot + (CUT[1] - foot) * v).multiplyScalar(far).add(EYE).toArray() as V3;
   });
   const rows = Math.round(((LAST - FIRST) * SHEET[0]) / WIDE) + 4;
-  add(island.build(), picture(2, `
+  add(island.build(), basin(2, `
+    vec3 way = vThere - vec3(${EYE.toArray().map(n => n.toFixed(3)).join()});
+    float deep = max(0.01, -way.z * ${Math.cos(DOWN).toFixed(6)} - way.y * ${Math.sin(DOWN).toFixed(6)});
+    float up = way.y * ${Math.cos(DOWN).toFixed(6)} - way.z * ${Math.sin(DOWN).toFixed(6)};
+    vec2 at = vec2(${MIDDLE_X}.0 + ${FOCAL}.0 * way.x / deep, ${MIDDLE_Y}.0 - ${FOCAL}.0 * up / deep);
     vec2 spot = (at - vec2(${CUT[0]}.0, ${CUT[1]}.0)) * ${(SHEET[0] / WIDE).toFixed(6)} + vec2(0.0, ${rows}.0);
     vec4 there = texture2D(map, spot / vec2(${SHEET.join('.0,')}.0));
     if (there.a < 0.5 || at.x < ${CUT[0] + 1}.0 || at.x > ${CUT[2] - 1}.0 || at.y < ${CUT[1] + 1}.0) discard;
     diffuseColor.rgb = there.rgb;`), 9);
 
   addBoats(area, shown);
-  addBluff(area, paints);
 
   return {
     /** The haze lifts. */
@@ -231,7 +253,7 @@ export function addLake(area: Area, paints: Paints) {
 function addBoats(area: Area, shown: IUniform<number>) {
   const dark = new MeshBasicMaterial({ vertexColors: true, fog: false, side: 2 });
   const light = new MeshBasicMaterial({ vertexColors: true, fog: false, side: 2, blending: AdditiveBlending, transparent: true, depthWrite: false });
-  const layered = (material: MeshBasicMaterial, layer: number) => change(material, `boat ${layer}`, {}, { after: `gl_Position.z = gl_Position.w * ${(0.99996 - layer * 0.00002).toFixed(6)};` });
+  const layered = (material: MeshBasicMaterial, layer: number) => change(material, `boat ${layer}`, {}, { after: basinDepth });
   layered(dark, 3);
   layered(light, 3.5);
   const hull = new Builder();
@@ -260,15 +282,4 @@ function addBoats(area: Area, shown: IUniform<number>) {
       boat.children.forEach((part) => { part.visible = shown.value > 0.7; });
     });
   }
-}
-
-/** The washout below the lookout's barricade. The road leaves by the wooded shoulder above it. */
-function addBluff(area: Area, paints: Paints) {
-  const bluff = new Builder();
-  bluff.surface(20, 6, (u, v) => {
-    const x = -65 + u * 65;
-    const edge = FORK_Z - 15 + Math.min(4, Math.abs(x + 15) * 0.12);
-    return [x - v * 8, dropAt(edge) - 27 * v + Math.sin(x * 0.83) * Math.sin(v * 20) * v, edge - 23 * v];
-  }, { uvAt: (u, v) => [u * 5, v * 2], color: 0xc5ac92 });
-  area.scene.add(new Mesh(bluff.build(), paints.road({ map: PICTURES.rock })));
 }

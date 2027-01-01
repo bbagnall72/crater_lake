@@ -197,4 +197,37 @@ await page.evaluate(async () => {
   await t.choose(5);
   await t.until('the conversation ends', () => !game.menu);
 });
+const views = await page.evaluate(async () => {
+  const { t, area, player, renderer, Vector3, shoot, FORK_Z } = lookoutTest;
+  area.find('lake').clear();
+  renderer.setSize(320, 200, false);
+  const spots = [[-4.5, -2.8], [-6.6, -4], [-5.8, -7], [-1.6, -7.2], [-2, -11.8], [-4.6, -12]];
+  const results = [];
+  for (const [x, z] of spots) {
+    // Go around the right end of the barrier before crossing to the far side.
+    if (x === -2) {
+      await t.walkTo(-0.22, FORK_Z - 7);
+      await t.walkTo(-0.22, FORK_Z - 11.8);
+    }
+    await t.walkTo(x, FORK_Z + z);
+    const head = player.head();
+    let draws = 0, triangles = 0;
+    for (let bearing = 0; bearing < 24; bearing++) {
+      const yaw = bearing * Math.PI / 12;
+      const right = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const forward = new Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      for (const side of [-0.032, 0.032]) {
+        const eye = head.clone().addScaledVector(right, side);
+        shoot(eye, eye.clone().add(forward), 70);
+        draws = Math.max(draws, renderer.info.render.calls);
+        triangles = Math.max(triangles, renderer.info.render.triangles);
+      }
+    }
+    results.push({ x, z, draws, triangles });
+  }
+  return results;
+});
+for (const { x, z, draws, triangles } of views) {
+  check(`lookout at ${x}, fork ${z} m stays within budget (${draws} draws, ${triangles} triangles per eye)`, draws <= 150 && triangles <= 350_000);
+}
 await finish();

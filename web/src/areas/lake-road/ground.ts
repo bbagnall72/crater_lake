@@ -44,7 +44,7 @@ export function addGround(area: Area, paints: Paints, loop: RoadLoop) {
         return [Math.min(x, lipAt(at)), at];
       };
       builder.surface(cells, notch ? 48 : Math.round(long / 1.85), (u, v) => { const [x, at] = place(u, v); return [x, groundAt(x, at), at]; }, {
-        uvAt: (u, v) => { const [x, at] = place(u, v); return [across(x), at / LONG]; },
+        uvAt: (u, v) => { const [x, at] = place(u, v); return [z <= LAKE_ZONE[0] ? x / WIDE + 0.5 : across(x), at / LONG]; },
         tintAt: (u, v) => shade(place(u, v)[0]),
       });
     };
@@ -55,8 +55,8 @@ export function addGround(area: Area, paints: Paints, loop: RoadLoop) {
   for (let key = MADE / PIECE; key < (MADE + LOOP) / PIECE; key++) loop.add(key, draw((key + 1) * PIECE, key * PIECE), paints.ground, 3);
   for (const [from, end] of [GORGE_ZONE, [LAKE_ZONE[0], NORTH]]) {
     for (let z: number = from; z > end; z -= PIECE * 2) {
-      const mesh = new Mesh(draw(z, Math.max(end, z - PIECE * 2)), paints.ground);
-      mesh.renderOrder = 3;
+      const mesh = new Mesh(draw(z, Math.max(end, z - PIECE * 2)), z <= LAKE_ZONE[0] ? paints.shoreGround : paints.ground);
+      mesh.renderOrder = z <= LAKE_ZONE[0] ? 0 : 3;
       area.scene.add(mesh);
     }
   }

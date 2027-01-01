@@ -3,7 +3,7 @@ import type { Area } from '../../engine/area';
 import { Builder } from '../../engine/build';
 import type { V3 } from '../../engine/shapes';
 import { BARK, barkAt } from '../../nature/bark';
-import { AT_LAKE, dice, GORGE, GORGE_ZONE, groundAt, LAKE_ZONE, lipAt, LOOP, PIECE, TREE } from './layout';
+import { dice, GORGE, GORGE_ZONE, groundAt, lipAt, LOOP, PIECE, TREE } from './layout';
 import { BEHIND, MADE, type RoadLoop } from './loop';
 import type { Paints } from './paints';
 
@@ -244,25 +244,17 @@ export function addForestWall(area: Area, paints: Paints, loop: RoadLoop) {
   }
   const [south, north] = GORGE;
   const [from, to] = GORGE_ZONE;
-  const [lake] = LAKE_ZONE;
-  const fixed: Wall[][] = [[
+  const walls: Wall[] = [
     ...rows(-1, from, to),
     { points: [[13, from], [13, south + 22], [14, south + 12], [17, south + 6], [17.5, 60], [17.5, from]], tall: 14, dark: 1.15 },
     { points: [[19, from], [19, south + 30]], tall: 19, dark: 0.95 },
     { points: [[17.5, -100], [17, north - 5], [14, north - 10], [13, -92], [13, to]], tall: 14, dark: 1.15 },
     { points: [[5, -85], [5, to]], tall: 13, dark: 0.95 },
     { points: [[-6, -63], [-6, to]], tall: 13, dark: 0.95 },
-  ], [
-    { points: [[-13, lake], [-13.4, AT_LAKE + 12], [-19, AT_LAKE + 1], [-46, AT_LAKE - 4], [-66, AT_LAKE + 4]], tall: 14, dark: 1.05, ends: true },
-    { points: [[-19, lake], [-19, AT_LAKE + 14], [-30, AT_LAKE + 5], [-60, AT_LAKE + 3], [-72, AT_LAKE + 9]], tall: 19, dark: 0.9, ends: true },
-    { points: [[13, lake], [13.4, AT_LAKE + 12], [19, AT_LAKE + 1], [46, AT_LAKE - 4]], tall: 14, dark: 1.05 },
-    { points: [[19, lake], [19, AT_LAKE + 14], [30, AT_LAKE + 5], [60, AT_LAKE + 3]], tall: 19, dark: 0.9 },
-  ]];
-  for (const walls of fixed) {
-    const mesh = new Mesh(drawWall(walls), paint);
-    mesh.renderOrder = 4;
-    area.scene.add(mesh);
-  }
+  ];
+  const mesh = new Mesh(drawWall(walls), paint);
+  mesh.renderOrder = 4;
+  area.scene.add(mesh);
 }
 
 function drawWall(walls: Wall[]) {
