@@ -271,8 +271,8 @@ execFileSync(process.execPath, ['unity/build.mjs', '--test'], { stdio: 'inherit'
 const test = await boot('tests/out/unity-test.js');
 try {
   const start = performance.now();
-  const captured = [];
-  const result = await test.api.test(proofDir ? async ({ name }) => { captured.push(name); } : undefined);
+  const captured = [], settings = [];
+  const result = await test.api.test(proofDir ? async ({ name, setting }) => { if (setting) settings.push(setting); else captured.push(name); } : undefined);
   const ms = performance.now() - start;
   const changed = test.host.changed.slice(1);
   const meanChanges = changed.reduce((a, b) => a + b, 0) / changed.length;
@@ -281,7 +281,10 @@ try {
     `${result.leftFor}, ${result.flags.join(', ')}`);
   check('the host receives music and timed positional speech', test.host.sounds.some(({ kind }) => kind === 'music') &&
     test.host.sounds.some(({ kind, object, duration }) => kind === 'speech' && object !== undefined && duration > 0));
-  if (proofDir) assert.deepEqual(captured, Object.keys(browser.pictures));
+  if (proofDir) {
+    assert.deepEqual(captured, Object.keys(browser.pictures));
+    assert.equal(settings.length, 6);
+  }
   console.log(`${test.host.objects.size} objects, ${test.host.shapes.size} shapes, ${meanChanges.toFixed(2)} changed objects/frame, ${(ms / changed.length).toFixed(2)} ms/frame across ${changed.length} frames`);
 } finally {
   await test.api.stop();

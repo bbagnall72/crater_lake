@@ -309,21 +309,29 @@ internal sealed class QuestManifest : UnityEditor.Android.IPostGenerateGradleAnd
 
     public void OnPostGenerateGradleAndroidProject(string path)
     {
-        StripEyeTracking(Path.Combine(path, "src/main/AndroidManifest.xml"));
-        StripEyeTracking(Path.Combine(path, "../launcher/src/main/AndroidManifest.xml"));
+        Strip(Path.Combine(path, "src/main/AndroidManifest.xml"), false);
+        Strip(Path.Combine(path, "../launcher/src/main/AndroidManifest.xml"), true);
     }
 
-    private static void StripEyeTracking(string path)
+    // The app reads no eyes. A library asks for it too, which only a removal note in the app's own manifest stops.
+    private static void Strip(string path, bool note)
     {
         if (!File.Exists(path)) return;
         var manifest = System.Xml.Linq.XDocument.Load(path);
         System.Xml.Linq.XNamespace android = "http://schemas.android.com/apk/res/android";
-        var entries = manifest.Root.Elements().Where(element =>
-            ((string)element.Attribute(android + "name"), element.Name.LocalName) is
-            ("com.oculus.permission.EYE_TRACKING", "uses-permission") or
-            ("oculus.software.eye_tracking", "uses-feature")).ToArray();
-        if (entries.Length == 0) return;
-        foreach (var entry in entries) entry.Remove();
+        System.Xml.Linq.XNamespace tools = "http://schemas.android.com/tools";
+        foreach (var (kind, name) in new[]
+        {
+            ("uses-permission", "com.oculus.permission.EYE_TRACKING"),
+            ("uses-feature", "oculus.software.eye_tracking")
+        })
+        {
+            foreach (var entry in manifest.Root.Elements(kind).Where(element =>
+                (string)element.Attribute(android + "name") == name).ToArray()) entry.Remove();
+            if (note) manifest.Root.Add(new System.Xml.Linq.XElement(kind,
+                new System.Xml.Linq.XAttribute(android + "name", name),
+                new System.Xml.Linq.XAttribute(tools + "node", "remove")));
+        }
         manifest.Save(path);
     }
 }
