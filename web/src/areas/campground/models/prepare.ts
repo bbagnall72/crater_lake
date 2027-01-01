@@ -1,5 +1,5 @@
 import type { Drawing } from '../../../engine/build';
-import { MUSIC } from '../layout';
+import { MUSIC, NEIGHBOR } from '../layout';
 import { MODELS as BAGS } from './bags';
 import { MODELS as BUILDINGS } from './buildings';
 import { MODELS as CAMPER } from './camper';
@@ -25,7 +25,8 @@ export type PreparedModels = Map<string, PreparedModel>;
 
 export const modelKey = (name: string, turn: number) => `${name} ${turn}`;
 export const placedModel = (name: string, number: number, dark: boolean) =>
-  dark && name === MUSIC.name && number === MUSIC.number ? 'trailer_widow' : name;
+  dark && name === MUSIC.name && number === MUSIC.number ? 'trailer_widow' :
+  dark && name === NEIGHBOR.name && number === NEIGHBOR.number ? 'trailer_neighbor' : name;
 
 export function* modelSteps(name: string, turn: number) {
   const key = modelKey(name, turn);

@@ -1,0 +1,7 @@
+{
+  "people": {
+    "widow": { "model": "mireille-boudreau.b05fadd817ec537c.glb", "triangles": 9000 },
+    "neighbor": { "model": "earl-yazzie.e7a072816336ee33.glb", "triangles": 9000 }
+  },
+  "moves": ["swing_dance", "breathing_idle", "laughing"]
+}

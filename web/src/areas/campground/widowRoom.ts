@@ -2,7 +2,7 @@ import { Color, Mesh, MeshBasicMaterial, SRGBColorSpace, TextureLoader, Vector3 
 import { Builder } from '../../engine/build';
 import type { Area } from '../../engine/area';
 import type { V3 } from '../../engine/shapes';
-import { widowFigure, widowUV } from './widowFigure';
+import { widowFigure, widowUV, type Camper } from './widowFigure';
 import atlas from './widow.webp?url';
 
 export { MUSIC } from './layout';
@@ -10,7 +10,6 @@ export { MUSIC } from './layout';
 const WOOD = widowUV(408, 610, 252, 384);
 const plain = () => widowUV(1000, 1000)(0, 0);
 const BACK = -2.43;
-const FLOOR = -1.265;
 const CEILING = .81;
 const map = new TextureLoader().load(atlas);
 map.colorSpace = SRGBColorSpace;
@@ -52,12 +51,16 @@ function throughPane(material: MeshBasicMaterial, middle: Vector3, turn: number,
   };
 }
 
-export function* addWidowRoom(area: Area, middle: Vector3, turn: number, w: number, h: number, dancing: boolean) {
+export function* addWidowRoom(area: Area, middle: Vector3, turn: number, w: number, h: number, who: Camper | false) {
+  const dancing = !!who;
+  const neighbor = who === 'neighbor';
+  // His window is higher in the wall.
+  const FLOOR = neighbor ? -1.4 : -1.265;
   const room = area.group(middle.toArray(), turn);
-  room.name = dancing ? 'widow_room' : 'widow_bedroom';
+  room.name = neighbor ? 'neighbor_room' : dancing ? 'widow_room' : 'widow_bedroom';
   const b = new Builder(plain);
   const panel = (a: V3, c: V3, d: V3, e: V3, color = 0xffffff) => b.quad([a, c, d, e], { color, uvAt: WOOD });
-  const [l, r, f, t, z] = dancing ? [-.78, 1.37, FLOOR, CEILING, -.04] : [-1.55, 1.35, FLOOR, CEILING, -.04];
+  const [l, r, f, t, z] = neighbor ? [-1.2, 1.45, FLOOR, CEILING, -.04] : dancing ? [-.78, 1.37, FLOOR, CEILING, -.04] : [-1.55, 1.35, FLOOR, CEILING, -.04];
   panel([l, f, BACK], [r, f, BACK], [r, t, BACK], [l, t, BACK]);
   panel([l, f, z], [l, f, BACK], [l, t, BACK], [l, t, z], 0xd8c5ad);
   panel([r, f, BACK], [r, f, z], [r, t, z], [r, t, BACK], 0xd8c5ad);
@@ -71,7 +74,7 @@ export function* addWidowRoom(area: Area, middle: Vector3, turn: number, w: numb
   }
   b.box([.028, h * 2, .04], [.055, 0, -.008], { color: 0x625d52 });
   const trimEnd = b.corners;
-  const pictures = dancing ? [
+  const pictures = neighbor ? [] : dancing ? [
     [-.53, .26, .27, .348, 408, 4, 216, 278],
     [-.52, -.10, .34, .284, 632, 4, 352, 294],
   ] : [
@@ -138,9 +141,9 @@ export function* addWidowRoom(area: Area, middle: Vector3, turn: number, w: numb
   rooms.track(interior, section);
   if (!dancing) return;
   yield;
-  const figure = widowFigure();
+  const figure = widowFigure(who);
   throughPane(figure.material, middle, turn, w, h, false);
-  figure.mesh.position.set(.13, FLOOR, -1.07);
+  figure.mesh.position.set(neighbor ? .36 : .13, FLOOR, -1.07);
   room.add(figure.mesh);
   figure.dance(0);
   // The moving figure stays in the apparent room behind this pane.

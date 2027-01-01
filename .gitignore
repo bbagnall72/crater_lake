@@ -60,3 +60,7 @@ Thumbs.db
 /Assets/StreamingAssets/CraterLake.meta
 /Assets/Gen/
 /Assets/Gen.meta
+
+# OpenGame's licence allows its people in the game, not in a public repository (web/tools/opengame)
+/web/src/objects/opengame/
+/web/tools/opengame/.originals/

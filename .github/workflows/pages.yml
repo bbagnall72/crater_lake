@@ -30,6 +30,27 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      # OpenGame's licence allows its people inside the game, not in this public repository (web/tools/opengame/fetch.mjs).
+      # Without them the page still works and shows its own figures.
+      - id: people
+        uses: actions/cache@v4
+        with:
+          path: web/src/objects/opengame
+          key: opengame-${{ hashFiles('web/tools/opengame/*') }}
+      - if: steps.people.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Fetch and prepare the OpenGame people
+        if: steps.people.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxrender1 libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxxf86vm1 libxfixes3
+          pip install -q bpy==5.3.1 numpy
+          npm run people
       - run: npm run build
         env:
           BUILD_BRANCH: ${{ github.ref_name }}

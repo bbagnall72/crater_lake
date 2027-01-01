@@ -15,6 +15,8 @@ export const THINGS = things as unknown as Record<string, V3[]>;
 /** The middle of campsites 9 and 10, where the story is. */
 export const CAMP = layout.camp as Point;
 export const MUSIC = { name: 'trailer_b', number: 1, window: 0 };
+/** The camper of the man who listens to a comedy show at night, and the window he is seen in. */
+export const NEIGHBOR = { name: 'trailer_c', number: 0, window: 0 };
 export const TRUCK = layout.truck as V3;
 export const HAZE = 0xc3d3dc;
 export const WATER = -0.22;

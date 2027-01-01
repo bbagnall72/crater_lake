@@ -1,7 +1,7 @@
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Mesh, ShaderMaterial, Vector3 } from 'three';
 import type { Area } from '../../engine/area';
 import { addWidowRoom, MUSIC } from './widowRoom';
-import { THINGS } from './layout';
+import { NEIGHBOR, THINGS } from './layout';
 import { panesOf } from './models/buildings';
 
 /** Metres that the light of a window reaches over the wall around it. */
@@ -36,7 +36,9 @@ export function* addLitWindows(area: Area) {
       const trailer = name === MUSIC.name && number === MUSIC.number;
       const widow = trailer && i < 2;
       if (widow) {
-        yield* addWidowRoom(area, middle, turn + side, w, h, i === MUSIC.window);
+        yield* addWidowRoom(area, middle, turn + side, w, h, i === MUSIC.window && 'widow');
+      } else if (name === NEIGHBOR.name && number === NEIGHBOR.number && i === NEIGHBOR.window) {
+        yield* addWidowRoom(area, middle, turn + side, w, h, 'neighbor');
       } else {
         const first = list.position.length / 3;
         for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {

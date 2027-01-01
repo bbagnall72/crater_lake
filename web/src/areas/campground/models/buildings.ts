@@ -394,7 +394,7 @@ export const trailerBulb = (door: number): V3 => [1.23, 2.62, door + 0.42];
 export const TRAILER_LAMP_A = trailerBulb(0.3);
 export const TRAILER_LAMP_C = trailerBulb(2.1);
 
-function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning, skirt }: Trailer, open = false): Model {
+function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning, skirt }: Trailer, open = 0): Model {
   const b = newSheet();
   const hx = 1.2;
   const [low, front0, back0] = outline[0];
@@ -403,9 +403,11 @@ function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning
   const sides = [1, 3].map((i) => wallOf(i, [hx, 0]));
   /** Along a side: `a` of the wall is -z on the one and z on the other. */
   const along = (i: number, z: number) => (i ? z : -z);
-  const openings = open ? panesOf('trailer_b').slice(0, 2).map(({ at, half: [w, h] }) => ({
-    from: -at[2] - w, to: -at[2] + w, low: at[1] - h, high: at[1] + h,
-  })) : [];
+  // The first windows, all on the door's side, can be cut out of the wall, for the rooms of widowRoom.ts.
+  const openings = windows.slice(0, open).map(({ z, w, y }) => {
+    const [half, tall] = [w * 0.455, (y[1] - y[0]) * 0.42];
+    return { from: -z - half, to: -z + half, low: (y[0] + y[1]) / 2 - tall, high: (y[0] + y[1]) / 2 + tall };
+  });
   sides.forEach((w, i) => {
     for (let k = 1; k < outline.length; k++) {
       const [p, q] = [outline[k - 1], outline[k]];
@@ -429,9 +431,12 @@ function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning
       const high = Math.min(q[0], openings[0]?.high ?? -Infinity);
       if (!i && low < high) {
         band(p[0], low);
-        band(low, high, -Infinity, openings[0].from);
-        band(low, high, openings[0].to, openings[1].from);
-        band(low, high, openings[1].to);
+        let from = -Infinity;
+        for (const opening of openings) {
+          band(low, high, from, opening.from);
+          from = opening.to;
+        }
+        band(low, high, from);
         band(high, q[0]);
       } else band(p[0], q[0]);
     }
@@ -457,7 +462,7 @@ function trailer({ outline, body, ribbed, swooshes, windows, door, axles, awning
 
   const [near, far] = sides;
   for (const [index, { side, z, w, y }] of windows.entries()) {
-    if (open && index < openings.length) continue;
+    if (index < openings.length) continue;
     if (side < 2) stick(b, sides[side], 'caravan_window', [along(side, z) - w / 2, along(side, z) + w / 2], y, 0.022, { gloss: 0.35 });
     else stick(b, wallOf(side === 2 ? 0 : 2, [hx, side === 2 ? front0 : -back0]), 'caravan_window', [hx - w / 2, hx + w / 2], y, 0.02, { gloss: 0.35 });
   }
@@ -625,6 +630,6 @@ export const MODELS = {
   cottage_purple: () => cottage(0x75569a),
   cottage_orange: () => cottage(0xd27a35, { roof: 0x74675c }),
   cottage_green: () => cottage(0x7fa050),
-  trailer_widow: () => trailer(TRAILERS.trailer_b, true),
+  trailer_widow: () => trailer(TRAILERS.trailer_b, 2), trailer_neighbor: () => trailer(TRAILERS.trailer_c, 1),
   trailer_a: () => trailer(TRAILERS.trailer_a), trailer_b: () => trailer(TRAILERS.trailer_b), trailer_c: () => trailer(TRAILERS.trailer_c), garage,
 } satisfies Models;
