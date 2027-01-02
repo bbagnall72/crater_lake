@@ -51,8 +51,16 @@ jobs:
           META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
           VERSION: ${{ steps.app.outputs.version }}
         run: |
+          # The dashboard's "App Credentials" may be copied whole, as OC|number|secret, and with spaces around it.
+          id=$(tr -d '[:space:]' <<< "$META_APP_ID")
+          secret=$(tr -d '[:space:]' <<< "$META_APP_SECRET")
+          [[ "$secret" == OC\|* ]] && echo "The secret was saved as OC|number|secret; only its last part is used."
+          secret=${secret##*|}
+          echo "::add-mask::$secret"
+          [[ "$id" =~ ^[0-9]+$ ]] && echo "The app ID is a number, as it should be." || echo "::warning::META_APP_ID is not a plain number."
+          [[ "$secret" =~ ^[0-9a-f]{32}$ ]] && echo "The secret has the usual form." || echo "::warning::META_APP_SECRET does not have the usual form (32 letters a-f and digits)."
           curl -fsSL --retry 4 -o ovr-platform-util 'https://www.oculus.com/download_app/?id=5159709737372459&access_token=OC%7C5159709737372459%7C'
           chmod +x ovr-platform-util
-          ./ovr-platform-util upload-quest-build --app-id "$META_APP_ID" --app-secret "$META_APP_SECRET" \
+          ./ovr-platform-util upload-quest-build --app-id "$id" --app-secret "$secret" \
             --apk CraterLake.apk --channel ALPHA --age-group TEENS_AND_ADULTS \
             --notes "Version 0.1.$VERSION" --disable-progress-bar
