@@ -435,7 +435,10 @@ namespace CraterLake
                 {
                     capturePending = captures.Dequeue();
                     var v = JsonUtility.FromJson<ProofView>(capturePending);
+                    // After a picture with other switches the next ones show the app as it starts.
                     if (!string.IsNullOrEmpty(v.setting)) graphics.Show(v.setting);
+                    else if (settingShown) graphics.Show("quest3");
+                    settingShown = !string.IsNullOrEmpty(v.setting);
                     eye.transform.position = Space.Point(v.x, v.y, v.z);
                     eye.transform.rotation = Quaternion.Euler(-v.pitch, -v.yaw, 0);
                     eye.fieldOfView = v.fov;
@@ -455,6 +458,8 @@ namespace CraterLake
             }
             catch (Exception error) { Fail(error); }
         }
+
+        private bool settingShown;
 
         [Serializable] private sealed class ProofView
         {
@@ -476,6 +481,7 @@ namespace CraterLake
             if (!withinBudget && !view.optional) PicturesOverBudget++;
             budgetLog.WriteLine(FormattableString.Invariant($"{title},{drawCount},{triangleCount},{withinBudget}"));
             Debug.Log($"Scene picture {view.name} {drawCount} draws, {triangleCount} triangles");
+            if (view.name is "campground-campsite" or "morning-campsite") Debug.Log(scene.Describe());
             var previous = RenderTexture.active;
             var bitmap = new Texture2D(PictureWidth, view.height, TextureFormat.RGB24, false);
             try

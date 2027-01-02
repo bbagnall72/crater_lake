@@ -676,6 +676,32 @@ namespace CraterLake
             if (pictureCamera != null) Object.Destroy(pictureCamera.gameObject);
         }
 
+        /// <summary>For the log of the test pictures: what has no material, and everything drawn in many copies.</summary>
+        internal string Describe()
+        {
+            var text = new System.Text.StringBuilder("Scene of the picture\n");
+            foreach (var node in nodes.Values)
+            {
+                if (node.materials == null) continue;
+                foreach (var material in node.materials)
+                {
+                    var keywords = material != null ? string.Join(" ", material.shaderKeywords) : "";
+                    if (material != null && material.shader.isSupported && node.instances == null && !keywords.Contains("WINDOWS")) continue;
+                    var shown = node.instances == null ? "" : $"{node.instanceCount} copies, first {node.instances[0].GetColumn(3)} size {node.instances[0].lossyScale}";
+                    text.AppendLine($"  {node.data.id} {node.data.name} visible {Visible(node)} vertices {node.mesh.vertexCount} box {node.mesh.bounds} {shown} " +
+                        (material == null ? "NO MATERIAL" : $"{material.shader.name} supported {material.shader.isSupported} [{keywords}] queue {material.renderQueue} cutoff {material.GetFloat("_Cutoff")} map {material.GetTexture("_BaseMap")}"));
+                }
+            }
+#if UNITY_EDITOR
+            foreach (var shader in new HashSet<Shader>(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(
+                System.Linq.Enumerable.SelectMany(nodes.Values, node => node.materials ?? new Material[0]), material => material != null), material => material.shader)))
+                foreach (var message in UnityEditor.ShaderUtil.GetShaderMessages(shader))
+                    if (message.severity == UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error)
+                        text.AppendLine($"  {shader.name}: {message.message} {message.file} {message.line}");
+#endif
+            return text.ToString();
+        }
+
         internal void Draw(Camera only = null)
         {
             var eye = only != null ? only : camera;
