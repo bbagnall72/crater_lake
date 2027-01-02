@@ -38,6 +38,11 @@ export async function visitSceneViews(game: Game, advance: (dt: number) => void,
         await take({ name: `${scene}-${name}`, x: feet.x, y: feet.y + 1.65, z: feet.z,
           yaw: game.area.start.turn + turn, pitch, fov: 70, height: 600, optional: true });
       }
+      if (scene === 'campground' || scene === 'morning') {
+        const night = scene === 'campground';
+        await take({ name: night ? 'campground-beach-moon' : 'morning-lake', x: 26, y: 1.65, z: 31,
+          yaw: night ? -143 : -153, pitch: night ? 22 : -4, fov: night ? 84 : 70, height: 600, optional: true });
+      }
       if (scene === 'morning') {
         await take({ name: 'morning-campsite', x: feet.x + 3, y: feet.y + 1.4, z: feet.z + 6,
           yaw: 28, pitch: -4, fov: 70, height: 600, optional: true });

@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$1"
 if [[ ${2:-} == scenes ]]; then
   images=()
-  for view in lake-road-{windshield,side-window} campground-{arrival,campsite} dream-{flap,tent,meadow} morning-{cot,tent,campsite}; do
+  for view in lake-road-{windshield,side-window} campground-{arrival,campsite,beach-moon} dream-{flap,tent,meadow} morning-{cot,tent,campsite,lake}; do
     if [[ -f browser-$view.png && -f unity-$view.png ]]; then
       images+=(-label "Browser / $view" "browser-$view.png" -label "Unity / $view" "unity-$view.png")
     fi
