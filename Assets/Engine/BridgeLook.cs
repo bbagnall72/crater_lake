@@ -84,8 +84,7 @@ namespace CraterLake
                 Keyword(m, "BRIDGE_TREE_NEAR", data.effect == "treeNear");
                 Keyword(m, "BRIDGE_TREE_MIDDLE", data.effect == "treeMiddle");
                 Keyword(m, "BRIDGE_TREE_FAR", data.effect == "treeFar");
-                Keyword(m, "BRIDGE_WINDOWS", data.effect == "windows");
-                Keyword(m, "BRIDGE_WINDOW_SPILL", data.effect == "windowSpill");
+                Keyword(m, "BRIDGE_WINDOWS", data.effect == "windows" || data.effect == "windowSpill");
                 Keyword(m, "BRIDGE_HALO", data.effect == "halo");
                 Keyword(m, "BRIDGE_NIGHT", data.night != 0 && (tree || data.effect == null));
                 m.SetFloat("_Night", data.night);

@@ -41,7 +41,7 @@ Shader "Crater Lake/Surface"
             #pragma fragment Frag
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
-            #pragma multi_compile_local _ BRIDGE_EFFECT BRIDGE_NIGHT BRIDGE_WINDOWS BRIDGE_WINDOW_SPILL BRIDGE_HALO
+            #pragma multi_compile_local _ BRIDGE_EFFECT BRIDGE_NIGHT BRIDGE_WINDOWS BRIDGE_HALO
             #pragma multi_compile_local _ BRIDGE_TREE_NEAR BRIDGE_TREE_MIDDLE BRIDGE_TREE_FAR
             #pragma instancing_options forcemaxcount:128
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
@@ -75,7 +75,7 @@ Shader "Crater Lake/Surface"
                 float2 uv : TEXCOORD0;
                 half4 color : COLOR;
                 float3 detail : TEXCOORD3;
-                #if defined(BRIDGE_WINDOWS) || defined(BRIDGE_WINDOW_SPILL)
+                #ifdef BRIDGE_WINDOWS
                     float3 pane : TEXCOORD4;
                 #endif
                 #ifdef BRIDGE_WINDOWS
@@ -103,7 +103,7 @@ Shader "Crater Lake/Surface"
                 #ifdef BRIDGE_TREE
                     float treeDistance : TEXCOORD6;
                 #endif
-                #if defined(BRIDGE_WINDOWS) || defined(BRIDGE_WINDOW_SPILL)
+                #ifdef BRIDGE_WINDOWS
                     float2 spot : TEXCOORD7;
                     float3 pane : TEXCOORD8;
                 #endif
@@ -229,7 +229,7 @@ Shader "Crater Lake/Surface"
                 #ifdef BRIDGE_TREE_NEAR
                     o.color.rgb *= .74 + .5 * max(0, dot(o.normal, float3(.421, .721, -.551)));
                 #endif
-                #if defined(BRIDGE_WINDOWS) || defined(BRIDGE_WINDOW_SPILL)
+                #ifdef BRIDGE_WINDOWS
                     o.spot = v.detail.xy;
                     o.pane = v.pane;
                 #endif
@@ -387,9 +387,8 @@ Shader "Crater Lake/Surface"
                     return DrawEffect(i);
                 #endif
                 #ifdef BRIDGE_WINDOWS
-                    return DrawWindow(i);
-                #endif
-                #ifdef BRIDGE_WINDOW_SPILL
+                    if (_EffectValues.w < .5) return DrawWindow(i);
+                    // The light on the wall round a window.
                     float away = length(max(abs(i.spot) - i.pane.xy, 0)) / .55;
                     float edge = saturate(1 - away);
                     return half4(half3(1, .62, .28) * (away > 0 ? .26 : .05) *

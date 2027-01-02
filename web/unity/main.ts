@@ -188,6 +188,15 @@ export async function create(area?: AreaId, startScreen = false) {
     viewCamera.updateProjectionMatrix();
     viewCamera.updateMatrixWorld();
     const renderer = game.player.renderer;
+    const eye = game.player.camera;
+    const [at, turn] = [eye.position.clone(), eye.quaternion.clone()];
+    if (view) {
+      // What an area draws depends on where the player looks.
+      eye.parent!.updateWorldMatrix(true, false);
+      viewCamera.matrixWorld.clone().premultiply(eye.parent!.matrixWorld.clone().invert()).decompose(eye.position, eye.quaternion, eye.scale);
+      eye.updateMatrixWorld();
+      area.preview(0);
+    }
     const renderArgs = [renderer, area.scene, viewCamera, null];
     // This also picks what can be seen from here. Doing it twice would hide what the first time had joined together.
     Reflect.apply(area.scene.onBeforeRender, area.scene, renderArgs);
@@ -196,6 +205,11 @@ export async function create(area?: AreaId, startScreen = false) {
     } finally {
       area.rooms.restore();
       Reflect.apply(area.scene.onAfterRender, area.scene, renderArgs);
+      if (view) {
+        eye.position.copy(at);
+        eye.quaternion.copy(turn);
+        eye.updateMatrixWorld();
+      }
     }
   }
 

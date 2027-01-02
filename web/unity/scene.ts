@@ -252,6 +252,7 @@ export class SceneBridge {
       u?.closure ? 'eyelids' :
       m.vertexShader?.includes('fireFoot') ? u?.fine ? 'flame' : 'smoke' : undefined;
     const effectValues = halo ? [...u!.color.value.toArray(), u!.power.value * (bridge === 'haloSoft' ? -1 : 1)] :
+      effect === 'windows' || effect === 'windowSpill' ? [0, 0, 0, Number(effect === 'windowSpill')] :
       effect === 'treeNear' ? [Number(bridge === 'treeLeaves')] :
       effect === 'moon' ? [u!.time.value] :
       effect === 'dome' ? [u!.flash.value, u!.dim.value, u!.horizon.value, u!.height.value] :
