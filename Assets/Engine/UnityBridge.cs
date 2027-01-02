@@ -67,6 +67,7 @@ namespace CraterLake
         private BridgeLook look;
         private BridgeScene scene;
         private BridgeGraphics graphics;
+        private BridgeLoading loading;
         private readonly FrameTiming[] timings = new FrameTiming[1];
         private float sampleUntil;
         internal BridgeAudio Audio { get; private set; }
@@ -113,6 +114,7 @@ namespace CraterLake
             Audio = new BridgeAudio(scene);
             if (!Proof) input = new BridgeInput();
             SetupFade();
+            if (!Proof) loading = new BridgeLoading(eye.transform, rig, shaders[0]);
             var folder = Proof ? proofOutput : Application.persistentDataPath;
             Directory.CreateDirectory(folder);
             log = new StreamWriter(Path.Combine(folder, "crater-frame.log"), false) { AutoFlush = true };
@@ -126,51 +128,77 @@ namespace CraterLake
             triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 1);
             draws = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count", 1);
 
+            loading?.Say("Loading the game", 0.06f);
             using var game = UnityWebRequest.Get(UriFor(Proof ? "unity-test.js" : "game.js"));
             using var adapter = UnityWebRequest.Get(UriFor("native.js"));
-            using var rapier = UnityWebRequest.Get(UriFor("rapier.js.gz"));
+            // Called .bytes because Android packaging unpacks and renames a file that ends in .gz.
+            using var rapier = UnityWebRequest.Get(UriFor("rapier.js.gz.bytes"));
             yield return game.SendWebRequest();
             yield return adapter.SendWebRequest();
             yield return rapier.SendWebRequest();
             if (game.result != UnityWebRequest.Result.Success || adapter.result != UnityWebRequest.Result.Success ||
                 rapier.result != UnityWebRequest.Result.Success)
             {
-                Error = $"Could not read the game scripts ({game.error}, {adapter.error}, {rapier.error})";
-                Debug.LogError(Error);
+                Fail($"Could not read the game scripts (game: {game.error}, native: {adapter.error}, rapier: {rapier.error})");
                 yield break;
             }
-            Boot(game.downloadHandler.text, adapter.downloadHandler.text, rapier.downloadHandler.data);
+            var gameText = game.downloadHandler.text;
+            var adapterText = adapter.downloadHandler.text;
+            var packed = rapier.downloadHandler.data;
+            var physics = System.Threading.Tasks.Task.Run(() =>
+            {
+                using var compressed = new MemoryStream(packed);
+                using var decoded = new GZipStream(compressed, CompressionMode.Decompress);
+                using var script = new StreamReader(decoded);
+                return script.ReadToEnd();
+            });
+            while (!physics.IsCompleted) yield return null;
+
+            // Each step holds up the picture for a moment, so what comes next is shown before it begins.
+            var steps = new (string words, float from, Action work)[]
+            {
+                ("Starting the engine", 0.1f, StartScripts),
+                ("Loading physics", 0.14f, () =>
+                {
+                    if (!env.Eval<bool>("typeof WebAssembly === 'object'")) env.Eval(physics.Result, "rapier.js");
+                }),
+                ("Loading the game", 0.2f, () => env.Eval(gameText, Proof ? "unity-test.js" : "game.js")),
+                ("Building scene 1", 0.25f, () => StartGame(adapterText)),
+            };
+            foreach (var (words, from, work) in steps)
+            {
+                loading?.Say(words, from);
+                yield return null;
+                yield return null;
+                var time = Timer.StartNew();
+                try { work(); }
+                catch (Exception error) { Fail(error); }
+                if (Error != null) yield break;
+                Debug.Log($"Crater Lake: {words}, {time.ElapsedMilliseconds} ms");
+            }
         }
 
-        private void Boot(string game, string adapter, byte[] rapier)
+        private void StartScripts()
         {
-            try
+            var backend = new V8();
+            env = new ScriptEnv(backend);
+            pinned = GCHandle.Alloc(packet, GCHandleType.Pinned);
+            backend.Share(pinned);
+        }
+
+        private void StartGame(string adapter)
+        {
+            env.Eval(adapter, "native.js");
+            step = env.Eval<Action>("craterFrame");
+            resolveBytes = env.Eval<Action<int, ArrayBuffer, string>>("craterResolve");
+            resolveText = env.Eval<Action<int, string, string>>("craterResolve");
+            resolveNumber = env.Eval<Action<int, double, string>>("craterResolve");
+            if (Proof)
             {
-                var backend = new V8();
-                env = new ScriptEnv(backend);
-                pinned = GCHandle.Alloc(packet, GCHandleType.Pinned);
-                backend.Share(pinned);
-                if (!env.Eval<bool>("typeof WebAssembly === 'object'"))
-                {
-                    using var compressed = new MemoryStream(rapier);
-                    using var decoded = new GZipStream(compressed, CompressionMode.Decompress);
-                    using var script = new StreamReader(decoded);
-                    env.Eval(script.ReadToEnd(), "rapier.js");
-                }
-                env.Eval(game, Proof ? "unity-test.js" : "game.js");
-                env.Eval(adapter, "native.js");
-                step = env.Eval<Action>("craterFrame");
-                resolveBytes = env.Eval<Action<int, ArrayBuffer, string>>("craterResolve");
-                resolveText = env.Eval<Action<int, string, string>>("craterResolve");
-                resolveNumber = env.Eval<Action<int, double, string>>("craterResolve");
-                if (Proof)
-                {
-                    test = env.Eval<Action>("craterTest");
-                    captured = env.Eval<Action>("() => craterCaptured()");
-                }
-                env.Eval(Proof ? "craterStart(true)" : "craterStart(false)");
+                test = env.Eval<Action>("craterTest");
+                captured = env.Eval<Action>("() => craterCaptured()");
             }
-            catch (Exception error) { Fail(error); }
+            env.Eval(Proof ? "craterStart(true)" : "craterStart(false)");
         }
 
         private void SetupFade()
@@ -197,7 +225,13 @@ namespace CraterLake
             fadeMaterial.SetColor("_BaseColor", new Color(0, 0, 0, opacity));
         }
 
-        internal void Ready() => ready = true;
+        internal void Ready()
+        {
+            ready = true;
+            loading?.Ready();
+            loading = null;
+        }
+
         internal string Options() => graphics.Options();
         internal void SetOption(string id, int value) => graphics.Set(id, value);
 
@@ -225,7 +259,14 @@ namespace CraterLake
         }
 
         internal void Request(int id, int kind, string path, ArrayBuffer bytes) =>
-            StartCoroutine(Load(id, kind, path, bytes?.Bytes));
+            StartCoroutine(Counted(Load(id, kind, path, bytes?.Bytes)));
+
+        private IEnumerator Counted(IEnumerator load)
+        {
+            loading?.Asked();
+            yield return load;
+            loading?.Loaded();
+        }
 
         private IEnumerator Load(int id, int kind, string path, byte[] bytes)
         {
@@ -308,6 +349,7 @@ namespace CraterLake
 
         private void Update()
         {
+            loading?.Update();
             if (env == null || Error != null) return;
             try
             {
@@ -422,8 +464,14 @@ namespace CraterLake
 
         internal void Fail(string message)
         {
+            if (Error != null) return;
             Error = message;
             Debug.LogError(Error);
+            log?.WriteLine(Error);
+            if (Proof) return;
+            Fade(1);
+            loading ??= new BridgeLoading(eye.transform, rig, shaders[0]);
+            loading.Fail(message);
         }
 
         private void OnDestroy()

@@ -142,9 +142,10 @@ if (!testing) {
   if (createHash('sha256').update(wasm).digest('hex') !==
       '17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b')
     throw new Error('Rapier changed. Regenerate the Unity fallback with unity/rapier-fallback.mjs.');
+  // Android packaging unpacks a .gz and drops the ending, so the app would look for a file that is not there.
   await Promise.all([
     copyFile(new URL('native.mjs', import.meta.url), resolve(folder, 'native.js')),
-    copyFile(new URL('vendor/rapier.js.gz', import.meta.url), resolve(folder, 'rapier.js.gz')),
+    copyFile(new URL('vendor/rapier.js.gz', import.meta.url), resolve(folder, 'rapier.js.gz.bytes')),
     copyFile(resolve(root, 'node_modules/@dimforge/rapier3d-compat/LICENSE'), resolve(folder, 'rapier-LICENSE.txt')),
   ]);
 }

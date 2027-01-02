@@ -85,6 +85,7 @@ public static class Build
         }
         if (!File.Exists(output))
             throw new BuildFailedException("Unity returned success without producing CraterLake.apk.");
+        CheckContents(output);
     }
 
     public static void Pictures() => Run(() =>
@@ -103,6 +104,23 @@ public static class Build
         }));
     });
 
+    /// <summary>Android packaging may rename or leave out files without a word; the app then can't start.</summary>
+    private static void CheckContents(string apk)
+    {
+        const string staged = "Assets/StreamingAssets";
+        using var stream = File.OpenRead(apk);
+        using var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read);
+        var inside = new System.Collections.Generic.Dictionary<string, long>();
+        foreach (var entry in archive.Entries) inside[entry.FullName] = entry.Length;
+        foreach (var file in Directory.EnumerateFiles(staged, "*", SearchOption.AllDirectories))
+        {
+            if (file.EndsWith(".meta")) continue;
+            var name = "assets/" + Path.GetRelativePath(staged, file).Replace('\\', '/');
+            if (!inside.TryGetValue(name, out var length) || length != new FileInfo(file).Length)
+                throw new BuildFailedException($"{name} is missing from the app or was changed by the packaging.");
+        }
+    }
+
     private static void StageAssets(bool proof)
     {
         const string source = "web/dist-unity";
@@ -111,7 +129,7 @@ public static class Build
             throw new BuildFailedException("Scene 1 assets have not been staged by web/unity/stage.mjs.");
         if (Directory.Exists(target)) Directory.Delete(target, true);
         Directory.CreateDirectory(target);
-        foreach (var script in new[] { "native.js", "rapier.js.gz", "rapier-LICENSE.txt", proof ? "unity-test.js" : "game.js" })
+        foreach (var script in new[] { "native.js", "rapier.js.gz.bytes", "rapier-LICENSE.txt", proof ? "unity-test.js" : "game.js" })
             File.Copy(Path.Combine(source, script), Path.Combine(target, script));
         foreach (var file in Directory.EnumerateFiles(Path.Combine(source, "files"), "*", SearchOption.AllDirectories))
         {
