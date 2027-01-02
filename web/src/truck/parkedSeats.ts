@@ -1,5 +1,6 @@
 import { MathUtils, Vector3, type Object3D } from 'three';
 import type { Area } from '../engine/area';
+import { CAB_SCALE } from './driving';
 import { FRONT_SIDES, frontDoorAccess, groundBeside, type FrontSide } from './doorWalk';
 
 /** Front seats in a parked truck. */
@@ -15,7 +16,11 @@ export function addSeats(area: Area, truck: Object3D, driveOff: () => boolean = 
     arrive(side: FrontSide, shift: Vector3) {
       on = side;
       player.rig.position.add(shift);
-      arrivedHead.copy(truck.worldToLocal(player.head()));
+      // The cab is larger during the ride. The head moves with the cab as it becomes its real size again, or it would stick
+      // out through the roof.
+      const head = player.head();
+      arrivedHead.copy(truck.worldToLocal(head.clone())).divideScalar(CAB_SCALE);
+      player.rig.position.add(truck.localToWorld(arrivedHead.clone()).sub(head));
       arriving = true;
       player.ride(seatOf(side), settle);
     },

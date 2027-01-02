@@ -11,7 +11,7 @@ const run = (name) => new Promise((done) => {
     done(code);
   });
 });
-const waiting = ['story', 'area', 'vr', 'continuity', 'physics', 'hands', 'footsteps', 'washroom', 'shy', 'examine', 'lookout', 'cargo', 'recorded'];
+const waiting = ['story', 'area', 'vr', 'continuity', 'physics', 'hands', 'footsteps', 'washroom', 'shy', 'examine', 'lookout', 'cargo', 'recorded', 'arrival'];
 const codes = [];
 const jobs = Math.min(waiting.length, Math.max(1, Number(process.env.TEST_JOBS) || 4));
 await Promise.all(Array.from({ length: jobs }, async () => { while (waiting.length) codes.push(await run(waiting.shift())); }));
