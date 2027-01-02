@@ -1,0 +1,58 @@
+name: Send the Quest app to Meta
+
+# Puts the newest app in the private ALPHA channel, from where invited headsets update themselves.
+# Needs the secrets META_APP_ID and META_APP_SECRET (dashboard: Development > API). Does nothing without them.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Build Crater Lake for Quest]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-store
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Look for a new app
+        id: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          META_APP_ID: ${{ secrets.META_APP_ID }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          BUILT: ${{ github.event.workflow_run.run_number }}
+        run: |
+          if [[ -z "$META_APP_ID" || -z "$META_APP_SECRET" ]]; then
+            echo "::notice::META_APP_ID and META_APP_SECRET are not saved yet, so nothing was sent."
+            exit 0
+          fi
+          label=$(gh release view unity-latest --json assets --jq '.assets[] | select(.name == "CraterLake.apk") | .label')
+          version=${label#Version code }
+          echo "The release page has version $version."
+          # The pictures of a build can fail while its app is fine, so the app itself is what counts.
+          if [[ -n "$BUILT" && "$BUILT" != "$version" ]]; then
+            echo "That build made no new app."
+            exit 0
+          fi
+          gh release download unity-latest --pattern CraterLake.apk
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Send it
+        if: steps.app.outputs.version
+        env:
+          META_APP_ID: ${{ secrets.META_APP_ID }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          VERSION: ${{ steps.app.outputs.version }}
+        run: |
+          curl -fsSL --retry 4 -o ovr-platform-util 'https://www.oculus.com/download_app/?id=5159709737372459&access_token=OC%7C5159709737372459%7C'
+          chmod +x ovr-platform-util
+          ./ovr-platform-util upload-quest-build --app-id "$META_APP_ID" --app-secret "$META_APP_SECRET" \
+            --apk CraterLake.apk --channel ALPHA --age-group TEENS_AND_ADULTS \
+            --notes "Version 0.1.$VERSION" --disable-progress-bar
