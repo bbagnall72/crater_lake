@@ -10,6 +10,7 @@ const STEPS_PER_SECOND = 72;
 const MAX_CARRY_SPEED = 12;
 const MAX_CARRY_SPIN = 30;
 const [place, facing] = [new Vector3(), new Quaternion()];
+const moverScale = new Vector3();
 /** Something held slips out when it is stuck this far behind the hand. */
 const SLIP_DISTANCE = 0.6;
 const SNAG_DISTANCE = 0.2;
@@ -39,7 +40,9 @@ const PLAYER_RADIUS = 0.2;
 /** Steps and kerbs up to this height are walked over without jumping. */
 const STEP_HEIGHT = 0.35;
 const FOOT = 0.1;
+const FOOT_OFFSETS = [[0, 0], [FOOT, 0], [-FOOT, 0], [0, FOOT], [0, -FOOT]] as const;
 const FAR_DOWN = 60;
+const DOWN = new Vector3(0, -1, 0);
 /** Someone crawling cannot step as high. */
 const stepHeight = (height: number) => Math.min(STEP_HEIGHT, height * 0.25);
 
@@ -154,7 +157,7 @@ export class Physics {
   keepHeld = false;
   private carries: Carry[] = [];
   private movers: Mover[] = [];
-  private lastPlaces = new Map<RigidBody, { at: Vector3; turn: Quaternion; settled: boolean }>();
+  private lastPlaces = new Map<RigidBody, { at: Vector3; turn: Quaternion; matrix: Matrix4; settled: boolean }>();
   /** Props that were asleep at the end of the last frame. */
   private asleep = new Set<Prop>();
   private events = new RAPIER.EventQueue(true);
@@ -168,6 +171,9 @@ export class Physics {
   private palmByCollider = new Map<number, Palm>();
   private walker = this.world.createCharacterController(0.02);
   private playerShape = this.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, PLAYER_RADIUS).setCollisionGroups(0));
+  private playerHalfHeight = 0.5;
+  private playerShapeAt = new Vector3();
+  private floorFrom = new Vector3();
 
   constructor(private recording?: () => Recorder | null) {
     this.walker.setMaxSlopeClimbAngle((60 * Math.PI) / 180);
@@ -297,7 +303,7 @@ export class Physics {
     body.setNextKinematicTranslation(at);
     body.setNextKinematicRotation(turn);
     // What sleeps in its way has to wake up a moment before it is hit.
-    if (speed.length() > 0.1) for (const prop of this.props) if (!prop.stuck && prop.body.isSleeping() && prop.mesh.position.distanceToSquared(at) < 0.16) prop.body.wakeUp();
+    if (speed.length() > 0.1) for (const prop of this.props) if (!prop.stuck && prop.mesh.position.distanceToSquared(at) < 0.16 && prop.body.isSleeping()) prop.body.wakeUp();
   }
 
   /** Whether a point is inside something loose. */
@@ -388,8 +394,14 @@ export class Physics {
   walk(feet: Vector3, height: number, wish: Vector3): Vector3 {
     const low = stepHeight(height);
     const tall = Math.max(height - low, PLAYER_RADIUS * 2 + 0.02);
-    this.playerShape.setHalfHeight(tall / 2 - PLAYER_RADIUS);
-    this.playerShape.setTranslation({ x: feet.x, y: feet.y + low + tall / 2, z: feet.z });
+    const half = tall / 2 - PLAYER_RADIUS;
+    if (half !== this.playerHalfHeight) {
+      this.playerShape.setHalfHeight(half);
+      this.playerHalfHeight = half;
+    }
+    const y = feet.y + low + tall / 2;
+    const at = this.playerShapeAt;
+    if (feet.x !== at.x || y !== at.y || feet.z !== at.z) this.playerShape.setTranslation(at.set(feet.x, y, feet.z));
     const move = this.slide(wish);
     if (wish.y) return move;
     move.setY(0);
@@ -412,9 +424,9 @@ export class Physics {
   floorBelow(feet: Vector3, height: number): number | null {
     const up = stepHeight(height);
     let best: number | null = null;
-    for (const [x, z] of [[0, 0], [FOOT, 0], [-FOOT, 0], [0, FOOT], [0, -FOOT]]) {
-      const from = new Vector3(feet.x + x, feet.y + up, feet.z + z);
-      const far = this.clearDistance(from, new Vector3(0, -1, 0), FAR_DOWN);
+    for (const [x, z] of FOOT_OFFSETS) {
+      const from = this.floorFrom.set(feet.x + x, feet.y + up, feet.z + z);
+      const far = this.clearDistance(from, DOWN, FAR_DOWN);
       if (far > 0 && far < FAR_DOWN) best = Math.max(best ?? -Infinity, from.y - far);
     }
     return best;
@@ -576,21 +588,31 @@ export class Physics {
 
   update(dt: number) {
     const steps = Math.max(1, Math.round(dt * STEPS_PER_SECOND));
-    this.world.timestep = dt / steps;
+    const timestep = dt / steps;
+    this.world.timestep = timestep;
     for (let left = steps; left > 0; left--) {
-      if (this.carries.length) for (const carry of [...this.carries]) this.pull(carry, left * this.world.timestep);
+      if (this.carries.length) {
+        // Use Rapier's float32 time, as the held body's velocity is integrated with it.
+        const seconds = left * this.world.timestep;
+        for (const carry of [...this.carries]) this.pull(carry, seconds);
+      }
       for (const { object, body } of this.movers) {
         // Only what moves, because each of these calls costs time. After it stops, once more, so that it has no speed left.
-        const at = object.getWorldPosition(place);
-        const turn = object.getWorldQuaternion(facing);
+        object.updateWorldMatrix(true, false);
+        const matrix = object.matrixWorld;
         const last = this.lastPlaces.get(body);
+        if (last?.settled && last.matrix.equals(matrix)) continue;
+        const at = place;
+        const turn = facing;
+        matrix.decompose(at, turn, moverScale);
         if (last) {
           const settled = last.at.equals(at) && last.turn.equals(turn);
+          last.matrix.copy(matrix);
           if (settled && last.settled) continue;
           last.settled = settled;
           last.at.copy(at);
           last.turn.copy(turn);
-        } else this.lastPlaces.set(body, { at: at.clone(), turn: turn.clone(), settled: false });
+        } else this.lastPlaces.set(body, { at: at.clone(), turn: turn.clone(), matrix: matrix.clone(), settled: false });
         body.setNextKinematicTranslation(at);
         body.setNextKinematicRotation(turn);
       }

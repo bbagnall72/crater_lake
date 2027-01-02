@@ -11,6 +11,8 @@ namespace CraterLake
             internal AudioLowPassFilter filter;
             internal SoundData data;
             internal float volume, wall, fadeStart, fadeEnd;
+            internal float appliedVolume = -1, appliedMuffle = -1;
+            internal Vector3? position;
             internal bool finishRegion;
         }
 
@@ -97,9 +99,13 @@ namespace CraterLake
         {
             var outdoors = voice.data.outdoors || voice.data.kind == "ambience";
             var muffle = Mathf.Clamp01(Mathf.Max(voice.wall, outdoors ? shelter : 0));
-            voice.source.volume = Mathf.Clamp01(voice.volume * fade * (outdoors ? 1 - quiet * shelter : 1));
-            voice.filter.enabled = muffle > 0.001f;
-            if (voice.filter.enabled) voice.filter.cutoffFrequency = Mathf.Lerp(22000, 500, muffle);
+            var volume = Mathf.Clamp01(voice.volume * fade * (outdoors ? 1 - quiet * shelter : 1));
+            if (volume != voice.appliedVolume) voice.source.volume = voice.appliedVolume = volume;
+            if (muffle == voice.appliedMuffle) return;
+            voice.appliedMuffle = muffle;
+            var enabled = muffle > 0.001f;
+            voice.filter.enabled = enabled;
+            if (enabled) voice.filter.cutoffFrequency = Mathf.Lerp(22000, 500, muffle);
         }
 
         internal void Release(int id)
@@ -122,8 +128,12 @@ namespace CraterLake
 
         private void Move(Voice voice)
         {
-            if (voice.data.follow != 0 && scene.Position(voice.data.follow, out var position))
+            if (voice.data.follow != 0 && scene.Position(voice.data.follow, out var position) &&
+                (!voice.position.HasValue || !voice.position.Value.Equals(position)))
+            {
+                voice.position = position;
                 voice.source.transform.position = position;
+            }
         }
 
         internal void Update()

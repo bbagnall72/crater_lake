@@ -42,8 +42,9 @@ class Version {
 /** The pictures of a material that the host knows what to do with. */
 const MAPS = ['map', 'normalMap', 'emissiveMap', 'alphaMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap', 'bumpMap', 'envMap'] as const;
 const PARTS = ['r', 'g', 'b'] as const;
+const EMPTY_MATERIALS: readonly Material[] = [];
 type Resource = { id: number; seen: number; version: Version };
-type Entry = { data: SceneObject; version: Version; matrix: number[]; visible: boolean; seen: number };
+type Entry = { data: SceneObject & { roadsideFirstIndex: number }; version?: Version; matrix: number[]; visible: boolean; seen: number };
 const buffer = (attribute: Buffer): Attribute => 'data' in attribute
   ? { array: attribute.data.array, size: attribute.itemSize, normalized: attribute.normalized, stride: attribute.data.stride, offset: attribute.offset }
   : { array: attribute.array, size: attribute.itemSize, normalized: attribute.normalized };
@@ -220,61 +221,62 @@ export class SceneBridge {
       const parent = object.parent?.id ?? 0;
       const mesh = object as Mesh & Partial<import('three').InstancedMesh & import('three').SkinnedMesh>;
       const shape = mesh.geometry?.isBufferGeometry ? this.shape(mesh.geometry, object.type) : undefined;
-      const coats = mesh.material ? Array.isArray(mesh.material) ? mesh.material : [mesh.material] : undefined;
-      let coated = !coats;
+      const finish = mesh.material;
+      const multiple = Array.isArray(finish);
+      const single = multiple ? undefined : finish;
+      const coats = multiple ? finish : EMPTY_MATERIALS;
+      let coated = single ? single.visible : !finish;
       const light = object as Light & Partial<import('three').SpotLight & import('three').HemisphereLight>;
       const target = light.target;
       const skeleton = mesh.isSkinnedMesh ? mesh.skeleton : undefined;
       const morph = mesh.morphTargetInfluences;
       const roadsideFirstIndex = Number(object.userData.roadsideFirstIndex ?? 0);
-      let entry = this.objects.get(id);
-      const version = (entry?.version ?? new Version()).start();
-      version.push(parent);
-      version.push(object.name);
-      version.push(object.type);
-      version.push(object.renderOrder);
-      version.push(shape);
-      version.push(roadsideFirstIndex);
-      version.push(held);
-      version.push(object.castShadow);
-      version.push(object.receiveShadow);
-      if (coats) for (const coat of coats) {
-        version.push(this.material(coat));
+      const entry = this.objects.get(id);
+      const old = entry?.data;
+      const material = single && this.material(single);
+      const version = entry?.version ?? (multiple || light.isLight || mesh.isInstancedMesh || skeleton || morph ? new Version() : undefined);
+      version?.start();
+      for (const coat of coats) {
+        version!.push(this.material(coat));
         // Places to grab are meshes whose material does not show. Their children still can.
         coated ||= coat.visible;
       }
       const drawn = shown && coated;
       if (light.isLight) {
-        for (const part of PARTS) version.push(light.color[part]);
-        version.push(light.intensity);
-        version.push(light.distance);
-        version.push(light.decay);
-        version.push(light.angle);
-        version.push(light.penumbra);
-        version.push(target?.id);
-        for (let i = 12; i < 15; i++) version.push(target?.matrixWorld.elements[i]);
-        for (const part of PARTS) version.push(light.groundColor?.[part]);
+        for (const part of PARTS) version!.push(light.color[part]);
+        version!.push(light.intensity);
+        version!.push(light.distance);
+        version!.push(light.decay);
+        version!.push(light.angle);
+        version!.push(light.penumbra);
+        version!.push(target?.id);
+        for (let i = 12; i < 15; i++) version!.push(target?.matrixWorld.elements[i]);
+        for (const part of PARTS) version!.push(light.groundColor?.[part]);
       }
       if (mesh.isInstancedMesh) {
-        version.push(mesh.count);
-        version.push(mesh.instanceMatrix!.array);
-        version.push(mesh.instanceMatrix!.version);
-        version.push(mesh.instanceColor?.array);
-        version.push(mesh.instanceColor?.version);
+        version!.push(mesh.count);
+        version!.push(mesh.instanceMatrix!.array);
+        version!.push(mesh.instanceMatrix!.version);
+        version!.push(mesh.instanceColor?.array);
+        version!.push(mesh.instanceColor?.version);
       }
       if (skeleton) {
-        version.push(skeleton);
-        version.list(mesh.bindMatrix!.elements);
+        version!.push(skeleton);
+        version!.list(mesh.bindMatrix!.elements);
       }
-      if (morph) version.list(morph);
+      if (morph) version!.list(morph);
       const matrix = object.matrixWorld.elements;
-      if (!entry || entry.visible !== drawn || !sameMatrix(entry.matrix, matrix)) {
+      const moved = !entry || !sameMatrix(entry.matrix, matrix);
+      if (moved || entry?.visible !== drawn) {
         ids.push(id);
         for (let i = 0; i < 16; i++) matrices.push(matrix[i]);
         visible.push(+drawn);
       }
-      if (version.done() || !entry) {
-        const materials = coats?.map((coat) => this.material(coat));
+      if (version?.done() || !entry || !old || old.parent !== parent || old.name !== object.name || old.kind !== object.type ||
+        old.order !== object.renderOrder || old.shape !== shape || old.roadsideFirstIndex !== roadsideFirstIndex ||
+        old.held !== held || old.castShadow !== object.castShadow || old.receiveShadow !== object.receiveShadow ||
+        (single ? old.materials?.length !== 1 || old.materials[0] !== material : !!old.materials !== !!finish)) {
+        const materials = single ? [material!] : finish ? coats.map((coat) => this.material(coat)) : undefined;
         const lighting = light.isLight ? {
           color: light.color.toArray(), intensity: light.intensity, distance: light.distance, decay: light.decay,
           angle: light.angle, penumbra: light.penumbra, target: target?.id,
@@ -291,10 +293,9 @@ export class SceneBridge {
         const data = { id, parent, name: object.name, kind: object.type, order: object.renderOrder, shape, materials, roadsideFirstIndex,
           held, castShadow: object.castShadow, receiveShadow: object.receiveShadow, light: lighting, instances, skin, morph: morph?.slice() };
         (entry ? updated : added).push(data);
-        entry = { data, version, matrix: matrix.slice(), visible: drawn, seen: this.epoch };
-        this.objects.set(id, entry);
+        this.objects.set(id, { data, version, matrix: matrix.slice(), visible: drawn, seen: this.epoch });
       } else {
-        for (let i = 0; i < 16; i++) entry.matrix[i] = matrix[i];
+        if (moved) for (let i = 0; i < 16; i++) entry.matrix[i] = matrix[i];
         entry.visible = drawn;
         entry.seen = this.epoch;
       }

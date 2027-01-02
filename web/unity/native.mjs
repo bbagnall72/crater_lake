@@ -20,6 +20,11 @@
   const input = { head: null, left: null, right: null };
   const pending = new Map();
   const structures = new Map();
+  const sameStructure = (a, b) => a && a.parent === b.parent && a.name === b.name && a.kind === b.kind &&
+    a.order === b.order && a.shape === b.shape && a.held === b.held && a.castShadow === b.castShadow &&
+    a.receiveShadow === b.receiveShadow && a.roadsideFirstIndex === b.roadsideFirstIndex &&
+    !!a.light === !!b.light && !!a.morph === !!b.morph && a.materials?.length === b.materials?.length &&
+    (!a.materials || a.materials.every((id, i) => id === b.materials[i]));
   let requestID = 0;
   globalThis.craterResolve = (id, value, error) => {
     const request = pending.get(id);
@@ -84,18 +89,16 @@
       })),
     }),
     scene({ added, updated, removed, ids, matrices, visible }) {
-      const signature = ({ parent, name, kind, order, shape, materials, held }) =>
-        JSON.stringify([parent, name, kind, order, shape, materials, held]);
       for (const id of removed) structures.delete(id);
-      for (const node of added) if (node.light || node.morph) structures.set(node.id, signature(node));
+      for (const node of added) if (node.light || node.morph) structures.set(node.id, node);
       const structural = [];
       const dynamic = [];
       for (const node of updated) {
-        const key = signature(node);
-        if (!node.instances && !node.skin && (node.light || node.morph) && structures.get(node.id) === key)
+        if (!node.instances && !node.skin && (node.light || node.morph) && sameStructure(structures.get(node.id), node))
           dynamic.push(node);
         else {
-          if (node.light || node.morph) structures.set(node.id, key);
+          if (node.light || node.morph) structures.set(node.id, node);
+          else structures.delete(node.id);
           structural.push(node);
         }
       }
@@ -113,9 +116,15 @@
         shared[at++] = id;
         shared[at++] = light ? -1 : morph.length;
         if (light) {
-          for (const value of [light.intensity, light.distance, light.angle, light.penumbra, light.target,
-            ...light.color, ...(light.ground ?? [0, 0, 0]), +(!!light.targetPosition), ...(light.targetPosition ?? [0, 0, 0])])
-            shared[at++] = value ?? 0;
+          shared[at++] = light.intensity ?? 0;
+          shared[at++] = light.distance ?? 0;
+          shared[at++] = light.angle ?? 0;
+          shared[at++] = light.penumbra ?? 0;
+          shared[at++] = light.target ?? 0;
+          for (let i = 0; i < 3; i++) shared[at++] = light.color[i] ?? 0;
+          for (let i = 0; i < 3; i++) shared[at++] = light.ground?.[i] ?? 0;
+          shared[at++] = +!!light.targetPosition;
+          for (let i = 0; i < 3; i++) shared[at++] = light.targetPosition?.[i] ?? 0;
         } else {
           shared.set(morph, at);
           at += morph.length;

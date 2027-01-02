@@ -388,15 +388,21 @@ namespace CraterLake
                 var at = 72 + i * 18;
                 var id = (int)packet[at];
                 if (!nodes.TryGetValue(id, out var node)) continue;
-                node.world = Space.Matrix(packet, at + 2);
-                node.visible = packet[at + 1] != 0;
-                if (node.finish == RoadsideArt.Finish.TrimmedWood) roadside.Show(node.visible && !browser);
-                if (node.game != null)
+                var world = Space.Matrix(packet, at + 2);
+                var visible = packet[at + 1] != 0;
+                if (!node.world.Equals(world))
                 {
-                    Space.Place(node.game.transform, node.world);
+                    node.world = world;
+                    if (node.game != null) Space.Place(node.game.transform, world);
+                    if (node.instances != null) MoveInstances(node);
+                }
+                else if (node.light != null) Space.Place(node.game.transform, world);
+                if (node.finish == RoadsideArt.Finish.TrimmedWood) roadside.Show(visible && !browser);
+                if (visible != node.visible)
+                {
+                    node.visible = visible;
                     Show(node);
                 }
-                if (node.instances != null) MoveInstances(node);
                 if (!proof && id == rigID && tracked) Space.Place(rig, node.world);
                 if (!proof && id == cameraID && !tracked) Space.Place(camera.transform, node.world);
             }

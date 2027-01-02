@@ -1,76 +1,121 @@
-import { type BufferAttribute, type BufferGeometry, DoubleSide, type InterleavedBufferAttribute, type Material, Matrix4, type Mesh, Ray, Vector3 } from 'three';
+import { Box3, type BufferAttribute, type BufferGeometry, DoubleSide, type InterleavedBufferAttribute, type Material, Matrix4, type Mesh, Ray, Vector3 } from 'three';
 
-/** Triangles that are looked at together. They are neighbours, because every drawing is put together piece by piece. */
-const TOGETHER = 48;
+const LEAF = 8;
 type Places = BufferAttribute | InterleavedBufferAttribute;
-
-/** The box around every few triangles, as six numbers. `restless` drawings change all the time and are not worth it. */
-interface Boxes { places: Places; version: number; bounds: Float32Array; restless: boolean }
-const known = new WeakMap<BufferGeometry, Boxes>();
+interface Branch { box: Box3; first: number; end: number; left?: Branch; right?: Branch }
+interface Chunks {
+  places: Places;
+  index: BufferAttribute | null;
+  version: number;
+  indexVersion: number | undefined;
+  root: Branch | null;
+  triangles: Uint32Array;
+  restless: boolean;
+}
+const known = new WeakMap<BufferGeometry, Chunks>();
 
 const [toOwn, ray, end, hit] = [new Matrix4(), new Ray(), new Vector3(), new Vector3()];
 const corners = [new Vector3(), new Vector3(), new Vector3()];
 
-function boxesOf(geometry: BufferGeometry): Boxes {
+function chunksOf(geometry: BufferGeometry): Chunks {
   const places = geometry.attributes.position as Places;
-  const version = (places as BufferAttribute).version ?? 0;
+  const { index } = geometry;
+  const version = 'data' in places ? places.data.version : places.version;
+  const indexVersion = index?.version;
   const old = known.get(geometry);
-  if (old && old.places === places && (old.restless || old.version === version)) return old;
-  const count = (geometry.index ?? places).count;
-  const bounds = new Float32Array(Math.ceil(count / 3 / TOGETHER) * 6);
-  const index = geometry.index;
-  const stride = TOGETHER * 3;
-  for (let first = 0, at = 0; first < count; first += stride, at += 6) {
+  const sameInputs = old && old.places === places && old.index === index;
+  if (sameInputs && (old.restless || (old.version === version && old.indexVersion === indexVersion))) return old;
+  // Deforming drawings change too often to be worth indexing, as before.
+  const count = sameInputs ? 0 : Math.floor((index ?? places).count / 3);
+  const triangles = new Uint32Array(count);
+  const made: Chunks = { places, index, version, indexVersion, root: null, triangles, restless: !!sameInputs };
+  known.set(geometry, made);
+  if (!count) return made;
+
+  const bounds = new Float64Array(count * 6);
+  for (let triangle = 0; triangle < count; triangle++) {
+    triangles[triangle] = triangle;
+    const first = triangle * 3;
+    const a = index ? index.getX(first) : first;
+    const b = index ? index.getX(first + 1) : first + 1;
+    const c = index ? index.getX(first + 2) : first + 2;
+    const ax = places.getX(a), ay = places.getY(a), az = places.getZ(a);
+    const bx = places.getX(b), by = places.getY(b), bz = places.getZ(b);
+    const cx = places.getX(c), cy = places.getY(c), cz = places.getZ(c);
+    const at = triangle * 6;
+    bounds[at] = Math.min(ax, bx, cx);
+    bounds[at + 1] = Math.min(ay, by, cy);
+    bounds[at + 2] = Math.min(az, bz, cz);
+    bounds[at + 3] = Math.max(ax, bx, cx);
+    bounds[at + 4] = Math.max(ay, by, cy);
+    bounds[at + 5] = Math.max(az, bz, cz);
+  }
+  const build = (first: number, end: number): Branch => {
     let minX = Infinity, minY = Infinity, minZ = Infinity;
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-    const end = Math.min(first + stride, count);
     for (let i = first; i < end; i++) {
-      const v = index ? index.getX(i) : i;
-      const x = places.getX(v), y = places.getY(v), z = places.getZ(v);
-      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-      minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+      const at = triangles[i] * 6;
+      minX = Math.min(minX, bounds[at]); maxX = Math.max(maxX, bounds[at + 3]);
+      minY = Math.min(minY, bounds[at + 1]); maxY = Math.max(maxY, bounds[at + 4]);
+      minZ = Math.min(minZ, bounds[at + 2]); maxZ = Math.max(maxZ, bounds[at + 5]);
     }
-    bounds[at] = minX; bounds[at + 1] = minY; bounds[at + 2] = minZ;
-    bounds[at + 3] = maxX; bounds[at + 4] = maxY; bounds[at + 5] = maxZ;
-  }
-  const made = { places, version, bounds, restless: !!old && old.places === places };
-  known.set(geometry, made);
+    const box = new Box3(new Vector3(minX, minY, minZ), new Vector3(maxX, maxY, maxZ));
+    if (end - first <= LEAF) return { box, first, end };
+
+    const x = maxX - minX, y = maxY - minY, z = maxZ - minZ;
+    const axis = x >= y && x >= z ? 0 : y >= z ? 1 : 2;
+    const split = axis === 0 ? minX + maxX : axis === 1 ? minY + maxY : minZ + maxZ;
+    let mid = first;
+    for (let i = first; i < end; i++) {
+      const at = triangles[i] * 6 + axis;
+      if (bounds[at] + bounds[at + 3] >= split) continue;
+      const moved = triangles[mid];
+      triangles[mid++] = triangles[i];
+      triangles[i] = moved;
+    }
+    // Keep the tree shallow even when most centroids lie on one side of the split.
+    const quarter = (end - first) >>> 2;
+    if (mid < first + quarter || mid > end - quarter) mid = (first + end) >>> 1;
+    return { box, first, end, left: build(first, mid), right: build(mid, end) };
+  };
+  made.root = build(0, count);
   return made;
 }
 
-/**
- * How far along the ray a drawing is hit first, or null. three.js can tell that too, but it tries every triangle of a drawing,
- * and one look through a furnished room took a tenth of all the work of a frame.
- */
+// Work from the ray segment's enclosing box first. This cheaply drops whole branches beyond the nearest hit.
+const segment = new Box3();
+function nearest(branch: Branch, chunks: Chunks, oneSided: boolean, best: number): number {
+  if (!segment.intersectsBox(branch.box) || !ray.intersectsBox(branch.box)) return best;
+  if (branch.left) {
+    best = nearest(branch.left, chunks, oneSided, best);
+    return nearest(branch.right!, chunks, oneSided, best);
+  }
+  const { places, index, triangles } = chunks;
+  for (let i = branch.first; i < branch.end; i++) {
+    const first = triangles[i] * 3;
+    for (let k = 0; k < 3; k++) corners[k].fromBufferAttribute(places, index ? index.getX(first + k) : first + k);
+    if (!ray.intersectTriangle(corners[0], corners[1], corners[2], oneSided, hit)) continue;
+    const distance = hit.distanceTo(ray.origin);
+    if (distance >= best) continue;
+    best = distance;
+    segment.makeEmpty().expandByPoint(ray.origin).expandByPoint(hit);
+  }
+  return best;
+}
+
+/** How far along the ray a drawing is hit first, or null. Bounds narrow the search to the original triangles. */
 export function distanceTo(mesh: Mesh, from: Ray, most: number): number | null {
-  const { geometry } = mesh;
-  const { places, bounds, restless } = boxesOf(geometry);
-  if (restless) return null;
+  if (most <= 0) return null;
+  const chunks = chunksOf(mesh.geometry);
+  if (!chunks.root) return null;
   toOwn.copy(mesh.matrixWorld).invert();
   ray.origin.copy(from.origin).applyMatrix4(toOwn);
   end.copy(from.direction).multiplyScalar(most).add(from.origin).applyMatrix4(toOwn);
-  const { origin: o } = ray;
-  const [dx, dy, dz] = [end.x - o.x, end.y - o.y, end.z - o.z]; // the whole way, so 1 is `most`
-  ray.direction.set(dx, dy, dz);
+  ray.direction.subVectors(end, ray.origin);
   const length = ray.direction.length();
+  if (!length) return null;
   ray.direction.divideScalar(length);
-  const oneSided = (mesh.material as Material).side !== DoubleSide;
-  const count = (geometry.index ?? places).count;
-  let best = 1;
-  for (let at = 0; at < bounds.length; at += 6) {
-    const [ax, bx] = [(bounds[at] - o.x) / dx, (bounds[at + 3] - o.x) / dx];
-    const [ay, by] = [(bounds[at + 1] - o.y) / dy, (bounds[at + 4] - o.y) / dy];
-    const [az, bz] = [(bounds[at + 2] - o.z) / dz, (bounds[at + 5] - o.z) / dz];
-    const enter = Math.max(0, Math.min(ax, bx), Math.min(ay, by), Math.min(az, bz));
-    const leave = Math.min(best, Math.max(ax, bx), Math.max(ay, by), Math.max(az, bz));
-    if (enter > leave) continue;
-    const first = (at / 6) * TOGETHER * 3;
-    for (let i = first; i < Math.min(count, first + TOGETHER * 3); i += 3) {
-      for (let k = 0; k < 3; k++) corners[k].fromBufferAttribute(places, geometry.index ? geometry.index.getX(i + k) : i + k);
-      if (!ray.intersectTriangle(corners[0], corners[1], corners[2], oneSided, hit)) continue;
-      best = Math.min(best, hit.distanceTo(o) / length);
-    }
-  }
-  return best < 1 ? best * most : null;
+  segment.makeEmpty().expandByPoint(ray.origin).expandByPoint(end);
+  const best = nearest(chunks.root, chunks, (mesh.material as Material).side !== DoubleSide, length);
+  return best < length ? best / length * most : null;
 }

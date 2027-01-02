@@ -1,10 +1,38 @@
-import { InstancedMesh, Mesh, NormalBlending, Ray, SkinnedMesh, Sphere, Vector3, type Material, type Object3D } from 'three';
+import { BufferAttribute, InstancedMesh, Mesh, NormalBlending, Ray, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
 import { distanceTo } from './chunks';
 import type { Game } from './game';
 
 /** Larger drawings than this are not looked at one triangle at a time; they have simple solid shapes of their own. */
 const MOST_CORNERS = 9000;
 const FRESH = 60;
+
+function sphereOf(geometry: BufferGeometry): Sphere {
+  if (geometry.boundingSphere) return geometry.boundingSphere;
+  const position = geometry.attributes.position;
+  if (position instanceof BufferAttribute && position.array instanceof Float32Array &&
+      position.itemSize === 3 && !position.normalized && position.count && !geometry.morphAttributes.position?.length) {
+    // Same box centre and farthest vertex as three.js, without repeated attribute and vector calls.
+    const points = position.array;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (let i = 0; i < points.length; i += 3) {
+      minX = Math.min(minX, points[i]); maxX = Math.max(maxX, points[i]);
+      minY = Math.min(minY, points[i + 1]); maxY = Math.max(maxY, points[i + 1]);
+      minZ = Math.min(minZ, points[i + 2]); maxZ = Math.max(maxZ, points[i + 2]);
+    }
+    const x = (minX + maxX) * 0.5, y = (minY + maxY) * 0.5, z = (minZ + maxZ) * 0.5;
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+      let radiusSquared = 0;
+      for (let i = 0; i < points.length; i += 3) {
+        const dx = x - points[i], dy = y - points[i + 1], dz = z - points[i + 2];
+        radiusSquared = Math.max(radiusSquared, dx * dx + dy * dy + dz * dz);
+      }
+      return geometry.boundingSphere = new Sphere(new Vector3(x, y, z), Math.sqrt(radiusSquared));
+    }
+  }
+  geometry.computeBoundingSphere();
+  return geometry.boundingSphere!;
+}
 
 /**
  * How far one can see before something is in the way, solid or not. The unseen walls at the end of an area do not count. What the player holds does not count. Words that hang in
@@ -16,6 +44,7 @@ export class Clearance {
   private seenIn: unknown = null;
   private ray = new Ray();
   private ball = new Sphere();
+  private toCenter = new Vector3();
 
   constructor(private game: Game) {}
 
@@ -28,9 +57,10 @@ export class Clearance {
     const inHand = (o: Object3D | null): boolean => !!o && (held.includes(o) || inHand(o.parent));
     let free = solid;
     for (const thing of this.things) {
-      const { geometry } = thing;
-      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-      if (!this.ray.intersectsSphere(this.ball.copy(geometry.boundingSphere!).applyMatrix4(thing.matrixWorld)) || inHand(thing)) continue;
+      const ball = this.ball.copy(sphereOf(thing.geometry)).applyMatrix4(thing.matrixWorld);
+      if (!this.ray.intersectsSphere(ball)) continue;
+      // The ray ends at the nearest obstruction. Drawings beyond it cannot move the caption.
+      if (this.toCenter.subVectors(ball.center, from).dot(way) - ball.radius > free + 1e-6 || inHand(thing)) continue;
       free = distanceTo(thing, this.ray, free) ?? free;
     }
     return free;

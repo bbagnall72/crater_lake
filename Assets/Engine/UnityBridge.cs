@@ -17,6 +17,7 @@ namespace CraterLake
     public sealed class UnityBridge : MonoBehaviour
     {
         private const double Step = 1.0 / 72, Early = 0.3;
+        private const int MaxStepsPerPicture = 2;
         private const int PacketSize = 72 + 18 * 16384;
         [SerializeField] private Camera eye;
         [SerializeField] private Transform rig;
@@ -365,7 +366,8 @@ namespace CraterLake
                     input.Read(packet, eye.transform);
                     var dt = Time.unscaledDeltaTime;
                     // A step may come a little early, so that an even frame rate gives exactly one step for each picture.
-                    accumulator = Math.Min(accumulator + dt, Step * 5);
+                    // Drop excess time after a hitch so catch-up work cannot cause another hitch.
+                    accumulator = Math.Min(accumulator + dt, Step * MaxStepsPerPicture);
                     packet[68] += dt;
                     packet[69]++;
                     while (accumulator >= Step * (1 - Early))
