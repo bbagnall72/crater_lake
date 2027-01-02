@@ -155,7 +155,7 @@ export default async function play(t: Tester, manual = false) {
   if (!truck.riding) throw new Error('Opening the door or strafing out unseated the player');
   await t.stick(0, 0, 0.1);
   faceDoor();
-  await t.stick(0, -1, 0.5);
+  await t.stick(0, -1, 0.1);
   await t.until('standing beside the truck', () => !truck.riding && t.game.player.feet().distanceTo(door) < 0.15, 10);
   await t.run(1);
   // In again and closer, with the tree still there.
