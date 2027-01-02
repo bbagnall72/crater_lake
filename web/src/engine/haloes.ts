@@ -25,6 +25,7 @@ export function haloes(spots: number[][], color: Color, soft = false): Points {
       #include <colorspace_fragment>
     }`,
   });
+  material.userData.bridgeEffect = soft ? 'haloSoft' : 'halo';
   const points = new Points(geometry, material);
   points.frustumCulled = false;
   points.renderOrder = 14;

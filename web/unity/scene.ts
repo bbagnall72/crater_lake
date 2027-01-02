@@ -138,6 +138,21 @@ export class SceneBridge {
     return item;
   }
 
+  private readonly treeCells = new WeakMap<Object3D, { cell: BufferAttribute; version: number; values: Uint8Array }>();
+
+  private changedCells(object: Object3D, cell: BufferAttribute, count: number, added: boolean) {
+    const previous = added ? undefined : this.treeCells.get(object);
+    if (previous?.cell === cell && previous.version === cell.version && previous.values.length === count) return;
+    const values = new Uint8Array(count);
+    let changed = previous?.values.length !== count;
+    for (let i = 0; i < count; i++) {
+      values[i] = cell.getX(i) + 8 * cell.getY(i);
+      changed ||= values[i] !== previous?.values[i];
+    }
+    this.treeCells.set(object, { cell, version: cell.version, values });
+    return changed && count > 0 ? values : undefined;
+  }
+
   private shape(geometry: BufferGeometry, kind: string) {
     const item = this.resource(this.shapes, geometry, 'shape');
     if (item.seen === this.epoch) return item.id;
@@ -148,7 +163,7 @@ export class SceneBridge {
     version.push(drawRange.count);
     version.push(morphTargetsRelative);
     for (const name in attributes) {
-      if (name === 'fireFoot' || name === 'fireLook') continue;
+      if (name === 'fireFoot' || name === 'fireLook' || name === 'cell') continue;
       version.push(name);
       stampAttribute(attributes[name], version);
     }
@@ -165,7 +180,7 @@ export class SceneBridge {
     if (version.done()) {
       const morph = Object.entries(morphAttributes) as [string, Buffer[]][];
       const layers = Object.fromEntries(Object.entries(attributes)
-        .filter(([name]) => name !== 'fireFoot' && name !== 'fireLook')
+        .filter(([name]) => name !== 'fireFoot' && name !== 'fireLook' && name !== 'cell')
         .map(([name, attribute]) => [name, buffer(attribute)]));
       if (!attributes.uv && attributes.puff) {
         let uv = this.puffUVs.get(geometry);
@@ -178,7 +193,7 @@ export class SceneBridge {
       }
       const data: Shape = {
         topology: kind === 'Line' || kind === 'LineSegments' || kind === 'LineLoop' || kind === 'Points' ? kind : undefined,
-        attributes: layers,
+        attributes: layers, treeCard: attributes.cell ? true : undefined,
         index: index && buffer(index), groups, range: drawRange, relativeMorphs: morphTargetsRelative,
         morph: Object.fromEntries(morph.map(([name, targets]) => [name, targets.map(buffer)])),
       };
@@ -228,10 +243,17 @@ export class SceneBridge {
     item.seen = this.epoch;
     const m = material as Material & Partial<import('three').MeshStandardMaterial & import('three').ShaderMaterial>;
     const u = m.uniforms;
-    const effect = u?.moon ? 'moon' : u?.upperClouds ? 'dome' : u?.white && u.amount ? 'veil' : u?.behind ? 'mirror' :
+    const bridge = m.userData.bridgeEffect;
+    const halo = bridge === 'halo' || bridge === 'haloSoft';
+    const effect = bridge === 'treeLeaves' ? 'treeNear' : halo ? 'halo' :
+      bridge === 'treeMiddle' || bridge === 'treeFar' || bridge === 'treeNear' ||
+        bridge === 'windows' || bridge === 'windowSpill' ? bridge :
+      u?.moon ? 'moon' : u?.upperClouds ? 'dome' : u?.white && u.amount ? 'veil' : u?.behind ? 'mirror' :
       u?.closure ? 'eyelids' :
       m.vertexShader?.includes('fireFoot') ? u?.fine ? 'flame' : 'smoke' : undefined;
-    const effectValues = effect === 'moon' ? [u!.time.value] :
+    const effectValues = halo ? [...u!.color.value.toArray(), u!.power.value * (bridge === 'haloSoft' ? -1 : 1)] :
+      effect === 'treeNear' ? [Number(bridge === 'treeLeaves')] :
+      effect === 'moon' ? [u!.time.value] :
       effect === 'dome' ? [u!.flash.value, u!.dim.value, u!.horizon.value, u!.height.value] :
       effect === 'veil' ? [u!.amount.value, u!.white.value] :
       effect === 'eyelids' ? [u!.closure.value] :
@@ -319,12 +341,13 @@ export class SceneBridge {
       const id = object.id;
       const parent = object.parent?.id ?? 0;
       const mesh = object as Mesh & Partial<import('three').InstancedMesh & import('three').SkinnedMesh>;
-      if (view && shown && root && mesh.isMesh && Object.hasOwn(mesh, 'onBeforeRender')) {
+      if (view && shown && root && (mesh.isMesh || object.type === 'Points') && Object.hasOwn(mesh, 'onBeforeRender')) {
         const paint = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
         Reflect.apply(mesh.onBeforeRender, mesh, [view.renderer, root, view.camera, mesh.geometry, paint, null]);
       }
       const geometry = mesh.geometry ?? (object.type === 'Sprite' ? (this.sprite ??= new PlaneGeometry()) : undefined);
       const shape = geometry?.isBufferGeometry ? this.shape(geometry, object.type) : undefined;
+      const cell = mesh.isInstancedMesh ? geometry?.attributes.cell as BufferAttribute | undefined : undefined;
       const fire = geometry as import('three').InstancedBufferGeometry | undefined;
       const foot = fire?.attributes.fireFoot as BufferAttribute | undefined;
       const look = fire?.attributes.fireLook as BufferAttribute | undefined;
@@ -369,6 +392,7 @@ export class SceneBridge {
         version!.push(mesh.instanceMatrix!.version);
         version!.push(mesh.instanceColor?.array);
         version!.push(mesh.instanceColor?.version);
+        version!.push(cell?.version);
       }
       if (foot && look) {
         version!.push(fire!.instanceCount);
@@ -401,6 +425,7 @@ export class SceneBridge {
         } : undefined;
         const instances = mesh.isInstancedMesh ? {
           count: mesh.count!, matrices: mesh.instanceMatrix!.array, colors: mesh.instanceColor?.array,
+          cells: cell && this.changedCells(object, cell, mesh.count!, !entry),
         } : undefined;
         const emitters = foot && look && {
           count: fire!.instanceCount, feet: foot.array.subarray(0, fire!.instanceCount * 3),

@@ -173,6 +173,7 @@ export function* addLitWindows(area: Area) {
         #include <colorspace_fragment>
       }`,
   });
+  paint.userData.bridgeEffect = 'windows';
   const windows = new Mesh(quads(list, { position: 3, spot: 2, pane: 2, way: 2, look: 3 }), paint);
   windows.name = 'lit_windows';
   windows.renderOrder = 4;
@@ -190,6 +191,7 @@ export function* addLitWindows(area: Area) {
         #include <colorspace_fragment>
       }`,
   }));
+  shine.material.userData.bridgeEffect = 'windowSpill';
   shine.renderOrder = 5;
   area.scene.add(windows, shine);
   area.onUpdate((dt) => { paint.uniforms.time.value += dt; });

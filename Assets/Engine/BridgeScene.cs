@@ -22,6 +22,9 @@ namespace CraterLake
             internal Matrix4x4[] localInstances, instances;
             internal Vector4[] emitterLooks, emitterBatch;
             internal Vector3[] emitterFeet;
+            internal byte[] treeCells;
+            internal Vector4[] instanceTints;
+            internal int instanceCount;
             internal MaterialPropertyBlock[] batchProperties;
             internal byte[] boneIDs;
             internal bool visible, heldBlock;
@@ -342,26 +345,35 @@ namespace CraterLake
             {
                 var count = data.instances.count;
                 if (node.instances == null) instanced.Add(node);
-                node.localInstances = new Matrix4x4[count];
-                node.instances = new Matrix4x4[count];
-                node.batchProperties = new MaterialPropertyBlock[(count + Batch - 1) / Batch];
+                if (node.instances == null || node.instances.Length < count)
+                {
+                    var capacity = ((count + Batch - 1) / Batch) * Batch;
+                    node.localInstances = new Matrix4x4[capacity];
+                    node.instances = new Matrix4x4[capacity];
+                    System.Array.Resize(ref node.batchProperties, capacity / Batch);
+                }
+                node.instanceCount = count;
+                if (data.instances.cells != null) node.treeCells = blobs[data.instances.cells.blob];
                 var matrices = blobs[data.instances.matrices.blob];
                 for (var i = 0; i < count; i++) node.localInstances[i] = Space.Matrix(matrices, i * 16);
                 if (data.instances.colors != null)
                 {
+                    node.instanceTints ??= new Vector4[Batch];
+                    var tints = node.instanceTints;
                     var colors = blobs[data.instances.colors.blob];
-                    for (var b = 0; b < node.batchProperties.Length; b++)
+                    for (var start = 0; start < count; start += Batch)
                     {
-                        var tints = new Vector4[Batch];
-                        for (var i = 0; i < Batch && b * Batch + i < count; i++)
+                        var active = Mathf.Min(Batch, count - start);
+                        for (var i = 0; i < active; i++)
                         {
-                            var at = (b * Batch + i) * 12;
+                            var index = start + i;
+                            var at = index * 12;
                             tints[i] = new Vector4(System.BitConverter.ToSingle(colors, at),
-                                System.BitConverter.ToSingle(colors, at + 4), System.BitConverter.ToSingle(colors, at + 8), 1);
+                                System.BitConverter.ToSingle(colors, at + 4), System.BitConverter.ToSingle(colors, at + 8),
+                                node.treeCells == null ? 1 : node.treeCells[index]);
                         }
-                        var block = new MaterialPropertyBlock();
+                        var block = node.batchProperties[start / Batch] ??= new MaterialPropertyBlock();
                         block.SetVectorArray("_InstanceTint", tints);
-                        node.batchProperties[b] = block;
                     }
                 }
                 MoveInstances(node);
@@ -557,12 +569,13 @@ namespace CraterLake
         private static void MoveInstances(Node node)
         {
             if (node.emitterFeet != null) return;
-            for (var i = 0; i < node.instances.Length; i++) node.instances[i] = node.world * node.localInstances[i];
+            for (var i = 0; i < node.instanceCount; i++) node.instances[i] = node.world * node.localInstances[i];
         }
 
         private void SetEmitters(Node node, EmitterData data, List<byte[]> blobs)
         {
             var count = data.count;
+            node.instanceCount = count;
             if (node.instances == null) instanced.Add(node);
             if (node.instances?.Length != count)
             {
@@ -676,11 +689,11 @@ namespace CraterLake
                     var material = node.materials[slot];
                     if (material == null) continue;
                     var parameters = new RenderParams(material) { camera = only, receiveShadows = true };
-                    for (var start = 0; start < node.instances.Length; start += Batch)
+                    for (var start = 0; start < node.instanceCount; start += Batch)
                     {
                         parameters.matProps = node.batchProperties[start / Batch];
                         UnityEngine.Graphics.RenderMeshInstanced(parameters, node.mesh, slot, node.instances,
-                            Mathf.Min(Batch, node.instances.Length - start), start);
+                            Mathf.Min(Batch, node.instanceCount - start), start);
                     }
                 }
             }

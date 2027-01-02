@@ -254,6 +254,8 @@ function* addTrees(area: Area, daylight: Daylight,
   const rangeUniform = 'uniform float nearRange;';
   const nearFade = 'smoothstep(nearRange - 2.0, nearRange, treeDistance)';
   const fadeNear = `${TREE_THRESHOLD} if (threshold < ${nearFade}) discard;`;
+  nearLeaves.userData.bridgeEffect = 'treeLeaves';
+  nearBark.userData.bridgeEffect = 'treeNear';
   change(nearLeaves, 'camp near leaves', { time, gust, nearRange }, {
     head: 'attribute float gloss; uniform float time; uniform float gust;',
     varying: TREE_DITHER + rangeUniform, place: SWAY, after: `${LIGHT} ${TREE_DISTANCE}`, paint: fadeNear,
@@ -279,6 +281,7 @@ function* addTrees(area: Area, daylight: Daylight,
     const mesh = new InstancedMesh(flat, paint, stands.length);
     const cell = new InstancedBufferAttribute(new Float32Array(stands.length * 2), 2);
     flat.setAttribute('cell', cell);
+    paint.userData.bridgeEffect = middle ? 'treeMiddle' : 'treeFar';
     change(paint, middle ? 'camp middle trees' : 'camp far trees', middle ? { nearRange } : {}, {
       head: 'attribute vec2 cell;', varying: TREE_DITHER + (middle ? rangeUniform : ''), after: TREE_DISTANCE,
       place: `

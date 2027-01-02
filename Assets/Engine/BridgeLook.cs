@@ -65,7 +65,7 @@ namespace CraterLake
             }
             var lit = data.kind == "MeshStandardMaterial" || data.kind == "MeshPhysicalMaterial" ||
                 data.kind == "MeshLambertMaterial" || data.kind == "MeshPhongMaterial";
-            var shader = Plain || !data.visible || data.vertexColors || !data.depthTest || data.kind == "ShaderMaterial" ||
+            var shader = Plain || data.effect != null || !data.visible || data.vertexColors || !data.depthTest || data.kind == "ShaderMaterial" ||
                 data.blending == 2 || data.blending == 4 || !data.depthWrite || data.side == 1 ? shaders[0] :
                 !lit ? shaders[3] : data.kind == "MeshStandardMaterial" || data.kind == "MeshPhysicalMaterial" ? shaders[1] : shaders[2];
             if (surface.material == null) surface.material = new Material(shader) { enableInstancing = true };
@@ -80,10 +80,17 @@ namespace CraterLake
             m.SetFloat("_UseFog", data.fog ? 1 : 0);
             if (shader == shaders[0])
             {
-                Keyword(m, "BRIDGE_EFFECT", data.effect != null);
-                Keyword(m, "BRIDGE_NIGHT", data.night != 0 && data.effect == null);
+                var tree = data.effect == "treeNear" || data.effect == "treeMiddle" || data.effect == "treeFar";
+                Keyword(m, "BRIDGE_TREE_NEAR", data.effect == "treeNear");
+                Keyword(m, "BRIDGE_TREE_MIDDLE", data.effect == "treeMiddle");
+                Keyword(m, "BRIDGE_TREE_FAR", data.effect == "treeFar");
+                Keyword(m, "BRIDGE_WINDOWS", data.effect == "windows");
+                Keyword(m, "BRIDGE_WINDOW_SPILL", data.effect == "windowSpill");
+                Keyword(m, "BRIDGE_HALO", data.effect == "halo");
+                Keyword(m, "BRIDGE_NIGHT", data.night != 0 && (tree || data.effect == null));
                 m.SetFloat("_Night", data.night);
                 m.SetFloat("_Effect", data.effect switch { "moon" => 1, "dome" => 2, "veil" => 3, "flame" => 4, "smoke" => 5, "mirror" => 6, "eyelids" => 7, _ => 0 });
+                Keyword(m, "BRIDGE_EFFECT", m.GetFloat("_Effect") != 0);
             }
             var values = data.effectValues;
             if (values != null)
@@ -98,7 +105,7 @@ namespace CraterLake
             m.SetFloat("_Vertex", data.vertexColors ? 1 : 0);
             m.SetFloat("_Cutoff", Mathf.Max(data.alphaTest, data.visible ? 0 : 1));
             m.SetFloat("_AlphaToMask", data.alphaTest > 0 && !data.transparent ? 1 : 0);
-            m.SetFloat("_Cull", data.side == 2 || data.effect == "veil" || data.effect == "smoke" || data.effect == "eyelids" ? 0 : data.side == 1 ? 1 : 2);
+            m.SetFloat("_Cull", data.side == 2 || data.effect == "veil" || data.effect == "smoke" || data.effect == "eyelids" || data.effect == "halo" ? 0 : data.side == 1 ? 1 : 2);
             m.SetFloat("_Surface", data.transparent ? 1 : 0);
             m.SetFloat("_Smoothness", 1 - data.roughness);
             m.SetFloat("_Metallic", data.metalness);

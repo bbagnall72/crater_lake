@@ -26,6 +26,7 @@ export interface FrameInput {
 }
 export type Attribute = { array: ArrayBufferView; size: number; normalized: boolean; stride?: number; offset?: number };
 export interface Shape {
+  treeCard?: boolean;
   topology?: 'Line' | 'LineSegments' | 'LineLoop' | 'Points';
   attributes: Record<string, Attribute>;
   index: Attribute | null;
@@ -70,7 +71,7 @@ export interface Surface {
   metalness?: number;
   emissive?: number[];
   fog?: boolean;
-  effect?: 'moon' | 'dome' | 'veil' | 'flame' | 'smoke' | 'mirror' | 'eyelids';
+  effect?: 'moon' | 'dome' | 'veil' | 'flame' | 'smoke' | 'mirror' | 'eyelids' | 'treeNear' | 'treeMiddle' | 'treeFar' | 'windows' | 'windowSpill' | 'halo';
   effectValues?: number[];
   /** Light of the night that is never missing plus 1. Below 0 when it is to be worked out at the corners. 0 or nothing: no night. */
   night?: number;
@@ -89,7 +90,7 @@ export interface SceneObject {
   viewRange?: number[];
   light?: { color: number[]; intensity: number; distance?: number; decay?: number; angle?: number; penumbra?: number;
     target?: number; targetPosition?: number[]; ground?: number[] };
-  instances?: { count: number; matrices: ArrayBufferView; colors?: ArrayBufferView };
+  instances?: { count: number; matrices: ArrayBufferView; colors?: ArrayBufferView; cells?: Uint8Array };
   emitters?: { count: number; feet: ArrayBufferView; looks: ArrayBufferView };
   skin?: { bones: Uint32Array; inverses: Float32Array; bind: Float32Array };
   morph?: number[];

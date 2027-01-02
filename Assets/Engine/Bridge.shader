@@ -41,7 +41,8 @@ Shader "Crater Lake/Surface"
             #pragma fragment Frag
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
-            #pragma multi_compile_local _ BRIDGE_EFFECT BRIDGE_NIGHT
+            #pragma multi_compile_local _ BRIDGE_EFFECT BRIDGE_NIGHT BRIDGE_WINDOWS BRIDGE_WINDOW_SPILL BRIDGE_HALO
+            #pragma multi_compile_local _ BRIDGE_TREE_NEAR BRIDGE_TREE_MIDDLE BRIDGE_TREE_FAR
             #pragma instancing_options forcemaxcount:128
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -60,12 +61,27 @@ Shader "Crater Lake/Surface"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _InstanceTint)
             UNITY_INSTANCING_BUFFER_END(Tints)
 
+            #if defined(BRIDGE_TREE_MIDDLE) || defined(BRIDGE_TREE_FAR)
+                #define BRIDGE_TREE_CARD
+            #endif
+            #if defined(BRIDGE_TREE_CARD) || defined(BRIDGE_TREE_NEAR)
+                #define BRIDGE_TREE
+            #endif
+
             struct Input
             {
                 float3 position : POSITION;
                 float3 normal : NORMAL;
                 float2 uv : TEXCOORD0;
                 half4 color : COLOR;
+                float3 detail : TEXCOORD3;
+                #if defined(BRIDGE_WINDOWS) || defined(BRIDGE_WINDOW_SPILL)
+                    float3 pane : TEXCOORD4;
+                #endif
+                #ifdef BRIDGE_WINDOWS
+                    float2 way : TEXCOORD5;
+                    float3 look : TEXCOORD6;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
             struct Varyings
@@ -84,6 +100,17 @@ Shader "Crater Lake/Surface"
                     half3 night : TEXCOORD4;
                 #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
+                #ifdef BRIDGE_TREE
+                    float treeDistance : TEXCOORD6;
+                #endif
+                #if defined(BRIDGE_WINDOWS) || defined(BRIDGE_WINDOW_SPILL)
+                    float2 spot : TEXCOORD7;
+                    float3 pane : TEXCOORD8;
+                #endif
+                #ifdef BRIDGE_WINDOWS
+                    float3 look : TEXCOORD9;
+                    float3 ray : TEXCOORD10;
+                #endif
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -165,6 +192,32 @@ Shader "Crater Lake/Surface"
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_TRANSFER_INSTANCE_ID(v, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                #ifdef BRIDGE_TREE
+                    float3 foot = TransformObjectToWorld(float3(0, 0, 0));
+                    float3 offset = GetCameraPositionWS() - foot;
+                    o.treeDistance = length(offset.xz);
+                #endif
+                #ifdef BRIDGE_TREE_CARD
+                    float2 toEye = float2(dot(offset, TransformObjectToWorldDir(float3(1, 0, 0))),
+                                          dot(offset, TransformObjectToWorldDir(float3(0, 0, 1))));
+                    toEye *= rsqrt(max(dot(toEye, toEye), 0.000001));
+                    float cell = UNITY_ACCESS_INSTANCED_PROP(Tints, _InstanceTint).a;
+                    float column = fmod(cell, 8);
+                    #ifdef BRIDGE_TREE_MIDDLE
+                        if (column >= 4)
+                            toEye = float2(.34 * toEye.x + .94 * toEye.y, .34 * toEye.y - .94 * toEye.x) * .85;
+                    #endif
+                    v.position.xz = v.position.x * float2(-toEye.y, toEye.x);
+                    v.uv = (float2(fmod(column, 4), floor(cell / 8)) + v.uv) / float2(4, 2);
+                #endif
+                #ifdef BRIDGE_TREE_NEAR
+                    // Leaf tips carry their sway in gloss. Bark has zero weight.
+                    float phase = (v.position.x + foot.x) * .35 - (v.position.z + foot.z) * .27;
+                    float moved = v.detail.x * _EffectValues.x * .6;
+                    float seconds = _Time.y;
+                    v.position.x += moved * (sin(seconds * .9 + phase) * .6 + sin(seconds * 2.3 + phase * 3.1) * .25);
+                    v.position.y += moved * sin(seconds * 1.6 + phase * 2.3) * .3;
+                #endif
                 o.world = TransformObjectToWorld(v.position);
                 o.position = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(v.normal);
@@ -173,6 +226,28 @@ Shader "Crater Lake/Surface"
                 o.uv = float2(dot(p, float2(_UvTurn.x, _UvTurn.y)),
                               dot(p, float2(-_UvTurn.y, _UvTurn.x))) * _Uv.xy + _Uv.zw + _UvTurn.zw;
                 o.color = lerp(1, v.color, _Vertex);
+                #ifdef BRIDGE_TREE_NEAR
+                    o.color.rgb *= .74 + .5 * max(0, dot(o.normal, float3(.421, .721, -.551)));
+                #endif
+                #if defined(BRIDGE_WINDOWS) || defined(BRIDGE_WINDOW_SPILL)
+                    o.spot = v.detail.xy;
+                    o.pane = v.pane;
+                #endif
+                #ifdef BRIDGE_WINDOWS
+                    o.look = v.look;
+                    float3 ray = o.world - GetCameraPositionWS();
+                    o.ray = float3(dot(ray.xz, float2(v.way.x, -v.way.y)), ray.y,
+                                   dot(ray.xz, float2(v.way.y, v.way.x)));
+                #endif
+                #ifdef BRIDGE_HALO
+                    float3 seen = TransformWorldToView(o.world);
+                    float wide = v.detail.z;
+                    float maxWide = 256 * abs(seen.z) / (_ScaledScreenParams.y * UNITY_MATRIX_P[1][1]);
+                    o.position = mul(UNITY_MATRIX_P, float4(seen.xy + v.detail.xy * min(wide, maxWide), seen.z, 1));
+                    float4 front = mul(UNITY_MATRIX_P, float4(seen.xy, seen.z + min(.35, wide * .6), 1));
+                    o.position.z = front.z / max(front.w, .0001) * o.position.w;
+                    o.uv = v.detail.xy;
+                #endif
                 #ifdef BRIDGE_NIGHT
                     // Leaves lie in many layers over each other. For them the light is worked out at their corners.
                     o.night = _Night < 0 ? NightLight(o.world, o.normal) : 0;
@@ -302,6 +377,8 @@ Shader "Crater Lake/Surface"
                 return half4(smoke, thick * 0.7);
             }
             #endif
+            #include "BridgeWindows.hlsl"
+
             half4 Frag(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
@@ -309,9 +386,41 @@ Shader "Crater Lake/Surface"
                 #ifdef BRIDGE_EFFECT
                     return DrawEffect(i);
                 #endif
+                #ifdef BRIDGE_WINDOWS
+                    return DrawWindow(i);
+                #endif
+                #ifdef BRIDGE_WINDOW_SPILL
+                    float away = length(max(abs(i.spot) - i.pane.xy, 0)) / .55;
+                    float edge = saturate(1 - away);
+                    return half4(half3(1, .62, .28) * (away > 0 ? .26 : .05) *
+                                 i.pane.z * edge * edge * edge * (i.spot.y < 0 ? 1 : .8), 1);
+                #endif
+                #ifdef BRIDGE_HALO
+                    float radius = length(i.uv);
+                    clip(1 - radius);
+                    float edge = saturate(1 - radius);
+                    float bright = step(0, _EffectValues.w);
+                    float glow = edge * edge * edge * (1 - .3 * bright) + bright * (1 - smoothstep(.06, .2, radius));
+                    return half4(_EffectValues.rgb * glow * abs(_EffectValues.w), 1);
+                #endif
+                #ifdef BRIDGE_TREE
+                    float threshold = frac(dot(floor(i.position.xy), float2(.7548777, .5698403)));
+                    #ifdef BRIDGE_TREE_NEAR
+                        if (threshold < smoothstep(16, 18, i.treeDistance)) discard;
+                    #elif defined(BRIDGE_TREE_MIDDLE)
+                        if (threshold >= smoothstep(16, 18, i.treeDistance) ||
+                            threshold < smoothstep(58, 60, i.treeDistance)) discard;
+                    #else
+                        if (threshold >= smoothstep(58, 60, i.treeDistance)) discard;
+                    #endif
+                #endif
                 half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor * i.color;
                 #ifdef UNITY_INSTANCING_ENABLED
-                    c *= UNITY_ACCESS_INSTANCED_PROP(Tints, _InstanceTint);
+                    #ifdef BRIDGE_TREE_CARD
+                        c.rgb *= UNITY_ACCESS_INSTANCED_PROP(Tints, _InstanceTint).rgb;
+                    #else
+                        c *= UNITY_ACCESS_INSTANCED_PROP(Tints, _InstanceTint);
+                    #endif
                 #endif
                 clip(c.a - _Cutoff);
                 if (_Lit > 0)

@@ -69,11 +69,16 @@ namespace CraterLake
 
         internal void Load(ShapeData data, List<byte[]> blobs)
         {
+            var attributes = data.attributes;
+            var position = new Values(attributes.position, blobs);
+            if (data.topology == "Points" && attributes.wide != null)
+            {
+                LoadHaloes(position, new Values(attributes.wide, blobs), data.range);
+                return;
+            }
             Mesh.Clear(false);
             if (single != null) UnityEngine.Object.Destroy(single);
             single = null;
-            var attributes = data.attributes;
-            var position = new Values(attributes.position, blobs);
             var count = position.Count;
             Mesh.indexFormat = count > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16;
             Mesh.vertices = Points(attributes.position, null);
@@ -81,6 +86,10 @@ namespace CraterLake
             SetUv(0, attributes.uv);
             SetUv(1, attributes.uv1);
             SetUv(2, attributes.uv2);
+            SetEffectUv(3, attributes.spot ?? attributes.gloss);
+            SetEffectUv(4, attributes.pane);
+            SetEffectUv(5, attributes.way);
+            SetEffectUv(6, attributes.look);
             if (attributes.color != null)
             {
                 var colors = new Values(attributes.color, blobs);
@@ -137,6 +146,13 @@ namespace CraterLake
                 Mesh.SetIndices(Indices(first, last), Topology, group, false);
             }
             Mesh.RecalculateBounds();
+            if (data.treeCard)
+            {
+                var bounds = Mesh.bounds;
+                var radius = bounds.extents.x;
+                bounds.extents = new Vector3(radius, bounds.extents.y, radius);
+                Mesh.bounds = bounds;
+            }
             var morph = data.morph;
             var targets = Math.Max(morph?.position?.Length ?? 0, Math.Max(morph?.normal?.Length ?? 0, morph?.tangent?.Length ?? 0));
             for (var i = 0; i < targets; i++)
@@ -179,6 +195,15 @@ namespace CraterLake
                 return result;
             }
 
+            void SetEffectUv(int channel, AttributeData source)
+            {
+                if (source == null) return;
+                var from = new Values(source, blobs);
+                var values = new Vector3[count];
+                for (var i = 0; i < count; i++) values[i] = new Vector3(from.Get(i, 0), from.Get(i, 1), from.Get(i, 2));
+                Mesh.SetUVs(channel, values);
+            }
+
             void SetUv(int channel, AttributeData source)
             {
                 if (source == null) return;
@@ -187,6 +212,60 @@ namespace CraterLake
                 for (var i = 0; i < count; i++) values[i] = new Vector2(from.Get(i, 0), from.Get(i, 1));
                 Mesh.SetUVs(channel, values);
             }
+        }
+
+        private Vector3[] haloCenters, haloCorners;
+
+        private void LoadHaloes(Values position, Values widths, Slice range)
+        {
+            var start = Mathf.Clamp(range.start, 0, position.Count);
+            var count = (int)Math.Min(position.Count - start, (long)Math.Max(0, range.count));
+            var resized = haloCenters == null || haloCenters.Length != count * 4;
+            if (resized)
+            {
+                if (haloCenters == null) Mesh.MarkDynamic();
+                Mesh.Clear(false);
+                haloCenters = new Vector3[count * 4];
+                haloCorners = new Vector3[count * 4];
+                Mesh.indexFormat = haloCenters.Length > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            }
+
+            var bounds = new Bounds();
+            for (var i = 0; i < count; i++)
+            {
+                var center = position.Point(start + i);
+                var width = widths.Get(start + i, 0);
+                var extent = Vector3.one * (width * Mathf.Sqrt(2) + Mathf.Min(.35f, width * .6f));
+                if (i == 0) bounds = new Bounds(center, Vector3.zero);
+                bounds.Encapsulate(center - extent);
+                bounds.Encapsulate(center + extent);
+                for (var j = 0; j < 4; j++)
+                {
+                    haloCenters[i * 4 + j] = center;
+                    haloCorners[i * 4 + j] = new Vector3(j < 2 ? -1 : 1, (j & 1) == 0 ? -1 : 1, width);
+                }
+            }
+            Mesh.vertices = haloCenters;
+            Mesh.SetUVs(3, haloCorners);
+            if (resized)
+            {
+                var indices = new int[count * 6];
+                for (var i = 0; i < count; i++)
+                {
+                    var v = i * 4;
+                    var k = i * 6;
+                    indices[k] = v;
+                    indices[k + 1] = v + 1;
+                    indices[k + 2] = v + 2;
+                    indices[k + 3] = v + 2;
+                    indices[k + 4] = v + 1;
+                    indices[k + 5] = v + 3;
+                }
+                Groups = new[] { new Slice { count = indices.Length } };
+                Topology = MeshTopology.Triangles;
+                Mesh.SetIndices(indices, Topology, 0, false);
+            }
+            Mesh.bounds = bounds;
         }
 
         private Mesh Combine()

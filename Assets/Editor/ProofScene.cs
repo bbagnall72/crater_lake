@@ -71,7 +71,9 @@ internal static class ProofScene
             if (shader == null) throw new BuildFailedException("A Crater Lake bridge shader is missing.");
         if (ShaderUtil.ShaderHasError(shaders[^1]))
             throw new BuildFailedException("Roadside surface shader import failed.");
-        // Roadside materials also exist only at runtime. Keep their local variants in the player.
+        if (ShaderUtil.ShaderHasError(shaders[0]))
+            throw new BuildFailedException("Bridge surface shader import failed.");
+        // Both surface shaders receive their local keywords at runtime. Keep their variants in the player.
         var settings = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
         var included = settings.FindProperty("m_AlwaysIncludedShaders");
         foreach (var shader in shaders)

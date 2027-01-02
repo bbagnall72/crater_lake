@@ -56,6 +56,7 @@ namespace CraterLake
     [Serializable] internal sealed class Attributes : Part
     {
         public AttributeData position, normal, uv, uv1, uv2, color, tangent, skinIndex, skinWeight;
+        public AttributeData spot, pane, way, look, gloss, wide;
     }
     [Serializable] internal sealed class Slice : Part { public int start, count, materialIndex; }
     [Serializable] internal sealed class MorphData : Part { public AttributeData[] position, normal, tangent; }
@@ -67,7 +68,7 @@ namespace CraterLake
         public Slice[] groups;
         public Slice range;
         public MorphData morph;
-        public bool relativeMorphs;
+        public bool relativeMorphs, treeCard;
     }
     [Serializable] internal sealed class LightData : Part
     {
@@ -78,7 +79,7 @@ namespace CraterLake
     [Serializable] internal sealed class InstanceData : Part
     {
         public int count;
-        public BlobRef matrices, colors;
+        public BlobRef matrices, colors, cells;
     }
     [Serializable] internal sealed class SkinData : Part { public BlobRef bones, inverses, bind; }
     [Serializable] internal sealed class EmitterData : Part { public int count; public BlobRef feet, looks; }
