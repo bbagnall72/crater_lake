@@ -95,6 +95,7 @@ export default function build(area: Area) {
 
 /** The video diary, then the phone. Everything can be touched meanwhile; the story does not hold the player up. */
 async function opening(area: Area) {
+  if (area.game.starting) await area.until(() => true); // behind the start screen time stands still
   const song = playSong(area);
   await area.until(() => song.intro);
   area.note('fix_truck', 'Find out what is wrong with the truck.');

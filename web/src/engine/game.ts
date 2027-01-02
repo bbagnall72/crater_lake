@@ -1,5 +1,5 @@
 import { Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type Object3D, type WebGLRenderer } from 'three';
-import { INTERLUDES, STORY, storyNumber, titleOf, type AreaId } from '../story';
+import { INTERLUDES, STORY, storyArea, storyNumber, titleOf, type AreaId, type StoryFlag } from '../story';
 import { Area, type BuildArea } from './area';
 import { Clearance } from './clearance';
 import { Dialogue, type Script } from './dialogue';
@@ -23,6 +23,8 @@ const scripts = import.meta.glob<Script>('../areas/*/script.json', { import: 'de
 
 const starts = import.meta.glob<Readonly<Record<string, string>>>('../areas/*/starts.ts', { import: 'default', eager: true });
 export const startPlaces = (id: string) => Object.entries(starts[`../areas/${id}/starts.ts`] ?? {});
+
+const BANNER = 'The Mystery of Crater Lake';
 
 export const isBuilt = (id: string) => `../areas/${id}/index.ts` in builders;
 
@@ -52,6 +54,10 @@ export class Game {
   /** For the debug menu and the test room: the frame rate in the headset. */
   rate = '';
 
+  /** The start screen is up: the world is there, but its time has not begun. */
+  starting = false;
+
+  private begun = false;
   private changing = false;
   private retired: Generator[] = [];
   private keepItems = true;
@@ -251,11 +257,45 @@ export class Game {
 
   /** The debug menu: jump to any area, start the area again, start the story again, or quit. */
   toggleMenu() {
+    if (this.starting) {
+      if (this.menu) this.showStart(); // in front of the eyes again
+      return;
+    }
     if (this.menu) {
       if (this.menuIsDebug) this.closeMenu();
       return; // an answer has to be chosen first
     }
     this.showDebugMenu();
+  }
+
+  /** Holds the story until the player has chosen on the start screen. */
+  holdForStart(begun: boolean) {
+    this.starting = true;
+    this.begun = begun;
+  }
+
+  showStart() {
+    const finished = !!this.onlyArea && !!storyArea(this.onlyArea)?.sets.every((flag) => this.progress.has(flag as StoryFlag));
+    const begin = () => { this.closeMenu(); this.starting = false; };
+    const anew = () => {
+      this.closeMenu();
+      void this.startAfresh('roadside', () => this.progress.startOver()).finally(() => { this.starting = false; });
+    };
+    const graphics = this.host?.options?.().length && this.host.setOption;
+    this.openMenu([
+      ...(finished ? [{ name: 'start.finished', text: 'You have finished scene 1', faded: true, action: () => {} }]
+        : this.begun ? [{ name: 'start.continue', text: 'Continue', action: begin }] : []),
+      { name: 'start.new', text: 'New game', action: this.begun ? () => this.askAnew(anew) : begin },
+      ...(graphics ? [{ name: 'start.graphics', text: 'Graphics', action: () => this.showGraphics() }] : []),
+      { name: 'start.quit', text: 'Quit', paper: '#8a3428', action: () => this.quit() },
+    ], '', 9, undefined, BANNER);
+  }
+
+  private askAnew(yes: () => void) {
+    this.openMenu([
+      { name: 'start.yes', text: 'Yes, start a new game', paper: '#8a3428', action: yes },
+      { name: 'start.no', text: 'No, go back', action: () => this.showStart() },
+    ], 'This erases your saved game', 9, undefined, BANNER);
   }
 
   private showDebugMenu() {
@@ -324,7 +364,7 @@ export class Game {
         this.showGraphics();
       },
     }));
-    rows.push({ name: 'graphics.back', text: 'Back to menu', action: () => this.showDebugMenu() });
+    rows.push({ name: 'graphics.back', text: 'Back to menu', action: () => this.starting ? this.showStart() : this.showDebugMenu() });
     if (!this.menuIsGraphics || !this.menu?.updateRows(rows))
       this.openMenu(rows, 'Graphics', Math.ceil(rows.length / 2), 0.065);
     this.menuIsDebug = true;
@@ -338,9 +378,9 @@ export class Game {
   update(dt: number) {
     this.player.update(dt);
     this.sack.update();
-    this.area.update(dt);
+    if (!this.starting) this.area.update(dt);
     this.player.drawHands(dt);
-    if (!this.changing) this.things.update(dt);
+    if (!this.changing && !this.starting) this.things.update(dt);
     this.menu?.highlight(this.player.hands.find((h) => h.target)?.target ?? null);
 
     const step = dt / 0.35;
@@ -392,11 +432,11 @@ export class Game {
     finally { this.keepItems = true; }
   }
 
-  private openMenu(rows: MenuRow[], title = '', mostRows = Math.max(9, Math.ceil(rows.length / 3)), down?: number) {
+  private openMenu(rows: MenuRow[], title = '', mostRows = Math.max(9, Math.ceil(rows.length / 3)), down?: number, banner?: string) {
     this.closeMenu();
     this.menuIsDebug = false;
     this.menuIsGraphics = false;
-    this.menu = new Menu(rows, this.player, this.clearance, title, mostRows, down);
+    this.menu = new Menu(rows, this.player, this.clearance, title, mostRows, down, banner);
     this.area.scene.add(this.menu);
   }
 

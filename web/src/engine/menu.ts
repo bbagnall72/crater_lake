@@ -21,7 +21,7 @@ export class Menu extends Group {
   private heading?: Panel;
   private faded: boolean[] = [];
 
-  constructor(rows: MenuRow[], player: Player, clearance: Clearance, title = '', mostRows = 9, down = DOWN) {
+  constructor(rows: MenuRow[], player: Player, clearance: Clearance, title = '', mostRows = 9, down = DOWN, banner = '') {
     super();
     const columns = Math.ceil(rows.length / mostRows);
     const tall = Math.min(rows.length, mostRows);
@@ -34,6 +34,7 @@ export class Menu extends Group {
       this.heading = new Panel({ width: COLUMN * columns, height: ROW, paper: '#16242b', centred: true, onTop: true, line: 0.055 }, title);
       add(this.heading, 0, (tall / 2 + 0.6) * ROW);
     }
+    if (banner) add(new Panel({ width: 1.5, height: 0.2, paper: '#16242b', ink: '#f6d9a0', centred: true, onTop: true, line: 0.115 }, banner), 0, (tall / 2 + (title ? 2.3 : 1.3)) * ROW);
     rows.forEach((row, i) => {
       const panel = new Panel({ width: COLUMN - 0.03, height: ROW - 0.015, paper: row.faded ? '#3a4448' : row.paper ?? '#26505e', ink: row.faded ? '#9aa5a8' : '#fff', line: 0.048, onTop: true }, row.text);
       panel.name = row.name;
@@ -45,7 +46,7 @@ export class Menu extends Group {
     const ahead = player.camera.getWorldDirection(new Vector3()).setY(0).normalize();
     // It hangs in front of whatever is there: a menu behind the wall it is drawn on cannot be looked at. Nearer is smaller.
     const best = columns > 1 ? 1.3 : 1.05;
-    const [wide, high] = [(columns * COLUMN) / 2, ((tall + (title ? 2 : 0)) * ROW) / 2];
+    const [wide, high] = [banner ? 0.75 : (columns * COLUMN) / 2, ((tall + (title ? 2 : 0) + (banner ? 4 : 0)) * ROW) / 2];
     const up = new Vector3(0, 1, 0);
     let room = 0;
     let turn = 0;

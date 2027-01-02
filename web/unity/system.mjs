@@ -1,11 +1,11 @@
 // Give each game session its own module state.
 function createGame(boot, testing) {
   let active;
-  async function start(host, area) {
+  async function start(host, area, startScreen) {
     if (active) throw new Error('CraterLake is already running');
     const session = active = {};
     session.ready = boot(host).then(async ({ create }) => {
-      const game = await create(area);
+      const game = await create(area, startScreen);
       session.game = game;
       return game;
     });

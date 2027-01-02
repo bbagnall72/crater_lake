@@ -67,6 +67,11 @@ export class Progress {
   get notes(): readonly Note[] { return this.saved.notes; }
   get tall() { return this.saved.tall; }
   get straight() { return this.saved.straight; }
+  /** Whether there is a story to go on with. */
+  get begun() {
+    const { area, flags, sack, notes, hands, marks } = this.saved;
+    return area !== 'roadside' || [flags, sack, notes, hands, marks].some((list) => list.length > 0);
+  }
   get boasts(): readonly string[] { return this.saved.boasts; }
 
   has(flag: StoryFlag) { return this.saved.flags.includes(flag); }

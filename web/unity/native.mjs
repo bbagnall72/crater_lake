@@ -125,7 +125,7 @@
     },
   };
   globalThis.craterStart = (proof) => {
-    CraterLake.start(host, 'roadside').then(
+    CraterLake.start(host, 'roadside', !proof).then(
       () => native.Ready(), (error) => native.Failed(error.stack ?? String(error)));
   };
   globalThis.craterFrame = () => {

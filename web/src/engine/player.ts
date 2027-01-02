@@ -393,7 +393,7 @@ export class Player {
   walk(x: number, y: number, dt: number) {
     const push = Math.hypot(x, y);
     this.push.set(push < DEAD_ZONE ? 0 : x, 0, push < DEAD_ZONE ? 0 : y).applyQuaternion(this.headTurn());
-    if (push < DEAD_ZONE || this.locked || this.rooted || this.climbing || this.vehicle) return;
+    if (push < DEAD_ZONE || this.locked || this.game.starting || this.rooted || this.climbing || this.vehicle) return;
     const wish = new Vector3(x, 0, y).applyQuaternion(this.headTurn()).multiplyScalar(((this.crouched ? 0.6 : 1) * WALK_SPEED * dt) / Math.max(1, push));
     const moved = this.shift(wish);
     this.walked += Math.hypot(moved.x, moved.z);
@@ -558,7 +558,12 @@ export class Player {
       recorder?.event('triggerSelect', hand, hand.target.name);
       this.game.select(hand.target);
       return;
-    } else if (prop?.use) {
+    }
+    if (this.game.starting) {
+      if (hand.left && pressed[5]) this.game.toggleMenu();
+      return;
+    }
+    if (prop?.use) {
       if (pressed[0] && !this.game.menu) prop.use(true);
       if (released[0]) prop.use(false);
     } else if (tapTarget) {

@@ -162,7 +162,7 @@ function recordingHost() {
   };
 }
 
-async function boot(file) {
+async function boot(file, startScreen = false, storage = []) {
   const context = createContext({});
   const script = new Script(await readFile(file, 'utf8'), { filename: file });
   script.runInContext(context);
@@ -170,7 +170,8 @@ async function boot(file) {
   assert.equal(new Script('[typeof document, typeof navigator, typeof fetch, typeof performance].join()').runInContext(context),
     'undefined,undefined,undefined,undefined');
   const host = recordingHost();
-  await context.CraterLake.start(host, 'roadside');
+  for (const [key, value] of storage) host.storage.set(key, value);
+  await context.CraterLake.start(host, 'roadside', startScreen);
   return { api: context.CraterLake, host };
 }
 
@@ -266,6 +267,89 @@ try {
   await api.stop();
 }
 check('stop removes the scene and saves progress', host.objects.size === 0 && host.storage.has('crater-lake-progress'));
+
+// The start screen, as the app shows it: first with nothing saved, then with a story to go on with.
+async function startScreen(storage) {
+  const { api, host } = await boot('dist-unity/game.js', true, storage);
+  const rest = { position: [0, 1.7, 0], orientation: [0, 0, 0, 1] };
+  const find = (name) => Array.from(host.objects.values()).find((object) => object.name === name);
+  const frame = (button, aim = rest) => {
+    const buttons = [];
+    if (button !== undefined) buttons[button] = { pressed: true, value: 1 };
+    api.frame(1 / 72, { head: rest, left: { grip: aim, aim, buttons, axes: [0, -1] }, right: null });
+  };
+  const songs = () => host.sounds.filter(({ kind }) => kind === 'music').length;
+  const feet = () => {
+    const camera = Array.from(host.objects.values()).find(({ kind }) => kind === 'PerspectiveCamera');
+    return Array.from(host.moves.get(camera.parent).matrix.slice(12, 15));
+  };
+  return {
+    api, host, find, songs, feet,
+    async wait(seconds) {
+      for (let i = 0; i < seconds * 72; i++) {
+        frame();
+        if (i % 4 === 0) await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+    },
+    choose(name) {
+      const row = find(name);
+      assert.ok(row, name);
+      const camera = Array.from(host.objects.values()).find(({ kind }) => kind === 'PerspectiveCamera');
+      const rig = new Matrix4().fromArray(host.moves.get(camera.parent).matrix);
+      const target = new Vector3().fromArray(host.moves.get(row.id).matrix, 12).applyMatrix4(rig.invert());
+      const orientation = new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), target.sub(new Vector3().fromArray(rest.position)).normalize()).toArray();
+      const aim = { ...rest, orientation };
+      frame(undefined, aim); frame(0, aim); frame(undefined, aim);
+    },
+  };
+}
+{
+  const first = await startScreen([]);
+  try {
+    await first.wait(1);
+    const at = first.feet();
+    check('the start screen of a first visit offers New game, Graphics and Quit', !first.find('start.continue') &&
+      ['start.new', 'start.graphics', 'start.quit'].every((name) => first.find(name)));
+    await first.wait(2);
+    check('nobody walks and no song plays behind the start screen', first.songs() === 0 &&
+      first.feet().every((value, i) => Math.abs(value - at[i]) < 0.01));
+    first.choose('start.graphics');
+    check('Graphics opens from the start screen', !!first.find('graphics.look') && !first.find('start.new'));
+    first.choose('graphics.back');
+    const shack = first.find('shack_wood').id;
+    first.choose('start.new');
+    await first.wait(1);
+    check('New game begins at once on a first visit', !first.find('start.new') && first.songs() === 1 && first.find('shack_wood').id === shack);
+  } finally { await first.api.stop(); }
+  const saved = JSON.stringify({ area: 'roadside', flags: [], sack: ['wrench'], notes: [{ id: 'fix_truck', text: 'x', done: false }] });
+  const again = await startScreen([['crater-lake-progress', saved]]);
+  const sack = () => JSON.parse(again.host.storage.get('crater-lake-progress')).sack;
+  try {
+    await again.wait(1);
+    again.choose('start.new');
+    check('New game asks before it erases a saved game', !!again.find('start.yes') && sack().includes('wrench'));
+    again.choose('start.no');
+    const shack = again.find('shack_wood').id;
+    again.choose('start.new');
+    again.choose('start.yes');
+    await again.wait(3);
+    check('a new game starts the scene afresh', again.find('shack_wood').id !== shack && !sack().includes('wrench') &&
+      again.songs() === 1 && again.host.fades.at(-1) === 0 && !again.find('start.new'));
+  } finally { await again.api.stop(); }
+  const more = await startScreen([['crater-lake-progress', saved]]);
+  try {
+    await more.wait(1);
+    more.choose('start.continue');
+    await more.wait(1);
+    check('Continue goes on with what was saved', !more.find('start.new') && more.songs() === 1 &&
+      JSON.parse(more.host.storage.get('crater-lake-progress')).sack.includes('wrench'));
+  } finally { await more.api.stop(); }
+  const done = await startScreen([['crater-lake-progress', JSON.stringify({ area: 'roadside', flags: ['truck.fixed'] })]]);
+  try {
+    await done.wait(1);
+    check('a finished scene says so', !!done.find('start.finished') && !done.find('start.continue') && !!done.find('start.new'));
+  } finally { await done.api.stop(); }
+}
 
 execFileSync(process.execPath, ['unity/build.mjs', '--test'], { stdio: 'inherit' });
 const test = await boot('tests/out/unity-test.js');

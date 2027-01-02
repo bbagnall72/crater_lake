@@ -102,7 +102,10 @@ class Tracking {
   }
 }
 
-export async function create(area?: AreaId) {
+/** Seconds until the headset has told where the head is. */
+const SETTLES = 0.4;
+
+export async function create(area?: AreaId, startScreen = false) {
   restWhatIsStill();
   skipDarkLamps();
   await loadPhysics();
@@ -113,10 +116,12 @@ export async function create(area?: AreaId) {
   const bridge = new SceneBridge(unityHost);
   const wanted = area ?? game.progress.area;
   if (area && area !== game.progress.area && isBuilt(area)) game.progress.assume(area);
+  if (startScreen) game.holdForStart(game.progress.begun);
   await game.load(isBuilt(wanted) ? wanted : 'test-room');
   await handsReady;
 
   let opacity = game.fadeOpacity;
+  let waited = 0;
   const viewCamera = new PerspectiveCamera(104, 1.5, .05, game.player.camera.far);
   function draw(view?: View, tracked = false) {
     const area = game.area;
@@ -157,6 +162,7 @@ export async function create(area?: AreaId) {
       if (!Number.isFinite(dt) || dt < 0) throw new RangeError('Invalid frame duration');
       if (input) tracking.read(game, input);
       if (displayDt) game.frameRate.update(displayDt, true, !!input?.head, displayFrames);
+      if (game.starting && input?.head && waited <= SETTLES && (waited += dt) > SETTLES) game.showStart();
       tickTimers(dt);
       game.update(dt);
       sound.step();
