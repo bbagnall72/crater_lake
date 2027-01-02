@@ -57,7 +57,7 @@ export default async function play(t: Tester, picture?: (name: 'hood' | 'door-op
   if (seats.side !== -1) throw new Error('Strafing through the driver door got out');
   await t.stick(0, 0, 0.1);
   player.camera.rotation.y = Math.PI / 2;
-  await t.stick(0, -1, 0.5);
+  await t.stick(0, -1, 0.1);
   await t.until('standing beside the driver door', () => seats.side === 0, 3);
   await t.stick(0, 0, 0.6);
   player.camera.rotation.y = walkingTurn;
