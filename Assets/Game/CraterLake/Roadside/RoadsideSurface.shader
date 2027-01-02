@@ -38,6 +38,24 @@ Shader "Crater Lake/Roadside"
         float4 _BaseColor, _Uv, _UvTurn;
         float _Vertex, _Cutoff, _Mode, _Cull, _Depth, _Src, _Dst, _Foundation, _RoadsideIsHeld, _AlphaToMask;
         CBUFFER_END
+
+        // The large surfaces get separate forward programs. The common passes still read _Mode.
+        #if defined(_ROADSIDE_ROAD)
+            #define ROADSIDE_MODE 2
+        #elif defined(_ROADSIDE_PLANTS)
+            #define ROADSIDE_MODE 3
+        #elif defined(_ROADSIDE_TRUCK)
+            #define ROADSIDE_MODE 4
+        #elif defined(_ROADSIDE_SKY)
+            #define ROADSIDE_MODE 7
+        #elif defined(_ROADSIDE_SHELL)
+            #define ROADSIDE_MODE 9
+        #elif defined(_ROADSIDE_ROOM)
+            #define ROADSIDE_MODE 10
+        #else
+            #define ROADSIDE_MODE _Mode
+        #endif
+
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         TEXTURE2D(_GroundDetail); SAMPLER(sampler_GroundDetail);
         TEXTURE2D(_Detail); SAMPLER(sampler_Detail);
@@ -81,7 +99,7 @@ Shader "Crater Lake/Roadside"
 
         float3 MovePlant(float3 p, float2 uv)
         {
-            if (_Mode != 3 || _RoadsideNoWind > .5) return p;
+            if (ROADSIDE_MODE != 3 || _RoadsideNoWind > .5) return p;
             float tip = Tip(uv);
             float sway = sin(dot(p.xz, float2(.81, -.47)) + _Time.y * 2.1);
             float ripple = sin(dot(p.xz, float2(.22, 1.21)) + _Time.y * 3.3);
@@ -106,8 +124,10 @@ Shader "Crater Lake/Roadside"
 
         half4 Albedo(float2 uv, half4 tint)
         {
-            half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, MapUV(uv)) * _BaseColor;
-            if (_Mode == 9 && uv.x > 9) base = SAMPLE_TEXTURE2D(_Tin, sampler_Tin, uv - float2(10, 0));
+            half4 base;
+            if (ROADSIDE_MODE == 9 && uv.x > 9) base = SAMPLE_TEXTURE2D(_Tin, sampler_Tin, uv - float2(10, 0));
+            else base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, MapUV(uv)) * _BaseColor;
+            #if defined(_ROADSIDE_CUTOUT)
             if (_AlphaToMask > .5)
             {
                 // The edge covers a part of the samples of a pixel, so that it is as smooth as any other edge.
@@ -116,6 +136,9 @@ Shader "Crater Lake/Roadside"
             }
             else if (_Cutoff > 0) clip(base.a - _Cutoff);
             return base * half4(lerp(half3(1, 1, 1), tint.rgb, _Vertex), _AlphaToMask > .5 ? 1 : lerp(1, tint.a, _Vertex));
+            #else
+            return base * lerp(half4(1, 1, 1, 1), tint, _Vertex);
+            #endif
         }
 
         half3 Perturb(half3 n, float3 world, float2 uv, half2 xy)
@@ -166,6 +189,8 @@ Shader "Crater Lake/Roadside"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
+            #pragma multi_compile_local _ _ROADSIDE_ROAD _ROADSIDE_PLANTS _ROADSIDE_TRUCK _ROADSIDE_SKY _ROADSIDE_SHELL _ROADSIDE_ROOM
+            #pragma multi_compile_local_fragment _ _ROADSIDE_CUTOUT
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
@@ -187,6 +212,9 @@ Shader "Crater Lake/Roadside"
                 float2 uv : TEXCOORD2;
                 float4 lightUV : TEXCOORD3;
                 half4 tint : COLOR;
+                #if defined(_MAIN_LIGHT_SHADOWS) && !defined(_ROADSIDE_SKY)
+                    float3 shadow : TEXCOORD4;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -197,14 +225,14 @@ Shader "Crater Lake/Roadside"
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                if (_Mode == 20 || _Mode == 24)
+                if (ROADSIDE_MODE == 20 || ROADSIDE_MODE == 24)
                 {
                     // Specks of dust. Each floats on its own way through the room and is seen only where there is light.
                     float3 q = i.positionOS.xyz;
                     float seed = i.chart.x * 6.2832, time = _Time.y;
                     float3 drift = float3(sin(time * .21 + seed * 3), sin(time * .17 + seed * 5), sin(time * .13 + seed * 7));
                     half light;
-                    if (_Mode == 24)
+                    if (ROADSIDE_MODE == 24)
                     {
                         q.x = frac(q.x + time * (.003 + .006 * i.chart.x));
                         q.yz += drift.yz * .16;
@@ -231,6 +259,13 @@ Shader "Crater Lake/Roadside"
                 }
                 o.world = MovePlant(TransformObjectToWorld(i.positionOS.xyz), i.uv);
                 o.clipPos = TransformWorldToHClip(o.world);
+                #if defined(_ROADSIDE_SKY)
+                    // Let the filled opaque depth buffer reject the sky before its fragment runs.
+                    o.clipPos.z = o.clipPos.w * UNITY_RAW_FAR_CLIP_VALUE;
+                #elif defined(_MAIN_LIGHT_SHADOWS)
+                    // The single directional cascade is an affine world-to-shadow transform.
+                    if (ROADSIDE_MODE != 12) o.shadow = TransformWorldToShadowCoord(o.world).xyz;
+                #endif
                 o.normal = TransformObjectToWorldNormal(i.normalOS);
                 o.uv = i.uv;
                 o.lightUV = float4(i.chart * unity_LightmapST.xy + unity_LightmapST.zw, i.chart);
@@ -238,12 +273,26 @@ Shader "Crater Lake/Roadside"
                 return o;
             }
 
+            half SunShadow(float4 coord, float3 world, half4 mask)
+            {
+                half4 parameters = GetMainLightShadowParams();
+                half baked = 1, realtime = 1, fade = 1;
+                #if defined(CALCULATE_BAKED_SHADOWS)
+                    baked = BakedShadow(mask, _MainLightOcclusionProbes, parameters);
+                #endif
+                #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
+                    fade = GetMainLightShadowFade(world);
+                    UNITY_BRANCH if (fade < 1)
+                        realtime = MainLightRealtimeShadow(coord, parameters, GetMainLightShadowSamplingData());
+                #endif
+                return MixRealtimeAndBakedShadows(realtime, baked, fade);
+            }
+
             half4 Frag(Pixel i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                half3 v = SafeNormalize(GetWorldSpaceViewDir(i.world));
-                if (_Mode == 7)
+                if (ROADSIDE_MODE == 7)
                 {
                     float3 direction = -normalize(GetWorldSpaceViewDir(i.world));
                     float2 skyUV = float2(atan2(direction.x, direction.z) * (.5 / PI) + .5,
@@ -257,14 +306,14 @@ Shader "Crater Lake/Roadside"
                 #ifdef UNITY_INSTANCING_ENABLED
                     base *= UNITY_ACCESS_INSTANCED_PROP(Tints, _InstanceTint);
                 #endif
-                if (_Mode == 8) return half4(Haze(base.rgb, i.world), base.a);
-                if (_Mode == 11) return half4(base.rgb * half3(1, .96, .9), base.a * .66);
-                if (_Mode == 20 || _Mode == 24)
+                if (ROADSIDE_MODE == 8) return half4(Haze(base.rgb, i.world), base.a);
+                if (ROADSIDE_MODE == 11) return half4(base.rgb * half3(1, .96, .9), base.a * .66);
+                if (ROADSIDE_MODE == 20 || ROADSIDE_MODE == 24)
                 {
                     half disc = saturate(1 - dot(i.uv, i.uv));
                     return half4(1, .93, .78, disc * i.normal.x);
                 }
-                if (_Mode == 12)
+                if (ROADSIDE_MODE == 12)
                 {
                     float3 q = float3(i.uv, i.lightUV.z);
                     float3 away = i.world - _WorldSpaceCameraPos;
@@ -291,10 +340,11 @@ Shader "Crater Lake/Roadside"
                     half thick = 1 - exp(-sum / 6 * through * (1.0 + 1.3 * toward));
                     return half4(1, .87, .64, thick * outside * i.tint.b);
                 }
-                if (_Mode == 14) return half4(Film(base.rgb * (1 + base.a)), base.a);
+                if (ROADSIDE_MODE == 14) return half4(Film(base.rgb * (1 + base.a)), base.a);
 
+                half3 v = SafeNormalize(GetWorldSpaceViewDir(i.world));
                 half3 n = SafeNormalize(i.normal) * IS_FRONT_VFACE(face, 1, -1);
-                if (_Mode == 22)
+                if (ROADSIDE_MODE == 22)
                 {
                     if (_RoadsideNoReflections > .5) return half4(.06, .065, .068, 1);
                     return half4(SAMPLE_TEXTURECUBE_LOD(_Reflection, sampler_Reflection, reflect(-v, n), 0).rgb * half3(.86, .89, .92), 1);
@@ -305,7 +355,7 @@ Shader "Crater Lake/Roadside"
                 bool indoor = i.world.x > 8.58 && i.world.x < 15.82
                     && i.world.z > 4.61 && i.world.z < 10.23 && i.world.y < 2.83;
                 half foundation = 1;
-                if (_Mode == 2)
+                if (ROADSIDE_MODE == 2)
                 {
                     // The bridge reflects Z. Use the same planar coordinates and data as the browser.
                     float2 place = i.world.xz * float2(1, -1);
@@ -328,12 +378,15 @@ Shader "Crater Lake/Roadside"
                         n = Perturb(n, i.world, fineUV, (textureNormal.rg * 2 - 1) * lerp(.24, 1.25, bare * loose));
                         rough = textureNormal.b;
                     }
-                    float2 edge = max(abs(place - float2(12.2, -6.45)) - float2(3.6, 3.75), 0);
-                    foundation = lerp(1, lerp(.26, 1, smoothstep(0, .58, dot(edge, edge))), _Foundation);
+                    UNITY_BRANCH if (_Foundation > 0)
+                    {
+                        float2 edge = max(abs(place - float2(12.2, -6.45)) - float2(3.6, 3.75), 0);
+                        foundation = lerp(1, lerp(.26, 1, smoothstep(0, .58, dot(edge, edge))), _Foundation);
+                    }
                 }
-                if (_Mode == 1 || _Mode == 9 || _Mode == 10)
+                if (ROADSIDE_MODE == 1 || ROADSIDE_MODE == 9 || ROADSIDE_MODE == 10)
                 {
-                    bool tin = _Mode == 9 && i.uv.x > 9;
+                    bool tin = ROADSIDE_MODE == 9 && i.uv.x > 9;
                     float2 detailUV = tin ? i.uv - float2(10, 0) : MapUV(i.uv);
                     half3 detail = tin ? SAMPLE_TEXTURE2D(_TinDetail, sampler_TinDetail, detailUV).rgb
                         : SAMPLE_TEXTURE2D(_Detail, sampler_Detail, detailUV).rgb;
@@ -341,7 +394,7 @@ Shader "Crater Lake/Roadside"
                     rough = detail.b;
                     metal = tin ? saturate((.68 - rough) * 2.1) : 0;
                 }
-                if (_Mode == 3)
+                if (ROADSIDE_MODE == 3)
                 {
                     half tip = Tip(i.uv);
                     half3 blade = SafeNormalize(cross(ddx(i.world), ddy(i.world)));
@@ -350,47 +403,63 @@ Shader "Crater Lake/Roadside"
                     base.rgb *= lerp(half3(.64, .61, .53), half3(1.12, 1.06, .91), tip);
                     plant = .48 + tip * .52;
                 }
-                if (_Mode == 4 || _Mode == 23)
+                if (ROADSIDE_MODE == 4 || ROADSIDE_MODE == 23)
                 {
                     half brightness = max(base.r, max(base.g, base.b));
-                    paint = _Mode == 4 ? smoothstep(.035, .16, base.r - max(base.g, base.b)) : 0;
-                    chrome = _Mode == 23 ? 1 : smoothstep(.075, .39, brightness) * (1 - paint);
+                    paint = ROADSIDE_MODE == 4 ? smoothstep(.035, .16, base.r - max(base.g, base.b)) : 0;
+                    chrome = ROADSIDE_MODE == 23 ? 1 : smoothstep(.075, .39, brightness) * (1 - paint);
                     rough = lerp(lerp(.86, .38, paint), .17, chrome);
                     metal = chrome;
                     base.rgb *= lerp(half3(1, 1, 1), half3(1.3, .91, 1.34), paint);
                 }
-                if (_Mode == 5) { rough = .32; metal = .32; }
-                if (_Mode == 21)
+                if (ROADSIDE_MODE == 5) { rough = .32; metal = .32; }
+                if (ROADSIDE_MODE == 21)
                 {
                     rough = .68;
                     half grit = frac(sin(dot(floor(i.uv * 123), float2(33.15, 89.01))) * 4795.3);
                     base.a *= .4 + grit * .6 + saturate(1 - i.uv.y) * .36;
                 }
-                if (_Mode == 6) { rough = .52; plant = .16; }
+                if (ROADSIDE_MODE == 6) { rough = .52; plant = .16; }
                 half4 mask = SAMPLE_SHADOWMASK(i.lightUV.xy);
-                Light sun;
                 #ifdef LIGHTMAP_ON
                     bool bakedShadows = _RoadsideBakedShadows > .5;
                 #else
-                    bool bakedShadows = _RoadsideBakedShadows > .5 && (_Mode == 9 || _Mode == 10);
+                    bool bakedShadows = _RoadsideBakedShadows > .5 && (ROADSIDE_MODE == 9 || ROADSIDE_MODE == 10);
                 #endif
-                if (bakedShadows)
+                Light sun = GetMainLight();
+                half3 sunlight = 0;
+                UNITY_BRANCH if (sun.distanceAttenuation > 0 && (plant > 0 || dot(n, sun.direction) > 0))
                 {
-                    sun = GetMainLight();
-                    #if defined(LIGHTMAP_ON) && defined(SHADOWS_SHADOWMASK)
-                        sun.shadowAttenuation = BakedShadow(mask, _MainLightOcclusionProbes);
-                    #else
-                        if (indoor) sun.shadowAttenuation = 0;
-                    #endif
+                    UNITY_BRANCH if (bakedShadows)
+                    {
+                        #if defined(LIGHTMAP_ON) && defined(SHADOWS_SHADOWMASK)
+                            sun.shadowAttenuation = BakedShadow(mask, _MainLightOcclusionProbes);
+                        #else
+                            if (indoor) sun.shadowAttenuation = 0;
+                        #endif
+                    }
+                    else
+                    {
+                        #if defined(_MAIN_LIGHT_SHADOWS) && !defined(_ROADSIDE_SKY)
+                            float4 coord = float4(i.shadow, 0);
+                        #else
+                            float4 coord = TransformWorldToShadowCoord(i.world);
+                        #endif
+                        sun.shadowAttenuation = SunShadow(coord, i.world, mask);
+                        #if defined(_LIGHT_COOKIES)
+                            sun.color *= SampleMainLightCookie(i.world);
+                        #endif
+                    }
+                    UNITY_BRANCH if (sun.shadowAttenuation > 0)
+                        sunlight = Direct(sun, base.rgb, n, v, rough, metal, plant);
                 }
-                else sun = GetMainLight(TransformWorldToShadowCoord(i.world), i.world, mask);
                 // The realtime sun reaches the room through modeled openings. Beyond its short
                 // shadow distance the room still has a bounded indirect term.
                 half3 ambient = lerp(half3(.23, .19, .14), half3(.45, .51, .57), saturate(n.y * .5 + .5));
                 #ifdef LIGHTMAP_ON
                     ambient = SAMPLE_GI(i.lightUV.xy, half3(0,0,0), n);
                 #else
-                    if (_Mode == 9)
+                    if (ROADSIDE_MODE == 9)
                     {
                         half3 bake = SAMPLE_TEXTURE2D(_Fallback, sampler_Fallback, i.lightUV.zw).rgb;
                         ambient = bake * bake * .48 + .25;
@@ -400,10 +469,10 @@ Shader "Crater Lake/Roadside"
                         half3 probe = max(0, SampleSH(n));
                         ambient = clamp(probe, half3(.10, .081, .062), half3(.31, .24, .17));
                     }
-                    else if (_Mode == 6 || _Mode == 1 || _Mode == 4)
+                    else if (ROADSIDE_MODE == 6 || ROADSIDE_MODE == 1 || ROADSIDE_MODE == 4)
                         ambient = lerp(ambient, min(1, max(0, SampleSH(n))), .38);
                 #endif
-                if (_Mode == 10)
+                if (ROADSIDE_MODE == 10)
                 {
                     // Keep portal bounce even where Unity's lightmap has an unlit texel.
                     half3 bake = SAMPLE_TEXTURE2D(_Fallback, sampler_Fallback, i.lightUV.zw).rgb;
@@ -414,15 +483,29 @@ Shader "Crater Lake/Roadside"
                         ambient = bounce;
                     #endif
                 }
-                half3 colour = base.rgb * ambient;
-                colour += Direct(sun, base.rgb, n, v, rough, metal, plant);
+                half3 colour = base.rgb * ambient + sunlight;
                 if (indoor) colour *= lerp(.3, 1, _RoadsideGeneratorOn);
                 colour += base.rgb * paint * half3(.22, .18, .24);
                 #ifdef _ADDITIONAL_LIGHTS
                 uint lightCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(lightCount)
-                    Light light = GetAdditionalLight(lightIndex, i.world, mask);
-                    colour += Direct(light, base.rgb, n, v, rough, metal, plant);
+                    int index = GetPerObjectLightIndex(lightIndex);
+                    Light light = GetAdditionalPerObjectLight(index, i.world);
+                    // Large surfaces can overlap a lamp's bounds even for pixels outside its cone or range.
+                    UNITY_BRANCH if (light.distanceAttenuation > 0 && (plant > 0 || dot(n, light.direction) > 0))
+                    {
+                        #if USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA
+                            half4 channels = _AdditionalLightsBuffer[index].occlusionProbeChannels;
+                        #else
+                            half4 channels = _AdditionalLightsOcclusionProbes[index];
+                        #endif
+                        light.shadowAttenuation = AdditionalLightShadow(index, i.world, light.direction, mask, channels);
+                        #if defined(_LIGHT_COOKIES)
+                            light.color *= SampleAdditionalLightCookie(index, i.world);
+                        #endif
+                        UNITY_BRANCH if (light.shadowAttenuation > 0)
+                            colour += Direct(light, base.rgb, n, v, rough, metal, plant);
+                    }
                 LIGHT_LOOP_END
                 #endif
                 if (indoor && _RoadsideBeamPosition.w > 0 && _RoadsideShadowedBeam < .5)
@@ -433,14 +516,14 @@ Shader "Crater Lake/Roadside"
                     half incidence = saturate(dot(n, -ray / max(.001, range)));
                     colour += base.rgb * half3(1, .77, .48) * spot * (2.4 + 6.8 * incidence);
                 }
-                if (_RoadsideNoReflections < .5 && (_Mode == 4 || _Mode == 23 || _Mode == 5 || _Mode == 21 || (_Mode == 9 && metal > .1)))
+                if (_RoadsideNoReflections < .5 && (ROADSIDE_MODE == 4 || ROADSIDE_MODE == 23 || ROADSIDE_MODE == 5 || ROADSIDE_MODE == 21 || (ROADSIDE_MODE == 9 && metal > .1)))
                 {
                     half3 reflected = SAMPLE_TEXTURECUBE_LOD(_Reflection, sampler_Reflection, reflect(-v, n), rough * 5).rgb;
                     half fresnel = .055 + .50 * pow(1 - saturate(dot(n, v)), 4);
                     fresnel += paint * .075;
                     colour = lerp(colour, colour * .25, chrome);
                     colour += reflected * (fresnel * (1 - rough) * .7 + chrome * .70);
-                    if (_Mode == 5) base.a = saturate(base.a + fresnel * .35);
+                    if (ROADSIDE_MODE == 5) base.a = saturate(base.a + fresnel * .35);
                 }
                 return half4(Haze(Film(colour * foundation), i.world), base.a);
             }
@@ -458,6 +541,7 @@ Shader "Crater Lake/Roadside"
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
             #pragma multi_compile_instancing
+            #pragma multi_compile_local_fragment _ _ROADSIDE_CUTOUT
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             float3 _LightDirection, _LightPosition;
             struct ShadowPixel
@@ -482,7 +566,9 @@ Shader "Crater Lake/Roadside"
             }
             half4 ShadowFrag(ShadowPixel i) : SV_Target
             {
-                if (_Cutoff > 0) clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, MapUV(i.uv)).a - _Cutoff);
+                #if defined(_ROADSIDE_CUTOUT)
+                    if (_Cutoff > 0) clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, MapUV(i.uv)).a - _Cutoff);
+                #endif
                 return 0;
             }
             ENDHLSL
@@ -497,6 +583,7 @@ Shader "Crater Lake/Roadside"
             #pragma target 3.5
             #pragma vertex MetaVert
             #pragma fragment MetaFrag
+            #pragma multi_compile_local_fragment _ _ROADSIDE_CUTOUT
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MetaInput.hlsl"
             struct MetaPixel
             {

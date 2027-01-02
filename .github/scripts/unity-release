@@ -12,6 +12,15 @@ release() {
     gh release view "$tag" >/dev/null
 }
 
+# GitHub's upload answers with an error now and then.
+upload() {
+  for pause in 5 20 60 0; do
+    gh release upload "$tag" "$@" --clobber && return
+    sleep "$pause"
+  done
+  return 1
+}
+
 case "$mode" in
   key-check)
     # An evicted cache must never silently rotate a published APK's key.
@@ -30,11 +39,11 @@ case "$mode" in
       echo "The rolling release already has a newer APK."
       exit 0
     fi
-    gh release upload "$tag" "$path#Version code $GITHUB_RUN_NUMBER" --clobber
+    upload "$path#Version code $GITHUB_RUN_NUMBER"
     ;;
   pictures)
     release
-    gh release upload "$tag" "$path/compare.jpg" "$path/settings.jpg" "$path/crater-frame.log" "$path/frame-times.csv" "$path/unity-budget.csv" --clobber
+    upload "$path/compare.jpg" "$path/settings.jpg" "$path/crater-frame.log" "$path/frame-times.csv" "$path/unity-budget.csv"
     ;;
   log)
     if [[ -s "$path.log" ]]; then
@@ -79,6 +88,6 @@ PY
       echo '</pre>'
     } >> "$GITHUB_STEP_SUMMARY"
     release
-    gh release upload "$tag" "$path.txt" --clobber
+    upload "$path.txt"
     ;;
 esac

@@ -54,6 +54,7 @@ internal static class ProofScene
         camera.nearClipPlane = 0.05f;
         camera.farClipPlane = 260;
         camera.allowHDR = false;
+        camera.opaqueSortMode = OpaqueSortMode.FrontToBack;
         camera.gameObject.AddComponent<AudioListener>();
         if (proofOutput == null)
             BindPose(camera.transform, "<XRHMD>", "centerEyePosition", "centerEyeRotation");
@@ -70,6 +71,7 @@ internal static class ProofScene
             if (shader == null) throw new BuildFailedException("A Crater Lake bridge shader is missing.");
         if (ShaderUtil.ShaderHasError(shaders[^1]))
             throw new BuildFailedException("Roadside surface shader import failed.");
+        // Roadside materials also exist only at runtime. Keep their local variants in the player.
         var settings = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
         var included = settings.FindProperty("m_AlwaysIncludedShaders");
         foreach (var shader in shaders)

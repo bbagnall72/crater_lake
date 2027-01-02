@@ -377,6 +377,7 @@ namespace CraterLake
             if (browser && node.finish == RoadsideArt.Finish.Flashlight)
                 light.shadows = flashlightShadows ? LightShadows.Hard : LightShadows.None;
             if (!browser) roadside?.Dress(node.finish, light, d.intensity);
+            if (light.type != LightType.Directional) light.enabled = light.intensity > 0;
             Show(node);
         }
 

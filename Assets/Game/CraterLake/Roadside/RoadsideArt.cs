@@ -199,6 +199,26 @@ namespace CraterLake
             return false;
         }
 
+        private static readonly (int mode, string keyword)[] SurfaceVariants =
+        {
+            ((int)Finish.Road, "_ROADSIDE_ROAD"),
+            ((int)Finish.Plants, "_ROADSIDE_PLANTS"),
+            ((int)Finish.Truck, "_ROADSIDE_TRUCK"),
+            ((int)Finish.Sky, "_ROADSIDE_SKY"),
+            ((int)Finish.Shell, "_ROADSIDE_SHELL"),
+            ((int)Finish.Room, "_ROADSIDE_ROOM"),
+        };
+
+        public static void SetMode(Material material, int mode)
+        {
+            material.SetFloat("_Mode", mode);
+            foreach (var variant in SurfaceVariants)
+            {
+                if (mode == variant.mode) material.EnableKeyword(variant.keyword);
+                else material.DisableKeyword(variant.keyword);
+            }
+        }
+
         internal Material Make(Finish finish)
         {
             var material = new Material(shader) { enableInstancing = true };
@@ -208,7 +228,7 @@ namespace CraterLake
                 Finish.RoadNear => Finish.Road,
                 _ => finish
             };
-            material.SetFloat("_Mode", (int)mode);
+            SetMode(material, (int)mode);
             material.SetTexture("_Reflection", reflection);
             if (mode == Finish.Wood) material.SetTexture("_Detail", woodDetail);
             if (mode == Finish.Road)
@@ -234,14 +254,20 @@ namespace CraterLake
             target.SetFloat("_Src", (float)(data.transparent ? BlendMode.SrcAlpha : BlendMode.One));
             target.SetFloat("_Dst", (float)(data.blending == 2 ? BlendMode.One :
                 data.transparent ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero));
-            target.SetFloat("_Cutoff", finish == Finish.Plants ? Mathf.Max(.34f, data.alphaTest) : data.alphaTest);
-            target.SetFloat("_AlphaToMask", target.GetFloat("_Cutoff") > 0 && !data.transparent ? 1 : 0);
+            var cutoff = finish == Finish.Plants ? Mathf.Max(.34f, data.alphaTest) : data.alphaTest;
+            target.SetFloat("_Cutoff", cutoff);
+            target.SetFloat("_AlphaToMask", cutoff > 0 && !data.transparent ? 1 : 0);
+            if (cutoff > 0) target.EnableKeyword("_ROADSIDE_CUTOUT");
+            else target.DisableKeyword("_ROADSIDE_CUTOUT");
             target.renderQueue = source.renderQueue;
             if (finish == Finish.Sky)
             {
-                target.renderQueue = (int)RenderQueue.Background;
+                target.SetFloat("_Test", (float)CompareFunction.LessEqual);
+                target.renderQueue = (int)RenderQueue.GeometryLast;
                 return;
             }
+            if ((finish == Finish.RoadNear || finish == Finish.Road) && target.renderQueue == (int)RenderQueue.Geometry)
+                target.renderQueue = (int)RenderQueue.Geometry + 1;
             if (source.HasProperty("_Uv"))
             {
                 target.SetVector("_Uv", source.GetVector("_Uv"));
@@ -284,6 +310,7 @@ namespace CraterLake
                 // The unshadowed beam stays independent of the per-object light limit.
                 light.shadows = flashlightShadows ? LightShadows.Hard : LightShadows.None;
                 light.intensity = flashlightShadows ? intensity : 0;
+                light.enabled = light.intensity > 0;
                 light.shadowNearPlane = .08f;
             }
             if (finish == Finish.Lamp)
@@ -300,7 +327,7 @@ namespace CraterLake
             Shader.SetGlobalFloat("_RoadsideWind", .52f + .34f * Mathf.Sin(Time.time * .37f));
             Shader.SetGlobalFloat("_RoadsideGeneratorOn",
                 generator != null && generator.isActiveAndEnabled && generator.intensity > 0 ? 1 : 0);
-            var lit = active && flashlight != null && flashlight.isActiveAndEnabled && flashlightIntensity > 0;
+            var lit = active && flashlight != null && flashlight.gameObject.activeInHierarchy && flashlightIntensity > 0;
             var dusty = lit && showDust;
             if (beamDust != null && beamDust.gameObject.activeSelf != dusty) beamDust.gameObject.SetActive(dusty);
             if (!lit)

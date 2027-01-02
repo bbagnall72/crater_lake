@@ -106,6 +106,7 @@ internal static class RoadsideScene
         var soil = Material(shader, "Soil below wheat", 8);
         soil.SetColor("_BaseColor", new Color(.39f, .32f, .20f));
         soil.SetFloat("_Cull", (float)CullMode.Off);
+        soil.renderQueue = (int)RenderQueue.Geometry + 2;
         Cards(root.transform, "Soil below wheat", soil,
             new Vector3(0, -.09f, 256), new Vector3(0, -.09f, -256), Vector3.right * 256, Vector3.right * 256);
 
@@ -295,7 +296,7 @@ internal static class RoadsideScene
             material = new Material(shader);
             AssetDatabase.CreateAsset(material, file);
         }
-        material.SetFloat("_Mode", mode);
+        RoadsideArt.SetMode(material, mode);
         EditorUtility.SetDirty(material);
         return material;
     }
