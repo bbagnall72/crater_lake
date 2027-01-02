@@ -109,7 +109,13 @@ for (const [index, scenario] of cases.entries()) {
         const toward = truck.heading + scenario.side * (entering ? 1 : -1) * Math.PI / 2;
         turnTo(toward);
         await run(0.12);
-        left.updateAxes('thumbstick', 0, -1);
+        // Brian's recording of 2027-01-01: getting out is a flick of about a tenth of a second, with either stick.
+        const stick = !entering && scenario.side > 0 ? right : left;
+        stick.updateAxes('thumbstick', 0, -1);
+        if (!entering) {
+          await run(0.1);
+          stick.updateAxes('thumbstick', 0, 0);
+        }
         await wait(() => truck.riding === entering, 3, 'Walking through the door did not change seats');
         left.updateAxes('thumbstick', 0, 0);
         await run(0.7);

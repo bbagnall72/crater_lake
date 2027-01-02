@@ -55,7 +55,9 @@ class DoorWalk {
     const near = truck.worldToLocal(player.feet()).x * this.sign < AT_DOOR;
     const meant = direction < 0 ? forward > 0.5 && across * this.sign > -0.35 : into > (near ? 0.3 : 0.6);
     this.held = meant ? this.held + dt : 0;
-    if (this.held < (direction < 0 ? 0.45 : near ? 0.06 : 0.22)) return false;
+    // Looking at the open door, a flick of the stick is enough: recordings show pushes of a tenth of a second.
+    const atDoor = across * this.sign > 0.6 * push.length();
+    if (this.held < (direction < 0 ? (atDoor ? 0.05 : 0.45) : near ? 0.06 : 0.22)) return false;
     this.reset();
     return true;
   }

@@ -472,7 +472,10 @@ export class Player {
     const [x, y] = [pad.axes[2] ?? 0, pad.axes[3] ?? 0];
     if (!hand.left) return this.snapTurn(x, hand);
     if (this.game.sack.open) this.game.sack.stick(x);
-    this.walk(x, y, dt);
+    // On a seat nobody walks, so either stick can be the one that is pushed toward the door.
+    const other = this.vehicle && Math.hypot(x, y) < DEAD_ZONE ? this.hands.find((h) => !h.left)?.source?.gamepad?.axes : undefined;
+    if (other && (other[3] ?? 0) < -0.6 && Math.abs(other[2] ?? 0) < 0.5) this.walk(0, other[3], dt);
+    else this.walk(x, y, dt);
   }
 
   private snapTurn(x: number, hand: Hand) {
