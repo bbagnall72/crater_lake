@@ -1,6 +1,6 @@
 # The Unity version
 
-Brian, 2027-01-01: "I would like to start making two versions of the game that coexist. … hopefully they share a fair amount of code, and they should basically play identical. … I want to have that Unity version that I can upload to the headset and see what it's actually going to look like for the final game." Scene 1 only, until it looks good. The Blender shack (`web/tools/art/kept/shack/`), good lighting, Unity's effects. The browser version stays: puzzles, recordings and hands are worked out there first.
+Brian, 2027-01-01: "I would like to start making two versions of the game that coexist. … hopefully they share a fair amount of code, and they should basically play identical. … I want to have that Unity version that I can upload to the headset and see what it's actually going to look like for the final game." Scene 1 only, until it looks good (since 2027-01-02 also the drive, the campground, the dream and the morning: `UNITY_SCENES.md`). The Blender shack (`web/tools/art/kept/shack/`), good lighting, Unity's effects. The browser version stays: puzzles, recordings and hands are worked out there first.
 
 ## One game, two pictures
 The TypeScript in `web/src` is the game in both versions. Unity runs the same code; only the drawing, the sound and the headset come from Unity.
