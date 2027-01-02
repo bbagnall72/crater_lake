@@ -91,6 +91,7 @@ internal static class ProofScene
         settings.ApplyModifiedPropertiesWithoutUndo();
 
         rig.gameObject.AddComponent<UnityBridge>().Setup(camera, rig, shaders, proofOutput, RoadsideScene.ImportPictures());
+        CampgroundScene.Create(rig.gameObject);
         var (roadside, sun) = RoadsideScene.Create(rig.gameObject, shaders[^1]);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         Save();

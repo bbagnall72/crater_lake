@@ -225,6 +225,7 @@ namespace CraterLake
                 node.materials[i] = look.Get(data.materials[Mathf.Clamp(slot, 0, data.materials.Length - 1)], finish,
                     !heldNormals || data.held);
             }
+            if (!browser) CampgroundArt.Dress(areaLooks, data.name, node.materials);
             if (node.renderer != null) node.renderer.sharedMaterials = node.materials;
         }
 

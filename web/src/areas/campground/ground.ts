@@ -64,6 +64,7 @@ export function* addGround(area: Area, daylight: Daylight, entrance = -FAR, terr
     return material;
   };
   const land = new Mesh(surface, grain(false));
+  land.name = 'campground_ground';
   land.renderOrder = 3;
 
   const further = new Mesh(terrainForestFloor(entrance), grain(true));
@@ -149,6 +150,7 @@ export function* addLake(area: Area, daylight: Daylight, time: IUniform<number>,
       diffuseColor.a = smoothstep(0.0, 0.1, edge) * clamp(0.39 + vOut * 0.19 + mirrored * 0.65 + foam, 0.0, 1.0);`,
   });
   const lake = new Mesh((terrain?.water ?? (yield* terrainWater())), material);
+  lake.name = 'campground_lake';
   lake.renderOrder = 12;
   area.scene.add(lake);
   yield* tileSurfaceSteps(area, lake, 12);
