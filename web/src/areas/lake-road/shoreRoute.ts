@@ -214,7 +214,7 @@ export function shoreHeight(at: number, side: number, y: number) {
   // The rear view follows the inside shoulder before it crosses back over the road toward the lake.
   const insideBend = MathUtils.smoothstep(at, SHORE_END + 10, SHORE_END + 20)
     * (1 - MathUtils.smoothstep(at, SHORE_END + 38, BEND_ONE_END));
-  const banks = 4.1 * backOfBend * MathUtils.smoothstep(-side, 2.65, 3.65)
-    + 3.9 * insideBend * MathUtils.smoothstep(side, 2.6, 3.55);
+  const banks = 3.6 * backOfBend * MathUtils.smoothstep(-side, 2.9, 7.5)
+    + 3.4 * insideBend * MathUtils.smoothstep(side, 2.9, 7.5);
   return y - 0.012 + rut + banks + MathUtils.lerp(MathUtils.lerp(verge, bank * slope, first), rise, woods) * (1 - opening);
 }

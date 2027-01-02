@@ -241,6 +241,8 @@ export default function build(area: Area) {
     const station = truck.riding ? beforeLane?.at : cleared ? shorePosition(feet.x, feet.z, false)?.at : undefined;
     if (cleared) {
       camp.update(station ?? -20, dt, truck, lamps);
+      // The last glimpse of it between the trees thins out, so that nothing vanishes at once.
+      lake.fade(MathUtils.smoothstep(station ?? 0, SHORE_HIDDEN - 16, SHORE_HIDDEN - 3));
       fog.far = MathUtils.lerp(165, 102, MathUtils.smoothstep(station ?? 0, SHORE_HIDDEN - 36, SHORE_HIDDEN));
     }
     sun.intensity = 1.1 * (1 - 0.8 * state.evening) * (1 - 0.68 * state.night);

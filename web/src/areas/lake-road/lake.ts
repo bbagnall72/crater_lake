@@ -54,15 +54,18 @@ const basinDepth = `
 export function addLake(area: Area, paints: Paints) {
   const shown: IUniform<number> = { value: 0 };
   /** Keep the distant basin inside the clip plane while preserving its depth order. */
+  /** 1: the woods hide all of it, and it may go. */
+  const gone = { value: 0 };
   const basin = (layer: number, paint: string) => {
     const material = new MeshBasicMaterial({ map: layer === 2 ? PICTURES.lake : null, vertexColors: layer === 1, fog: false, side: 2 });
-    change(material, `lake ${layer}`, { shown, night: paints.night, time: paints.time, grit: { value: PICTURES.grit }, haze: { value: area.scene.fog!.color }, roadOffset: { value: area.scene.position } }, {
+    change(material, `lake ${layer}`, { shown, gone, night: paints.night, time: paints.time, grit: { value: PICTURES.grit }, haze: { value: area.scene.fog!.color }, roadOffset: { value: area.scene.position } }, {
       head: 'uniform vec3 roadOffset;',
       varying: 'varying vec3 vThere; varying vec2 vPicture;',
       after: `vPicture = uv; vThere = (modelMatrix * vec4(transformed, 1.0)).xyz - roadOffset;
 ${basinDepth}`,
-      paintHead: 'uniform float shown; uniform float night; uniform float time; uniform sampler2D grit; uniform vec3 haze; uniform vec3 roadOffset;',
-      paint: `${paint}
+      paintHead: 'uniform float shown; uniform float gone; uniform float night; uniform float time; uniform sampler2D grit; uniform vec3 haze; uniform vec3 roadOffset;',
+      paint: `if (gone > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < gone) discard;
+${paint}
         diffuseColor.rgb = mix(haze, diffuseColor.rgb * mix(vec3(1.0), vec3(0.13, 0.19, 0.29), night), shown);`,
     });
     return material;
@@ -274,6 +277,7 @@ ${basinDepth}`,
   addBoats(area, shown);
 
   return {
+    fade(part: number) { gone.value = part; },
     /** The haze lifts. */
     clear() { void area.animate(3.5, (part) => { shown.value = part * part * (3 - 2 * part); }); },
   };
