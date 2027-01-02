@@ -77,6 +77,8 @@ export class Player {
   private trackedHead = new Vector3();
 
   constructor(readonly renderer: WebGLRenderer, private game: Game) {
+    // Keep a level rig's heading in Y when an area handoff applies a world matrix.
+    this.rig.rotation.order = 'YXZ';
     this.rig.add(this.camera, ...this.hands.map((h) => h.hold));
     this.hands.forEach((hand, i) => {
       const grip = renderer.xr.getControllerGrip(i);
@@ -191,11 +193,11 @@ export class Player {
     const now = new Vector3(0, 0, -1).applyQuaternion(localTurn);
     const angle = (turn * Math.PI) / 180;
     if (this.flat || !this.renderer.xr.isPresenting) {
-      this.rig.rotation.y = 0;
+      this.rig.rotation.set(0, 0, 0);
       this.yaw = angle;
       this.pitch = 0;
       this.camera.rotation.set(0, this.yaw, 0, 'YXZ');
-    } else this.rig.rotation.y = angle - Math.atan2(-now.x, -now.z);
+    } else this.rig.rotation.set(0, angle - Math.atan2(-now.x, -now.z), 0);
   }
 
   /** Seats the viewer's head itself at a spot, keeping the horizon level when the rig turns. */

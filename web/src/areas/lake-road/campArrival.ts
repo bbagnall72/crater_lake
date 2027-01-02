@@ -19,7 +19,7 @@ const STEP_MARGIN = 1;
 const PARTS = ['glove_box', 'console_lid', 'tailgate', 'toolbox', ...['front_left', 'front_right', 'rear_left', 'rear_right'].map((door) => `truck_door_${door}`)];
 
 export class CampArrival {
-  readonly timing = { steps: 0, worst: 0, slowestStep: 0, stepMs: 0, phase: '', uploaded: 0, compiled: 0 };
+  readonly timing = { current: 'approach', steps: 0, worst: 0, slowestStep: 0, stepMs: 0, phase: '', uploaded: 0, compiled: 0 };
   private staged?: Area;
   private steps?: Generator<string | void, Camp | undefined>;
   private camp?: Camp;
@@ -82,6 +82,7 @@ export class CampArrival {
     const { road } = this;
     if (!this.loading && at >= CAMP_LOAD) {
       this.loading = true;
+      this.timing.current = 'preparing scenery';
       const scenery = Promise.all([import('../campground/terrain'), import('../campground/layout'), import('../campground/models/light')]).then(
         ([{ prepareTerrain }, { TRUCK }, { WEATHER, sunFor }]) => Promise.all([
           prepareTerrain(),
@@ -118,11 +119,12 @@ export class CampArrival {
         this.timing.phase = this.phase;
       }
       if (!step.done) {
-        if (step.value) this.phase = step.value;
+        if (step.value) this.phase = this.timing.current = step.value;
         if (this.phase === 'decoding textures' || this.phase.startsWith('uploading') || this.phase === 'compiling shaders' || this.phase === 'loading people') break;
       } else {
         this.steps = undefined;
         this.camp = step.value;
+        if (this.camp) this.timing.current = 'ready';
         if (this.camp && this.staged) {
           this.staged.scene.name = 'Campground on approach';
           this.staged.setSceneTransform(CAMP_TRANSFORM);

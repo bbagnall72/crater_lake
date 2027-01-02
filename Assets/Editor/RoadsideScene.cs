@@ -17,7 +17,7 @@ internal static class RoadsideScene
     internal static UnityBridge.ScenePicture[] ImportPictures()
     {
         const string source = "web/dist-unity/files";
-        const string output = ProofScene.Generated + "/Pictures";
+        const string output = ProofScene.Generated + "/Resources/CraterLakePictures";
         AssetDatabase.DeleteAsset(output);
         var paths = new List<(string game, string asset)>();
         foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
@@ -52,7 +52,7 @@ internal static class RoadsideScene
             Configure(importer, 1024, surface ? 8 : 0);
             pictures.Add(new UnityBridge.ScenePicture
             {
-                path = game, texture = AssetDatabase.LoadAssetAtPath<Texture2D>(asset), width = width, height = height,
+                path = game, resource = "CraterLakePictures/" + Path.ChangeExtension(game, null), width = width, height = height,
             });
         }
         return pictures.ToArray();

@@ -1,5 +1,6 @@
 import { Euler, Vector3 } from 'three';
-import type { Tester } from '../tests/tester';
+import { Tester } from '../tests/tester';
+import { assumeScene, type Game } from '../src/engine/game';
 
 const views = {
   'shack-reference': [-5, 1.82, 9.2, -27, -5],
@@ -17,7 +18,45 @@ const views = {
 
 export type ViewName = keyof typeof views;
 export const initialViews: ViewName[] = ['shack-reference', 'ditch', 'yard', 'truck', 'shack-front', 'road'];
-export type View = { name: ViewName; x: number; y: number; z: number; yaw: number; pitch: number; fov: number; height: number; setting?: string };
+export type View = { name: string; x: number; y: number; z: number; yaw: number; pitch: number; fov: number; height: number; setting?: string; optional?: boolean };
+
+export async function visitSceneViews(game: Game, advance: (dt: number) => void, take: (view: View) => void | Promise<void>,
+  failed: (scene: string, error: unknown) => void) {
+  const views = {
+    'lake-road': [['windshield', 0, -5], ['side-window', 72, -4]],
+    campground: [['arrival', 0, -4], ['campsite', -82, -5]],
+    dream: [['flap', 0, -5], ['tent', 135, -7]],
+    morning: [['cot', 0, -4], ['tent', -82, -5]],
+  } as const;
+  for (const scene of ['lake-road', 'campground', 'dream', 'morning'] as const) {
+    try {
+      assumeScene(game.progress, scene);
+      await game.load(scene === 'morning' ? 'campground' : scene, false, false, scene === 'morning' ? 'dream' : undefined);
+      advance(1 / 72);
+      const feet = game.player.feet();
+      for (const [name, turn, pitch] of views[scene]) {
+        await take({ name: `${scene}-${name}`, x: feet.x, y: feet.y + 1.65, z: feet.z,
+          yaw: game.area.start.turn + turn, pitch, fov: 70, height: 600, optional: true });
+      }
+      if (scene === 'morning') {
+        await take({ name: 'morning-campsite', x: feet.x + 3, y: feet.y + 1.4, z: feet.z + 6,
+          yaw: 28, pitch: -4, fov: 70, height: 600, optional: true });
+      }
+      if (scene === 'dream') {
+        const t = new Tester(game, advance);
+        const state = game.area.find<{ phase: string }>('dream_state');
+        await t.select('open_dream_flap');
+        await t.until('the meadow opens', () => state.phase === 'reveal', 30);
+        await t.run(8.5);
+        const head = game.player.feet();
+        await take({ name: 'dream-meadow', x: head.x, y: head.y + 1.65, z: head.z,
+          yaw: game.area.start.turn, pitch: 2, fov: 70, height: 600, optional: true });
+      }
+    } catch (error) {
+      failed(scene, error);
+    }
+  }
+}
 
 export function viewOf(name: ViewName): View {
   const [x, y, z, yaw, pitch] = views[name];

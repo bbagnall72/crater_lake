@@ -28,5 +28,7 @@ namespace CraterLake
         public static void Failed(string message) => Bridge.Fail(message);
         public static void Capture(string view) => Bridge.QueueCapture(view);
         public static void TestResult(string result) => Bridge.Result = result;
+        public static void PictureWarning(string message) => UnityEngine.Debug.LogWarning(message);
+        public static void ScenePicturesFinished() => Bridge.ScenePicturesDone = true;
     }
 }

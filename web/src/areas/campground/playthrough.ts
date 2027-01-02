@@ -19,8 +19,8 @@ import dreamEvents from '../dream/playthrough';
 const camp = (t: Tester) => (x: number, z: number) => t.walkTo(CAMP[0] + x, CAMP[1] + z);
 
 /** Arrive at night, look for the owner, check in and go to bed. In the morning get Theo's map out of the locker and drive to town. */
-export default async function play(t: Tester) {
-  await findTheOwner(t);
+export default async function play(t: Tester, arrivedByRoad = false) {
+  await findTheOwner(t, arrivedByRoad);
   await goToBed(t);
   await openTheLocker(t);
 }
@@ -39,14 +39,16 @@ const outOfOffice = async (t: Tester) => {
   await t.walkTo(29.6, 0.6);
 };
 
-async function findTheOwner(t: Tester) {
+async function findTheOwner(t: Tester, arrivedByRoad: boolean) {
   const walk = camp(t);
-  // The truck: its lights go off after 20 seconds, with a click, and the metal ticks.
-  const lights = t.area.find<{ on: boolean }>('truck_lights');
-  await t.run(15);
-  if (!lights.on) throw new Error('The lights of the truck went off too soon');
-  await t.until('the lights of the truck going off', () => !lights.on, 6);
-  if (![1, 2, 3, 4, 5, 6, 7, 8].some((n) => played(t, `cooling_${n}`))) throw new Error('The truck does not tick while it cools');
+  // A scene jump starts with the truck already locked. The drive playthrough checks the live cab light.
+  if (!arrivedByRoad) {
+    const lights = t.area.find<{ on: boolean }>('truck_lights');
+    await t.run(15);
+    if (!lights.on) throw new Error('The lights of the truck went off too soon');
+    await t.until('the lights of the truck going off', () => !lights.on, 6);
+    if (![1, 2, 3, 4, 5, 6, 7, 8].some((n) => played(t, `cooling_${n}`))) throw new Error('The truck does not tick while it cools');
+  }
   await t.quiet();
 
   const area = t.area;

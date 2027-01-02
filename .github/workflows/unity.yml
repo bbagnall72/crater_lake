@@ -7,14 +7,17 @@ on:
       - 'Assets/**'
       - 'Packages/**'
       - 'ProjectSettings/**'
-      # What scene 1 is made of; other areas do not start this long build.
       - 'web/src/engine/**'
       - 'web/src/host/**'
       - 'web/src/truck/**'
       - 'web/src/nature/**'
       - 'web/src/areas/roadside/**'
+      - 'web/src/areas/lake-road/**'
+      - 'web/src/areas/campground/**'
+      - 'web/src/areas/dream/**'
       - 'web/unity/**'
       - 'web/tests/unity-host.mjs'
+      - 'web/tests/unity-areas.mjs'
       - 'tools/fetch-puerts'
       - '.github/workflows/unity.yml'
       - '.github/scripts/unity-*'
@@ -62,7 +65,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Fetch PuerTS and stage scene 1
+      - name: Fetch PuerTS and stage game assets
         run: |
           tools/fetch-puerts
           npm ci --prefix web
@@ -73,7 +76,7 @@ jobs:
           command -v ffmpeg >/dev/null || sudo apt-get install -y ffmpeg
           export UNITY_PROOF_DIR="$GITHUB_WORKSPACE/Build/Pictures"
           cd web
-          node tests/unity-host.mjs
+          UNITY_PROOF_SCENES=0 node tests/unity-host.mjs
           node unity/stage.mjs
       - name: Free runner space
         run: |
@@ -187,7 +190,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Fetch PuerTS and stage scene 1
+      - name: Fetch PuerTS and stage game assets
         run: |
           tools/fetch-puerts
           npm ci --prefix web
@@ -231,12 +234,18 @@ jobs:
       - name: Assemble scene pictures
         if: ${{ !cancelled() }}
         run: |
-          if [[ -f Build/Pictures/unity-budget.csv ]] && [[ $(find Build/Pictures -name 'unity-*.png' | wc -l) -eq 11 ]]; then
+          if [[ -f Build/Pictures/unity-budget.csv && -f Build/Pictures/unity-flashlight.png ]]; then
             command -v montage >/dev/null || sudo apt-get install -y imagemagick
             bash .github/scripts/unity-compare Build/Pictures
           fi
+      - name: Assemble the new scenes
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          command -v montage >/dev/null || sudo apt-get install -y imagemagick
+          bash .github/scripts/unity-compare Build/Pictures scenes
       - name: Publish scene pictures
-        if: ${{ !cancelled() && hashFiles('Build/Pictures/compare.jpg') != '' }}
+        if: ${{ !cancelled() && hashFiles('Build/Pictures/compare.jpg', 'Build/Pictures/scenes.jpg') != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

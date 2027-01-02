@@ -13,7 +13,7 @@ export const voiceNumber = (() => { let next = 0; return () => ++next; })();
 
 /** Audio stays on the host. Durations and the game clock keep dialogue and music cues in the simulation. */
 export class Sound {
-  readonly listener = Object.assign(new Object3D(), { type: 'AudioListener' });
+  readonly listener = Object.assign(new Object3D(), { type: 'AudioListener', context: { async suspend() {} } });
   readonly played: Effect[] = [];
   private recordings = new Map<string, Promise<Clip | null>>();
   private clips = new Map<string, Clip>();
@@ -33,7 +33,8 @@ export class Sound {
     if (!file || this.closed) return null;
     const existing = this.recordings.get(file);
     if (existing) return existing;
-    const loading = Promise.resolve().then(() => unityHost.audioClip(file)).then((audio) => {
+    const loading: Promise<Clip | null> = Promise.resolve()
+      .then(() => this.recordings.get(file) === loading ? unityHost.audioClip(file) : null).then((audio) => {
       if (!audio) return null;
       const clip = { file, duration: audio.duration, sampleRate: audio.sampleRate ?? 44100,
         getChannelData: () => audio.samples ?? new Float32Array(0) };
@@ -52,9 +53,13 @@ export class Sound {
     }
   }
   forget(folder: string) {
-    for (const file of filesOf(folder)) {
+    const files = folder.startsWith('src/areas/')
+      ? Array.from(this.recordings.keys()).filter((file) => file.replace(/^\//, '').startsWith(folder + '/'))
+      : filesOf(folder);
+    for (const file of files) {
       this.clips.delete(file);
       this.recordings.delete(file);
+      unityHost.audioForget?.(file);
     }
   }
   wake() {}

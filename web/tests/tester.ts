@@ -26,8 +26,8 @@ export class Tester {
 
   constructor(readonly game: Game, private frame = (dt: number) => game.update(dt)) {
     const go = game.go.bind(game);
-    game.go = (id, keepPlace) => {
-      if (id === game.area.id || this.through.has(id)) return go(id, keepPlace);
+    game.go = (id, keepPlace, from) => {
+      if (id === game.area.id || this.through.has(id)) return go(id, keepPlace, from);
       this.leftFor = id;
       return Promise.resolve();
     };

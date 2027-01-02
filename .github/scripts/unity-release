@@ -43,7 +43,12 @@ case "$mode" in
     ;;
   pictures)
     release
-    upload "$path/compare.jpg" "$path/settings.jpg" "$path/crater-frame.log" "$path/frame-times.csv" "$path/unity-budget.csv"
+    if [[ -f "$path/compare.jpg" ]]; then
+      upload "$path/compare.jpg" "$path/settings.jpg" "$path/crater-frame.log" "$path/frame-times.csv" "$path/unity-budget.csv"
+    fi
+    if [[ -f "$path/scenes.jpg" ]]; then
+      upload "$path/scenes.jpg"
+    fi
     ;;
   log)
     if [[ -s "$path.log" ]]; then

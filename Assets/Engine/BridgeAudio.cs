@@ -20,6 +20,12 @@ namespace CraterLake
         private readonly Dictionary<int, Voice> voices = new();
         private readonly Dictionary<string, AudioClip> synths = new();
         private readonly List<int> ended = new();
+        private readonly HashSet<string> forgotten = new();
+        private readonly List<string> unused = new();
+
+        internal void Keep(string file) => forgotten.Remove(file);
+        internal void Forget(string file) => forgotten.Add(file);
+
         private readonly BridgeScene scene;
         private float shelter, quiet;
 
@@ -138,6 +144,18 @@ namespace CraterLake
 
         internal void Update()
         {
+            unused.Clear();
+            foreach (var file in forgotten)
+            {
+                if (!Clips.TryGetValue(file, out var clip)) continue;
+                var active = false;
+                foreach (var voice in voices.Values) if (voice.source.clip == clip) { active = true; break; }
+                if (active && clip != null) continue;
+                if (clip != null) Object.Destroy(clip);
+                Clips.Remove(file);
+                unused.Add(file);
+            }
+            foreach (var file in unused) forgotten.Remove(file);
             ended.Clear();
             foreach (var pair in voices)
             {

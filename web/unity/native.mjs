@@ -66,8 +66,11 @@
       return { width, height };
     },
     audioClip: async (file) => {
-      const duration = await request(2, file);
-      return duration ? { duration } : null;
+      const audio = await request(2, file);
+      if (!audio) return null;
+      if (typeof audio === 'number') return { duration: audio };
+      const data = new Float32Array(audio);
+      return { duration: data[0], sampleRate: data[1], samples: data.subarray(2) };
     },
     read: (key) => native.Read(key),
     save: (key, value) => native.Save(key, value),
@@ -88,6 +91,10 @@
         points: args.filter((value) => typeof value === 'number'),
       })),
     }),
+    environment: (value) => send(5, 0, value),
+    release: (shapes, materials, pictures) => send(6, 0, { shapes, materials, pictures }),
+    audioForget: (file) => send(7, 0, { file: file.replace(/^\/+/, '') }),
+    renderPicture: (id, view) => send(8, id, view),
     scene({ added, updated, removed, ids, matrices, visible }) {
       for (const id of removed) structures.delete(id);
       for (const node of added) if (node.light || node.morph) structures.set(node.id, node);
@@ -134,7 +141,7 @@
     },
   };
   globalThis.craterStart = (proof) => {
-    CraterLake.start(host, 'roadside', !proof).then(
+    CraterLake.start(host, proof ? 'roadside' : undefined, !proof).then(
       () => native.Ready(), (error) => native.Failed(error.stack ?? String(error)));
   };
   globalThis.craterFrame = () => {
@@ -150,10 +157,17 @@
   };
   globalThis.craterStop = () => { CraterLake.stop().catch((error) => native.Failed(String(error))); };
   globalThis.craterTest = () => {
-    CraterLake.test((view) => new Promise((resolve) => {
+    const take = (view) => new Promise((resolve) => {
       globalThis.craterCaptured = resolve;
       native.Capture(JSON.stringify(view));
-    })).then((result) => native.TestResult(JSON.stringify(result)),
-      (error) => native.Failed(error.stack ?? String(error)));
+    });
+    CraterLake.test(take).then(async (result) => {
+      native.TestResult(JSON.stringify(result));
+      try {
+        await CraterLake.scenePictures(take, (scene, error) => native.PictureWarning(scene + ': ' + error));
+      } finally {
+        native.ScenePicturesFinished();
+      }
+    }).catch((error) => native.Failed(error.stack ?? String(error)));
   };
 })();

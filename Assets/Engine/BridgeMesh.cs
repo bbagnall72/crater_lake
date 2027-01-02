@@ -12,6 +12,12 @@ namespace CraterLake
         private bool needsFullRange;
         private int[] fullIndices;
         internal Mesh Single => !needsFullRange ? Mesh : single ??= Combine();
+        internal void Dispose()
+        {
+            UnityEngine.Object.Destroy(Mesh);
+            if (single != null) UnityEngine.Object.Destroy(single);
+        }
+
         internal bool Owns(Mesh mesh) => mesh == Mesh || mesh == single;
         internal Slice[] Groups { get; private set; }
         internal MeshTopology Topology { get; private set; }

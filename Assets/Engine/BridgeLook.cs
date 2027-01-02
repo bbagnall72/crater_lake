@@ -15,10 +15,12 @@ namespace CraterLake
 
         private sealed class Picture
         {
-            internal Texture2D texture;
+            internal Texture texture;
             internal PictureData data;
+            internal bool owned;
         }
 
+        internal bool Plain { get; set; }
         private readonly Dictionary<int, Surface> surfaces = new();
         private readonly Dictionary<int, Picture> pictures = new();
         private readonly Shader[] shaders;
@@ -63,7 +65,7 @@ namespace CraterLake
             }
             var lit = data.kind == "MeshStandardMaterial" || data.kind == "MeshPhysicalMaterial" ||
                 data.kind == "MeshLambertMaterial" || data.kind == "MeshPhongMaterial";
-            var shader = !data.visible || data.vertexColors || !data.depthTest || data.kind == "ShaderMaterial" ||
+            var shader = Plain || !data.visible || data.vertexColors || !data.depthTest || data.kind == "ShaderMaterial" ||
                 data.blending == 2 || data.blending == 4 || !data.depthWrite || data.side == 1 ? shaders[0] :
                 !lit ? shaders[3] : data.kind == "MeshStandardMaterial" || data.kind == "MeshPhysicalMaterial" ? shaders[1] : shaders[2];
             if (surface.material == null) surface.material = new Material(shader) { enableInstancing = true };
@@ -75,15 +77,32 @@ namespace CraterLake
             m.SetColor("_BaseColor", Space.Color(data.color, data.visible ? data.opacity : 0).gamma);
             m.SetColor("_EmissionColor", Space.Color(data.emissive, 1) * (data.emissive == null || data.emissive.Length == 0 ? 0 : 1));
             m.SetFloat("_Lit", lit ? 1 : 0);
+            m.SetFloat("_UseFog", data.fog ? 1 : 0);
+            if (shader == shaders[0])
+            {
+                Keyword(m, "BRIDGE_EFFECT", data.effect != null);
+                m.SetFloat("_Effect", data.effect switch { "moon" => 1, "dome" => 2, "veil" => 3, "flame" => 4, "smoke" => 5, "mirror" => 6, "eyelids" => 7, _ => 0 });
+            }
+            var values = data.effectValues;
+            if (values != null)
+                m.SetVector("_EffectValues", new Vector4(values[0], values.Length > 1 ? values[1] : 0,
+                    values.Length > 2 ? values[2] : 0, values.Length > 3 ? values[3] : 0));
+            if (data.effect == "mirror")
+            {
+                m.SetVector("_MirrorRight", new Vector4(values[4], values[5], -values[6], values[13]));
+                m.SetVector("_MirrorUp", new Vector4(values[7], values[8], -values[9], values[14]));
+                m.SetVector("_MirrorAway", Space.Point(values[10], values[11], values[12]));
+            }
             m.SetFloat("_Vertex", data.vertexColors ? 1 : 0);
             m.SetFloat("_Cutoff", Mathf.Max(data.alphaTest, data.visible ? 0 : 1));
             m.SetFloat("_AlphaToMask", data.alphaTest > 0 && !data.transparent ? 1 : 0);
-            m.SetFloat("_Cull", data.side == 2 ? 0 : data.side == 1 ? 1 : 2);
+            m.SetFloat("_Cull", data.side == 2 || data.effect == "veil" || data.effect == "smoke" || data.effect == "eyelids" ? 0 : data.side == 1 ? 1 : 2);
             m.SetFloat("_Surface", data.transparent ? 1 : 0);
             m.SetFloat("_Smoothness", 1 - data.roughness);
             m.SetFloat("_Metallic", data.metalness);
             // three.js numbers: 2 adds, 4 multiplies (the coloured lenses over the lamps).
-            var src = data.blending == 4 ? BlendMode.DstColor : data.transparent ? BlendMode.SrcAlpha : BlendMode.One;
+            var src = data.blending == 4 ? BlendMode.DstColor : data.effect == "moon" ? BlendMode.One :
+                data.transparent ? BlendMode.SrcAlpha : BlendMode.One;
             var dst = data.blending == 4 ? BlendMode.Zero : data.blending == 2 ? BlendMode.One : data.transparent ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero;
             m.SetFloat("_Src", (float)src); m.SetFloat("_SrcBlend", (float)src);
             m.SetFloat("_Dst", (float)dst); m.SetFloat("_DstBlend", (float)dst);
@@ -91,7 +110,8 @@ namespace CraterLake
             m.SetFloat("_Depth", depth); m.SetFloat("_ZWrite", depth);
             m.SetFloat("_Test", data.depthTest ? (float)CompareFunction.LessEqual : (float)CompareFunction.Always);
             m.SetOverrideTag("RenderType", data.transparent ? "Transparent" : data.alphaTest > 0 ? "TransparentCutout" : "Opaque");
-            m.renderQueue = data.transparent ? 3000 : data.alphaTest > 0 ? 2450 : 2000;
+            m.renderQueue = data.effect == "dome" ? 1999 : data.effect == "veil" || data.effect == "eyelids" ? 3998 :
+                data.transparent ? 3000 : data.alphaTest > 0 ? 2450 : 2000;
             Keyword(m, "_SURFACE_TYPE_TRANSPARENT", data.transparent);
             Keyword(m, "_ALPHATEST_ON", data.alphaTest > 0);
             Keyword(m, "_EMISSION", data.emissive != null && data.emissive.Length > 0);
@@ -105,23 +125,32 @@ namespace CraterLake
                 picture = new Picture();
                 pictures.Add(id, picture);
             }
+            var previous = picture.texture;
+            var owned = picture.owned;
             var custom = data.drawing != null && data.drawing.Length > 0 || data.text != null || data.pixels != null;
             var linear = data.colorSpace != "srgb";
-            if (custom && data.width > 0 && data.height > 0)
+            if (data.target && data.width > 0 && data.height > 0)
+            {
+                if (picture.texture is not RenderTexture target || target.width != data.width || target.height != data.height)
+                    picture.texture = new RenderTexture(data.width, data.height, 24, RenderTextureFormat.ARGB32);
+            }
+            else if (custom && data.width > 0 && data.height > 0)
             {
                 var pixels = data.pixels == null ? null : blobs[data.pixels.blob];
                 var format = pixels?.Length == data.width * data.height ? TextureFormat.R8 :
                     pixels?.Length == data.width * data.height * 3 ? TextureFormat.RGB24 : TextureFormat.RGBA32;
-                if (picture.texture == null || picture.texture.width != data.width || picture.texture.height != data.height ||
-                    picture.texture.format != format)
-                    picture.texture = new Texture2D(data.width, data.height, format, data.pixels == null, linear)
+                var texture = picture.texture as Texture2D;
+                if (!picture.owned || texture == null || texture.width != data.width || texture.height != data.height || texture.format != format)
+                    picture.texture = texture = new Texture2D(data.width, data.height, format, data.pixels == null, linear)
                         { filterMode = data.pixels == null ? FilterMode.Trilinear : FilterMode.Bilinear, anisoLevel = data.pixels == null ? 4 : 1 };
-                if (pixels != null) picture.texture.LoadRawTextureData(pixels);
-                else picture.texture.SetPixels32(canvas.Draw(data));
-                picture.texture.Apply(data.pixels == null);
+                if (pixels != null) texture.LoadRawTextureData(pixels);
+                else texture.SetPixels32(canvas.Draw(data));
+                texture.Apply(data.pixels == null);
             }
             else if (file != null) picture.texture = file;
             else if (data.bytes != null) picture.texture = Decode(blobs[data.bytes.blob], linear);
+            picture.owned = picture.texture != null && picture.texture != file;
+            if (owned && previous != null && previous != picture.texture) Object.Destroy(previous);
             picture.data = data;
             if (picture.texture != null && data.wrap?.Length == 2)
             {
@@ -129,8 +158,29 @@ namespace CraterLake
                 picture.texture.wrapModeV = Wrap(data.wrap[1]);
             }
             foreach (var surface in surfaces.Values)
-                if (Base(surface.data.maps) == id || surface.data.maps?.normalMap == id || surface.data.maps?.emissiveMap == id)
+                if (Base(surface.data.maps) == id || Extra(surface.data.maps) == id ||
+                    surface.data.maps?.normalMap == id || surface.data.maps?.emissiveMap == id)
                     Attach(surface);
+        }
+
+        internal RenderTexture Target(int id) => pictures.TryGetValue(id, out var picture) ? picture.texture as RenderTexture : null;
+
+        internal void Release(int[] materialIds, int[] pictureIds)
+        {
+            if (materialIds != null) foreach (var id in materialIds)
+            {
+                if (!surfaces.Remove(id, out var surface)) continue;
+                Object.Destroy(surface.material);
+                if (surface.noNormal != null) Object.Destroy(surface.noNormal);
+                foreach (var material in surface.roadside.Values) Object.Destroy(material);
+            }
+            if (pictureIds != null) foreach (var id in pictureIds)
+            {
+                if (!pictures.Remove(id, out var picture) || picture.texture == null) continue;
+                if (picture.owned) Object.Destroy(picture.texture);
+                else if (!System.Linq.Enumerable.Any(pictures.Values, other => other.texture == picture.texture))
+                    Resources.UnloadAsset(picture.texture);
+            }
         }
 
         internal static Texture2D Decode(byte[] bytes, bool linear = false)
@@ -147,12 +197,16 @@ namespace CraterLake
             value == 1002 ? TextureWrapMode.Mirror : TextureWrapMode.Clamp;
 
         private static int Base(Maps maps) => maps == null ? 0 : maps.map != 0 ? maps.map :
-            maps.texture != 0 ? maps.texture : maps.tMap != 0 ? maps.tMap : maps.atlas;
+            maps.texture != 0 ? maps.texture : maps.tMap != 0 ? maps.tMap : maps.atlas != 0 ? maps.atlas :
+            maps.plate != 0 ? maps.plate : maps.moon != 0 ? maps.moon : maps.fine != 0 ? maps.fine :
+            maps.behind != 0 ? maps.behind : maps.clouds;
+        private static int Extra(Maps maps) => maps == null ? 0 : maps.upperClouds != 0 ? maps.upperClouds : maps.clouds;
 
         private void Attach(Surface surface)
         {
             var maps = surface.data.maps;
             var m = surface.material;
+            if (pictures.TryGetValue(Extra(maps), out var extra)) m.SetTexture("_EffectMap", extra.texture);
             if (pictures.TryGetValue(Base(maps), out var picture))
             {
                 var d = picture.data;

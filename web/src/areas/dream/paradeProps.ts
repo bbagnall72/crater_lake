@@ -31,8 +31,9 @@ const truckGeometry = await (async () => {
   tailgate(gate);
   body.join(housings).join(covers).join(glass).join(panels).join(panels,[0,0,0],[0,0,0],true).join(hood(),HOOD).join(gate);
   const full = body.build();
-  const simplified = await new SimplifyModifier().modify(full,Math.floor(body.corners*.83));
-  full.dispose();
+  const simplified = typeof WebAssembly === "undefined"
+    ? full : await new SimplifyModifier().modify(full,Math.floor(body.corners*.83));
+  if (simplified !== full) full.dispose();
   simplified.computeBoundingBox();
   return simplified;
 })();

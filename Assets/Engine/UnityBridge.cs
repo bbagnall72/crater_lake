@@ -29,7 +29,7 @@ namespace CraterLake
         public sealed class ScenePicture
         {
             public string path;
-            public Texture2D texture;
+            public string resource;
             public int width, height;
         }
 
@@ -88,6 +88,7 @@ namespace CraterLake
         private string capturePending;
         private RenderTexture captureTexture;
         public string Result { get; internal set; }
+        public bool ScenePicturesDone { get; internal set; }
         public string Error { get; internal set; }
         public int PicturesOverBudget { get; private set; }
         public void FlushLogs() { frameLog?.Flush(); budgetLog?.Flush(); log?.Flush(); }
@@ -111,7 +112,7 @@ namespace CraterLake
             UnityCalls.Bridge = this;
             var roadside = GetComponent<RoadsideArt>();
             look = new BridgeLook(shaders, roadside);
-            scene = new BridgeScene(eye, rig, look, Proof, roadside);
+            scene = new BridgeScene(eye, rig, look, Proof, roadside, GetComponentsInChildren<AreaLook>(true));
             graphics = new BridgeGraphics(scene, roadside, Proof);
             Audio = new BridgeAudio(scene);
             if (!Proof) input = new BridgeInput();
@@ -261,8 +262,11 @@ namespace CraterLake
             return path.TrimEnd('/') + "/CraterLake/" + string.Join("/", Array.ConvertAll(file.Split('/'), Uri.EscapeDataString));
         }
 
-        internal void Request(int id, int kind, string path, ArrayBuffer bytes) =>
+        internal void Request(int id, int kind, string path, ArrayBuffer bytes)
+        {
+            if (kind == 2) Audio.Keep(path);
             StartCoroutine(Counted(Load(id, kind, path, bytes?.Bytes)));
+        }
 
         private IEnumerator Counted(IEnumerator load)
         {
@@ -288,10 +292,29 @@ namespace CraterLake
                     yield return audio.SendWebRequest();
                     if (audio.result == UnityWebRequest.Result.Success)
                         clip = DownloadHandlerAudioClip.GetContent(audio);
-                    Audio.Clips[path] = clip;
+                    if (Audio.Clips.TryGetValue(path, out var loaded) && loaded != null)
+                    {
+                        if (clip != null) Destroy(clip);
+                        clip = loaded;
+                    }
+                    else Audio.Clips[path] = clip;
                     if (clip == null) Debug.LogWarning($"Audio {path}: {audio.error}");
                 }
-                resolveNumber(id, clip != null ? clip.length : 0, null);
+                if (clip != null && path.Contains("/voice/"))
+                {
+                    var channels = clip.channels;
+                    var samples = clip.samples;
+                    var interleaved = new float[samples * channels];
+                    var voice = new float[samples + 2];
+                    voice[0] = clip.length;
+                    voice[1] = clip.frequency;
+                    if (clip.GetData(interleaved, 0))
+                        for (var i = 0; i < samples; i++) voice[i + 2] = interleaved[i * channels];
+                    var buffer = new byte[voice.Length * sizeof(float)];
+                    System.Buffer.BlockCopy(voice, 0, buffer, 0, buffer.Length);
+                    resolveBytes(id, new ArrayBuffer(buffer), null);
+                }
+                else resolveNumber(id, clip != null ? clip.length : 0, null);
                 yield break;
             }
             if (bytes == null)
@@ -308,10 +331,8 @@ namespace CraterLake
             if (kind == 0) { resolveBytes(id, new ArrayBuffer(bytes), null); yield break; }
             var image = BridgeLook.Decode(bytes);
             if (image == null) { resolveText(id, null, $"Unsupported image {path}"); yield break; }
-            if (path != null)
-                files[path] = new ScenePicture { path = path, texture = image, width = image.width, height = image.height };
             resolveText(id, $"{image.width},{image.height}", null);
-            if (path == null) Destroy(image);
+            Destroy(image);
         }
 
         internal void Blob(byte[] bytes) => blobs.Add(bytes);
@@ -326,10 +347,19 @@ namespace CraterLake
                     case 1: look.SetSurface(id, Json.Read<SurfaceData>(json)); break;
                     case 2:
                         var data = Json.Read<PictureData>(json);
-                        look.SetPicture(id, data, blobs, !string.IsNullOrEmpty(data.path) ? files.GetValueOrDefault(data.path)?.texture : null);
+                        var resource = !string.IsNullOrEmpty(data.path) ? files.GetValueOrDefault(data.path)?.resource : null;
+                        look.SetPicture(id, data, blobs, resource != null ? Resources.Load<Texture2D>(resource) : null);
                         break;
                     case 3: scene.Change(Json.Read<SceneChanges>(json), blobs); break;
                     case 4: Audio.Start(id, Json.Read<SoundData>(json)); break;
+                    case 5: scene.Environment(Json.Read<EnvironmentData>(json)); break;
+                    case 6:
+                        var released = Json.Read<ReleasedData>(json);
+                        scene.Release(released.shapes);
+                        look.Release(released.materials, released.pictures);
+                        break;
+                    case 7: Audio.Forget(Json.Read<SoundData>(json).file); break;
+                    case 8: scene.QueuePicture(id, Json.Read<PictureView>(json)); break;
                 }
             }
             finally { blobs.Clear(); }
@@ -394,7 +424,9 @@ namespace CraterLake
                 // Give the regular camera a frame to draw after moving it, including GPU instances.
                 if (capturePending != null && Time.frameCount >= captureFrame)
                 {
-                    SaveCapture(capturePending);
+                    var view = JsonUtility.FromJson<ProofView>(capturePending);
+                    try { SaveCapture(view); }
+                    catch (Exception error) when (view.optional) { Debug.LogWarning(error); }
                     capturePending = null;
                     captured();
                 }
@@ -417,16 +449,22 @@ namespace CraterLake
                     captureFrame = Time.frameCount + 3;
                     fadeQuad.SetActive(false);
                 }
+                scene.DrawPictures();
                 scene.Draw(eye);
             }
             catch (Exception error) { Fail(error); }
         }
 
-        [Serializable] private sealed class ProofView { public string name, setting; public float x, y, z, yaw, pitch, fov; public int height; }
-
-        private void SaveCapture(string json)
+        [Serializable] private sealed class ProofView
         {
-            var view = JsonUtility.FromJson<ProofView>(json);
+            public string name, setting;
+            public float x, y, z, yaw, pitch, fov;
+            public int height;
+            public bool optional;
+        }
+
+        private void SaveCapture(ProofView view)
+        {
             var drawCount = draws.Valid ? draws.LastValue : -1;
             var triangleCount = triangles.Valid ? triangles.LastValue : -1;
             var triangleLimit = view.name == "shack-reference" ? 200000 : PictureTriangleLimit;
@@ -434,16 +472,22 @@ namespace CraterLake
                 triangleCount > 0 && triangleCount <= triangleLimit;
             var setting = !string.IsNullOrEmpty(view.setting);
             var title = setting ? $"{view.name}-{view.setting}" : view.name;
-            if (!withinBudget) PicturesOverBudget++;
+            if (!withinBudget && !view.optional) PicturesOverBudget++;
             budgetLog.WriteLine(FormattableString.Invariant($"{title},{drawCount},{triangleCount},{withinBudget}"));
-            Debug.Log($"Roadside picture {view.name} {drawCount} draws, {triangleCount} triangles");
+            Debug.Log($"Scene picture {view.name} {drawCount} draws, {triangleCount} triangles");
             var previous = RenderTexture.active;
-            RenderTexture.active = captureTexture;
             var bitmap = new Texture2D(PictureWidth, view.height, TextureFormat.RGB24, false);
-            bitmap.ReadPixels(new Rect(0, 0, PictureWidth, view.height), 0, 0);
-            RenderTexture.active = previous;
-            File.WriteAllBytes(Path.Combine(proofOutput, $"{(setting ? "setting" : "unity")}-{title}.png"), bitmap.EncodeToPNG());
-            Destroy(bitmap);
+            try
+            {
+                RenderTexture.active = captureTexture;
+                bitmap.ReadPixels(new Rect(0, 0, PictureWidth, view.height), 0, 0);
+                File.WriteAllBytes(Path.Combine(proofOutput, $"{(setting ? "setting" : "unity")}-{title}.png"), bitmap.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                Destroy(bitmap);
+            }
         }
 
         private void Report()
@@ -496,6 +540,7 @@ namespace CraterLake
             StopAllCoroutines();
             input?.Dispose();
             env?.Dispose();
+            scene?.ClosePictures();
             if (pinned.IsAllocated) pinned.Free();
             if (draws.Valid) draws.Dispose();
             if (triangles.Valid) triangles.Dispose();

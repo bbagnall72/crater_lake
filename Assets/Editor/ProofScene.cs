@@ -83,6 +83,9 @@ internal static class ProofScene
             var index = included.arraySize++;
             included.GetArrayElementAtIndex(index).objectReferenceValue = shader;
         }
+        // The other areas switch their fog on while playing, which Unity cannot know when it leaves shaders out.
+        settings.FindProperty("m_FogStripping").intValue = 1;
+        foreach (var keep in new[] { "m_FogKeepLinear", "m_FogKeepExp2" }) settings.FindProperty(keep).boolValue = true;
         settings.ApplyModifiedPropertiesWithoutUndo();
 
         rig.gameObject.AddComponent<UnityBridge>().Setup(camera, rig, shaders, proofOutput, RoadsideScene.ImportPictures());

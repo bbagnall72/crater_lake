@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace CraterLake
 {
-    public sealed class RoadsideArt : MonoBehaviour
+    public sealed class RoadsideArt : AreaLook
     {
         internal enum Finish
         {
@@ -122,9 +122,17 @@ namespace CraterLake
             Shader.SetGlobalFloat("_RoadsideShadowedBeam", torchShadows ? 1 : 0);
         }
 
+        public override string AreaId => "roadside";
+        public override void Enter() => Show(true);
+        public override void Leave()
+        {
+            Show(false);
+            props.Clear();
+        }
+
         internal void Show(bool shown)
         {
-            if (active == shown) return;
+            if (dressing == null || (active == shown && dressing.activeSelf == shown)) return;
             active = shown;
             dressing.SetActive(shown);
             if (shown) return;

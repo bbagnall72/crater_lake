@@ -39,6 +39,7 @@ export interface Picture {
   file?: Asset;
   width: number;
   height: number;
+  target?: boolean;
   drawing?: Drawing;
   pixels?: ArrayBufferView;
   text?: { text: string; look: PanelLook };
@@ -68,6 +69,9 @@ export interface Surface {
   roughness?: number;
   metalness?: number;
   emissive?: number[];
+  fog?: boolean;
+  effect?: 'moon' | 'dome' | 'veil' | 'flame' | 'smoke' | 'mirror' | 'eyelids';
+  effectValues?: number[];
 }
 export interface SceneObject {
   id: number;
@@ -80,9 +84,11 @@ export interface SceneObject {
   held?: boolean;
   castShadow?: boolean;
   receiveShadow?: boolean;
+  viewRange?: number[];
   light?: { color: number[]; intensity: number; distance?: number; decay?: number; angle?: number; penumbra?: number;
     target?: number; targetPosition?: number[]; ground?: number[] };
   instances?: { count: number; matrices: ArrayBufferView; colors?: ArrayBufferView };
+  emitters?: { count: number; feet: ArrayBufferView; looks: ArrayBufferView };
   skin?: { bones: Uint32Array; inverses: Float32Array; bind: Float32Array };
   morph?: number[];
 }
@@ -118,11 +124,24 @@ export interface AudioStart {
 }
 export interface HostOption { id: string; title: string; choices: string[]; value: number; }
 
+export interface SceneEnvironment {
+  area: string;
+  background?: number[];
+  fog?: { color: number[]; near?: number; far?: number; density?: number };
+}
+export interface PictureView {
+  matrix: number[];
+  fov: number;
+  aspect: number;
+  near: number;
+  far: number;
+}
 export interface UnityHost {
   options?(): HostOption[];
   setOption?(id: string, value: number): void;
   stats?(): string;
   quit?(): void;
+  nextTask?(callback: () => void): void;
   now(): number; // monotonic milliseconds, for measuring work
   fetch(file: string): ArrayBuffer | Promise<ArrayBuffer>;
   image?(file: Asset): { width: number; height: number } | Promise<{ width: number; height: number }>;
@@ -136,12 +155,16 @@ export interface UnityHost {
   audioSet(id: number, loud: number, pitch: number, wall: number): void;
   audioStop(id: number, fade: number): void;
   audioRelease(id: number): void;
+  audioForget?(file: string): void;
   audioShelter(part: number, quiet: number): void;
   buzz(hand: 'left' | 'right', strength: number, ms: number): void;
   fade(opacity: number): void;
-  /** The host consumes or copies buffers during each callback. Resource numbers last until stop. */
+  /** The host consumes or copies buffers during each callback. Resource numbers last until released. */
   shape(id: number, shape: Shape): void;
   material(id: number, material: Surface): void;
   picture(id: number, picture: Picture): void;
+  renderPicture?(id: number, view: PictureView): void;
   scene(frame: SceneFrame): void;
+  environment?(data: SceneEnvironment): void;
+  release?(shapes: number[], materials: number[], pictures: number[]): void;
 }

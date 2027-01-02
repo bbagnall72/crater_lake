@@ -28,6 +28,10 @@ function createGame(boot, testing) {
     return session.stopped;
   }
   const api = { start, frame, stop };
-  if (testing) api.test = (picture) => active.game.test(picture);
+  if (testing) {
+    api.test = (picture) => active.game.test(picture);
+    api.scenePictures = (picture, failed) => active.game.scenePictures(picture, failed);
+    api.testAreas = (onSample) => active.game.testAreas(onSample);
+  }
   return Object.freeze(api);
 }

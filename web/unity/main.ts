@@ -1,5 +1,5 @@
-import { Group, MathUtils, PerspectiveCamera, Quaternion, Vector3, type WebGLRenderer, type WebGLRenderTarget } from 'three';
-import { Game, isBuilt } from '../src/engine/game';
+import { Frustum, Group, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Vector3, type Camera, type Mesh, type Object3D, type Scene, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { Game } from '../src/engine/game';
 import { handsReady } from '../src/engine/handLook';
 import { loadPhysics } from '../src/engine/physics';
 import { restWhatIsStill, skipDarkLamps } from '../src/engine/stillness';
@@ -71,7 +71,12 @@ class Tracking {
   private frame = { getViewerPose: () => this.view };
   private referenceSpace = { addEventListener() {}, removeEventListener() {} };
   private target: WebGLRenderTarget | null = null;
+  private clearTarget = false;
 
+  constructor(private bridge: SceneBridge) {}
+
+  private frustum = new Frustum();
+  private projection = new Matrix4();
   readonly renderer = {
     domElement: { style: {}, addEventListener() {} },
     xr: {
@@ -83,8 +88,42 @@ class Tracking {
       setFoveation() {},
     },
     getRenderTarget: () => this.target,
-    setRenderTarget: (target: WebGLRenderTarget | null) => { this.target = target; },
-    compile() {}, async compileAsync() {}, render() {},
+    setRenderTarget: (target: WebGLRenderTarget | null) => {
+      this.target = target;
+      this.clearTarget = false;
+    },
+    clear: () => { this.clearTarget = this.target !== null; },
+    info: { render: { calls: 0, triangles: 0 } },
+    initTexture: (texture: Texture) => this.bridge.preparePicture(texture),
+    prepareMesh: (mesh: Mesh) => this.bridge.prepareMesh(mesh),
+    compile() {},
+    compileAsync: async (scene: Object3D, _camera: Camera, lighting?: Scene) => {
+      if (lighting) scene.traverse((object) => this.bridge.prepareMesh(object));
+    },
+    render: (scene: Scene, camera: Camera) => {
+      scene.updateMatrixWorld();
+      camera.updateWorldMatrix(true, false);
+      const perspective = camera as PerspectiveCamera;
+      if (this.target && this.clearTarget && perspective.isPerspectiveCamera) {
+        this.bridge.renderPicture(this.target.texture, perspective);
+        this.clearTarget = false;
+        return;
+      }
+      this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const stats = this.renderer.info.render;
+      stats.calls = stats.triangles = 0;
+      scene.traverseVisible((object) => {
+        const mesh = object as Mesh & { count?: number };
+        if (this.target || (mesh.geometry && mesh.geometry.drawRange.count === 0)) this.bridge.prepareMesh(mesh);
+        if (!mesh.geometry || !mesh.material || (mesh.frustumCulled && !this.frustum.intersectsObject(mesh))) return;
+        const { index, attributes, drawRange, groups } = mesh.geometry;
+        const count = Math.min(index?.count ?? attributes.position.count, drawRange.start + drawRange.count) - drawRange.start;
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        if (!materials.some((material) => material.visible)) return;
+        stats.calls += Array.isArray(mesh.material) ? groups.length : 1;
+        if (mesh.isMesh) stats.triangles += Math.floor(count / 3) * (mesh.count ?? 1);
+      });
+    },
   };
 
   read(game: Game, input: FrameInput) {
@@ -104,20 +143,22 @@ class Tracking {
 
 /** Seconds until the headset has told where the head is. */
 const SETTLES = 0.4;
+const areas: readonly AreaId[] = ['roadside', 'lake-road', 'campground', 'dream'];
 
 export async function create(area?: AreaId, startScreen = false) {
   restWhatIsStill();
   skipDarkLamps();
   await loadPhysics();
-  const tracking = new Tracking();
-  const game = new Game(tracking.renderer as unknown as WebGLRenderer, unityHost, 'roadside');
+  const bridge = new SceneBridge(unityHost);
+  const tracking = new Tracking(bridge);
+  const game = new Game(tracking.renderer as unknown as WebGLRenderer, unityHost, areas);
   game.quit = () => unityHost.quit?.();
   const sound = game.sound as unknown as Sound;
-  const bridge = new SceneBridge(unityHost);
-  const wanted = area ?? game.progress.area;
-  if (area && area !== game.progress.area && isBuilt(area)) game.progress.assume(area);
+  const saved = area ?? game.progress.area;
+  const wanted = areas.includes(saved) ? saved : 'roadside';
+  if (wanted !== game.progress.area) game.progress.assume(wanted);
   if (startScreen) game.holdForStart(game.progress.begun);
-  await game.load(isBuilt(wanted) ? wanted : 'test-room');
+  await game.load(wanted);
   await handsReady;
 
   let opacity = game.fadeOpacity;
@@ -126,8 +167,8 @@ export async function create(area?: AreaId, startScreen = false) {
   function draw(view?: View, tracked = false) {
     const area = game.area;
     const held = game.player.held.map((prop) => prop.mesh);
-    if (area.id !== 'roadside' || (!view && !tracked)) {
-      bridge.draw(area.scene, held);
+    if (!view && !tracked && area.id === 'roadside') {
+      bridge.draw(area.scene, held, area.id);
       return;
     }
     area.scene.updateMatrixWorld();
@@ -143,14 +184,21 @@ export async function create(area?: AreaId, startScreen = false) {
       viewCamera.fov = 104;
       viewCamera.aspect = 1.5;
     }
+    viewCamera.far = game.player.camera.far;
     viewCamera.updateProjectionMatrix();
     viewCamera.updateMatrixWorld();
+    const renderer = game.player.renderer;
+    const renderArgs = [renderer, area.scene, viewCamera, null];
+    Reflect.apply(area.scene.onBeforeRender, area.scene, renderArgs);
     try {
-      area.rooms.prepare(viewCamera);
-      area.rooms.drawWork();
-      bridge.draw(area.scene, held);
+      if (view || tracked) {
+        area.rooms.prepare(viewCamera);
+        area.rooms.drawWork();
+      }
+      bridge.draw(area.scene, held, area.id, area.id === 'roadside' ? undefined : { renderer, camera: viewCamera });
     } finally {
       area.rooms.restore();
+      Reflect.apply(area.scene.onAfterRender, area.scene, renderArgs);
     }
   }
 

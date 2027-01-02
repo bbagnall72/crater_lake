@@ -24,6 +24,7 @@ const localStorage = {
 };
 const addEventListener = () => {}; // Page and keyboard events belong to the browser entry.
 const OffscreenCanvas = undefined;
+class Event { constructor(type) { this.type = type; } }
 const timers = new Map();
 let clock = 0, nextTimer = 0;
 function setTimeout(fn, ms = 0, ...args) {
@@ -43,13 +44,22 @@ function tickTimers(dt) {
 }
 class MessageChannel {
   port1 = { onmessage: null, close() { this.onmessage = null; } };
-  port2 = { postMessage: () => Promise.resolve().then(() => this.port1.onmessage?.()), close() {} };
+  port2 = { postMessage: () => {
+    const deliver = () => this.port1.onmessage?.();
+    if (host.nextTask) host.nextTask(deliver);
+    else Promise.resolve().then(deliver);
+  }, close() {} };
 }
 class Worker {
-  constructor(url) { this.file = url.href; }
+  constructor(url) {
+    this.file = url.href;
+    if (!host.worker) Promise.resolve().then(() => {
+      if (!this.closed) this.onerror?.(new Error('Worker unavailable'));
+    });
+  }
   postMessage(data) {
+    if (!host.worker) return;
     Promise.resolve().then(() => {
-      if (!host.worker) throw new Error('Worker unavailable');
       return host.worker(this.file, data);
     }).then((data) => { if (!this.closed) this.onmessage?.({ data }); },
       (error) => { if (!this.closed) this.onerror?.(error); });

@@ -128,13 +128,14 @@ public static class Build
         const string source = "web/dist-unity";
         const string target = "Assets/StreamingAssets/CraterLake";
         if (!Directory.Exists(Path.Combine(source, "files")))
-            throw new BuildFailedException("Scene 1 assets have not been staged by web/unity/stage.mjs.");
+            throw new BuildFailedException("Unity assets have not been staged by web/unity/stage.mjs.");
         if (Directory.Exists(target)) Directory.Delete(target, true);
         Directory.CreateDirectory(target);
         foreach (var script in new[] { "native.js", "rapier.js.gz.bytes", "rapier-LICENSE.txt", proof ? "unity-test.js" : "game.js" })
             File.Copy(Path.Combine(source, script), Path.Combine(target, script));
         foreach (var file in Directory.EnumerateFiles(Path.Combine(source, "files"), "*", SearchOption.AllDirectories))
         {
+            if (Path.GetExtension(file) is ".webp" or ".avif" or ".png" or ".jpg" or ".jpeg") continue;
             var destination = Path.Combine(target, Path.GetRelativePath(source, file));
             Directory.CreateDirectory(Path.GetDirectoryName(destination));
             File.Copy(file, destination);
@@ -158,8 +159,21 @@ public static class Build
             if (!EditorApplication.isPlaying) return;
             var bridge = UnityEngine.Object.FindFirstObjectByType<UnityBridge>();
             if (bridge == null) return;
-            if (bridge.Error != null) throw new BuildFailedException(bridge.Error);
-            if (bridge.Result == null) return;
+            if (bridge.Result == null)
+            {
+                if (bridge.Error != null) throw new BuildFailedException(bridge.Error);
+                return;
+            }
+            const string OptionalDeadlineKey = "CraterLake.ScenePicturesDeadline";
+            var deadline = SessionState.GetFloat(OptionalDeadlineKey, 0);
+            if (deadline == 0)
+            {
+                deadline = (float)EditorApplication.timeSinceStartup + 120;
+                SessionState.SetFloat(OptionalDeadlineKey, deadline);
+                SessionState.SetFloat("CraterLake.ProofDeadline", deadline + 5);
+            }
+            if (!bridge.ScenePicturesDone && bridge.Error == null && EditorApplication.timeSinceStartup < deadline) return;
+            SessionState.EraseFloat(OptionalDeadlineKey);
 
             bridge.FlushLogs();
             File.WriteAllText(Path.Combine(output, "unity-result.json"), bridge.Result);
@@ -167,7 +181,7 @@ public static class Build
             var actual = JsonUtility.FromJson<StoryResult>(bridge.Result);
             if (actual.leftFor != expected.leftFor || !actual.flags.SequenceEqual(expected.flags))
                 throw new BuildFailedException("Unity and browser story results differ. " + bridge.Result);
-            if (Directory.GetFiles(output, "unity-*.png").Length != 11)
+            if (Directory.GetFiles(output, "unity-*.png").Count(file => !IsExtraScenePicture(Path.GetFileName(file))) != 11)
                 throw new BuildFailedException("Expected eleven scene 1 captures.");
             if (bridge.PicturesOverBudget != 0)
                 throw new BuildFailedException($"{bridge.PicturesOverBudget} scene 1 captures exceeded or could not verify the drawing budget. See unity-budget.csv.");
@@ -182,6 +196,10 @@ public static class Build
             EditorApplication.Exit(1);
         }
     }
+
+    private static bool IsExtraScenePicture(string file) => file.StartsWith("unity-lake-road-", StringComparison.Ordinal) ||
+        file.StartsWith("unity-campground-", StringComparison.Ordinal) || file.StartsWith("unity-dream-", StringComparison.Ordinal) ||
+        file.StartsWith("unity-morning-", StringComparison.Ordinal);
 
     /// <summary>PuerTS calls C# from V8 through C++ that it writes for this project; IL2CPP compiles it along.</summary>
     private static void BridgeToV8()

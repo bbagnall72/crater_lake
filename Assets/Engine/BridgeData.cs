@@ -81,6 +81,7 @@ namespace CraterLake
         public BlobRef matrices, colors;
     }
     [Serializable] internal sealed class SkinData : Part { public BlobRef bones, inverses, bind; }
+    [Serializable] internal sealed class EmitterData : Part { public int count; public BlobRef feet, looks; }
     [Serializable] internal sealed class SceneData : Part
     {
         public int id, parent, shape, order, roadsideFirstIndex;
@@ -89,22 +90,37 @@ namespace CraterLake
         public string name, kind;
         public LightData light;
         public InstanceData instances;
+        public EmitterData emitters;
         public SkinData skin;
-        public float[] morph;
+        public float[] morph, viewRange;
+    }
+    [Serializable] internal sealed class EnvironmentData : Part
+    {
+        public string area;
+        public float[] background;
+        public FogData fog;
+    }
+    [Serializable] internal sealed class FogData : Part { public float[] color; public float near, far, density; }
+    [Serializable] internal sealed class ReleasedData : Part { public int[] shapes, materials, pictures; }
+    [Serializable] internal sealed class PictureView : Part
+    {
+        public double[] matrix;
+        public float fov, aspect, near, far;
     }
     [Serializable] internal sealed class SceneChanges : Part { public SceneData[] added, updated; public int[] removed; }
     [Serializable] internal sealed class Maps : Part
     {
         public int map, alphaMap, normalMap, emissiveMap, aoMap, roughnessMap, metalnessMap, texture, tMap, atlas;
+        public int plate, upperClouds, moon, clouds, fine, behind;
     }
     [Serializable] internal sealed class SurfaceData : Part
     {
-        public string kind, name;
-        public float[] color, emissive;
+        public string kind, name, effect;
+        public float[] color, emissive, effectValues;
         public Maps maps;
         public float opacity, alphaTest, roughness, metalness;
         public int side, blending;
-        public bool transparent, visible, vertexColors, depthWrite, depthTest;
+        public bool fog, transparent, visible, vertexColors, depthWrite, depthTest;
     }
     [Serializable] internal sealed class PanelStyle : Part
     {
@@ -121,7 +137,7 @@ namespace CraterLake
         public int[] wrap;
         public float[] offset, repeat, center;
         public float rotation;
-        public bool flipY;
+        public bool flipY, target;
         public PanelData text;
         public DrawCommand[] drawing;
     }

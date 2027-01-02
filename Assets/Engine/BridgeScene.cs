@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 namespace CraterLake
@@ -19,6 +20,8 @@ namespace CraterLake
             internal Renderer renderer;
             internal Material[] materials;
             internal Matrix4x4[] localInstances, instances;
+            internal Vector4[] emitterLooks, emitterBatch;
+            internal Vector3[] emitterFeet;
             internal MaterialPropertyBlock[] batchProperties;
             internal byte[] boneIDs;
             internal bool visible, heldBlock;
@@ -28,12 +31,30 @@ namespace CraterLake
         private readonly Dictionary<int, Node> nodes = new();
         private readonly Dictionary<int, BridgeMesh> shapes = new();
         private readonly List<Node> instanced = new();
+        private readonly List<Node> sprites = new();
         private readonly List<Node> lights = new();
+        private readonly Dictionary<int, PictureView> picturesToDraw = new();
+        private Camera pictureCamera;
         private readonly BridgeLook look;
         private readonly Camera camera;
         private readonly Transform rig;
         private readonly bool proof;
         private readonly RoadsideArt roadside;
+        private readonly AreaLook[] areaLooks;
+        private AreaLook activeLook;
+        private string area;
+        private bool InRoadside => area == "roadside";
+        private readonly Material skybox = RenderSettings.skybox;
+        private readonly bool nativeFog = RenderSettings.fog;
+        private readonly FogMode fogMode = RenderSettings.fogMode;
+        private readonly Color fogColor = RenderSettings.fogColor;
+        private readonly float fogStart = RenderSettings.fogStartDistance, fogEnd = RenderSettings.fogEndDistance,
+            fogDensity = RenderSettings.fogDensity;
+        private readonly LightmapData[] lightmaps = LightmapSettings.lightmaps;
+        private readonly CameraClearFlags clearFlags;
+        private readonly Color background;
+        private readonly float nearClip, farClip;
+        private bool reflections = true;
         private int cameraID, rigID;
         private bool browser, fullPlants = true, steam = true, dust = true, heldNormals, flashlightShadows;
         private LightShadows sunShadows;
@@ -43,14 +64,79 @@ namespace CraterLake
             ambientGround = RenderSettings.ambientGroundColor, ambientEquator = RenderSettings.ambientEquatorColor;
         private readonly float reflectionIntensity = RenderSettings.reflectionIntensity;
 
-        internal BridgeScene(Camera camera, Transform rig, BridgeLook look, bool proof, RoadsideArt roadside)
+        internal BridgeScene(Camera camera, Transform rig, BridgeLook look, bool proof, RoadsideArt roadside, AreaLook[] areaLooks)
         {
             this.look = look;
             this.camera = camera;
             this.rig = rig;
             this.proof = proof;
             this.roadside = roadside;
+            this.areaLooks = areaLooks;
+            clearFlags = camera.clearFlags;
+            background = camera.backgroundColor;
+            nearClip = camera.nearClipPlane;
+            farClip = camera.farClipPlane;
             nativeSun = RenderSettings.sun;
+            foreach (var areaLook in areaLooks) areaLook.Leave();
+        }
+
+        internal void Environment(EnvironmentData data)
+        {
+            var entering = area != data.area;
+            if (entering)
+            {
+                activeLook?.Leave();
+                area = data.area;
+                look.Plain = !InRoadside;
+                RenderSettings.skybox = InRoadside ? skybox : null;
+                LightmapSettings.lightmaps = InRoadside ? lightmaps : System.Array.Empty<LightmapData>();
+                RenderSettings.sun = InRoadside && !browser ? nativeSun : null;
+                RenderSettings.ambientMode = InRoadside ? ambientMode : AmbientMode.Flat;
+                RenderSettings.ambientSkyColor = InRoadside ? ambientSky : Color.black;
+                RenderSettings.ambientEquatorColor = InRoadside ? ambientEquator : Color.black;
+                RenderSettings.ambientGroundColor = InRoadside ? ambientGround : Color.black;
+                RenderSettings.reflectionIntensity = InRoadside && reflections ? reflectionIntensity : 0;
+                activeLook = System.Array.Find(areaLooks, component => component.AreaId == area);
+                if (InRoadside)
+                {
+                    camera.nearClipPlane = nearClip;
+                    camera.farClipPlane = farClip;
+                }
+            }
+            if (InRoadside)
+            {
+                camera.clearFlags = clearFlags;
+                camera.backgroundColor = background;
+                RenderSettings.fog = nativeFog;
+                RenderSettings.fogMode = fogMode;
+                RenderSettings.fogColor = fogColor;
+                RenderSettings.fogStartDistance = fogStart;
+                RenderSettings.fogEndDistance = fogEnd;
+                RenderSettings.fogDensity = fogDensity;
+            }
+            else
+            {
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = data.background?.Length == 3 ? Space.Color(data.background).gamma : Color.black;
+                var fog = data.fog;
+                RenderSettings.fog = fog != null;
+                if (fog != null)
+                {
+                    RenderSettings.fogMode = fog.density > 0 ? FogMode.ExponentialSquared : FogMode.Linear;
+                    RenderSettings.fogColor = Space.Color(fog.color).gamma;
+                    RenderSettings.fogStartDistance = fog.near;
+                    RenderSettings.fogEndDistance = fog.far;
+                    RenderSettings.fogDensity = fog.density;
+                }
+            }
+            if (entering) activeLook?.Enter();
+        }
+
+        internal void Release(int[] ids)
+        {
+            if (ids == null) return;
+            foreach (var id in ids)
+                if (shapes.Remove(id, out var shape)) shape.Dispose();
         }
 
         internal void Graphics(bool browserLook, LightShadows sun, bool flashlight, bool showDust, bool showSteam,
@@ -66,8 +152,9 @@ namespace CraterLake
             steam = showSteam;
             fullPlants = plants;
             heldNormals = normals;
-            RenderSettings.reflectionIntensity = showReflections ? reflectionIntensity : 0;
-            if (relight && !browser)
+            reflections = showReflections;
+            RenderSettings.reflectionIntensity = InRoadside && showReflections ? reflectionIntensity : 0;
+            if (InRoadside && relight && !browser)
             {
                 RenderSettings.sun = nativeSun;
                 RenderSettings.ambientMode = ambientMode;
@@ -149,7 +236,7 @@ namespace CraterLake
             {
                 node.renderer.shadowCastingMode = ShadowCastingMode.On;
                 node.renderer.receiveShadows = true;
-                roadside?.Dress(node.finish, node.renderer, node.mesh.bounds);
+                if (InRoadside) roadside?.Dress(node.finish, node.renderer, node.mesh.bounds);
             }
             var needsBlock = heldNormals && node.data.held && MaterialFinish(node) != RoadsideArt.Finish.Bridge;
             if (needsBlock && !node.heldBlock)
@@ -192,12 +279,13 @@ namespace CraterLake
             foreach (var id in changes.removed)
             {
                 if (!nodes.Remove(id, out var node)) continue;
-                if (node.finish == RoadsideArt.Finish.TrimmedWood) roadside.Show(false);
+                if (InRoadside && node.finish == RoadsideArt.Finish.TrimmedWood) roadside.Show(false);
                 instanced.Remove(node);
+                sprites.Remove(node);
                 lights.Remove(node);
                 if (node.mesh != null && !node.shape.Owns(node.mesh)) Object.Destroy(node.mesh);
                 if (node.sparse != null) Object.Destroy(node.sparse);
-                if (node.game != null) Object.Destroy(node.game);
+                if (node.game != null) { node.game.SetActive(false); Object.Destroy(node.game); }
                 if (cameraID == id) { cameraID = 0; rigID = 0; }
             }
             foreach (var data in changes.added) nodes.Add(data.id, new Node());
@@ -211,11 +299,16 @@ namespace CraterLake
         {
             var previous = node.data;
             node.data = data;
-            node.finish = roadside != null ? RoadsideArt.Find(data.name) : RoadsideArt.Finish.Bridge;
+            node.finish = InRoadside && roadside != null ? RoadsideArt.Find(data.name) : RoadsideArt.Finish.Bridge;
             if (data.kind == "PerspectiveCamera")
             {
                 cameraID = data.id;
                 rigID = data.parent;
+                if (!InRoadside && data.viewRange?.Length == 2)
+                {
+                    camera.nearClipPlane = data.viewRange[0];
+                    camera.farClipPlane = data.viewRange[1];
+                }
                 return;
             }
             if (data.kind == "Bone") Ensure(node);
@@ -274,8 +367,14 @@ namespace CraterLake
                 MoveInstances(node);
                 return;
             }
+            if (data.emitters != null)
+            {
+                SetEmitters(node, data.emitters, blobs);
+                return;
+            }
 
             var game = Ensure(node);
+            if (data.kind == "Sprite" && previous == null) sprites.Add(node);
             if (node.mesh.blendShapeCount > 0 || node.boneIDs != null)
             {
                 var skinned = node.renderer as SkinnedMeshRenderer;
@@ -376,7 +475,7 @@ namespace CraterLake
             }
             if (browser && node.finish == RoadsideArt.Finish.Flashlight)
                 light.shadows = flashlightShadows ? LightShadows.Hard : LightShadows.None;
-            if (!browser) roadside?.Dress(node.finish, light, d.intensity);
+            if (InRoadside && !browser) roadside?.Dress(node.finish, light, d.intensity);
             if (light.type != LightType.Directional) light.enabled = light.intensity > 0;
             Show(node);
         }
@@ -457,14 +556,121 @@ namespace CraterLake
 
         private static void MoveInstances(Node node)
         {
+            if (node.emitterFeet != null) return;
             for (var i = 0; i < node.instances.Length; i++) node.instances[i] = node.world * node.localInstances[i];
+        }
+
+        private void SetEmitters(Node node, EmitterData data, List<byte[]> blobs)
+        {
+            var count = data.count;
+            if (node.instances == null) instanced.Add(node);
+            if (node.instances?.Length != count)
+            {
+                node.instances = new Matrix4x4[count];
+                node.emitterFeet = new Vector3[count];
+                node.emitterLooks = new Vector4[((count + Batch - 1) / Batch) * Batch];
+                node.emitterBatch = new Vector4[Batch];
+                node.batchProperties = new MaterialPropertyBlock[(count + Batch - 1) / Batch];
+                for (var b = 0; b < node.batchProperties.Length; b++) node.batchProperties[b] = new MaterialPropertyBlock();
+            }
+            var feet = blobs[data.feet.blob];
+            var values = blobs[data.looks.blob];
+            for (var i = 0; i < count; i++)
+            {
+                var at = i * 12;
+                node.emitterFeet[i] = Space.Point(System.BitConverter.ToSingle(feet, at),
+                    System.BitConverter.ToSingle(feet, at + 4), System.BitConverter.ToSingle(feet, at + 8));
+                at = i * 16;
+                node.emitterLooks[i] = new Vector4(System.BitConverter.ToSingle(values, at), System.BitConverter.ToSingle(values, at + 4),
+                    System.BitConverter.ToSingle(values, at + 8), System.BitConverter.ToSingle(values, at + 12));
+            }
+        }
+
+        private static void AimEmitters(Node node, Camera eye)
+        {
+            var batch = node.emitterBatch;
+            for (var b = 0; b < node.batchProperties.Length; b++)
+            {
+                for (var i = 0; i < Batch && b * Batch + i < node.instances.Length; i++)
+                {
+                    var index = b * Batch + i;
+                    var foot = node.emitterFeet[index];
+                    var values = node.emitterLooks[index];
+                    var to = eye.transform.position - foot;
+                    to.y = 0;
+                    to = to.sqrMagnitude > 0.0001f ? to.normalized : Vector3.forward;
+                    node.instances[index] = Matrix4x4.TRS(foot, Quaternion.LookRotation(-to), Vector3.one * values.y);
+                    batch[i] = values;
+                }
+                node.batchProperties[b].SetVectorArray("_InstanceTint", batch);
+            }
+        }
+
+        internal void QueuePicture(int id, PictureView view) => picturesToDraw[id] = view;
+
+        internal void DrawPictures()
+        {
+            if (picturesToDraw.Count == 0) return;
+            if (pictureCamera == null)
+            {
+                pictureCamera = new GameObject("Offscreen picture").AddComponent<Camera>();
+                pictureCamera.enabled = false;
+                pictureCamera.stereoTargetEye = StereoTargetEyeMask.None;
+                var settings = pictureCamera.GetUniversalAdditionalCameraData();
+                settings.allowXRRendering = false;
+                settings.renderShadows = false;
+            }
+            pictureCamera.cullingMask = camera.cullingMask;
+            pictureCamera.clearFlags = camera.clearFlags;
+            pictureCamera.backgroundColor = camera.backgroundColor;
+            foreach (var (id, view) in picturesToDraw)
+            {
+                var target = look.Target(id);
+                if (target == null) continue;
+                pictureCamera.fieldOfView = view.fov;
+                pictureCamera.aspect = view.aspect;
+                pictureCamera.nearClipPlane = view.near;
+                pictureCamera.farClipPlane = view.far;
+                Space.Place(pictureCamera.transform, Space.Matrix(view.matrix, 0));
+                pictureCamera.transform.Rotate(0, 180, 0);
+                var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
+                if (!RenderPipeline.SupportsRenderRequest(pictureCamera, request)) continue;
+                var hidden = new List<Renderer>();
+                foreach (var node in nodes.Values)
+                {
+                    if (node.renderer == null || node.renderer.forceRenderingOff || node.materials == null) continue;
+                    foreach (var material in node.materials)
+                    {
+                        if (material == null || !material.HasProperty("_BaseMap") || material.GetTexture("_BaseMap") != target) continue;
+                        hidden.Add(node.renderer);
+                        node.renderer.forceRenderingOff = true;
+                        break;
+                    }
+                }
+                try
+                {
+                    Draw(pictureCamera);
+                    RenderPipeline.SubmitRenderRequest(pictureCamera, request);
+                }
+                finally { foreach (var renderer in hidden) renderer.forceRenderingOff = false; }
+            }
+            picturesToDraw.Clear();
+        }
+
+        internal void ClosePictures()
+        {
+            if (pictureCamera != null) Object.Destroy(pictureCamera.gameObject);
         }
 
         internal void Draw(Camera only = null)
         {
+            var eye = only != null ? only : camera;
+            foreach (var node in sprites)
+                if (Visible(node)) node.game.transform.rotation = eye.transform.rotation;
             foreach (var node in instanced)
             {
                 if (!Visible(node)) continue;
+                if (node.emitterFeet != null) AimEmitters(node, eye);
                 for (var slot = 0; slot < node.materials.Length; slot++)
                 {
                     var material = node.materials[slot];

@@ -1,5 +1,5 @@
 import { Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type Object3D, type WebGLRenderer } from 'three';
-import { INTERLUDES, STORY, storyArea, storyNumber, titleOf, type AreaId, type StoryFlag } from '../story';
+import { INTERLUDES, STORY, storyNumber, titleOf, type AreaId } from '../story';
 import { Area, type BuildArea } from './area';
 import { Clearance } from './clearance';
 import { Dialogue, type Script } from './dialogue';
@@ -25,6 +25,24 @@ const starts = import.meta.glob<Readonly<Record<string, string>>>('../areas/*/st
 export const startPlaces = (id: string) => Object.entries(starts[`../areas/${id}/starts.ts`] ?? {});
 
 const BANNER = 'The Mystery of Crater Lake';
+
+export const sceneChoices = [
+  ['roadside', 'Scene 1 The shack'],
+  ['lake-road', 'Scene 2 The drive'],
+  ['campground', 'Scene 3 The campground'],
+  ['dream', 'The dream'],
+  ['morning', 'The morning'],
+] as const;
+export type SceneChoice = typeof sceneChoices[number][0];
+
+export function assumeScene(progress: Progress, scene: SceneChoice) {
+  progress.assume(scene === 'morning' ? 'campground' : scene);
+  if (scene === 'dream' || scene === 'morning') progress.set('camper.met');
+  if (scene === 'morning') {
+    progress.mark('campground.slept');
+    progress.mark('dream.woke');
+  }
+}
 
 export const isBuilt = (id: string) => `../areas/${id}/index.ts` in builders;
 
@@ -83,7 +101,7 @@ export class Game {
   readonly messages = new Messages(this.clearance);
   private notepad = new Panel({ width: 0.34, height: 0.44, paper: '#f4eaa8', ink: '#2b2b55', line: 0.032, handwritten: true, onTop: true });
 
-  constructor(renderer: WebGLRenderer, private host?: UnityHost, private onlyArea?: AreaId) {
+  constructor(renderer: WebGLRenderer, private host?: UnityHost, private availableAreas?: readonly AreaId[]) {
     this.player = new Player(renderer, this);
     const { camera } = this.player;
     this.frameRate = new FrameRate(camera, host?.stats?.bind(host));
@@ -181,9 +199,9 @@ export class Game {
   }
 
   private canVisit(id: AreaId) {
-    if (!this.onlyArea || id === this.onlyArea) return true;
+    if (!this.availableAreas || this.availableAreas.includes(id)) return true;
     this.closeMenu();
-    this.toast('Only Scene 1 is available in this build.');
+    this.toast('You have reached the end of this build.');
     return false;
   }
 
@@ -275,7 +293,7 @@ export class Game {
   }
 
   showStart() {
-    const finished = !!this.onlyArea && !!storyArea(this.onlyArea)?.sets.every((flag) => this.progress.has(flag as StoryFlag));
+    const finished = !!this.availableAreas && this.area.id === 'roadside' && this.progress.has('truck.fixed');
     const begin = () => { this.closeMenu(); this.starting = false; };
     const anew = () => {
       this.closeMenu();
@@ -283,8 +301,10 @@ export class Game {
     };
     const graphics = this.host?.options?.().length && this.host.setOption;
     this.openMenu([
-      ...(finished ? [{ name: 'start.finished', text: 'You have finished scene 1', faded: true, action: () => {} }]
-        : this.begun ? [{ name: 'start.continue', text: 'Continue', action: begin }] : []),
+      ...(finished ? [
+        { name: 'start.finished', text: 'You have finished scene 1', faded: true, action: () => {} },
+        { name: 'start.drive', text: 'Continue to the drive', action: () => { begin(); void this.go('lake-road'); } },
+      ] : this.begun ? [{ name: 'start.continue', text: 'Continue', action: begin }] : []),
       { name: 'start.new', text: 'New game', action: this.begun ? () => this.askAnew(anew) : begin },
       ...(graphics ? [{ name: 'start.graphics', text: 'Graphics', action: () => this.showGraphics() }] : []),
       { name: 'start.quit', text: 'Quit', paper: '#8a3428', action: () => this.quit() },
@@ -298,10 +318,21 @@ export class Game {
     ], 'This erases your saved game', 9, undefined, BANNER);
   }
 
+  private showScenes() {
+    this.openMenu([
+      ...sceneChoices.map(([scene, text]) => ({ name: `jump.${scene}`, text, action: () => {
+        const id = scene === 'morning' ? 'campground' : scene;
+        void this.startAfresh(id, () => assumeScene(this.progress, scene), scene === 'morning' ? 'dream' : undefined);
+      } })),
+      { name: 'scenes.back', text: 'Back', action: () => this.showDebugMenu() },
+    ], 'Scenes');
+    this.menuIsDebug = true;
+  }
+
   private showDebugMenu() {
     const refresh = () => this.showDebugMenu();
     const jump = (id: AreaId, text: string): MenuRow => ({
-      name: `jump.${id}`, text, faded: this.onlyArea ? id !== this.onlyArea : !isBuilt(id),
+      name: `jump.${id}`, text, faded: !isBuilt(id),
       action: () => {
         if (!this.canVisit(id)) return;
         if (id === 'test-room' || isBuilt(id)) void this.jump(id);
@@ -319,11 +350,13 @@ export class Game {
         name: 'record', text: this.recorder ? '● Stop recording' : '● Record my play', paper: this.recorder ? '#8a3428' : undefined,
         action: () => { this.closeMenu(); this.toggleRecording?.(); },
       }] : []),
+      ...(this.availableAreas ? [{ name: 'scenes', text: 'Scenes', action: () => this.showScenes() }] : [
       ...STORY.flatMap((a) => [
         jump(a.id, `${a.number}. ${a.title}`),
         ...INTERLUDES.filter((scene) => scene.after === a.id).map((scene) => jump(scene.id, scene.title)),
       ]),
       jump('test-room', 'Physics test room'),
+      ]),
       { name: 'restart', text: 'Start this area again', action: () => void this.restart() },
       { name: 'new_story', text: 'Start the story again', action: () => void this.startAfresh('roadside', () => this.progress.startOver()) },
       { name: 'captions', text: `Captions when people speak: ${settings.captions ? 'on' : 'off'}`, action: () => { settings.set({ captions: !settings.captions }); refresh(); } },
@@ -456,6 +489,7 @@ export class Game {
     this.sack.clear();
     this.player.letGoOfAll();
     this.dialogue.stop();
+    if (this.host) this.sound.forget(`src/areas/${this.area.id}/voice`);
     this.player.rig.removeFromParent();
     this.outside.removeFromParent();
     this.notepad.removeFromParent();

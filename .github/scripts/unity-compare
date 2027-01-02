@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$1"
+if [[ ${2:-} == scenes ]]; then
+  images=()
+  for view in lake-road-{windshield,side-window} campground-{arrival,campsite} dream-{flap,tent,meadow} morning-{cot,tent,campsite}; do
+    if [[ -f browser-$view.png && -f unity-$view.png ]]; then
+      images+=(-label "Browser / $view" "browser-$view.png" -label "Unity / $view" "unity-$view.png")
+    fi
+  done
+  if (( ${#images[@]} )); then
+    montage -font DejaVu-Sans -pointsize 15 -background '#171a20' -fill white \
+      "${images[@]}" -tile 2x -geometry 480x300+4+4 -quality 90 scenes.jpg
+  fi
+  exit 0
+fi
 images=(-label 'Reference / old shack' reference-shack-reference.jpg
   -label 'Unity / old shack' unity-shack-reference.png)
 for view in ditch yard truck shack-front road hood door-open inside-day workbench flashlight; do

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { copyFile, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve } from 'node:path';
@@ -15,6 +16,8 @@ const screen = resolve(root, 'src/truck/screenDrawing.ts');
 const radio = resolve(root, 'src/areas/lake-road/radio.ts');
 const campBuffers = resolve(root, 'src/areas/lake-road/campBuffers.ts');
 const campUploads = resolve(root, 'src/areas/lake-road/campUploads.ts');
+const areas = ['roadside', 'lake-road', 'campground', 'dream'];
+const builtAssets = new Set();
 const asset = /\.(?:avif|glb|jpe?g|png|webp|mp3|ogg|bin|wav)(?:\?url)?$/i;
 const pathOf = (file) => relative(root, file).replaceAll('\\', '/');
 
@@ -28,18 +31,47 @@ const result = await build({
       }
     },
     load(id) {
-      if (id.startsWith('\0unity-asset:')) return 'export default ' + JSON.stringify(id.slice(13));
-      // Unity uploads its own shapes and textures from the scene stream.
-      if (id === campBuffers) return 'export class CampBuffers { *upload() {} dispose() {} }';
-      if (id === campUploads) return 'export function* uploadCampTextures() {}';
+      if (id.startsWith('\0unity-asset:')) {
+        const file = id.slice(13);
+        builtAssets.add(file);
+        return 'export default ' + JSON.stringify(file);
+      }
+      // Warm the native scene cache in the same batches as the WebGL renderer.
+      if (id === campBuffers) return `export class CampBuffers {
+        constructor(renderer) { this.renderer = renderer; }
+        *upload(meshes) {
+          const seen = new Set();
+          for (const mesh of meshes) if (!seen.has(mesh.geometry)) {
+            seen.add(mesh.geometry);
+            this.renderer.prepareMesh(mesh);
+            yield 'uploading geometry';
+          }
+        }
+        dispose() {}
+      }`;
+      if (id === campUploads) return `export function* uploadCampTextures(renderer, textures) {
+        for (const texture of textures) {
+          renderer.initTexture(texture);
+          yield 'uploading texture ' + texture.id;
+        }
+      }`;
     },
     transform(code, id) {
       if (id.includes('/@dimforge/rapier3d-compat/')) return code
         .replace(/\bglobalThis\b/g, 'unityGlobal')
         .replace(/\bWebAssembly\b/g, 'rapierWebAssembly');
       if (!id.startsWith(root) || id.includes('/node_modules/')) return;
-      code = code.replace(/new URL\('([^']+)', import\.meta\.url\)/g, (_, file) =>
-        'new URL(' + JSON.stringify(pathOf(resolve(dirname(id), file))) + ')');
+      if (id.endsWith('/src/engine/game.ts') || id.endsWith('/src/engine/dialogue.ts'))
+        code = code.replace(/'\.\.\/areas\/\*\/([^']+)'/g, (_, entry) =>
+          JSON.stringify(areas.map((area) => '../areas/' + area + '/' + entry)));
+      if (id.startsWith(resolve(root, 'src')) && code.includes('import.meta.glob')) {
+        code = code.replace(/(import\.meta\.glob(?:<[^>]+>)?\()'([^']+opengame[^']*)'/g, "$1'./unity-fallback-people/*.glb'");
+      }
+      code = code.replace(/new URL\('([^']+)', import\.meta\.url\)/g, (_, file) => {
+        const path = pathOf(resolve(dirname(id), file));
+        if (asset.test(file)) builtAssets.add(path);
+        return 'new URL(' + JSON.stringify(path) + ')';
+      });
       if (id === sound) {
         code = code.slice(0, code.indexOf('export class Sound')) +
           'export { EFFECTS, FILES, RECORDED, filesOf, OUTDOORS, AMBIENCES }; export { Sound } from "../../unity/sound";';
@@ -138,6 +170,12 @@ await writeFile(resolve(folder, testing ? 'unity-test.js' : 'game.js'), script);
 console.log(`Unity script: ${(script.length / 1024 / 1024).toFixed(2)} MiB`);
 
 if (!testing) {
+  const files = [...builtAssets].filter((file) => {
+    const localSound = /^src\/sounds\/([^/]+)\//.exec(file);
+    // Folders of areas that are not in the app stay out. Others, such as wind and stove, belong to everybody.
+    return !localSound || areas.includes(localSound[1]) || !existsSync(resolve(root, 'src/areas', localSound[1]));
+  }).sort();
+  await writeFile(resolve(folder, 'assets.json'), JSON.stringify(files, null, 2) + '\n');
   const wasm = await readFile(resolve(root, 'node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm'));
   if (createHash('sha256').update(wasm).digest('hex') !==
       '17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b')

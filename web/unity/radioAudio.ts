@@ -107,6 +107,10 @@ export class Audio {
   }
   set currentTime(seconds: number) { this.offset = seconds; }
   addEventListener(_type: 'ended', fn: () => void) { this.onEnded = fn; }
+  dispatchEvent(event: { type: string }) {
+    if (event.type === 'ended') this.onEnded?.();
+    return true;
+  }
   removeAttribute(_name: 'src') { this.src = ''; }
   load() {}
   connect(node: Node) {
