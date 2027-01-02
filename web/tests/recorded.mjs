@@ -1,4 +1,5 @@
-// Plays what Brian's hands did in the headset on 2026-12-31 again: the wrench and the spark plug, and walking into the truck.
+// Plays what Brian's hands did in the headset on 2026-12-31 again: the wrench and the spark plug, walking into the truck,
+// and on 2027-01-01 the branch over the rock.
 import fs from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { launch } from './lib.mjs';
@@ -16,15 +17,15 @@ function recording(name) {
       const pose = (what) => ['x', 'y', 'z', 'qx', 'qy', 'qz', 'qw'].map((axis) => row[at[`${what}.${axis}`]]);
       rows.push({
         time: row[at.sessionSeconds], head: pose('head'), rig: pose('rig'), left: pose('left.controller'), right: pose('right.controller'),
-        grip: row[at['right.grip']], stick: [row[at['left.stickX']], row[at['left.stickY']]],
+        bar: pose('right.held'), grip: row[at['right.grip']], stick: [row[at['left.stickX']], row[at['left.stickY']]],
       });
     }
   }
   return rows;
 }
 
-async function ready() {
-  const page = await open('?emulate&area=roadside', 480, 300);
+async function ready(area = 'roadside') {
+  const page = await open(`?emulate&area=${area}`, 480, 300);
   await page.click('#vr');
   await page.waitForFunction(() => game.renderer.xr.isPresenting && game.player.hands.every((hand) => hand.source));
   await page.waitForTimeout(1000);
@@ -147,5 +148,59 @@ async function truck() {
   await page.close();
 }
 
-await Promise.all([wrench(), truck()]);
+async function lever() {
+  const page = await ready('lake-road');
+  const rows = recording('192542').filter(({ time }) => time > 9 && time < 27);
+  const seen = await page.evaluate(async (rows) => {
+    const { player, area } = game;
+    const spot = area.find('lever_spot');
+    const branch = area.physics.props.find((p) => p.id === 'branch_3' || p.name === 'branch_3');
+    const { right } = xrDevice.controllers;
+    const pickup = area.find('pickup');
+    pickup.riding = false;
+    player.ride(null);
+    const rock = area.physics.props.find((p) => p.id === 'rock_2' || p.name === 'rock_2');
+    const pivot = area.find('pivot');
+    area.physics.moveTo(rock, pivot.position ? pivot.position() : rock.mesh.position);
+    spot.done = false;
+    const put = (row) => {
+      player.rig.position.set(...row.rig.slice(0, 3));
+      player.rig.quaternion.set(...row.rig.slice(3));
+      place(right, row.right, row.rig, window.off);
+      place(xrDevice, row.head, row.rig);
+      right.updateButtonValue('squeeze', 1);
+    };
+    window.off = offsetOf('right');
+    put(rows[0]);
+    await new Promise((done) => setTimeout(done, 900));
+    const hand = player.hands.find((hand) => !hand.left);
+    const V = player.rig.position.constructor, Q = player.rig.quaternion.constructor;
+    const at = rows[0].bar;
+    area.physics.moveTo(branch, new V(...at.slice(0, 3)), new Q(...at.slice(3)));
+    hand.carrying = area.physics.carry(branch, hand.hold, false);
+    const out = { in: [], adrift: 0, held: true, done: null };
+    const started = area.time - rows[0].time;
+    let was = false, since = null;
+    for (let i = 0; i < rows.length;) {
+      const time = area.time - started;
+      while (i < rows.length && rows[i].time <= time) i++;
+      put(rows[Math.min(i, rows.length - 1)]);
+      await new Promise((done) => requestAnimationFrame(done));
+      if (!!spot.tool !== was) { was = !!spot.tool; if (was) out.in.push(+time.toFixed(2)); }
+      since = branch.lever === 'returning' ? since ?? time : null;
+      if (since !== null) out.adrift = Math.max(out.adrift, time - since);
+      if (spot.done) { out.done = +time.toFixed(2); break; }
+      out.held &&= branch.held;
+    }
+    return out;
+  }, rows);
+  console.log(JSON.stringify(seen));
+  check('The branch goes in at the angle it is held', seen.in.length > 0);
+  check('Pulled out again, it is back in the hand at once', seen.adrift < 0.6, String(seen.adrift));
+  check('It never falls out of the hand', seen.held);
+  check('The push that did nothing in the recording lifts the trunk', seen.done !== null && seen.done < 20, String(seen.done));
+  await page.close();
+}
+
+await Promise.all([wrench(), truck(), lever()]);
 await finish();

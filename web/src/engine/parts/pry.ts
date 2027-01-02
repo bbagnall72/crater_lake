@@ -1,4 +1,4 @@
-import { Quaternion, Vector3, type Object3D } from 'three';
+import { MathUtils, Quaternion, Vector3, type Object3D } from 'three';
 import type { Area, V3 } from '../area';
 import { leverGrip } from '../hands';
 import type { Carry, Prop } from '../physics';
@@ -16,7 +16,10 @@ export interface PryOptions {
   tool: string;
   /** How far it has to be pushed. */
   degrees?: number;
-  /** The way the bar points when it has been put in, from its tip to the hand. Without this it stays as it came. */
+  /**
+   * The way the bar points when it touches the load, from its tip to the hand. Without this it stays as it came. A lever may be put in
+   * steeper or from the side: it stays at that angle, and is pushed further before it lifts.
+   */
   rest?: V3;
   /** Metres that the tip goes in past `at`, where the bar rests on something. Then it is a lever: only pushing its end down counts, and that lifts its tip. */
   fulcrum?: number;
@@ -31,6 +34,14 @@ const RELEASE = 0.3;
 const SETTLE = 0.2;
 const SPEED = 1.75;
 const REFIT_DELAY = 0.35;
+/** How much steeper than `rest` a lever can be put in, how much flatter, and how far from the side, in radians. */
+const STEEPER = 0.45;
+const FLATTER = 0.1;
+const ASIDE = 0.5;
+/** What it may be off those limits. It is turned to them while it goes in. */
+const LOOSE = 0.3;
+/** How much of the extra angle has to be pushed before the load moves. One push of the arm is enough from any angle. */
+const SLACK = 0.5;
 const Z = new Vector3(0, 0, 1);
 
 interface Stroke {
@@ -48,6 +59,9 @@ export class Pry extends Screw {
   protected magnet = 0.14;
   private pushed = 0;
   private seatTurn = new Quaternion();
+  /** The way the bar pointed when it went in, and how far it has to turn from there before the load moves. */
+  private seatWay = new Vector3();
+  private slack = 0;
   private tip = new Vector3();
   private swing = new Quaternion();
   private pivot = new Vector3();
@@ -74,7 +88,20 @@ export class Pry extends Screw {
   reset() {
     this.done = false;
     this.pushed = 0;
+    this.slack = 0;
     this.swing.identity();
+  }
+
+  /** The way a held lever can go in that is nearest to how it is held. */
+  private wayIn(held: Vector3, rest: Vector3) {
+    const axis = this.axis();
+    const across = axis.clone().cross(rest);
+    const aside = Math.asin(MathUtils.clamp(held.dot(axis), -1, 1));
+    const down = Math.atan2(held.dot(across), held.dot(rest));
+    const [a, d] = [MathUtils.clamp(aside, -ASIDE, ASIDE), MathUtils.clamp(down, -STEEPER, FLATTER)];
+    if (Math.hypot(aside - a, down - d) > LOOSE) return null;
+    const way = rest.clone().multiplyScalar(Math.cos(d)).addScaledVector(across, Math.sin(d)).multiplyScalar(Math.cos(a)).addScaledVector(axis, Math.sin(a));
+    return { way, slack: SLACK * Math.max(0, -d) };
   }
 
   protected followTool(dt: number) {
@@ -109,20 +136,26 @@ export class Pry extends Screw {
     const pivot = this.position();
     const tip = this.tipOf(tool);
     const { mesh } = tool;
-    const rest = this.pry.rest && new Vector3(...this.pry.rest).normalize();
+    const touching = this.pry.rest && new Vector3(...this.pry.rest).normalize();
     let least = Infinity;
     for (const sign of this.pry.pole ? [1, -1] : [1]) {
       const end = tip.clone().multiplyScalar(sign);
       const before = end.clone().applyQuaternion(mesh.quaternion).add(mesh.position);
-      const target = pivot.clone().addScaledVector(rest ?? Z, -(this.pry.fulcrum ?? 0));
       const turn = mesh.quaternion.clone();
       let angle = 0;
-      if (rest) {
-        const along = end.clone().negate().normalize().applyQuaternion(turn);
-        angle = along.angleTo(rest);
-        if (angle > 0.55) continue;
-        turn.premultiply(new Quaternion().setFromUnitVectors(along, rest));
+      let rest = touching;
+      let slack = 0;
+      if (touching) {
+        const held = end.clone().negate().normalize().applyQuaternion(turn);
+        if (this.pry.fulcrum) {
+          const found = this.wayIn(held, touching);
+          if (!found) continue;
+          ({ way: rest, slack } = found);
+        } else if (held.angleTo(touching) > 0.55) continue;
+        angle = held.angleTo(rest!);
+        turn.premultiply(new Quaternion().setFromUnitVectors(held, rest!));
       }
+      const target = pivot.clone().addScaledVector(rest ?? Z, -(this.pry.fulcrum ?? 0));
       // A pole can touch the support before its end has gone all the way beneath the load.
       const along = rest ? Math.max(0, Math.min(this.pry.fulcrum ?? 0, pivot.clone().sub(before).dot(rest))) : 0;
       const near = before.distanceTo(rest ? pivot.clone().addScaledVector(rest, -along) : target);
@@ -134,6 +167,8 @@ export class Pry extends Screw {
       least = cost;
       this.tip.copy(end);
       this.seatTurn.copy(turn);
+      if (rest) this.seatWay.copy(rest);
+      this.slack = slack;
       this.pivot.copy(pivot);
     }
     if (least === Infinity) return false;
@@ -235,7 +270,7 @@ export class Pry extends Screw {
   private pose(swing: Quaternion) {
     const turn = this.seatTurn.clone().premultiply(swing);
     const at = this.pivot.clone();
-    if (this.pry.rest && this.pry.fulcrum) at.addScaledVector(new Vector3(...this.pry.rest).normalize().applyQuaternion(swing), -this.pry.fulcrum);
+    if (this.pry.rest && this.pry.fulcrum) at.addScaledVector(this.seatWay.clone().applyQuaternion(swing), -this.pry.fulcrum);
     return { turn, at: at.sub(this.tip.clone().applyQuaternion(turn)) };
   }
 
@@ -248,11 +283,11 @@ export class Pry extends Screw {
   }
 
   /** Limit the speed even at the end of a long bar. */
-  private approach(tool: Prop, at: Vector3, turn: Quaternion, part: number, dt: number) {
+  private approach(tool: Prop, at: Vector3, turn: Quaternion, part: number, dt: number, speed = SPEED) {
     const { mesh } = tool;
     const radius = Math.max((tool.made?.look.box?.[2] ?? 0) / 2, this.tip.length());
     const travel = mesh.position.distanceTo(at) + radius * mesh.quaternion.angleTo(turn);
-    const step = Math.min(part, travel < 1e-6 ? 1 : SPEED * dt / travel);
+    const step = Math.min(part, travel < 1e-6 ? 1 : speed * dt / travel);
     if (travel > 1e-6) this.area.physics.fit(tool, { at: mesh.position.clone().lerp(at, step), turn: mesh.quaternion.clone().slerp(turn, step) });
     return step === 1;
   }
@@ -263,10 +298,13 @@ export class Pry extends Screw {
       this.area.game.player.letGoFrom(other.hand, tool);
       physics.release(other);
     }
-    const undo = carry.hand.getWorldQuaternion(new Quaternion()).invert();
-    const point = leverGrip(tool, carry.hand.getWorldPosition(new Vector3()));
-    carry.offset.copy(tool.mesh.position).sub(point).applyQuaternion(undo);
-    carry.turn.copy(undo).multiply(tool.mesh.quaternion);
+    // Pulled out again, it lies in the hand as it did before. After the work it stays as it is, and only comes to the hand.
+    if (this.done) {
+      const undo = carry.hand.getWorldQuaternion(new Quaternion()).invert();
+      const point = leverGrip(tool, carry.hand.getWorldPosition(new Vector3()));
+      carry.offset.copy(tool.mesh.position).sub(point).applyQuaternion(undo);
+      carry.turn.copy(undo).multiply(tool.mesh.quaternion);
+    }
     this.tool = null;
     tool.lever = 'returning';
     this.returning = { carry, time: 0 };
@@ -281,7 +319,9 @@ export class Pry extends Screw {
     const turn = hand.getWorldQuaternion(new Quaternion());
     const at = carry.offset.clone().applyQuaternion(turn).add(hand.getWorldPosition(new Vector3()));
     turn.multiply(carry.turn);
-    if (!this.area.physics.carriesOf(prop).includes(carry) || this.approach(prop, at, turn, fraction, dt)) this.clear(prop);
+    // A hand that goes on moving is caught up with all the same.
+    const speed = SPEED * (1 + (returning.time / SETTLE) ** 2);
+    if (!this.area.physics.carriesOf(prop).includes(carry) || this.approach(prop, at, turn, fraction, dt, speed)) this.clear(prop);
   }
 
   private clear(tool: Prop) {
@@ -300,13 +340,15 @@ export class Pry extends Screw {
     void this.area.animate(1, (part) => this.push(part * this.goal(), null));
   }
 
-  private goal() { return ((this.pry.degrees ?? 25) * Math.PI) / 180; }
+  private goal() { return this.slack + this.lift(); }
+
+  private lift() { return ((this.pry.degrees ?? 25) * Math.PI) / 180; }
 
   private push(to: number, hand: Object3D | null) {
     if (this.done || to === this.pushed) return;
     this.creak.moved(to - this.pushed, hand);
     this.pushed = to;
-    const part = Math.min(1, to / this.goal());
+    const part = Math.max(0, Math.min(1, (to - this.slack) / this.lift()));
     this.pry.onPush?.(part);
     if (part < 0.999) return;
     this.done = true;
