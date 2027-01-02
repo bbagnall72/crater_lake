@@ -21,5 +21,11 @@ for try in $(seq 30); do
 done
 pid=$(adb shell pidof "$app")
 echo "process: ${pid:-gone}"
-grep -E " Unity +:|AndroidRuntime|DEBUG +:|libc +:|Puerts|CRASH|OpenXR" Start/logcat.txt | head -250
+if [ $result = 1 ] && [ -n "$pid" ]; then
+  # Where it stands still.
+  adb root; sleep 3
+  adb shell debuggerd -b "$pid" > Start/stacks.txt
+  grep -A14 -E '^"(UnityMain|UnityGfx|.*GameActivity|.*craterlake)' Start/stacks.txt | head -90
+fi
+grep -E " Unity +:|AndroidRuntime|DEBUG +:|Puerts|CRASH|vulkan|Vulkan" Start/logcat.txt | head -250
 exit $result

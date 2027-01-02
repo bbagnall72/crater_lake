@@ -14,6 +14,10 @@ jobs:
   start:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [swiftshader, lavapipe]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,10 +40,10 @@ jobs:
           arch: x86_64
           ram-size: 6144M
           cores: 4
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -no-snapshot
           script: bash .github/scripts/unity-start CraterLake.apk
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: start-on-emulator
+          name: start-on-emulator-${{ matrix.gpu }}
           path: Start
