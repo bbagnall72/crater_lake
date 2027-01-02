@@ -7,6 +7,13 @@ process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const files = JSON.parse(await readFile('dist-unity/assets.json', 'utf8'));
 const output = 'dist-unity/files';
 
+/** As PNG. The ffmpeg of GitHub's machines fails on some WebP pictures, so Google's own decoder reads those. */
+function png(bytes, webp) {
+  const [program, options] = webp ? ['dwebp', ['-quiet', '-o', '-', '--', '-']]
+    : ['ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-frames:v', '1', '-c:v', 'png', '-f', 'image2pipe', 'pipe:1']];
+  return execFileSync(program, options, { input: bytes, maxBuffer: 64 << 20 });
+}
+
 const pad = (bytes, fill) => Buffer.concat([bytes, Buffer.alloc((4 - bytes.length % 4) % 4, fill)]);
 
 // Unity's image decoder reads JPEG and PNG, including images carried inside a GLB.
@@ -30,8 +37,7 @@ async function stageModel(file, target) {
   for (const image of images) {
     const view = model.bufferViews[image.bufferView];
     const start = view.byteOffset ?? 0;
-    const pixels = execFileSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-frames:v', '1',
-      '-c:v', 'png', '-f', 'image2pipe', 'pipe:1'], { input: binary.subarray(start, start + view.byteLength), maxBuffer: 32 << 20 });
+    const pixels = png(binary.subarray(start, start + view.byteLength), image.mimeType === 'image/webp');
     image.bufferView = model.bufferViews.length;
     image.mimeType = 'image/png';
     model.bufferViews.push({ buffer: 0, byteOffset: end, byteLength: pixels.length });
@@ -65,8 +71,9 @@ for (const file of files) {
   const ext = extname(file).toLowerCase();
   const options = ['.mp3', '.wav', '.ogg'].includes(ext)
     ? ['-vn', '-c:a', 'libvorbis', '-q:a', '4', '-f', 'ogg']
-    : ['.webp', '.avif'].includes(ext) ? ['-frames:v', '1', '-c:v', 'png', '-f', 'image2', '-update', '1'] : null;
+    : null;
   if (options) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file, ...options, target], { stdio: 'inherit' });
+  else if (ext === '.webp' || ext === '.avif') await writeFile(target, png(await readFile(file), ext === '.webp'));
   else if (ext === '.glb') await stageModel(file, target);
   else await copyFile(file, target);
 }

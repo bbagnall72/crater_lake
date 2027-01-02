@@ -73,7 +73,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/crater-browser" --no-save playwright@1.63.0
           export PW="$RUNNER_TEMP/crater-browser/node_modules/playwright"
           node "$PW/cli.js" install --with-deps chromium
-          command -v ffmpeg >/dev/null || sudo apt-get install -y ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg webp
           export UNITY_PROOF_DIR="$GITHUB_WORKSPACE/Build/Pictures"
           cd web
           UNITY_PROOF_SCENES=0 node tests/unity-host.mjs
@@ -198,7 +198,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/crater-browser" --no-save playwright@1.63.0
           export PW="$RUNNER_TEMP/crater-browser/node_modules/playwright"
           node "$PW/cli.js" install --with-deps chromium
-          command -v ffmpeg >/dev/null || sudo apt-get install -y ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg webp
           export UNITY_PROOF_DIR="$GITHUB_WORKSPACE/Build/Pictures"
           cd web
           node tests/unity-host.mjs
