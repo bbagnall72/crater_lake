@@ -1,7 +1,7 @@
 import { Color } from 'three';
 import type { Weather } from '../../engine/bake';
 import type { V3 } from '../../engine/shapes';
-import { AT_LAKE, CAMP_ORIGIN, FORK_Z, inCampRoad, lookoutHeight, shoreHeight, shorePosition } from './shoreRoute';
+import { AT_LAKE, CAMP_HEIGHT, FORK_Z, inCampRoad, lookoutHeight, shoreHeight, shorePosition } from './shoreRoute';
 export { AT_LAKE } from './shoreRoute';
 
 /** LOOPs of plain road that came later: one before the fire sign, so that the music plays before the next sign speaks, and one for the falling rocks. */
@@ -59,7 +59,7 @@ export const riverAt = (z: number) => 35 + 5 * Math.sin((z + 16) / 11) + 0.0028 
 
 /** How high the ground looks. It is flat where the player walks, and goes up a little under the trees. */
 export function groundAt(x: number, z: number): number {
-  if (inCampRoad(x, z)) return CAMP_ORIGIN.y - 0.012;
+  if (inCampRoad(x, z)) return CAMP_HEIGHT - 0.012;
   if (z < FORK_Z) {
     const route = shorePosition(x, z);
     if (route) return shoreHeight(route.at, route.side, route.y);

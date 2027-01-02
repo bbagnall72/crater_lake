@@ -13,9 +13,8 @@ export function addSeats(area: Area, truck: Object3D, driveOff: () => boolean = 
   const arrivedHead = new Vector3();
   const state = {
     get side() { return on; },
-    arrive(side: FrontSide, shift: Vector3) {
+    arrive(side: FrontSide) {
       on = side;
-      player.rig.position.add(shift);
       // The cab is larger during the ride. The head moves with the cab as it becomes its real size again, or it would stick
       // out through the roof.
       const head = player.head();

@@ -229,7 +229,7 @@ export function addGorgeForest(grove: Grove) {
   }
 }
 
-interface Wall { points: [number, number][]; tall: number; dark: number; /** Gets lower toward its last point. */ ends?: boolean }
+export interface Wall { points: [number, number][]; tall: number; dark: number; base?: number; /** Gets lower toward its last point. */ ends?: boolean }
 /** The two rows on one side of the plain road. */
 const rows = (side: number, south: number, north: number): Wall[] => [
   { points: [[side * 13, south], [side * 13, north]], tall: 14, dark: 1.15 },
@@ -257,9 +257,9 @@ export function addForestWall(area: Area, paints: Paints, loop: RoadLoop) {
   area.scene.add(mesh);
 }
 
-function drawWall(walls: Wall[]) {
+export function drawWall(walls: Wall[]) {
   const builder = new Builder();
-  for (const { points, tall, dark, ends } of walls) {
+  for (const { points, tall, dark, ends, base } of walls) {
     // Seen from the road; the picture is there from both sides anyway.
     const long = points.slice(1).map(([x, z], i) => Math.hypot(x - points[i][0], z - points[i][1]));
     const all = long.reduce((a, b) => a + b, 0);
@@ -272,6 +272,18 @@ function drawWall(walls: Wall[]) {
     };
     // The picture fits a whole number of times into the LOOP.
     const wide = LOOP / Math.round(LOOP / (tall * 2));
+    if (base !== undefined) {
+      let distance = -points[0][1];
+      for (const [i, length] of long.entries()) {
+        const [x, z] = points[i], [nx, nz] = points[i + 1];
+        builder.surface(1, 3, (u, v) => [x + (nx - x) * u, base + v * tall, z + (nz - z) * u], {
+          uvAt: (u, v) => [(distance + u * length) / wide, 0.995 - v * 0.985],
+          tintAt: (_, v) => dark * (0.72 + 0.28 * v),
+        });
+        distance += length;
+      }
+      continue;
+    }
     builder.surface(Math.max(4, Math.round(all / 5)), 3, (u, v) => {
       const [x, z] = along(u);
       return [x + 0.5 * Math.sin((z * Math.PI * 36) / LOOP), (ends ? -4 : -0.6) + v * tall * (ends ? Math.min(1, ((1 - u) * all) / 26 + 0.12) : 1), z];

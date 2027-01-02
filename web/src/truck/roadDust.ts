@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Points, PointsMaterial, type Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Points, PointsMaterial, type Matrix4, type Vector3 } from 'three';
 import type { Area } from '../engine/area';
 
 const MOST = 24;
@@ -34,6 +34,12 @@ export class RoadDust {
     this.cloud.name = 'tyre_dust';
     this.cloud.frustumCulled = false;
     this.cloud.visible = false;
+    area.scene.add(this.cloud);
+    area.onUpdate((dt) => this.update(dt));
+  }
+
+  transfer(area: Area, transform: Matrix4) {
+    this.cloud.applyMatrix4(transform);
     area.scene.add(this.cloud);
     area.onUpdate((dt) => this.update(dt));
   }

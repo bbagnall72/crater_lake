@@ -1,4 +1,4 @@
-import RAPIER, { type Collider } from '@dimforge/rapier3d-compat';
+import RAPIER from '@dimforge/rapier3d-compat';
 import { Group, MathUtils, Mesh, MeshBasicMaterial, Object3D, type BufferGeometry } from 'three';
 import type { Area, V3 } from '../../engine/area';
 import { Builder } from '../../engine/build';
@@ -14,7 +14,23 @@ const KEEP = 178;
 const KIND = ['spruce', 'pine', 'spruce', 'pine', 'birch'] as const;
 const TRACKS = [-4.2, -3.1, -2.2, -1.2, -0.85, 0, 0.85, 1.2, 2.2, 3.1, 4.2];
 const COLUMNS = [-1, -0.77, -0.51, -0.28, ...TRACKS, 0.28, 0.51, 0.77, 1];
-const fork = roadPoint(CAMPGROUND_TURN);
+const JUNCTION_COLUMNS = [-1, -0.94, -0.88, -0.82, -0.77, -0.71, -0.64, -0.57, -0.51, -0.44, -0.37, -0.28, -0.18, -0.10, -0.04,
+  ...TRACKS, 0.04, 0.10, 0.18, 0.28, 0.37, 0.44, 0.51, 0.57, 0.64, 0.71, 0.77, 0.82, 0.88, 0.94, 1];
+
+function junctionHeight(x: number, z: number, height: number) {
+  const spur = shorePosition(x, z, true);
+  const main = shorePosition(x, z, false);
+  if (!spur || !main || spur.at < CAMPGROUND_TURN - 5 || spur.at > GATE_END + 4) return height;
+  // Cut down both shoulders where they cross the other road. Leave a flat
+  // apron between the two lanes until they have enough room for their own banks.
+  const between = main.side > 0 && spur.side < 0
+    ? 1 - MathUtils.smoothstep(main.side - spur.side, 8, 15) : 0;
+  for (const road of [main, spur]) {
+    const cut = Math.max(between, 1 - MathUtils.smoothstep(road.distance, 4.5 ** 2, 8 ** 2));
+    height = MathUtils.lerp(height, Math.min(height, road.y - 0.016), cut);
+  }
+  return height;
+}
 
 /** Remove whole branch cards whose wind-swept bounds can reach the headroom envelope. */
 function* clearBranches(geometry: BufferGeometry, junction: boolean) {
@@ -47,11 +63,10 @@ function floor(area: Area, geometry: BufferGeometry) {
     geometry.attributes.position.array as Float32Array, Uint32Array.from(geometry.index!.array), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
   ));
   area.physics.setSurface(collider, 'earth');
-  return collider;
 }
 
 /** A short length of the same rutted dirt, timber and firs used on the approach. It is built across several frames. */
-function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Builder, trees: Grove[], index: number, path: 'coast' | 'gate', group: Group, colliders: Collider[], buffers: CampBuffers) {
+function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Builder, trees: Grove[], index: number, path: 'coast' | 'gate', group: Group, buffers: CampBuffers) {
   const gate = path === 'gate';
   const from = path === 'coast' ? index * PIECE : CAMPGROUND_TURN;
   const to = path === 'coast' ? Math.min(from + PIECE, CAMPGROUND_ENTRANCE) : GATE_END;
@@ -62,64 +77,61 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
   };
   const surface = new Builder();
   const joining = from >= CAMPGROUND_TURN - PIECE && from <= GATE_END + PIECE;
-  const otherRoad = (at: number, side: number) => {
-    if (!joining) return;
-    const { x, z } = roadPoint(at, side, gate);
-    const other = shorePosition(x, z, !gate);
-    if (other && other.distance < 64) return other;
-  };
-  for (let start = from; start < to; start += 2) {
-    const end = Math.min(to, start + 2);
+  const columns = joining ? JUNCTION_COLUMNS : COLUMNS;
+  const step = joining ? 0.75 : 2;
+  for (let start = from; start < to; start += step) {
+    const end = Math.min(to, start + step);
     const at = (v: number) => MathUtils.lerp(start, end, v);
-    const column = (u: number) => COLUMNS[Math.round(u * (COLUMNS.length - 1))];
-    surface.surface(COLUMNS.length - 1, 1, (u, v) => {
-      // Interpolate columns for the normal samples on either side of a vertex.
-      const i = Math.min(COLUMNS.length - 2, Math.floor(u * (COLUMNS.length - 1)));
+    const column = (u: number) => columns[Math.round(u * (columns.length - 1))];
+    surface.surface(columns.length - 1, 1, (u, v) => {
+      const i = Math.min(columns.length - 2, Math.floor(u * (columns.length - 1)));
       const p = at(v);
-      const side = MathUtils.lerp(sideAt(p, COLUMNS[i]), sideAt(p, COLUMNS[i + 1]), u * (COLUMNS.length - 1) - i);
+      const side = MathUtils.lerp(sideAt(p, columns[i]), sideAt(p, columns[i + 1]), u * (columns.length - 1) - i);
       const point = roadPoint(p, side, gate);
-      const other = otherRoad(p, side);
       const height = shoreHeight(p, side, point.y);
-      const overlap = other ? 1 - MathUtils.smoothstep(other.distance, 18, 64) : 0;
-      const lower = other ? Math.min(height, shoreHeight(other.at, other.side, other.y)) : height;
-      return [point.x, MathUtils.lerp(height, lower, overlap) - (gate ? 0.018 : 0), point.z];
+      return [point.x, (joining ? junctionHeight(point.x, point.z, height) : height) - (gate ? 0.018 : 0), point.z];
     }, {
       uvAt: (u, v) => {
         const p = at(v), side = sideAt(p, column(u));
-        if (!joining) return [side / 12 + 0.5, (FORK_Z - p) / 48];
-        const point = roadPoint(p, side, gate);
-        const x = point.x - fork.x, z = point.z - fork.z;
-        const across = x * Math.cos(fork.heading) - z * Math.sin(fork.heading);
-        const along = CAMPGROUND_TURN - x * Math.sin(fork.heading) - z * Math.cos(fork.heading);
-        // Both surfaces use the same gravel coordinates through the junction and beyond the gate.
-        const blend = MathUtils.smoothstep(Math.hypot(x, z), 30, 46);
-        return [MathUtils.lerp(across, side, blend) / 12 + 0.5, (FORK_Z - MathUtils.lerp(along, p, blend)) / 48];
+        if (gate) {
+          const point = roadPoint(p, side, true);
+          const lane = shorePosition(point.x, point.z, false);
+          if (lane) return [lane.side / 12 + 0.5, (FORK_Z - lane.at) / 48];
+        }
+        return [side / 12 + 0.5, (FORK_Z - p) / 48];
       },
       tintAt: (u, v) => {
         const p = at(v), side = sideAt(p, column(u));
-        const other = otherRoad(p, side);
-        const shoulder = Math.abs(side);
-        const reach = other ? MathUtils.lerp(Math.min(shoulder, Math.abs(other.side)), shoulder, MathUtils.smoothstep(other.distance, 18, 64)) : shoulder;
+        const point = roadPoint(p, side, gate);
+        const other = joining ? shorePosition(point.x, point.z, !gate) : undefined;
+        const reach = other ? Math.min(Math.abs(side), Math.sqrt(other.distance)) : Math.abs(side);
         return 1 - 0.28 * MathUtils.smoothstep(reach, 3, 8);
       },
     });
     yield;
   }
   const ground = new Mesh(surface.build(), paints.shoreGround);
+  ground.name = 'Shore road surface';
   ground.geometry.computeBoundingSphere();
   group.add(ground);
   yield;
 
-  colliders.push(floor(area, ground.geometry));
+  floor(area, ground.geometry);
   yield;
 
+  const groundHeight = (at: number, side: number, y: number) => {
+    const height = shoreHeight(at, side, y);
+    if (!joining) return height;
+    const { x, z } = roadPoint(at, side, gate);
+    return junctionHeight(x, z, height);
+  };
   const seed = index % 12;
   const roll = dice(337 + seed * 411);
   const grove = new Grove(413 + seed * 523, true);
   const rocks = new Builder();
   for (const side of [-1, 1]) {
     const enclosed = gate || to > SHORE_END;
-    const rows = enclosed ? [[5.5, 2.2, 3.4], [9, 3.4, 3.5], [15, 5, 4.4], [22, 5, 5.3]] : [[5.5, 5, 3.5], [12, 11, 3.5]];
+    const rows = enclosed ? [[5.5, 2.2, 3.8], [9, 2.7, 3.8], [10.5, 1.4, 4.8]] : [[5.5, 5, 3.5], [12, 11, 3.5]];
     if (!enclosed && side > 0 && from >= 26) rows.push([9, 4.6, 4.5], [25, 6, 4.6]);
     for (const [row, [reach, spread, gap]] of rows.entries()) {
       const count = Math.ceil((to - from) / gap);
@@ -129,11 +141,11 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
         const out = Math.min(reach + roll() * spread, bankWidth(at, side < 0) - 0.7);
         if (side > 0 && CABINS.some((cabin) => Math.abs(cabin.at - at + 1) < 6.3 && out < cabin.side + 3.4)) continue;
         const { x, z, y: level } = roadPoint(at, side * out, gate);
-        const other = from >= CAMPGROUND_TURN - PIECE && shorePosition(x, z, !gate);
+        const other = joining && shorePosition(x, z, !gate);
         if ((other && other.distance < 27) || (at < 20 && x < 0 && z > FORK_Z - 19)) continue;
         if (at > CAMPGROUND_ENTRANCE - 12 && row < 2 && roll() < 0.48) continue;
-        const y = shoreHeight(at, side * out, level);
-        const tall = enclosed ? 11 + roll() * 7.1 : row === 2 ? 3 + roll() * 3.1 : 7.8 + roll() * 6.8;
+        const y = groundHeight(at, side * out, level);
+        const tall = row === 2 ? 3 + roll() * 3.1 : enclosed ? 11 + roll() * 7.1 : 7.8 + roll() * 6.8;
         const kind = (i * 3 + seed + row) % KIND.length;
         const form = kind * 2 + Number(row > 0);
         if (!trees[form]) {
@@ -157,19 +169,17 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
       const other = from >= CAMPGROUND_TURN - PIECE && shorePosition(p.x, p.z, !gate);
       if (other && other.distance < 27) continue;
       if (side > 0 && CABINS.some((cabin) => Math.abs(cabin.at - at) < 4.3)) continue;
-      const y = shoreHeight(at, out, p.y);
+      const y = groundHeight(at, out, p.y);
       grove.plant('fern', p.x, y, p.z, 0.67 + roll() * 0.48, 0.61 + roll() * 0.35, 4, 0xaeb8a1, 0.72);
+      if (enclosed && Math.floor(at / 2.25) % 2 === 0) {
+        const bank = side * (8.6 + Math.sin(at * 3.4) * 1.15);
+        const bush = roadPoint(at + 0.7, bank, gate);
+        const otherLane = from >= CAMPGROUND_TURN - PIECE && shorePosition(bush.x, bush.z, !gate);
+        if (!otherLane || otherLane.distance >= 27) grove.plant('shrub', bush.x, groundHeight(at + 0.7, bank, bush.y), bush.z,
+          1.9, 1.45 + Math.sin(at * 0.81) * 0.42, 3, 0xb8c2a8, 0.4);
+      }
       const second = roadPoint(at + 0.35, out + side * 0.55, gate);
-      grove.plant('grass', second.x, shoreHeight(at + 0.35, out + side * 0.55, second.y), second.z, 0.34 + roll() * 0.29, 0.34 + roll() * 0.36, 3, 0xc2c9a1, 0.45);
-    }
-    if (enclosed) for (let at = from + 3; at < to; at += 6) {
-      if (!gate && (at < CANYON_START - 15 || at >= CAMP_REVEAL)) continue;
-      const out = 12 * side;
-      const p = roadPoint(at, out, gate);
-      const other = from >= CAMPGROUND_TURN - PIECE && shorePosition(p.x, p.z, !gate);
-      if (other && other.distance < 63) continue;
-      const y = shoreHeight(at, out, p.y);
-      area.block({ box: [1, 4.6, 6.9], at: [p.x, y + 1.3, p.z], turn: [0, MathUtils.radToDeg(p.heading), 0] });
+      grove.plant('grass', second.x, groundHeight(at + 0.35, out + side * 0.55, second.y), second.z, 0.34 + roll() * 0.29, 0.34 + roll() * 0.36, 3, 0xc2c9a1, 0.45);
     }
     for (let i = 0; i < 5; i++) {
       const at = from + (to - from) * roll();
@@ -178,7 +188,7 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
       const other = from >= CAMPGROUND_TURN - 18 && shorePosition(p.x, p.z, !gate);
       if (other && other.distance < 24) continue;
       const size = 0.16 + 0.48 * roll() ** 2;
-      rocks.join(stone, [p.x, shoreHeight(at, out, p.y) - size * 0.14, p.z], [0, roll() * 360, 0], false, [size * 4, size * 2.3, size * 4]);
+      rocks.join(stone, [p.x, groundHeight(at, out, p.y) - size * 0.14, p.z], [0, roll() * 360, 0], false, [size * 4, size * 2.3, size * 4]);
       yield;
     }
   }
@@ -205,7 +215,7 @@ function* piece(area: Area, paints: Paints, stones: Mesh['material'], stone: Bui
 }
 
 /** Keep a clear horizon in both directions, including before anyone turns right at the lookout. */
-export function addShoreScenery(area: Area, paints: Paints) {
+export function addShoreScenery(area: Area, paints: Paints, approach: Group) {
   const { renderer, camera } = area.game.player;
   const buffers = new CampBuffers(renderer, camera);
   area.onLeave(() => buffers.dispose());
@@ -222,7 +232,6 @@ export function addShoreScenery(area: Area, paints: Paints) {
   let building: typeof pieces[number] | undefined;
   const stats = { built: 0, peakMs: 0 };
   area.register('shore_stream', stats);
-  const colliders: Collider[] = [];
   area.onUpdate(() => {
     const { x, z } = area.game.player.head();
     if (z > FORK_Z + 238) {
@@ -234,8 +243,9 @@ export function addShoreScenery(area: Area, paints: Paints) {
     for (const p of pieces) {
       const distance = Math.abs(p.at - at);
       if (p.done) {
-        const visible = distance < (p.at >= CANYON_START || at >= CANYON_START ? 92 : KEEP);
-        const parent = p.at < SHORE_HIDDEN - 90 && at >= CANYON_START ? behind : area.scene;
+        const visible = distance < (at >= CAMP_REVEAL ? 70 : p.at >= CANYON_START || at >= CANYON_START ? 92 : KEEP);
+        const parent = p.at >= CAMPGROUND_ENTRANCE - KEEP ? approach
+          : p.at < SHORE_HIDDEN - 90 && at >= CANYON_START ? behind : area.scene;
         if (p.group.parent !== parent) parent.add(p.group);
         p.group.visible = visible;
       }
@@ -246,14 +256,14 @@ export function addShoreScenery(area: Area, paints: Paints) {
     }
     if (!job) {
       if (nearest === KEEP + 20 || !building) return;
-      job = piece(area, paints, stones, stone, trees, building.index, building.path, building.group, colliders, buffers);
+      job = piece(area, paints, stones, stone, trees, building.index, building.path, building.group, buffers);
     }
     const start = performance.now();
     if (job.next().done) {
       const p = building!;
       p.done = true;
       p.group.visible = Math.abs(p.at - at) < KEEP;
-      area.scene.add(p.group);
+      (p.at >= CAMPGROUND_ENTRANCE - KEEP ? approach : area.scene).add(p.group);
       stats.built++;
       job = undefined;
     }

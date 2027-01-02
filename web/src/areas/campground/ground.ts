@@ -19,10 +19,10 @@ export function* addGround(area: Area, daylight: Daylight, entrance = -FAR, terr
   const grain = (further: boolean) => {
     const material = daylight.paint(further ? {} : { map: PICTURES.ground });
     change(material, `camp ground ${further} ${joining}`, {
-      fine: { value: PICTURES.fine }, ...(further && { groundMap: { value: PICTURES.ground } }), surfaceOffset: { value: area.scene.position },
+      fine: { value: PICTURES.fine }, ...(further && { groundMap: { value: PICTURES.ground } }), surfaceSpace: { value: area.areaFromWorld },
     }, {
-      head: 'uniform vec3 surfaceOffset;',
-      varying: 'varying vec2 vPlace;', after: 'vPlace = (modelMatrix * vec4(transformed, 1.0)).xz - surfaceOffset.xz;', paintHead: `uniform sampler2D fine; uniform sampler2D groundMap; ${further && joining ? APPROACH_GROUND : ''}`,
+      head: 'uniform mat4 surfaceSpace;',
+      varying: 'varying vec2 vPlace;', after: 'vPlace = (surfaceSpace * modelMatrix * vec4(transformed, 1.0)).xz;', paintHead: `uniform sampler2D fine; uniform sampler2D groundMap; ${further && joining ? APPROACH_GROUND : ''}`,
       // Grass where it is green, gravel where it is grey, needles or sand where it is brown.
       last: `
         vec3 close = texture2D(fine, vPlace * 0.83).rgb;
@@ -99,9 +99,9 @@ export type GroundReader = typeof groundReader;
 /** The lake. Waves run up the shore all the time; far out it mirrors the sky. `gloss` is how many metres it is to the land. */
 export function* addLake(area: Area, daylight: Daylight, time: IUniform<number>, ring: IUniform<Vector4>, night: boolean, terrain?: Terrain) {
   const material = daylight.paint({ map: PICTURES.fine, vertexColors: false, transparent: true, fog: false });
-  change(material, 'camp lake', { time, ring, surfaceOffset: { value: area.scene.position } }, {
-    head: 'attribute float gloss; uniform vec3 surfaceOffset;', varying: 'varying vec3 vPlace; varying float vOut;',
-    after: 'vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz - surfaceOffset; vOut = gloss;', paintHead: 'uniform float time; uniform vec4 ring; uniform vec3 surfaceOffset;',
+  change(material, 'camp lake', { time, ring, surfaceSpace: { value: area.areaFromWorld } }, {
+    head: 'attribute float gloss; uniform mat4 surfaceSpace;', varying: 'varying vec3 vPlace; varying float vOut;',
+    after: 'vPlace = (surfaceSpace * modelMatrix * vec4(transformed, 1.0)).xyz; vOut = gloss;', paintHead: 'uniform float time; uniform vec4 ring; uniform mat4 surfaceSpace;',
     // `ring`: something under the water that gives light. Its middle, how wide it is, and how bright.
     last: `
       if (ring.w > 0.0) {
@@ -115,9 +115,9 @@ export function* addLake(area: Area, daylight: Daylight, time: IUniform<number>,
       vec3 a = texture2D(map, at * vec2(0.052, 0.097) + vec2(time * 0.011, time * 0.017)).rgb;
       vec3 b = texture2D(map, at * vec2(0.021, 0.043) + vec2(-time * 0.007, time * 0.006)).rgb;
       vec3 c = texture2D(map, at.yx * vec2(0.19, 0.11) + vec2(time * 0.023, -time * 0.013)).rgb;
-      float far = distance((cameraPosition - surfaceOffset), vPlace);
+      float far = distance((surfaceSpace * vec4(cameraPosition, 1.0)).xyz, vPlace);
       float chop = (a.b + b.b + c.b - 1.5) * mix(1.0, 0.35, smoothstep(15.0, 110.0, far));
-      vec3 toEye = ((cameraPosition - surfaceOffset) - vPlace) / far;
+      vec3 toEye = ((surfaceSpace * vec4(cameraPosition, 1.0)).xyz - vPlace) / far;
       vec3 facing = normalize(vec3((a.r + c.g - 1.0) * 0.32, 1.0, (a.g + b.r - 1.0) * 0.32));
       float slant = 1.0 - max(0.0, dot(toEye, facing));
       float mirrored = 0.04 + 0.9 * slant * slant * slant * slant;
@@ -134,11 +134,11 @@ export function* addLake(area: Area, daylight: Daylight, time: IUniform<number>,
       seen += vec3(0.58, 0.75, 1.0) * crest * (strip * 0.45 + moon * moon * smoothstep(2.0, 9.0, far) * ${night ? '6.0' : '0.5'});
       ${night ? `
       // Project the four front piers onto each wave's line of sight.
-      vec4 dx = vec4(-96., -80., -64., -48.) - (cameraPosition - surfaceOffset).x;
-      vec4 dz = vec4(164., 164., 165., 170.) - (cameraPosition - surfaceOffset).z;
+      vec4 dx = vec4(-96., -80., -64., -48.) - (surfaceSpace * vec4(cameraPosition, 1.0)).xyz.x;
+      vec4 dz = vec4(164., 164., 165., 170.) - (surfaceSpace * vec4(cameraPosition, 1.0)).xyz.z;
       vec4 miss = abs(dx * toEye.z - dz * toEye.x + (c.r - 0.5) * 15.0);
       float lamps = dot(max(vec4(0.), 1.0 - miss * 0.36), vec4(1.));
-      seen += vec3(10., 4., 0.8) * lamps * crest * smoothstep(6., 29., far) * step(0., at.y - (cameraPosition - surfaceOffset).z);` : ''}
+      seen += vec3(10., 4., 0.8) * lamps * crest * smoothstep(6., 29., far) * step(0., at.y - (surfaceSpace * vec4(cameraPosition, 1.0)).xyz.z);` : ''}
       // Small waves: each one runs up, thins out and draws back.
       float swash = 0.32 + 0.26 * sin(time * 0.9 + at.x * 0.35 + at.y * 0.22) + 0.12 * sin(time * 1.7 + at.x * 0.9);
       float edge = vOut + swash + (a.g - 0.5) * 0.5;

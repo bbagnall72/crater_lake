@@ -100,7 +100,7 @@ export class Rooms {
   private readonly roomBounds = new Box3();
   private readonly aperture = new Box3();
   private readonly matrix = new Matrix4();
-  private readonly translation = new Matrix4();
+  private readonly areaFromWorld = new Matrix4();
   private readonly pathPlane = new Plane();
   private readonly work: { object: Object3D; run: () => void; reset?: () => void }[] = [];
   private readonly tracked = new WeakSet<Object3D>();
@@ -201,18 +201,18 @@ export class Rooms {
     return this.rooms.some((room) => this.roomBounds.copy(bounds).applyMatrix4(room.inverse).intersectsBox(room.bounds));
   }
 
-  prepare(camera: Camera, offset?: Vector3, outsideView?: (bounds: Box3) => boolean) {
+  prepare(camera: Camera, transform?: Matrix4, outsideView?: (bounds: Box3) => boolean) {
     if (this.auxiliary || !this.enabled || (!this.rooms.length && !this.outdoor.length)) return;
     this.outsideView = outsideView;
     const stereo = (camera as Camera & { cameras?: Camera[] }).cameras;
-    if (offset) this.translation.makeTranslation(offset);
+    if (transform) this.areaFromWorld.copy(transform).invert();
     for (let i = 0; i < 2; i++) {
       const eye = stereo?.[i] ?? camera;
       this.eyes[i].setFromMatrixPosition(eye.matrixWorld);
       this.matrix.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
-      if (offset) {
-        this.eyes[i].sub(offset);
-        this.matrix.multiply(this.translation);
+      if (transform) {
+        this.eyes[i].applyMatrix4(this.areaFromWorld);
+        this.matrix.multiply(transform);
       }
       this.frusta[i].setFromProjectionMatrix(this.matrix);
     }
@@ -222,7 +222,7 @@ export class Rooms {
     for (const room of this.rooms) {
       if (room.frame) {
         room.inverse.copy(room.frame.matrixWorld).invert();
-        if (offset) room.inverse.multiply(this.translation);
+        if (transform) room.inverse.multiply(transform);
       }
       if (this.views[0].room === this.outside && room.bounds.containsPoint(this.local.copy(this.center).applyMatrix4(room.inverse))) {
         if (!room.bounds.containsPoint(this.local.copy(this.eyes[0]).applyMatrix4(room.inverse))
@@ -238,7 +238,7 @@ export class Rooms {
       for (const portal of view.room.portals) {
         const room = portal.a === view.room ? portal.b : portal.a;
         if (this.alreadyOnPath(i, room) || !portal.open()) continue;
-        if (!this.addView(i, room, portal, offset)) return;
+        if (!this.addView(i, room, portal, transform)) return;
       }
     }
     this.prepared = true;
@@ -246,11 +246,8 @@ export class Rooms {
     this.throughPortals = current !== this.outside;
     for (const { object, room, adjoining, bounds, moves } of this.content) {
       if (!object.visible || !object.parent) continue;
-      const world = moves ? this.world.copy(bounds).applyMatrix4(object.matrixWorld) : bounds;
-      if (moves && offset) {
-        world.min.sub(offset);
-        world.max.sub(offset);
-      }
+      const placement = transform ? this.matrix.multiplyMatrices(this.areaFromWorld, object.matrixWorld) : object.matrixWorld;
+      const world = moves ? this.world.copy(bounds).applyMatrix4(placement) : bounds;
       const place = room ?? this.containing(world) ?? (moves && this.throughPortals && this.cullOutdoorProps
         && !this.touchesRoom(world) ? this.outside : null);
       if (place && !this.visible(place, world) && (!adjoining || !this.visible(adjoining, world))) this.hide(object);
@@ -262,6 +259,8 @@ export class Rooms {
   }
 
   get ready() { return this.prepared; }
+
+  get viewCenter(): Readonly<Vector3> | undefined { return this.prepared ? this.center : undefined; }
 
   inView(bounds: Box3) { return (!this.outsideView || this.outsideView(bounds)) && (!this.prepared || this.intersects(0, bounds)); }
 
@@ -280,14 +279,14 @@ export class Rooms {
     return false;
   }
 
-  private addView(parent: number, room: Room, portal: Portal, offset?: Vector3) {
+  private addView(parent: number, room: Room, portal: Portal, transform?: Matrix4) {
     this.aperture.makeEmpty();
     this.middle.set(0, 0, 0);
     for (let i = 0; i < 4; i++) {
       const point = this.opening[i].copy(portal.corners[i]);
       if (portal.frame) {
         point.applyMatrix4(portal.frame.matrixWorld);
-        if (offset) point.sub(offset);
+        if (transform) point.applyMatrix4(this.areaFromWorld);
       }
       this.aperture.expandByPoint(point);
       this.middle.addScaledVector(point, 0.25);

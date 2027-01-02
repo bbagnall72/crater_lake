@@ -3,6 +3,7 @@ import { launch } from './lib.mjs';
 
 const { open, check, finish } = await launch(5356);
 const places = ['tree', 'man'];
+const loadingOnly = process.argv.includes('--loading');
 const save = (name, picture) => writeFileSync('tests/out/' + name + '.png', Buffer.from(picture.split(',')[1], 'base64'));
 
 async function prepare(page) {
@@ -10,7 +11,7 @@ async function prepare(page) {
     const { PerspectiveCamera } = await import('/@id/three');
     const { AT_LAKE, AT_TREE, TREE, START } = await import('/src/areas/lake-road/layout.ts');
     const { MAN_Z } = await import('/src/areas/lake-road/wavingMan.ts');
-    const { inCampLot } = await import('/src/areas/lake-road/shoreRoute.ts');
+    const { CAMP_REVEAL, inCampLot, shorePosition } = await import('/src/areas/lake-road/shoreRoute.ts');
     const { Tester } = await import('/tests/tester.ts');
     const { renderer, dialogue } = game;
     const target = { tree: TREE + 120, man: MAN_Z + 100 };
@@ -95,10 +96,44 @@ async function prepare(page) {
         await t.move('gas', 1);
         await t.run(20);
         const after = { z: truck.group.position.z, lines: lines.splice(0) };
-        let arrived;
+        let arrived, spare;
         if (campground) {
+          if (place === 'tree') {
+            game.player.flat = false;
+            await t.until('at rest before the tree', () => !truck.driver.locked, 10);
+            await t.pullOpen('inner_handle_front_left', 'truck_door_front_left');
+            game.player.camera.rotation.y = truck.heading + Math.PI / 2;
+            await t.stick(0, -1, 0.5);
+            await t.stick(0, 0, 0.1);
+            await t.until('out of the truck', () => !truck.riding, 10);
+            const door = truck.group.localToWorld(game.player.feet().set(-1.95, 0, -0.35));
+            await t.walkTo(-2, -15.8);
+            await t.walkTo(1.7, -16.3);
+            await t.hold('rock');
+            await t.walkTo(-2.6, -17.6);
+            await t.fill('rock', 'pivot');
+            await t.walkTo(-3, -18.1);
+            await t.pry('branch', 'lever_spot');
+            await t.walkTo(-2.6, -17.6);
+            await t.select('stump');
+            await t.quiet();
+            await t.walkTo(-2, -15.9);
+            await t.walkTo(-2, door.z);
+            await t.walkTo(door.x, door.z);
+            game.player.camera.rotation.y = truck.heading - Math.PI / 2;
+            await t.stick(0, -1, 0.9);
+            await t.stick(0, 0, 0.1);
+            await t.until('back at the wheel', () => truck.riding && !truck.gas.locked, 15);
+            await t.move('gas', 1);
+          }
           const at = () => truck.group.position;
-          await t.until('parked at the campground', () => inCampLot(at().x, at().z) && drive.speed === 0, 250);
+          await t.until('parked at the campground', () => {
+            if (spare === undefined && area.scene.getObjectByName('Campground on approach')) {
+              const station = shorePosition(at().x, at().z, false)?.at;
+              if (station !== undefined) spare = (CAMP_REVEAL - station) / 7;
+            }
+            return inCampLot(at().x, at().z) && drive.speed === 0;
+          }, 250);
           await t.crank('ignition_key', 0);
           await t.flag('town.reached');
           arrived = game.area.id === 'campground';
@@ -106,7 +141,7 @@ async function prepare(page) {
         const same = Object.entries(expected).every(([key, value]) =>
           key === 'z' ? Math.abs(parked.z - value) < 0.05 : parked[key] === value);
         game.go = go;
-        return { same, parked, stationary, after, arrived, picture, side, haze };
+        return { same, parked, stationary, after, arrived, spare, picture, side, haze };
       },
       async reference() {
         renderer.setAnimationLoop(null);
@@ -160,14 +195,19 @@ for (const place of places) {
   const page = await open('?area=lake-road&from=' + place, 640, 400);
   await prepare(page);
   await page.click('#flat');
-  const result = await page.evaluate((place) => starts.inspect(place, place === 'man'), place);
+  const campground = loadingOnly || place === 'man';
+  const result = await page.evaluate(({ place, campground }) => starts.inspect(place, campground), { place, campground });
   inspect('Address ' + place, place, result);
-  if (place === 'man') check('Waving man start reaches the campground', result.arrived);
+  if (campground) {
+    check('Address ' + place + ' reaches the campground', result.arrived);
+    check('Address ' + place + ' has at least ten seconds of loading margin at 7 m/s', result.spare >= 10, result.spare);
+  }
   save('start-' + place, result.picture);
   save('start-' + place + '-side', result.side);
   haze[place] = result.haze;
   await page.close();
 }
+if (loadingOnly) await finish();
 
 const page = await open('', 640, 400);
 await prepare(page);

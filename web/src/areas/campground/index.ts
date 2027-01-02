@@ -66,6 +66,7 @@ export function* buildSteps(area: Area, entrance?: number, terrain?: Terrain, ba
     if (object instanceof Mesh) object.visible = false;
     if (object instanceof DirectionalLight) {
       object.position.set(...SUN).multiplyScalar(20);
+      area.scene.add(object.target);
       if (dark) object.color = new Color(0x9fb8ff);
     }
   }

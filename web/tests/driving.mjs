@@ -259,9 +259,9 @@ for (const manual of modes) {
     const prepare = CampArrival.prototype.update;
     let worstPreparation = 0;
     let preparation;
-    CampArrival.prototype.update = function (at) {
+    CampArrival.prototype.update = function (at, ...rest) {
       const start = performance.now(), beforeGl = gl.time(), steps = this.timing.steps;
-      prepare.call(this, at);
+      prepare.call(this, at, ...rest);
       if (steps !== this.timing.steps) {
         const ms = performance.now() - start - (gl.time() - beforeGl);
         worstPreparation = Math.max(worstPreparation, ms);
@@ -336,7 +336,7 @@ for (const manual of modes) {
     const { area } = game;
     const truck = area.find('pickup');
     const { AT_TREE, START, TREE } = await import('/src/areas/lake-road/layout.ts');
-    const { BEND_ONE_END, CAMP_GATE, CAMP_ORIGIN, CAMPGROUND_END, CAMPGROUND_ENTRANCE, CAMPGROUND_TURN, FORK_Z, GATE_AT, inCampLot, roadPoint, shorePosition, STRAIGHT_END } = await import('/src/areas/lake-road/shoreRoute.ts');
+    const { BEND_ONE_END, CAMP_GATE, campPoint, CAMPGROUND_END, CAMPGROUND_ENTRANCE, CAMPGROUND_TURN, FORK_Z, GATE_AT, inCampLot, roadPoint, shorePosition, STRAIGHT_END } = await import('/src/areas/lake-road/shoreRoute.ts');
     const { LOT_EXIT } = await import('/src/areas/campground/parking.ts');
     locate = () => {
       const { x, z } = truck.group.position;
@@ -380,11 +380,11 @@ for (const manual of modes) {
     const round4Views = [
       [238, 'round4-forest', 0.035, 0.060, 57],
       [800, 'round4-lake', 0.32, 0.015, 60],
-      [1178, 'round4-campground', -0.04, 0.045, 61],
+      [STRAIGHT_END - 24, 'round4-campground', -0.04, 0.045, 61],
     ];
     const samples = [
       [-5, 'lookout', 0, 0.14, 45], [236, 'descent', 0, 0.04, 65], [706, 'shore', 1.42, 0.06, 60],
-      [800, 'lakeside', 0.2, 0.08, 62], [1178, 'campground', -0.24, 0.05, 61], [1218, 'gate', 0, 0, 57], [1342, 'round5-straight', 0, 0.045, 63], [CAMP_GATE - 10, 'round5-gate', 0, 0.025, 63], [CAMPGROUND_END - 0.16, 'round5-parked', 0, 0, 72],
+      [800, 'lakeside', 0.2, 0.08, 62], [STRAIGHT_END - 24, 'campground', -0.24, 0.05, 61], [CAMPGROUND_TURN, 'gate', 0, 0, 57], [CAMPGROUND_ENTRANCE - 22, 'round5-straight', 0, 0.045, 63], [CAMP_GATE - 10, 'round5-gate', 0, 0.025, 63], [CAMPGROUND_END - 0.16, 'round5-parked', 0, 0, 72],
     ];
     let next = Math.ceil((FORK_Z - START) / 10) * 10;
     const rows = [];
@@ -536,7 +536,7 @@ for (const manual of modes) {
         renderer.setSize(32, 20, false);
       }
       const park = truck.group.position.clone();
-      const poseKept = game.area.truck.parent.position.distanceTo(park.sub(CAMP_ORIGIN)) < 0.01;
+      const poseKept = game.area.truck.parent.position.distanceTo(campPoint(park)) < 0.01;
       const parkedInLot = inCampLot(truck.group.position.x, truck.group.position.z);
       const doorOpen = game.area.find('truck_door_front_left').value > 0.5;
       const standard = roadPoint(CAMPGROUND_END);
@@ -600,7 +600,8 @@ for (const manual of modes) {
         route: !manual && Array.from({ length: 81 }, (_, i) => {
           const at = CAMPGROUND_TURN + (CAMPGROUND_END - CAMPGROUND_TURN) * i / 80;
           const { x, z } = roadPoint(at);
-          return [at, x - CAMP_ORIGIN.x, z - CAMP_ORIGIN.z];
+          const local = campPoint(new Vector3(x, 0, z));
+          return [at, local.x, local.z];
         }) };
     } catch (e) {
       return { error: e.message, pose: truck.motion.pose, jammed, peak, stopAt: drive.stopAt };
@@ -633,7 +634,7 @@ for (const manual of modes) {
     check('radio stays on through a continuous sunset drive to the campground', result.radioKeptPlaying && result.noEarlyArrival && result.night === 1);
     check('Wally speaks at the descent, shore and campground once each', result.lines?.join(',') === 'downhill,shore,camp_turn');
     check('the fisherman calls out once when driving past the lookout', result.passedLookout === 1);
-    check('all 51 shore pieces built in slices', result.stream?.built === 51, JSON.stringify(result.stream));
+    check('all 45 shore pieces built in slices', result.stream?.built === 45, JSON.stringify(result.stream));
   }
   check('S straight stereo budgets', result.straightBudget?.draws < 90 && result.straightBudget?.triangles < 60_000, JSON.stringify(result.straightBudget));
   // JS limits exclude time inside GL. GL timings are reported, with separate budgets

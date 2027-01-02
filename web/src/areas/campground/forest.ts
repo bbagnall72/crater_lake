@@ -1,5 +1,5 @@
 import {
-  Box3, Color, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3,
+  Box3, Color, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3,
   type BufferGeometry, type IUniform, type MeshBasicMaterial,
 } from 'three';
 import type { Area } from '../../engine/area';
@@ -41,7 +41,7 @@ class View {
   changed() {
     const { player } = this.area.game;
     const eye = this.area.eyes();
-    player.camera.getWorldDirection(this.way);
+    player.camera.getWorldDirection(this.way).transformDirection(this.area.areaFromWorld);
     const long = Math.hypot(this.way.x, this.way.z);
     const [x, z] = long > 0.2 ? [this.way.x / long, this.way.z / long] : [this.x, this.z];
     const throughMirrors = this.area.time < 3;
@@ -154,7 +154,7 @@ const SWAY = `
 /** All trees and everything that grows on the ground. `gust` is how hard the wind blows. */
 export function* addForest(area: Area, daylight: Daylight, read: GroundReader, time: IUniform<number>, gust: IUniform<number>, dark: boolean, joining: boolean) {
   const color = dark ? 0x687665 : 0xffffff;
-  const leaves = () => daylight.paint({ map: PICTURES.foliage, color, alphaTest: 0.42, side: DoubleSide });
+  const leaves = () => daylight.paint({ map: PICTURES.foliage, alphaTest: 0.42, side: DoubleSide });
   const leafPaint = daylight.paint({ map: PICTURES.foliage, alphaTest: 0.42, side: DoubleSide });
   change(leafPaint, 'camp leaves', { time, gust }, { head: 'attribute float gloss; uniform float time; uniform float gust;', place: SWAY, after: LIGHT });
   yield* addTrees(area, daylight, leaves(), daylight.paint({ map: PICTURES.bark }), time, gust, color, joining);
@@ -201,7 +201,7 @@ function* addTrees(area: Area, daylight: Daylight,
           { uvAt: (u, v) => [(column + 0.008 + 0.984 * u) / 4, (0.008 + 0.984 * v) / 2], tintAt: (_, v) => 0.78 + 0.22 * v });
       }
     }
-    const edge = new Mesh(flank.build(), daylight.paint({ map: PICTURES.treeCards, color: 0xc0ccbb, alphaTest: 0.4, side: DoubleSide }));
+    const edge = new Mesh(flank.build(), daylight.paint({ map: PICTURES.treeCards, alphaTest: 0.4, side: DoubleSide }));
     edge.renderOrder = 5;
     area.scene.add(edge);
     area.rooms.occludable(edge, 0.3);
@@ -211,6 +211,8 @@ function* addTrees(area: Area, daylight: Daylight,
     }
   }
   const entryX = LAYOUT.roads[0].line[0][0];
+  const forestShade = new Color(color);
+  const shade = new Color();
   const stands = trees.map(([kind, x, z, tall], i) => {
     const form = KINDS.indexOf(kind) * FORMS + (i % FORMS);
     const scale = tall / DRAWN[kind];
@@ -233,10 +235,14 @@ function* addTrees(area: Area, daylight: Daylight,
       x += setback * outside;
     }
     const at = new Vector3(x, 0, z);
+    const tint = new Color().setHSL(0.18 + roll() * 0.12, 0.25, 0.86 + roll() * 0.1);
+    // The entrance forest and the canyon share the same evening light.
+    const seam = joining ? 1 - MathUtils.smoothstep(z, -51, -29) : 0;
+    tint.multiply(shade.copy(forestShade).lerp(WHITE, seam));
     return {
       form, at, tall, near: false, away: 0,
       place: new Matrix4().compose(at, turn, new Vector3().setScalar(scale)),
-      tint: new Color().setHSL(0.18 + roll() * 0.12, 0.25, 0.86 + roll() * 0.1),
+      tint,
     };
   });
   for (const [i, { at, tall }] of stands.entries()) {
@@ -269,14 +275,15 @@ function* addTrees(area: Area, daylight: Daylight,
   const cards = [true, false].map((middle) => {
     const flat = new PlaneGeometry(1, 1).translate(0, 0.5, 0);
     // These eight cutouts are the same drawTree forms viewed from the side over FRAME, four across and two up.
-    const paint = daylight.paint({ map: PICTURES.treeCards, color, alphaTest: 0.4, vertexColors: false, side: DoubleSide });
+    const paint = daylight.paint({ map: PICTURES.treeCards, alphaTest: 0.4, vertexColors: false, side: DoubleSide });
     const mesh = new InstancedMesh(flat, paint, stands.length);
     const cell = new InstancedBufferAttribute(new Float32Array(stands.length * 2), 2);
     flat.setAttribute('cell', cell);
     change(paint, middle ? 'camp middle trees' : 'camp far trees', middle ? { nearRange } : {}, {
       head: 'attribute vec2 cell;', varying: TREE_DITHER + (middle ? rangeUniform : ''), after: TREE_DISTANCE,
       place: `
-        vec2 toEye = normalize(cameraPosition.xz - (modelMatrix * instanceMatrix[3]).xz);
+        vec3 offset = cameraPosition - (modelMatrix * instanceMatrix[3]).xyz;
+        vec2 toEye = normalize(vec2(dot(offset, modelMatrix[0].xyz), dot(offset, modelMatrix[2].xyz)));
         ${middle ? 'if (cell.x >= 4.0) toEye = vec2(0.34 * toEye.x - 0.94 * toEye.y, 0.94 * toEye.x + 0.34 * toEye.y) * 0.85;' : ''}
         transformed = vec3(position.x * toEye.y, position.y, -position.x * toEye.x);
         vMapUv = (vec2(mod(cell.x, 4.0), cell.y) + vec2(uv.x, uv.y)) / vec2(4.0, 2.0);`,
@@ -354,16 +361,19 @@ function* addTrees(area: Area, daylight: Daylight,
   let filtered = false;
   area.onUpdate(() => { changed = view.changed() || changed; });
   // Reuse the open-air lists while walking outside. Indoors the visible trees depend on the stereo portal cones.
+  const lastEye = new Vector3(Infinity, 0, 0);
   const draw = (throughRoom: boolean) => {
-    if (changed) {
-      for (const stand of stands) stand.away = Math.hypot(stand.at.x - view.at.x, stand.at.z - view.at.z);
+    const eye = joining ? area.rooms.viewCenter ?? view.at : view.at;
+    if (changed || eye.distanceToSquared(lastEye) > 0.01) {
+      lastEye.copy(eye);
+      for (const stand of stands) stand.away = Math.hypot(stand.at.x - eye.x, stand.at.z - eye.z);
       stands.sort((a, b) => a.away - b.away);
     }
     if (throughRoom || filtered || changed) arrange(throughRoom);
     filtered = throughRoom;
     changed = false;
   };
-  area.rooms.onDraw(cards[1].mesh, () => draw(area.rooms.lookingThroughPortals || !!area.scene.parent));
+  area.rooms.onDraw(cards[1].mesh, () => draw(area.rooms.lookingThroughPortals || joining));
   area.onPreview(() => { if (area.scene.parent) changed = view.changed() || changed; });
 }
 const WHITE = new Color(1, 1, 1);

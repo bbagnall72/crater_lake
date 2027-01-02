@@ -1,4 +1,4 @@
-import { BufferGeometry, DirectionalLight, MathUtils, Mesh, Vector2, Vector3, type Fog } from 'three';
+import { BufferGeometry, DirectionalLight, Group, MathUtils, Mesh, Vector2, Vector3, type Fog } from 'three';
 import type { Area } from '../../engine/area';
 import { roadMirrors } from '../../engine/mirror';
 import { Daylight } from '../../engine/paint';
@@ -31,8 +31,9 @@ import { Fields } from './wheat';
 import { vehicleRoad, type RoadObstacle } from './vehicleRoad';
 import { addShoreCabins } from './shoreCabins';
 import { addShoreScenery, addShoreSigns } from './shoreScenery';
+import { addCanyon } from './canyon';
 import { CampArrival } from './campArrival';
-import { CAMP_GATE, CAMP_ORIGIN, CAMPGROUND_END, CAMPGROUND_TURN, CAMP_REVEAL, DESCENT, FORK_Z, inCampLot, inCampRoad, junctionSpeed, LAKE_LEVEL, roadPoint, SHORE_END, SHORE_HIDDEN, shorePosition } from './shoreRoute';
+import { CAMP_GATE, CAMPGROUND_ENTRANCE, CAMPGROUND_END, CAMPGROUND_TURN, DESCENT, FORK_Z, inCampLot, inCampRoad, junctionSpeed, LAKE_LEVEL, roadPoint, SHORE_END, SHORE_HIDDEN, shorePosition } from './shoreRoute';
 
 /** Metres a second with the lever right forward: 22 miles an hour, as the speedometer says too. Steady, so that nobody gets sick. */
 const SPEED = 10;
@@ -77,7 +78,7 @@ export default function build(area: Area) {
   [fog.near, fog.far] = [14, 165];
   const sun = new DirectionalLight(0xfff6e8, 1.1);
   sun.position.set(...SUN).multiplyScalar(20);
-  area.scene.add(sun);
+  area.scene.add(sun, sun.target);
   const midway = area.from === 'tree' || area.from === 'man';
   const pastTree = area.from === 'man';
   const [x, z] = midway ? [0, pastTree ? MAN_Z + 100 : TREE + 120] : [START_X, START];
@@ -108,7 +109,10 @@ export default function build(area: Area) {
   addShoreSigns(area, paints);
   addShoreCabins(area, paints);
   const fields = new Fields(area, paints, daylight, z);
-  addShoreScenery(area, paints);
+  const approach = new Group();
+  area.scene.add(approach);
+  addShoreScenery(area, paints, approach);
+  addCanyon(area, paints, approach);
   const sky = addSky(area, paints);
 
   const eye = new Vector3(x + HEAD[0], HEAD[1], z + HEAD[2]);
@@ -129,7 +133,7 @@ export default function build(area: Area) {
   const state = { speed: 0, stopAt: pastTree ? AT_LAKE : AT_TREE, stopped: !midway, engine: midway, evening: pastTree ? 1 : 0, night: 0 };
   area.register('drive', state);
   area.register('pickup', truck);
-  const camp = new CampArrival(area, sky);
+  const camp = new CampArrival(area, sky, approach, sun);
 
   // --- One strange thing on every stretch ---------------------------------------------------------------------------
   addSign(area, paints, 1270, ['miles']);
@@ -224,7 +228,9 @@ export default function build(area: Area) {
     const beforeLane = cleared ? shorePosition(position.x, position.z, false) : undefined;
     if (beforeLane) {
       const descent = Math.min(1, Math.max(0, beforeLane.at / 270));
-      const shore = Math.min(1, Math.max(0, (beforeLane.at - 270) / 900));
+      const endOfCabins = (SHORE_END - 270) / 900;
+      const shore = beforeLane.at < SHORE_END ? Math.max(0, (beforeLane.at - 270) / 900)
+        : MathUtils.lerp(endOfCabins, 1, MathUtils.clamp((beforeLane.at - SHORE_END) / (CAMPGROUND_ENTRANCE - SHORE_END), 0, 1));
       state.night = Math.max(state.night, 0.7 * descent + 0.3 * shore);
     }
     const lamps = truck.headlights.update(dt, truck.key.value >= KEY_OFF, state.evening, midway && first);
@@ -252,7 +258,7 @@ export default function build(area: Area) {
     truck.gas.locked = state.stopped || interlock;
     const before = position.z;
     const at = beforeLane?.at ?? FORK_Z - before;
-    const atGate = at > CAMP_REVEAL - 35 && !camp.ready;
+    const atGate = at > CAMP_GATE - 35 && !camp.ready;
     const left = cleared ? (atGate ? CAMP_GATE - 3.65 : CAMPGROUND_END) - at : before - state.stopAt;
     if (!state.stopped && !interlock) truck.checkTakeover();
     if (state.stopped || interlock) {
@@ -298,7 +304,7 @@ export default function build(area: Area) {
       state.evening = 0.3;
       void area.say('late');
     }
-    if (!truck.riding && camp.ready && feet.z > CAMP_ORIGIN.z - 12 && inCampRoad(feet.x, feet.z)) {
+    if (!truck.riding && camp.ready && (station ?? 0) >= CAMPGROUND_ENTRANCE - 12 && inCampRoad(feet.x, feet.z)) {
       area.set('town.reached');
       area.check('town');
       camp.enter(truck, inCampLot(position.x, position.z));

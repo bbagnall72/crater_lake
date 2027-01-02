@@ -138,6 +138,7 @@ export class Game {
     this.area = area;
     this.recorder?.enter(area.id);
     area.scene.removeFromParent();
+    area.setSceneTransform();
     area.scene.updateMatrixWorld(true); // everything in it still stands where it was as a part of the other scene
     this.progress.enter(area.id);
     this.dialogue.prepare(area);

@@ -129,6 +129,7 @@ export class Area {
   private updaters: ((dt: number) => void)[] = [];
   private runningUpdaters?: ((dt: number) => void)[];
   private ownedLooks = new Set<Mesh>();
+  private transferredScenery?: Object3D;
   private endings = new Map<Prop, (() => void)[]>();
   private farewells: (() => void)[] = [];
   private waiting: { ready: () => boolean; done: () => void }[] = [];
@@ -610,7 +611,17 @@ export class Area {
   private previews: ((dt: number) => void)[] = [];
 
   /** The player's eyes in this area's coordinates, including while it is staged. */
-  eyes() { return this.game.player.head().sub(this.scene.position); }
+  readonly worldFromArea = new Matrix4();
+  readonly areaFromWorld = new Matrix4();
+
+  setSceneTransform(transform?: Matrix4) {
+    if (transform) this.worldFromArea.copy(transform);
+    else this.worldFromArea.identity();
+    this.areaFromWorld.copy(this.worldFromArea).invert();
+    this.worldFromArea.decompose(this.scene.position, this.scene.quaternion, this.scene.scale);
+  }
+
+  eyes() { return this.game.player.head().applyMatrix4(this.areaFromWorld); }
 
   /** Visual updates that also run when another area owns the player and physics. */
   onPreview(update: (dt: number) => void) {
@@ -775,6 +786,8 @@ export class Area {
 
   dispose() { for (const _ of this.disposeSteps()) { void _; } }
 
+  keepScenery(group: Object3D) { this.transferredScenery = group; }
+
   *disposeSteps() {
     this.stop();
     this.physics.dispose();
@@ -782,6 +795,12 @@ export class Area {
     const pending = [...this.scene.children];
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<import('three').Material>();
+    this.transferredScenery?.traverse((object) => {
+      if (!(object instanceof Mesh || object instanceof Line || object instanceof Sprite)) return;
+      geometries.add(object.geometry);
+      for (const material of [object.material].flat()) materials.add(material);
+    });
+    this.transferredScenery = undefined;
     let count = 0;
     for (const mesh of this.ownedLooks) if (!mesh.parent) {
       mesh.geometry.dispose();

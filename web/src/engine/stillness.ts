@@ -48,7 +48,7 @@ export function restWhatIsStill() {
   };
   Scene.prototype.updateMatrixWorld = function (force?: boolean) {
     const { x, y, z } = this.position;
-    if (force || quick || x || y || z) return everything.call(this, force);
+    if (force || quick || x || y || z || this.quaternion.w !== 1) return everything.call(this, force);
     // The scene itself never moves, so it does not pass on that it has to be done again.
     if (this.matrixWorldNeedsUpdate) this.updateMatrix();
     this.matrixWorldNeedsUpdate = false;

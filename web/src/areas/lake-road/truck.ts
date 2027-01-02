@@ -64,6 +64,8 @@ export class Pickup {
   private screen: TruckScreen;
   private wheels: RoadWheels;
   private dust: RoadDust;
+  transferDust(area: Area, transform: Matrix4) { this.dust.transfer(area, transform); }
+
   private dustWait = 0;
   readonly motion: Driving;
   auto = true;

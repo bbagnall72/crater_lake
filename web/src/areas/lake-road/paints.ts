@@ -6,7 +6,7 @@ import { HEADLIGHT_BEAM, HeadlightBeam } from '../../truck/headlightBeam';
 import { DUSK_HAZE, HAZE } from './layout';
 import { PICTURES as TREES } from '../../nature/pictures';
 import { PICTURES } from './pictures';
-import { CAMP_ORIGIN, ENTRY_X, ENTRY_Z } from './shoreRoute';
+import { CAMPGROUND_ENTRANCE, CAMPGROUND_TURN, CAMP_YAW, FORK_Z, GATE_END, roadPoint } from './shoreRoute';
 import { APPROACH_GROUND } from '../../nature/approachGround';
 
 /** The materials of this area. All of them have their light in their colours already. */
@@ -18,15 +18,15 @@ export function makePaints(area: Area, daylight: Daylight) {
   /** How dark the evening is, from 0 to 1, and the light that is left. */
   const [dusk, day]: [IUniform<number>, IUniform<Color>] = [{ value: 0 }, { value: new Color(1, 1, 1) }];
   const night = { value: 0 };
-  const roadOffset = { value: area.scene.position };
+  const roadSpace = { value: area.areaFromWorld };
   const beam = new HeadlightBeam();
 
   /** Use the same beam for baked terrain, signs and skinned people. */
   const lit = (material: MeshBasicMaterial, key: string, uniforms: Record<string, IUniform>, { head = '', varying = '', after = '', paintHead = '', last, ...rest }: Change = {}, response: 'surface' | 'water' | 'eyes' | 'retro' = 'surface') => {
-    change(material, `lit ${key}`, { ...uniforms, ...beam.uniforms, day, roadOffset }, {
-      ...rest, head: `${head} uniform vec3 roadOffset;`, varying: `${varying} varying vec3 vThere;`,
-      after: `vThere = (modelMatrix * vec4(transformed, 1.0)).xyz - roadOffset; ${after}`,
-      paintHead: `${paintHead} uniform vec3 day; uniform vec3 roadOffset; ${HEADLIGHT_BEAM}`,
+    change(material, `lit ${key}`, { ...uniforms, ...beam.uniforms, day, roadSpace }, {
+      ...rest, head: `${head} uniform mat4 roadSpace;`, varying: `${varying} varying vec3 vThere;`,
+      after: `vThere = (roadSpace * modelMatrix * vec4(transformed, 1.0)).xyz; ${after}`,
+      paintHead: `${paintHead} uniform vec3 day; uniform mat4 roadSpace; ${HEADLIGHT_BEAM}`,
       last: `
         float headlight = headlightBeam(vThere);
         ${response === 'water' ? '' : response === 'eyes' ? 'outgoingLight *= min(1.6, headlight * 10.0);' : `
@@ -66,6 +66,9 @@ export function makePaints(area: Area, daylight: Daylight) {
   });
 
   /** The road and the forest floor, with stones or leaves over it that are too small for the picture. */
+  const fork = roadPoint(CAMPGROUND_TURN);
+  const cross = `vec2(${Math.cos(fork.heading)}, ${-Math.sin(fork.heading)})`;
+  const forward = `vec2(${-Math.sin(fork.heading)}, ${-Math.cos(fork.heading)})`;
   const dirt = (look: MeshBasicMaterialParameters = {}, shore = false) => lit(daylight.paint({ map: PICTURES.road, ...look }), shore ? 'shore dirt' : 'dirt', { grit: { value: PICTURES.grit } }, {
     paintHead: `uniform sampler2D grit; ${shore ? APPROACH_GROUND : ''}`,
     paint: `
@@ -84,10 +87,21 @@ export function makePaints(area: Area, daylight: Daylight) {
           float patches = smoothstep(0.22, 0.72, texture2D(grit, vPlace * 0.057).g);
           vec3 soil = mix(leaves, moss, 0.20 + 0.62 * patches);
           diffuseColor.rgb = mix(diffuseColor.rgb, soil * diffuse * vColor.rgb, verge);
+          vec2 forkDelta = vPlace - vec2(${fork.x}, ${fork.z});
+          float along = dot(forkDelta, ${forward});
+          float across = dot(forkDelta, ${cross});
+          if (along > 0.0 && along < ${GATE_END - CAMPGROUND_TURN}.0 && abs(across) < 4.4) {
+            vec2 track = vec2(across / 12.0 + 0.5, (${FORK_Z - CAMPGROUND_TURN}.0 - along) / 48.0);
+            vec3 blockedRoad = texture2D(map, track).rgb * diffuse * vColor.rgb;
+            float lane = (1.0 - smoothstep(2.8, 4.4, abs(across))) * smoothstep(0.12, 0.83, verge);
+            float end = 1.0 - smoothstep(${GATE_END - CAMPGROUND_TURN - 5}.0, ${GATE_END - CAMPGROUND_TURN}.0, along);
+            diffuseColor.rgb = mix(diffuseColor.rgb, blockedRoad, lane * end * 0.84);
+          }
         }
       ` : ''}
       ${shore ? `
-        vec2 camp = vPlace - vec2(${CAMP_ORIGIN.x + ENTRY_X}, ${CAMP_ORIGIN.z + ENTRY_Z});
+        vec2 delta = vPlace - vec2(${roadPoint(CAMPGROUND_ENTRANCE).x}, ${roadPoint(CAMPGROUND_ENTRANCE).z});
+        vec2 camp = mat2(${Math.cos(CAMP_YAW)}, ${Math.sin(CAMP_YAW)}, ${-Math.sin(CAMP_YAW)}, ${Math.cos(CAMP_YAW)}) * delta;
         if (abs(camp.x) < 25.0 && camp.y > -11.0 && camp.y < 1.0) {
           float entrance = (1.0 - smoothstep(15.0, 24.0, abs(camp.x))) * smoothstep(-11.0, -0.5, camp.y);
           diffuseColor.rgb = mix(diffuseColor.rgb, approachGround(camp) * diffuse, entrance);
@@ -98,7 +112,7 @@ export function makePaints(area: Area, daylight: Daylight) {
     last: `
       if (headlight > 0.0) {
         float damp = smoothstep(0.63, 0.85, fine.r) * smoothstep(0.4, 0.68, broad.b);
-        float grazing = 1.0 - smoothstep(0.0, 0.24, abs(normalize(cameraPosition - roadOffset - vThere).y));
+        float grazing = 1.0 - smoothstep(0.0, 0.24, abs(normalize((roadSpace * vec4(cameraPosition, 1.0)).xyz - vThere).y));
         outgoingLight += headlightColor * headlight * damp * grazing * 0.22;
       }`,
   });
@@ -134,7 +148,7 @@ export function makePaints(area: Area, daylight: Daylight) {
     paintHead: 'uniform float time; uniform vec3 haze;',
     paint: `
       float ripple = texture2D(map, vThere.xz * 0.23 + time * 0.012).r - texture2D(map, vThere.zx * 0.31 - time * 0.015).r;
-      float slant = 1.0 - abs(normalize(cameraPosition - roadOffset - vThere).y);
+      float slant = 1.0 - abs(normalize((roadSpace * vec4(cameraPosition, 1.0)).xyz - vThere).y);
       diffuseColor.a = smoothstep(0.1, 0.75, vColor.r) * 0.92;
       diffuseColor.rgb = mix(vec3(0.045, 0.035, 0.025), haze * 1.1, clamp(pow(slant, 3.0) * 0.85 + ripple * 0.35, 0.0, 1.0));`,
     last: 'outgoingLight += headlightColor * headlight * max(0.0, ripple + 0.32) * 0.16;',
