@@ -145,7 +145,7 @@ jobs:
           buildMethod: Build.Android
           versioning: None
           androidVersionCode: ${{ github.run_number }}
-          androidTargetSdkVersion: AndroidApiLevel35
+          androidTargetSdkVersion: AndroidApiLevel34
           androidKeystoreName: Build/signing/debug.keystore
           androidKeystorePass: android
           androidKeyaliasName: androiddebugkey

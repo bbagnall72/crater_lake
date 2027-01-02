@@ -7,8 +7,8 @@ const NEAREST = 0.3;
 const FURTHEST = 1.6;
 /** Where the words are, as a part of the distance to what is behind them. */
 const IN_FRONT = 0.86;
-/** Places to look at in each frame. Each costs a little time. */
-const EACH_FRAME = 2;
+/** One place is looked at in every so many frames. In the headset each costs up to two milliseconds. */
+const FRAMES_EACH = 2;
 const COME = 24;
 const GO = 2.5;
 
@@ -48,7 +48,7 @@ export class Messages extends Group {
     const fresh = points.filter((p) => !this.awake || !this.seen.has(p));
     if (!this.awake) this.seen.clear();
     for (const point of fresh) this.measure(point);
-    if (!fresh.length) for (let i = 0; i < EACH_FRAME; i++) this.measure(points[this.turn++ % points.length]);
+    if (!fresh.length) if (this.turn++ % FRAMES_EACH === 0) this.measure(points[(this.turn / FRAMES_EACH | 0) % points.length]);
     for (const known of this.seen.keys()) if (!points.includes(known)) this.seen.delete(known);
     const wish = Math.min(...points.map((p) => this.seen.get(p)!));
     const now = this.scale.x;

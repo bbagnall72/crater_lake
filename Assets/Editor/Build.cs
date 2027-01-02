@@ -33,7 +33,9 @@ public static class Build
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.enableFrameTimingStats = true;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
-        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel35;
+        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34; // the Meta store takes no newer one
+        PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.GameActivity;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
@@ -231,6 +233,10 @@ public static class Build
         quest.AddTargetDevice(quest2, "Quest 2", true);
         serialized.Update();
         api.intValue = (int)OpenXRSettings.BackendFovationApi.SRPFoveation;
+        // Depth and the samples of MSAA are not needed after a picture; storing them costs the graphics chip time.
+        var discards = serialized.FindProperty("m_optimizeBufferDiscards") ?? serialized.FindProperty("optimizeBufferDiscards");
+        if (discards == null) Debug.LogWarning("OpenXR's buffer discards setting has changed.");
+        else discards.boolValue = true;
         var devices = serialized.FindProperty("targetDevices");
         for (var i = 0; i < devices.arraySize; i++)
         {
@@ -331,7 +337,7 @@ internal sealed class QuestManifest : UnityEditor.Android.IPostGenerateGradleAnd
         Strip(Path.Combine(path, "../launcher/src/main/AndroidManifest.xml"), true);
     }
 
-    // The app reads no eyes. A library asks for it too, which only a removal note in the app's own manifest stops.
+    // The app reads no eyes, and the Meta store has wishes of its own. A library asks for it too, which only a removal note in the app's own manifest stops.
     private static void Strip(string path, bool note)
     {
         if (!File.Exists(path)) return;
@@ -350,6 +356,9 @@ internal sealed class QuestManifest : UnityEditor.Android.IPostGenerateGradleAnd
                 new System.Xml.Linq.XAttribute(android + "name", name),
                 new System.Xml.Linq.XAttribute(tools + "node", "remove")));
         }
+        // What the Meta store asks for.
+        manifest.Root.SetAttributeValue(android + "installLocation", "auto");
+        foreach (var activity in manifest.Descendants("activity")) activity.SetAttributeValue(android + "screenOrientation", "landscape");
         manifest.Save(path);
     }
 }

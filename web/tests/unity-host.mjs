@@ -16,9 +16,10 @@ const { open, check, finish } = await launch(5274);
 const page = await open('?area=roadside', 960, 600);
 await page.evaluate(() => window.game.player.renderer.setAnimationLoop(null));
 
-const dirs = ['src/sounds', 'src/sounds/roadside', 'src/areas/roadside/voice'];
+const dirs = ['src/sounds', 'src/areas/roadside/voice'];
 const files = (await Promise.all(dirs.map(async (dir) =>
-  (await readdir(dir)).filter((file) => file.endsWith('.mp3')).map((file) => dir + '/' + file)))).flat();
+  (await readdir(dir, { recursive: true })).filter((file) => /\.(mp3|wav|ogg)$/.test(file)).map((file) => dir + '/' + file)))).flat();
+const missingSounds = new Set();
 const clips = new Map(await page.evaluate(async (files) => {
   const audio = new OfflineAudioContext(1, 1, 44100);
   return Promise.all(files.map(async (file) => {
@@ -127,6 +128,7 @@ function recordingHost() {
     save: (key, value) => value === null ? storage.delete(key) : storage.set(key, value),
     audioClip: (file) => {
       if (clips.has(file)) assets.add(file);
+      else missingSounds.add(file);
       return clips.get(file) ?? null;
     },
     audioStart: (_id, audio) => sounds.push(audio),
@@ -373,6 +375,7 @@ try {
 } finally {
   await test.api.stop();
 }
+check('every sound the game asks for goes into the app', missingSounds.size === 0, [...missingSounds].join(', '));
 if (proofDir) {
   await mkdir(proofDir, { recursive: true });
   assert.equal(Object.keys(browser.pictures).length, 11);

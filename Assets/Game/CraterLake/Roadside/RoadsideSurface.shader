@@ -22,6 +22,7 @@ Shader "Crater Lake/Roadside"
         _Depth("Write depth", Float) = 1
         _Src("Source blend", Float) = 1
         _Dst("Destination blend", Float) = 0
+        _AlphaToMask("Smooth cutout edges", Float) = 0
     }
 
     SubShader
@@ -35,7 +36,7 @@ Shader "Crater Lake/Roadside"
 
         CBUFFER_START(UnityPerMaterial)
         float4 _BaseColor, _Uv, _UvTurn;
-        float _Vertex, _Cutoff, _Mode, _Cull, _Depth, _Src, _Dst, _Foundation, _RoadsideIsHeld;
+        float _Vertex, _Cutoff, _Mode, _Cull, _Depth, _Src, _Dst, _Foundation, _RoadsideIsHeld, _AlphaToMask;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         TEXTURE2D(_GroundDetail); SAMPLER(sampler_GroundDetail);
@@ -88,6 +89,14 @@ Shader "Crater Lake/Roadside"
             return p;
         }
 
+        // Sunlight in the dusty air behind a window: a slanted box, q.x along it and q.yz across from -1 to 1.
+        // _UvTurn is the middle of the opening and _Uv the way to the other end.
+        half Ray(float3 q)
+        {
+            half2 side = 1 - smoothstep(.35, 1, abs(q.yz));
+            return side.x * side.y * smoothstep(0, .07, q.x) * (1 - smoothstep(.45, 1, q.x));
+        }
+
         float2 MapUV(float2 uv)
         {
             float2 p = uv - _UvTurn.zw;
@@ -99,8 +108,14 @@ Shader "Crater Lake/Roadside"
         {
             half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, MapUV(uv)) * _BaseColor;
             if (_Mode == 9 && uv.x > 9) base = SAMPLE_TEXTURE2D(_Tin, sampler_Tin, uv - float2(10, 0));
-            if (_Cutoff > 0) clip(base.a - _Cutoff);
-            return base * lerp(1, tint, _Vertex);
+            if (_AlphaToMask > .5)
+            {
+                // The edge covers a part of the samples of a pixel, so that it is as smooth as any other edge.
+                base.a = saturate((base.a - _Cutoff) / max(fwidth(base.a), .0001) + .5);
+                clip(base.a - .01);
+            }
+            else if (_Cutoff > 0) clip(base.a - _Cutoff);
+            return base * half4(lerp(half3(1, 1, 1), tint.rgb, _Vertex), _AlphaToMask > .5 ? 1 : lerp(1, tint.a, _Vertex));
         }
 
         half3 Perturb(half3 n, float3 world, float2 uv, half2 xy)
@@ -144,6 +159,7 @@ Shader "Crater Lake/Roadside"
             ZTest [_Test]
             ZWrite [_Depth]
             Blend [_Src] [_Dst]
+            AlphaToMask [_AlphaToMask]
 
             HLSLPROGRAM
             #pragma target 3.5
@@ -181,6 +197,38 @@ Shader "Crater Lake/Roadside"
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                if (_Mode == 20 || _Mode == 24)
+                {
+                    // Specks of dust. Each floats on its own way through the room and is seen only where there is light.
+                    float3 q = i.positionOS.xyz;
+                    float seed = i.chart.x * 6.2832, time = _Time.y;
+                    float3 drift = float3(sin(time * .21 + seed * 3), sin(time * .17 + seed * 5), sin(time * .13 + seed * 7));
+                    half light;
+                    if (_Mode == 24)
+                    {
+                        q.x = frac(q.x + time * (.003 + .006 * i.chart.x));
+                        q.yz += drift.yz * .16;
+                        o.world = _UvTurn.xyz + q.x * _Uv.xyz + float3(0, q.yz * i.tint.rg);
+                        light = Ray(q);
+                    }
+                    else
+                    {
+                        // A cloud that goes along with the flashlight while each speck stays where it is.
+                        const float size = 3.2;
+                        float3 middle = _RoadsideBeamPosition.xyz + _RoadsideBeamDirection.xyz * 1.6;
+                        o.world = middle + (frac(q + drift * .02 - middle / size) - .5) * size;
+                        float3 ray = o.world - _RoadsideBeamPosition.xyz;
+                        light = saturate(_RoadsideBeamPosition.w) * Beam(ray, length(ray));
+                    }
+                    float far = distance(o.world, _WorldSpaceCameraPos);
+                    float radius = max(i.chart.y, far * .0008); // never smaller than a pixel, or it would flicker
+                    light *= (.45 + .55 * sin(time * (.5 + i.chart.x) + seed * 9)) * smoothstep(.15, .4, far) * i.chart.y / radius;
+                    o.world += (UNITY_MATRIX_V[0].xyz * i.uv.x + UNITY_MATRIX_V[1].xyz * i.uv.y) * radius;
+                    o.clipPos = TransformWorldToHClip(o.world);
+                    o.normal = half3(saturate(light), 0, 0);
+                    o.uv = i.uv;
+                    return o;
+                }
                 o.world = MovePlant(TransformObjectToWorld(i.positionOS.xyz), i.uv);
                 o.clipPos = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(i.normalOS);
@@ -211,23 +259,37 @@ Shader "Crater Lake/Roadside"
                 #endif
                 if (_Mode == 8) return half4(Haze(base.rgb, i.world), base.a);
                 if (_Mode == 11) return half4(base.rgb * half3(1, .96, .9), base.a * .66);
-                if (_Mode == 12 || _Mode == 20)
+                if (_Mode == 20 || _Mode == 24)
                 {
-                    float2 uv = i.uv;
-                    half edge = smoothstep(0, .27, uv.x) * (1 - smoothstep(.73, 1, uv.x));
-                    half lengthFade = smoothstep(0, .12, uv.y) * (1 - smoothstep(.33, 1, uv.y));
-                    float2 motes = uv * float2(8, 33) - float2(_Time.y * .22, _Time.y * .45);
-                    half seed = frac(sin(dot(floor(motes), float2(13.27, 51.71))) * 4375.19);
-                    half fleck = (1 - smoothstep(.04, .14, length(frac(motes) - float2(seed, .56))));
-                    float3 ray = i.world - _RoadsideBeamPosition.xyz;
-                    half torch = _Mode == 20 ? saturate(_RoadsideBeamPosition.w) * Beam(ray, length(ray)) : 0;
-                    half nearFade = smoothstep(.25, .85, distance(i.world, _WorldSpaceCameraPos));
-                    half floorFade = smoothstep(.3, .62, i.world.y);
-                    // A card of dust that is seen from its edge would draw its specks as long lines.
-                    half3 across = normalize(cross(ddx(i.world), ddy(i.world)));
-                    if (_Mode == 20) nearFade *= smoothstep(.2, .55, abs(dot(across, normalize(GetWorldSpaceViewDir(i.world)))));
-                    return half4(lerp(half3(.84, .63, .38), half3(.99, .91, .72), torch),
-                        base.a * edge * lengthFade * nearFade * floorFade * (_Mode == 20 ? torch * fleck * .54 : .11 + fleck * .27));
+                    half disc = saturate(1 - dot(i.uv, i.uv));
+                    return half4(1, .93, .78, disc * i.normal.x);
+                }
+                if (_Mode == 12)
+                {
+                    float3 q = float3(i.uv, i.lightUV.z);
+                    float3 away = i.world - _WorldSpaceCameraPos;
+                    float far = length(away);
+                    float3 d = away / max(far, .001);
+                    float3 dq;
+                    dq.x = d.x / _Uv.x;
+                    dq.yz = (d.yz - dq.x * _Uv.yz) / i.tint.rg;
+                    dq = abs(dq) < 1e-4 ? 1e-4 : dq;
+                    // From here to where the line of sight leaves the box.
+                    float3 ends = ((dq > 0 ? float3(1, 1, 1) : float3(0, -1, -1)) - q) / dq;
+                    float through = max(0, min(ends.x, min(ends.y, ends.z)));
+                    half sum = 0;
+                    for (int k = 0; k < 6; k++)
+                    {
+                        float3 at = q + dq * (through * (k + .5) / 6);
+                        half cloud = .78 + .22 * sin(at.x * 9 - _Time.y * .11 + 2.3 * sin(at.y * 2.1 + _Time.y * .07) + at.z * 1.7);
+                        sum += Ray(at) * cloud;
+                    }
+                    // Dust shines most toward the sun. It fades for eyes that come into the light themselves.
+                    half toward = pow(saturate(-dot(d, normalize(_Uv.xyz))), 3);
+                    float3 eyeAt = abs((q - dq * far) * float3(2, 1, 1) - float3(1, 0, 0));
+                    half outside = smoothstep(1, 1.6, max(eyeAt.x, max(eyeAt.y, eyeAt.z)));
+                    half thick = 1 - exp(-sum / 6 * through * (1.0 + 1.3 * toward));
+                    return half4(1, .87, .64, thick * outside * i.tint.b);
                 }
                 if (_Mode == 14) return half4(Film(base.rgb * (1 + base.a)), base.a);
 

@@ -77,6 +77,7 @@ namespace CraterLake
             m.SetFloat("_Lit", lit ? 1 : 0);
             m.SetFloat("_Vertex", data.vertexColors ? 1 : 0);
             m.SetFloat("_Cutoff", Mathf.Max(data.alphaTest, data.visible ? 0 : 1));
+            m.SetFloat("_AlphaToMask", data.alphaTest > 0 && !data.transparent ? 1 : 0);
             m.SetFloat("_Cull", data.side == 2 ? 0 : data.side == 1 ? 1 : 2);
             m.SetFloat("_Surface", data.transparent ? 1 : 0);
             m.SetFloat("_Smoothness", 1 - data.roughness);
@@ -113,10 +114,11 @@ namespace CraterLake
                     pixels?.Length == data.width * data.height * 3 ? TextureFormat.RGB24 : TextureFormat.RGBA32;
                 if (picture.texture == null || picture.texture.width != data.width || picture.texture.height != data.height ||
                     picture.texture.format != format)
-                    picture.texture = new Texture2D(data.width, data.height, format, false, linear);
+                    picture.texture = new Texture2D(data.width, data.height, format, data.pixels == null, linear)
+                        { filterMode = data.pixels == null ? FilterMode.Trilinear : FilterMode.Bilinear, anisoLevel = data.pixels == null ? 4 : 1 };
                 if (pixels != null) picture.texture.LoadRawTextureData(pixels);
                 else picture.texture.SetPixels32(canvas.Draw(data));
-                picture.texture.Apply(false);
+                picture.texture.Apply(data.pixels == null);
             }
             else if (file != null) picture.texture = file;
             else if (data.bytes != null) picture.texture = Decode(blobs[data.bytes.blob], linear);
@@ -134,6 +136,8 @@ namespace CraterLake
         internal static Texture2D Decode(byte[] bytes, bool linear = false)
         {
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true, linear);
+            texture.filterMode = FilterMode.Trilinear;
+            texture.anisoLevel = 4;
             if (ImageConversion.LoadImage(texture, bytes, true)) return texture;
             Object.Destroy(texture);
             return null;

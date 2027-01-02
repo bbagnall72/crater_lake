@@ -235,6 +235,7 @@ namespace CraterLake
             target.SetFloat("_Dst", (float)(data.blending == 2 ? BlendMode.One :
                 data.transparent ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero));
             target.SetFloat("_Cutoff", finish == Finish.Plants ? Mathf.Max(.34f, data.alphaTest) : data.alphaTest);
+            target.SetFloat("_AlphaToMask", target.GetFloat("_Cutoff") > 0 && !data.transparent ? 1 : 0);
             target.renderQueue = source.renderQueue;
             if (finish == Finish.Sky)
             {
@@ -317,10 +318,7 @@ namespace CraterLake
             Shader.SetGlobalVector("_RoadsideBeamDirection", new Vector4(direction.x, direction.y, direction.z, Mathf.Cos(angle)));
             Shader.SetGlobalFloat("_RoadsideBeamRange", range);
             if (!dusty || beamDust == null) return;
-            var length = Mathf.Min(5, range);
-            var radius = length * Mathf.Tan(angle);
-            beamDust.SetPositionAndRotation(p, pose.rotation);
-            beamDust.localScale = new Vector3(radius, radius, length);
+            beamDust.position = p;
         }
     }
 }

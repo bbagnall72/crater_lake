@@ -137,7 +137,7 @@
       hand.aim = shared[at + 8] ? hands[i].aim : null;
       input[sideNames[i]] = hand.grip || hand.aim ? hand : null;
     }
-    CraterLake.frame(1 / 72, input, shared[68], shared[69]);
+    CraterLake.frame(1 / 72, input, shared[68], shared[69], !!shared[70]);
   };
   globalThis.craterStop = () => { CraterLake.stop().catch((error) => native.Failed(String(error))); };
   globalThis.craterTest = () => {

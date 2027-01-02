@@ -150,21 +150,17 @@ internal static class RoadsideScene
                     points.Add(new Vector3(x, y, z));
         root.AddComponent<LightProbeGroup>().probePositions = points.ToArray();
 
-        var shafts = Material(shader, "Air", 12);
-        Transparent(shafts, BlendMode.One);
         var mouth = new Vector3(8.77f, 2.01f, 7.36f);
         var along = -RoadsideArt.SunDirection;
-        var end = mouth + along * 3.35f;
         var slit = new Vector3(8.77f, 2.17f, 7.92f);
-        Cards(root.transform, "Window shafts and suspended dust", shafts,
-            mouth, end, Vector3.up * .21f, Vector3.up * .31f,
-            mouth, end, Vector3.forward * .25f, Vector3.forward * .40f,
-            slit, slit + along * 3.65f, Vector3.forward * .034f, Vector3.forward * .13f);
+        var window = new GameObject("Window shafts and suspended dust").transform;
+        window.SetParent(root.transform, false);
+        Sunbeam(window, "Window", shader, mouth, along * 3.35f, .24f, .30f, .62f, 170);
+        Sunbeam(window, "Slit", shader, slit, along * 3.65f, .22f, .055f, .5f, 40);
         var dust = Material(shader, "Beam dust", 20);
         Transparent(dust, BlendMode.One);
-        var beam = Cards(root.transform, "Beam dust in the workshop", dust,
-            Vector3.zero, Vector3.forward, Vector3.zero, Vector3.right,
-            Vector3.zero, Vector3.forward, Vector3.zero, Vector3.up);
+        var beam = Specks(root.transform, "Beam dust in the workshop", dust, 420, Color.white,
+            () => new Vector3(Chance(), Chance(), Chance()), new Bounds(Vector3.zero, Vector3.one * 8));
         beam.gameObject.SetActive(false);
         art.Setup(shader, root, grain, ground, gravel, sky, reflection, beam);
 
@@ -313,6 +309,95 @@ internal static class RoadsideScene
         material.renderQueue = (int)RenderQueue.Transparent;
     }
 
+    private static readonly System.Random dice = new(7);
+    private static float Chance() => (float)dice.NextDouble();
+
+    /// <summary>Light that falls through an opening in a wall across X, and the dust that floats in it.</summary>
+    private static void Sunbeam(Transform root, string name, Shader shader, Vector3 mouth, Vector3 way,
+        float halfHigh, float halfWide, float strength, int specks)
+    {
+        var across = new Color(halfHigh, halfWide, strength);
+        Material Lit(string kind, int mode)
+        {
+            var material = Material(shader, name + kind, mode);
+            Transparent(material, BlendMode.One);
+            material.SetVector("_Uv", way);
+            material.SetVector("_UvTurn", mouth);
+            return material;
+        }
+
+        var points = new List<Vector3>();
+        var along = new List<Vector2>();
+        var side = new List<Vector2>();
+        var tints = new List<Color>();
+        for (var i = 0; i < 8; i++)
+        {
+            var (t, y, z) = (i & 1, (i & 2) - 1, (i >> 1 & 2) - 1);
+            points.Add(mouth + way * t + new Vector3(0, y * halfHigh, z * halfWide));
+            along.Add(new Vector2(t, y));
+            side.Add(new Vector2(z, 0));
+            tints.Add(across);
+        }
+        var middle = mouth + way / 2;
+        var ix = new List<int>();
+        foreach (var (a, b, c, d) in new[] { (0, 2, 4, 6), (1, 3, 5, 7), (0, 1, 4, 5), (2, 3, 6, 7), (0, 1, 2, 3), (4, 5, 6, 7) })
+        {
+            // Unity's front is where the corners go round clockwise.
+            var outward = (points[a] + points[b] + points[c] + points[d]) / 4 - middle;
+            var right = Vector3.Dot(Vector3.Cross(points[b] - points[a], points[c] - points[a]), outward) > 0;
+            ix.AddRange(right ? new[] { a, b, c, c, b, d } : new[] { a, c, b, b, c, d });
+        }
+        var mesh = ProofScene.Asset(name + " light", () => new Mesh());
+        mesh.SetVertices(points);
+        mesh.SetUVs(0, along);
+        mesh.SetUVs(1, side);
+        mesh.SetColors(tints);
+        mesh.SetTriangles(ix, 0);
+        mesh.RecalculateNormals();
+        var air = Lit(" air", 12);
+        air.SetFloat("_Cull", (float)CullMode.Back);
+        Place(root, name + " light", mesh, air);
+
+        var bounds = mesh.bounds;
+        bounds.Expand(.3f);
+        Specks(root, name + " dust", Lit(" motes", 24), specks, across,
+            () => new Vector3(Chance(), Chance() * 2 - 1, Chance() * 2 - 1), bounds);
+    }
+
+    /// <summary>Little squares that the shader turns toward the eyes and moves about.</summary>
+    private static Transform Specks(Transform root, string name, Material material, int count, Color tint,
+        Func<Vector3> place, Bounds bounds)
+    {
+        var points = new List<Vector3>();
+        var corners = new List<Vector2>();
+        var kinds = new List<Vector2>();
+        var tints = new List<Color>();
+        var ix = new List<int>();
+        for (var i = 0; i < count; i++)
+        {
+            var at = place();
+            var size = Chance();
+            var kind = new Vector2(Chance(), Mathf.Lerp(.0007f, .0021f, size * size * size));
+            foreach (var corner in new[] { new Vector2(-1, -1), new Vector2(-1, 1), new Vector2(1, -1), new Vector2(1, 1) })
+            {
+                points.Add(at);
+                corners.Add(corner);
+                kinds.Add(kind);
+                tints.Add(tint);
+            }
+            var first = i * 4;
+            ix.AddRange(new[] { first, first + 1, first + 2, first + 2, first + 1, first + 3 });
+        }
+        var mesh = ProofScene.Asset(name, () => new Mesh());
+        mesh.SetVertices(points);
+        mesh.SetUVs(0, corners);
+        mesh.SetUVs(1, kinds);
+        mesh.SetColors(tints);
+        mesh.SetTriangles(ix, 0);
+        mesh.bounds = bounds;
+        return Place(root, name, mesh, material);
+    }
+
     private static Transform Cards(Transform root, string name, Material material, params Vector3[] cards)
     {
         var points = new List<Vector3>();
@@ -331,6 +416,11 @@ internal static class RoadsideScene
         mesh.SetUVs(0, uv);
         mesh.SetTriangles(ix, 0);
         mesh.RecalculateNormals();
+        return Place(root, name, mesh, material);
+    }
+
+    private static Transform Place(Transform root, string name, Mesh mesh, Material material)
+    {
         EditorUtility.SetDirty(mesh);
         var obj = new GameObject(name);
         obj.transform.SetParent(root, false);

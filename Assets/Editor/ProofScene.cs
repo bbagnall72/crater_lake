@@ -19,6 +19,8 @@ internal static class ProofScene
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
         var renderer = Asset<UniversalRendererData>("Forward", ScriptableObject.CreateInstance<UniversalRendererData>);
+        // Straight into the picture of the headset. The extra copy costs a Quest about two milliseconds.
+        renderer.intermediateTextureMode = IntermediateTextureMode.Auto;
         ResourceReloader.ReloadAllNullIn(renderer, UniversalRenderPipelineAsset.packagePath);
         EditorUtility.SetDirty(renderer);
         var pipeline = Asset("Quest", () => UniversalRenderPipelineAsset.Create(renderer));
@@ -34,6 +36,7 @@ internal static class ProofScene
         var quest = new SerializedObject(pipeline);
         foreach (var name in new[] { "m_MainLightShadowsSupported", "m_AdditionalLightShadowsSupported", "m_SoftShadowsSupported" })
             quest.FindProperty(name).boolValue = true;
+        quest.FindProperty("m_SoftShadowQuality").intValue = (int)SoftShadowQuality.Low;
         quest.FindProperty("m_AdditionalLightsCookieResolution").intValue = 256;
         quest.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(pipeline);

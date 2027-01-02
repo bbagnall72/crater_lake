@@ -169,8 +169,29 @@ namespace CraterLake
 
         internal static void Place(Transform transform, Matrix4x4 matrix)
         {
-            transform.SetPositionAndRotation(matrix.GetColumn(3), matrix.rotation);
-            transform.localScale = matrix.lossyScale;
+            // Matrix4x4.rotation is wrong for mirrored things such as the right hand, so this is done by hand.
+            var (x, y, z) = ((Vector3)matrix.GetColumn(0), (Vector3)matrix.GetColumn(1), (Vector3)matrix.GetColumn(2));
+            var scale = new Vector3(x.magnitude, y.magnitude, z.magnitude);
+            if (Vector3.Dot(Vector3.Cross(x, y), z) < 0) scale.x = -scale.x;
+            var turn = scale.y > 1e-7f && scale.z > 1e-7f ? Quaternion.LookRotation(z / scale.z, y / scale.y) : Quaternion.identity;
+            transform.SetPositionAndRotation(matrix.GetColumn(3), turn);
+            transform.localScale = scale;
+        }
+
+        /// <summary>Places must survive the way through a Transform, mirrored ones too. Run by the picture test.</summary>
+        internal static void Check()
+        {
+            var probe = new GameObject("Probe").transform;
+            foreach (var mirror in new[] { 1f, -1f })
+            foreach (var turn in new[] { Quaternion.identity, Quaternion.Euler(20, 130, -65), Quaternion.Euler(-80, 10, 170) })
+            {
+                var wanted = Matrix4x4.TRS(new Vector3(1, 2, 3), turn, new Vector3(1.2f, .8f, .9f)) * Matrix4x4.Scale(new Vector3(1, mirror, 1));
+                Place(probe, wanted);
+                var got = probe.localToWorldMatrix;
+                for (var i = 0; i < 16; i++)
+                    if (Mathf.Abs(got[i] - wanted[i]) > 1e-4f) throw new Exception($"A mirrored thing is misplaced: {got} instead of {wanted}");
+            }
+            UnityEngine.Object.Destroy(probe.gameObject);
         }
 
         internal static void Pose(double[] values, int at, Vector3 position, Quaternion rotation)

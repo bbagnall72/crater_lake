@@ -158,7 +158,7 @@ export async function create(area?: AreaId, startScreen = false) {
   draw();
   return {
     game,
-    frame(dt: number, input?: FrameInput, displayDt?: number, view?: View, displayFrames = 1) {
+    frame(dt: number, input?: FrameInput, displayDt?: number, view?: View, displayFrames = 1, shown = true) {
       if (!Number.isFinite(dt) || dt < 0) throw new RangeError('Invalid frame duration');
       if (input) tracking.read(game, input);
       if (displayDt) game.frameRate.update(displayDt, true, !!input?.head, displayFrames);
@@ -167,7 +167,7 @@ export async function create(area?: AreaId, startScreen = false) {
       game.update(dt);
       sound.step();
       if (opacity !== game.fadeOpacity) unityHost.fade(opacity = game.fadeOpacity);
-      draw(view, !!input?.head);
+      if (shown) draw(view, !!input?.head); // the app may take several steps for one picture
     },
     stop() {
       try {

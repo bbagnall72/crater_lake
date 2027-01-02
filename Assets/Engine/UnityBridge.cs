@@ -16,7 +16,7 @@ namespace CraterLake
 {
     public sealed class UnityBridge : MonoBehaviour
     {
-        private const double Step = 1.0 / 72;
+        private const double Step = 1.0 / 72, Early = 0.3;
         private const int PacketSize = 72 + 18 * 16384;
         [SerializeField] private Camera eye;
         [SerializeField] private Transform rig;
@@ -81,7 +81,8 @@ namespace CraterLake
         private ProfilerRecorder draws, triangles;
         private double accumulator, reportTime, reportScript;
         private const int PictureWidth = 960, PictureDrawLimit = 120, PictureTriangleLimit = 350000;
-        private int reportFrames, captureFrame;
+        private int reportFrames, reportSteps, captureFrame;
+        private float worstFrame;
         private bool ready, proofStarted;
         private string capturePending;
         private RenderTexture captureTexture;
@@ -113,6 +114,7 @@ namespace CraterLake
             graphics = new BridgeGraphics(scene, roadside, Proof);
             Audio = new BridgeAudio(scene);
             if (!Proof) input = new BridgeInput();
+            if (Proof) Space.Check();
             SetupFade();
             if (!Proof) loading = new BridgeLoading(eye.transform, rig, shaders[0]);
             var folder = Proof ? proofOutput : Application.persistentDataPath;
@@ -360,15 +362,17 @@ namespace CraterLake
                 {
                     input.Configure();
                     graphics.Update(input.Display);
-                    if (Time.unscaledTime < sampleUntil) FrameTimingManager.CaptureFrameTimings();
                     input.Read(packet, eye.transform);
                     var dt = Time.unscaledDeltaTime;
+                    // A step may come a little early, so that an even frame rate gives exactly one step for each picture.
                     accumulator = Math.Min(accumulator + dt, Step * 5);
                     packet[68] += dt;
                     packet[69]++;
-                    while (accumulator >= Step)
+                    while (accumulator >= Step * (1 - Early))
                     {
+                        packet[70] = accumulator - Step < Step * (1 - Early) ? 1 : 0; // the scene is handed over once for each picture
                         step();
+                        reportSteps++;
                         packet[68] = packet[69] = 0;
                         accumulator -= Step;
                     }
@@ -450,9 +454,20 @@ namespace CraterLake
             reportTime += frame;
             reportScript += js;
             reportFrames++;
+            worstFrame = Mathf.Max(worstFrame, frame);
+            if (!Proof) FrameTimingManager.CaptureFrameTimings();
             if (reportTime < 1) return;
             var message = string.Format(CultureInfo.InvariantCulture, "Crater Lake {0:F2} ms/frame, {1:F2} ms script, {2} draws",
                 reportTime * 1000 / reportFrames, reportScript / reportFrames, draw);
+            if (!Proof)
+            {
+                var gpu = FrameTimingManager.GetLatestTimings(1, timings) > 0 ? timings[0].gpuFrameTime : 0;
+                var at = eye.transform.position;
+                message += FormattableString.Invariant(
+                    $", worst {worstFrame * 1000:F0} ms, {(double)reportSteps / reportFrames:F2} steps, GPU {gpu:F1} ms, at {at.x:F1} {at.y:F1} {at.z:F1} looking {eye.transform.eulerAngles.y:F0}");
+            }
+            reportSteps = 0;
+            worstFrame = 0;
             Debug.Log(message);
             log.WriteLine(message);
             frameLog?.Flush();

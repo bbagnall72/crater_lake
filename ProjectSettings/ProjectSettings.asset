@@ -10,4 +10,4 @@ PlayerSettings:
   m_ActiveColorSpace: 1
   activeInputHandler: 1
   AndroidMinSdkVersion: 32
-  AndroidTargetSdkVersion: 35
+  AndroidTargetSdkVersion: 34
