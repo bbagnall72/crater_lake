@@ -18,6 +18,7 @@ Shader "Crater Lake/Surface"
         _Lit("Lighting", Float) = 0
         _UseFog("Fog", Float) = 0
         _Cutoff("Cutoff", Float) = 0
+        _Night("Night", Float) = 0
         _Cull("Cull", Float) = 2
         _Src("Source blend", Float) = 1
         _Dst("Destination blend", Float) = 0
@@ -40,7 +41,7 @@ Shader "Crater Lake/Surface"
             #pragma fragment Frag
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
-            #pragma multi_compile_local _ BRIDGE_EFFECT
+            #pragma multi_compile_local _ BRIDGE_EFFECT BRIDGE_NIGHT
             #pragma instancing_options forcemaxcount:128
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -53,7 +54,7 @@ Shader "Crater Lake/Surface"
                 float4 _Uv, _UvTurn;
                 float4 _EffectValues;
                 float4 _MirrorRight, _MirrorUp, _MirrorAway;
-                half _Vertex, _Lit, _Cutoff, _UseFog, _Effect;
+                half _Vertex, _Lit, _Cutoff, _UseFog, _Effect, _Night;
             CBUFFER_END
             UNITY_INSTANCING_BUFFER_START(Tints)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _InstanceTint)
@@ -79,9 +80,85 @@ Shader "Crater Lake/Surface"
                     float3 local : TEXCOORD4;
                     float4 smoke : TEXCOORD5;
                 #endif
+                #ifdef BRIDGE_NIGHT
+                    half3 night : TEXCOORD4;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
+
+            #ifdef BRIDGE_NIGHT
+            // All the light that falls on a place at night: NIGHT_LIGHT in web/src/areas/campground/night.ts, in the same
+            // places as there. Z points the other way in Unity.
+            float4 _NightValues[22];
+            TEXTURE2D(_NightLamps); SAMPLER(sampler_NightLamps);
+            TEXTURE2D(_NightSides); SAMPLER(sampler_NightSides);
+            float _NightFlipped;
+
+            half Headlights(float3 place)
+            {
+                float4 lamp = _NightValues[16];
+                float3 aim = _NightValues[17].xyz;
+                if (lamp.w <= 0) return 0;
+                float3 off = place - lamp.xyz;
+                float ahead = dot(off.xz, aim.xy);
+                if (ahead < 0 || ahead > 82) return 0;
+                float aside = dot(off.xz, float2(-aim.y, aim.x));
+                float spread = .78 + ahead * .02;
+                float2 angle = abs(float2(aside - spread, aside + spread)) / (ahead + .9);
+                float2 shoulders = 1 - smoothstep(.06, .43, angle);
+                float2 hotspots = 1 - smoothstep(.01, .17, angle);
+                float up = (off.y - ahead * aim.z) / (ahead + 1);
+                float cutoff = 1 - smoothstep(.004, .032, up - clamp(aside * .002, 0, .008));
+                float reach = smoothstep(.5, 4, ahead) * (1 - smoothstep(48, 82, ahead)) / (1 + ahead * ahead * .0008);
+                return lamp.w * cutoff * smoothstep(-.48, -.085, up) * reach * dot(shoulders * .29 + hotspots * .37, 1);
+            }
+
+            half3 NightLight(float3 world, float3 normal)
+            {
+                float4x4 camp = transpose(float4x4(_NightValues[18], _NightValues[19], _NightValues[20], _NightValues[21]));
+                float3 place = mul(camp, float4(world.xy, -world.z, 1)).xyz;
+                float3 eye = mul(camp, float4(_WorldSpaceCameraPos.xy, -_WorldSpaceCameraPos.z, 1)).xyz;
+                float3 facing = normalize(mul((float3x3)camp, float3(normal.xy, -normal.z)));
+                facing *= dot(facing, eye - place) < 0 ? -1 : 1;
+                half3 light = _NightValues[0].rgb;
+                float2 spot = (place.xz + facing.xz * .3 - _NightValues[1].xy) * _NightValues[1].zw;
+                if (place.y < 8 && all(spot > 0) && all(spot < 1))
+                {
+                    if (_NightFlipped > .5) spot.y = 1 - spot.y;
+                    half3 lamp = SAMPLE_TEXTURE2D_LOD(_NightLamps, sampler_NightLamps, spot, 0).rgb;
+                    float2 side = SAMPLE_TEXTURE2D_LOD(_NightSides, sampler_NightSides, spot, 0).rg * 2 - 1;
+                    float turned = lerp(.75, max(.06, dot(facing, normalize(float3(side.x, .55, side.y)))) * 1.5, min(1, length(side)));
+                    light += lamp * lamp * 1.4 * turned * smoothstep(8, 2.6, place.y);
+                }
+                float4 beam = _NightValues[14];
+                int lamps = beam.w > 0 ? 1 : 0;
+                int count = (int)_NightValues[0].w;
+                for (int i = 0; i < count && lamps < 2; i++)
+                {
+                    float4 glow = _NightValues[2 + i];
+                    float3 to = glow.xyz - place;
+                    float far = dot(to, to);
+                    float fade = 1 - far * glow.w * glow.w;
+                    float4 room = _NightValues[10 + i];
+                    bool inside = room.x >= room.z || (place.x >= room.x && place.z >= room.y && place.x <= room.z && place.z <= room.w &&
+                        place.y >= .116 && place.y <= 2.453);
+                    if (fade <= 0 || !inside) continue;
+                    light += _NightValues[6 + i].rgb * fade * fade / (.35 + far) *
+                        max(0, dot(facing, to) * rsqrt(max(far, .001)) * .8 + .2);
+                    lamps++;
+                }
+                if (beam.w > 0)
+                {
+                    float3 away = place - beam.xyz;
+                    float far = max(length(away), .001);
+                    float aimed = smoothstep(.905, .975, dot(away / far, _NightValues[15].xyz));
+                    light += half3(1, .94, .8) * beam.w * aimed * smoothstep(19, 6, far) / (1 + far * far * .07) * max(.15, -dot(facing, away / far));
+                }
+                return light + half3(1, .78, .51) * Headlights(place);
+            }
+            #endif
+
             Varyings Vert(Input v)
             {
                 Varyings o = (Varyings)0;
@@ -96,6 +173,10 @@ Shader "Crater Lake/Surface"
                 o.uv = float2(dot(p, float2(_UvTurn.x, _UvTurn.y)),
                               dot(p, float2(-_UvTurn.y, _UvTurn.x))) * _Uv.xy + _Uv.zw + _UvTurn.zw;
                 o.color = lerp(1, v.color, _Vertex);
+                #ifdef BRIDGE_NIGHT
+                    // Leaves lie in many layers over each other. For them the light is worked out at their corners.
+                    o.night = _Night < 0 ? NightLight(o.world, o.normal) : 0;
+                #endif
                 #ifdef BRIDGE_EFFECT
                     o.local = v.position;
                     float4 emitter = UNITY_ACCESS_INSTANCED_PROP(Tints, _InstanceTint);
@@ -247,6 +328,9 @@ Shader "Crater Lake/Surface"
                     #endif
                     c.rgb *= light;
                 }
+                #ifdef BRIDGE_NIGHT
+                    c.rgb *= (_Night < 0 ? i.night : NightLight(i.world, i.normal)) + abs(_Night) - 1;
+                #endif
                 c.rgb += _EmissionColor.rgb;
                 if (_UseFog > 0) c.rgb = MixFog(c.rgb, i.fog);
                 return c;

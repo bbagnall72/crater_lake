@@ -189,12 +189,9 @@ export async function create(area?: AreaId, startScreen = false) {
     viewCamera.updateMatrixWorld();
     const renderer = game.player.renderer;
     const renderArgs = [renderer, area.scene, viewCamera, null];
+    // This also picks what can be seen from here. Doing it twice would hide what the first time had joined together.
     Reflect.apply(area.scene.onBeforeRender, area.scene, renderArgs);
     try {
-      if (view || tracked) {
-        area.rooms.prepare(viewCamera);
-        area.rooms.drawWork();
-      }
       bridge.draw(area.scene, held, area.id, area.id === 'roadside' ? undefined : { renderer, camera: viewCamera });
     } finally {
       area.rooms.restore();

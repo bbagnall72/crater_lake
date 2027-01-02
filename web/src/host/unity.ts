@@ -72,6 +72,8 @@ export interface Surface {
   fog?: boolean;
   effect?: 'moon' | 'dome' | 'veil' | 'flame' | 'smoke' | 'mirror' | 'eyelids';
   effectValues?: number[];
+  /** Light of the night that is never missing plus 1. Below 0 when it is to be worked out at the corners. 0 or nothing: no night. */
+  night?: number;
 }
 export interface SceneObject {
   id: number;
@@ -166,5 +168,7 @@ export interface UnityHost {
   renderPicture?(id: number, view: PictureView): void;
   scene(frame: SceneFrame): void;
   environment?(data: SceneEnvironment): void;
+  /** The lights of the night, see `Night.writeTo`, and the two pictures of the lamps that never change. */
+  night?(values: number[], light: number, side: number): void;
   release?(shapes: number[], materials: number[], pictures: number[]): void;
 }

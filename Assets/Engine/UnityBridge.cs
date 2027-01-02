@@ -359,6 +359,7 @@ namespace CraterLake
                         look.Release(released.materials, released.pictures);
                         break;
                     case 7: Audio.Forget(Json.Read<SoundData>(json).file); break;
+                    case 9: look.Night(Json.Read<NightData>(json)); break;
                     case 8: scene.QueuePicture(id, Json.Read<PictureView>(json)); break;
                 }
             }

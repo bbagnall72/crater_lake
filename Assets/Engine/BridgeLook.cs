@@ -81,6 +81,8 @@ namespace CraterLake
             if (shader == shaders[0])
             {
                 Keyword(m, "BRIDGE_EFFECT", data.effect != null);
+                Keyword(m, "BRIDGE_NIGHT", data.night != 0 && data.effect == null);
+                m.SetFloat("_Night", data.night);
                 m.SetFloat("_Effect", data.effect switch { "moon" => 1, "dome" => 2, "veil" => 3, "flame" => 4, "smoke" => 5, "mirror" => 6, "eyelids" => 7, _ => 0 });
             }
             var values = data.effectValues;
@@ -161,6 +163,20 @@ namespace CraterLake
                 if (Base(surface.data.maps) == id || Extra(surface.data.maps) == id ||
                     surface.data.maps?.normalMap == id || surface.data.maps?.emissiveMap == id)
                     Attach(surface);
+        }
+
+        private readonly Vector4[] night = new Vector4[22];
+
+        /// <summary>The lights of the night, in the order of Night.writeTo in the game.</summary>
+        internal void Night(NightData data)
+        {
+            for (var i = 0; i < night.Length; i++)
+                night[i] = new Vector4(data.values[i * 4], data.values[i * 4 + 1], data.values[i * 4 + 2], data.values[i * 4 + 3]);
+            Shader.SetGlobalVectorArray("_NightValues", night);
+            if (!pictures.TryGetValue(data.light, out var light) || !pictures.TryGetValue(data.side, out var side)) return;
+            Shader.SetGlobalTexture("_NightLamps", light.texture);
+            Shader.SetGlobalTexture("_NightSides", side.texture);
+            Shader.SetGlobalFloat("_NightFlipped", light.data.flipY ? 0 : 1);
         }
 
         internal RenderTexture Target(int id) => pictures.TryGetValue(id, out var picture) ? picture.texture as RenderTexture : null;

@@ -100,6 +100,7 @@ namespace CraterLake
         public float[] background;
         public FogData fog;
     }
+    [Serializable] internal sealed class NightData : Part { public float[] values; public int light, side; }
     [Serializable] internal sealed class FogData : Part { public float[] color; public float near, far, density; }
     [Serializable] internal sealed class ReleasedData : Part { public int[] shapes, materials, pictures; }
     [Serializable] internal sealed class PictureView : Part
@@ -118,7 +119,7 @@ namespace CraterLake
         public string kind, name, effect;
         public float[] color, emissive, effectValues;
         public Maps maps;
-        public float opacity, alphaTest, roughness, metalness;
+        public float night, opacity, alphaTest, roughness, metalness;
         public int side, blending;
         public bool fog, transparent, visible, vertexColors, depthWrite, depthTest;
     }

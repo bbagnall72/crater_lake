@@ -92,6 +92,7 @@
       })),
     }),
     environment: (value) => send(5, 0, value),
+    night: (values, light, side) => send(9, 0, { values, light, side }),
     release: (shapes, materials, pictures) => send(6, 0, { shapes, materials, pictures }),
     audioForget: (file) => send(7, 0, { file: file.replace(/^\/+/, '') }),
     renderPicture: (id, view) => send(8, id, view),

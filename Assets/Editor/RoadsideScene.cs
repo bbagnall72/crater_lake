@@ -43,7 +43,9 @@ internal static class RoadsideScene
             var importer = (TextureImporter)AssetImporter.GetAtPath(asset);
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.alphaIsTransparency = true;
-            importer.sRGBTexture = !game.Contains("_bumps.");
+            // Those of the campground are numbers, not colours, as web/src/areas/campground/pictures.ts says.
+            importer.sRGBTexture = !game.Contains("_bumps.") && !(game.Contains("/campground/art/") &&
+                Path.GetFileNameWithoutExtension(game) is ("clouds" or "fine" or "lamps" or "lampsides"));
             // This shared atlas contains the road sign and the painted words on the shack.
             importer.ignoreMipmapLimit = game.EndsWith("/art/sheet.webp", StringComparison.Ordinal);
             importer.GetSourceTextureWidthAndHeight(out var width, out var height);

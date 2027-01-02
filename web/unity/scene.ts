@@ -69,6 +69,9 @@ const sameMatrix = (a: number[], b: number[]) => {
 };
 const color = (value: { toArray(): number[] } | undefined) => value?.toArray();
 
+/** What src/areas/campground/night.ts tells about its lights. */
+interface NightLight { lamps: { light: Texture; side: Texture }; writeTo(out: number[]): void }
+
 /** One stream per session. Resources are identified by number even when many meshes share them. */
 export class SceneBridge {
   private sprite?: PlaneGeometry;
@@ -83,6 +86,20 @@ export class SceneBridge {
   private area = '';
   private environment = '';
   private nextResource = 0;
+  private night?: NightLight;
+  private nightNow: number[] = [];
+  private nightSent: number[] = [];
+
+  private sendNight() {
+    const { night, nightNow, nightSent } = this;
+    if (!night || !this.host.night) return;
+    const [light, side] = [this.picture(night.lamps.light), this.picture(night.lamps.side)];
+    night.writeTo(nightNow);
+    nightNow.push(light, side);
+    if (nightNow.length === nightSent.length && nightNow.every((value, i) => value === nightSent[i])) return;
+    this.host.night(nightNow.slice(0, -2), light, side);
+    [this.nightNow, this.nightSent] = [nightSent, nightNow];
+  }
 
   constructor(private host: UnityHost) {}
 
@@ -221,9 +238,12 @@ export class SceneBridge {
       effect === 'smoke' ? [Number(m.fragmentShader!.includes('0.20, 0.085'))] :
       effect === 'mirror' ? [u!.ready.value, u!.dim.value, u!.aside.value, u!.turned.value,
         ...u!.right.value.toArray(), ...u!.up.value.toArray(), ...u!.away.value.toArray(), ...u!.wide.value.toArray()] : undefined;
+    const night = m.userData.night as { least: number; coarse: boolean; light: NightLight } | undefined;
+    if (night) this.night = night.light;
     const version = item.version.start();
     version.push(m.version);
     version.push(this.area);
+    version.push(night);
     version.push(m.type);
     version.push(m.name);
     version.list(effectValues);
@@ -260,10 +280,11 @@ export class SceneBridge {
       }
       for (const key in m.uniforms) if (m.uniforms[key].value?.isTexture) maps[key] = this.picture(m.uniforms[key].value);
       this.host.material(item.id, {
-        kind: m.type, name: m.name, color: color(m.color), maps, opacity: m.opacity, transparent: m.transparent,
+        kind: m.type, name: m.name, color: color(m.color) ?? (m.uniforms?.roadShift ? [0.36, 0.39, 0.41] : undefined), maps, opacity: m.opacity, transparent: m.transparent,
         side: m.side, blending: m.blending, visible: m.visible, fog: m.fog, vertexColors: m.vertexColors,
         depthWrite: m.depthWrite, depthTest: m.depthTest, alphaTest: m.alphaTest,
         roughness: m.roughness, metalness: m.metalness, emissive: color(m.emissive), effect, effectValues,
+        night: night && (night.coarse ? -1 - night.least : 1 + night.least),
       } satisfies Surface);
     }
     return item.id;
@@ -401,7 +422,9 @@ export class SceneBridge {
       }
       for (const child of object.children) visit(child, shown, held);
     };
+    this.night = undefined;
     if (root) visit(root, true, false);
+    this.sendNight();
     for (const [id, entry] of this.objects) {
       if (entry.seen !== this.epoch) {
         removed.push(id);

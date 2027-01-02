@@ -15,6 +15,7 @@ const text = resolve(root, 'src/engine/text.ts');
 const screen = resolve(root, 'src/truck/screenDrawing.ts');
 const radio = resolve(root, 'src/areas/lake-road/radio.ts');
 const campBuffers = resolve(root, 'src/areas/lake-road/campBuffers.ts');
+const batches = resolve(root, 'src/areas/campground/batches.ts');
 const campUploads = resolve(root, 'src/areas/lake-road/campUploads.ts');
 const areas = ['roadside', 'lake-road', 'campground', 'dream'];
 const builtAssets = new Set();
@@ -36,6 +37,9 @@ const result = await build({
         builtAssets.add(file);
         return 'export default ' + JSON.stringify(file);
       }
+      // The browser joins things for fewer draws and sorts them out anew at each turn of the head. Unity leaves out
+      // what is not in view by itself, and would have to load the joined shape again each time.
+      if (id === batches) return 'export function tileSurface() {} export function* tileSurfaceSteps() {} export function* batchCells() {}';
       // Warm the native scene cache in the same batches as the WebGL renderer.
       if (id === campBuffers) return `export class CampBuffers {
         constructor(renderer) { this.renderer = renderer; }

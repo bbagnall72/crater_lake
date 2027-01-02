@@ -227,8 +227,25 @@ export class Night {
         '#include <opaque_fragment>', `outgoingLight *= ${light} + ${least.toFixed(2)};\n#include <opaque_fragment>`,
       );
     };
+    // A host that draws with shaders of its own reads here what falls on this material.
+    // Not enumerable, because a copy of the material writes userData as JSON.
+    Object.defineProperty(material.userData, 'night', { value: { least, coarse, light: this }, configurable: true });
     material.customProgramCacheKey = () => `${key} night ${coarse} ${officeLining} ${least}`;
     material.needsUpdate = true;
+  }
+
+  /** The state of all lights as plain numbers, four by four, in the order of NIGHT_LIGHT, and the two pictures of the fixed lamps. */
+  readonly lamps = { light: PICTURES.lamps, side: PICTURES.lampsides };
+  writeTo(out: number[]) {
+    const { lampPlace, headlamp, headAim } = this.uniforms;
+    out.length = 0;
+    out.push(MOON.r, MOON.g, MOON.b, this.glowCount.value, ...(lampPlace.value as Vector4).toArray());
+    for (const at of this.at) out.push(at.x, at.y, at.z, at.w);
+    for (const shine of this.shine) out.push(shine.r, shine.g, shine.b, 0);
+    for (const room of this.rooms) out.push(room.x, room.y, room.z, room.w);
+    out.push(...this.beam.at.value.toArray(), this.beam.power.value, ...this.beam.way.value.toArray(), 0);
+    out.push(...(headlamp.value as Vector4).toArray(), ...(headAim.value as Vector3).toArray(), 0);
+    out.push(...this.area.areaFromWorld.elements);
   }
 
   private update() {
